@@ -549,7 +549,7 @@ private fun PageTitle(title: String, above: String?, back: (() -> Unit)?) {
     Text(
         title,
         Modifier.fillMaxWidth().testTag("settings-page-title")
-            .padding(top = if (above != null) 0.dp else VeloTheme.medium(18.dp), bottom = VeloTheme.medium(if (above != null) 6.dp else 2.dp))
+            .padding(top = if (above != null) 0.dp else VeloTheme.space.s16, bottom = VeloTheme.medium(if (above != null) 6.dp else 2.dp))
             // A long name (a Go module's path) wraps and takes its lines' height.
             .lineBoxOrTaller(VeloTheme.type.pageTitle).semantics { heading() },
         style = VeloTheme.type.pageTitle, color = c.text,

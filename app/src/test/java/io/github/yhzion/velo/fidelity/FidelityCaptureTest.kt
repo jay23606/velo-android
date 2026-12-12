@@ -45,6 +45,7 @@ class FidelityCaptureTest(private val capture: Capture) {
         RuntimeEnvironment.setQualifiers("w${capture.w}dp-h${capture.h}dp-420dpi")
         compose.setContent { FidelityScenes.getValue(capture.screen)() }
         compose.waitForIdle()
+        if (capture.screen == "settings-remote-details") compose.awaitHostKeyRow()
         compose.onRoot().captureRoboImage(File(out, "${capture.fileName}.png").path)
 
         val density = compose.density.density

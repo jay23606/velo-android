@@ -51,7 +51,7 @@ enum class RailSwitchAction(
     val code: Int,
 ) {
     DoubleTapRail("double-tap-rail", "Double tap rail", 0),
-    LongPressSidebar("long-press-sidebar", "Long press sidebar button", 1),
+    LongPressSidebar("long-press-sidebar", "Hold sidebar button", 1),
     Shake("shake", "Shake", 2);
 
     companion object {
@@ -171,9 +171,7 @@ private fun RailSwitchActionRow(shown: RailSwitchAction, unselectable: (RailSwit
     var choosing by remember { mutableStateOf(opensMenu) }
     WorkspaceChoice("Switch action", SwitchCaption, tag = "workspace-rail-switch-action", saidByControl = true) {
         Box {
-            // Keep the full gesture in the menu and spoken description. The selected value shares a row with its label.
-            val value = if (shown == RailSwitchAction.LongPressSidebar) "Hold sidebar button" else shown.label
-            MenuButton(value, { choosing = true }, contentDescription = "Switch action: ${shown.label}. $SwitchCaption", tag = "workspace-rail-switch-action-menu")
+            MenuButton(shown.label, { choosing = true }, contentDescription = "Switch action: ${shown.label}. $SwitchCaption", tag = "workspace-rail-switch-action-menu")
             SelectMenu(choosing, { choosing = false }, RailSwitchAction.entries, shown, { it.label },
                 modifier = Modifier.testTag("select-menu"),
                 onPick = onPick,

@@ -29,11 +29,21 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performScrollTo
 import io.github.yhzion.velo.ui.SettingsCategory
 import io.github.yhzion.velo.ui.SettingsLevel
+import io.github.yhzion.velo.ui.SilenceNote
+import io.github.yhzion.velo.ui.TryHint
 import org.robolectric.RuntimeEnvironment
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -234,15 +244,62 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
             compose.onNodeWithTag("settings-page-title", true).assertTextEquals(title).assertIsDisplayed()
             when (id) {
                 "search" -> compose.onNodeWithTag("settings-search-hit-cursor").assertHasClickAction().assertIsDisplayed()
-                "remote-details" -> compose.onNodeWithTag("remote-details-diagnostics-group", true).assertIsDisplayed()
-                "keyboard-one-row" -> compose.onNodeWithTag("keyboard-layout-one-row", true).assertIsDisplayed()
+                "remote-details" -> {
+                    compose.awaitHostKeyRow()
+                    compose.onNodeWithTag("remote-details-diagnostics-group", true).assertIsDisplayed()
+                }
+                "keyboard-one-row" -> segment("keyboard-layout-one-row").assertIsDisplayed().assertIsSelected()
+                "alerts" -> compose.onNodeWithTag("alert-work-completed-sound-row").assertIsEnabled()
+                "alert-types" -> compose.onNodeWithTag("alert-work-completed-sound-row").assertIsNotEnabled()
                 "add-remote" -> compose.onNodeWithTag("add-remote-dialog", true).assertIsDisplayed()
             }
+            if (id.startsWith("rail-")) checkRail(id)
+            if (id.startsWith("typing-")) checkTyping(id)
             ScrollSweep(compose, view).sweep {
                 val bad = scrollChildrenWithSpeakingDescendants(view) + unownedNonActionableSpeakingNodes(view)
                 assertTrue("$name: $bad", bad.isEmpty())
             }
         }
+    }
+
+    private fun segment(tag: String) = compose.onNode(isSelectable() and hasAnyDescendant(hasTestTag(tag)), useUnmergedTree = true)
+
+    private fun checkRail(id: String) {
+        val side = if (id == "rail-right") "right" else "dynamic"
+        segment("workspace-rail-position-$side-option").assertIsSelected()
+        val menu = compose.onNodeWithTag("select-menu", true)
+        if (id == "rail-right" || id == "rail-dynamic") {
+            menu.assertDoesNotExist()
+            if (id == "rail-dynamic") compose.onNodeWithTag("workspace-rail-switch-action-menu").assertTextEquals("Double tap rail")
+            return
+        }
+        menu.assertIsDisplayed()
+        val shake = compose.onNodeWithTag("select-menu-option-shake")
+        if (id == "rail-no-sensor") {
+            shake.assertIsNotEnabled()
+            compose.onNodeWithTag("select-menu-option-long-press-sidebar").assertIsSelected().assertTextEquals("Hold sidebar button")
+        } else {
+            shake.assertIsEnabled()
+            compose.onNodeWithTag("select-menu-option-double-tap-rail").assertIsSelected()
+        }
+    }
+
+    private fun checkTyping(id: String) {
+        val (note, hint) = when (id) {
+            "typing-vibrate" -> SilenceNote.Vibrate to TryHint.Vibrate
+            "typing-mute" -> SilenceNote.Muted to TryHint.Muted
+            "typing-paused" -> SilenceNote.Paused to TryHint.Paused
+            "typing-off" -> SilenceNote.None to TryHint.OnlyMove
+            "typing-sound", "typing-sounds-off" -> SilenceNote.None to TryHint.Press
+            else -> error(id)
+        }
+        val warning = compose.onNodeWithTag("keyboard-silence-note")
+        if (note == SilenceNote.None) warning.assertDoesNotExist() else warning.assertTextEquals(checkNotNull(note.words))
+        compose.onNodeWithTag("keyboard-try-hint", true).assertTextEquals(hint.words)
+        val sounds = compose.onNodeWithTag("keyboard-key-sounds-row")
+        val haptics = compose.onNodeWithTag("keyboard-haptics-row")
+        if (id == "typing-off" || id == "typing-sounds-off") sounds.assertIsOff() else sounds.assertIsOn()
+        if (id == "typing-off") haptics.assertIsOff() else haptics.assertIsOn()
     }
 
     private fun foldSize() = RuntimeEnvironment.setQualifiers(
@@ -264,6 +321,8 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         } else {
             val viewport = bounds("settings-detail").height
             val content = bounds("appearance-content").bottom - bounds("settings-page-title").top
+            val margin = bounds("appearance-content").bottom - bounds("appearance-terminal-group").bottom
+            assertEquals("Appearance bottom inset", 24f, margin.value, .5f)
             assertTrue("Appearance: $content in $viewport", content <= viewport * 1.1f)
         }
     }

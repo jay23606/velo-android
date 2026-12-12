@@ -17,12 +17,17 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import io.github.yhzion.velo.TailnetState
+import io.github.yhzion.velo.core.ConnectionEnds
+import io.github.yhzion.velo.core.FailureReason
 import io.github.yhzion.velo.core.Remote
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
+import io.github.yhzion.velo.fidelity.awaitHostKeyRow
 import io.github.yhzion.velo.ui.theme.OverlayLayer
 import io.github.yhzion.velo.ui.theme.OverlayLayerBox
 import io.github.yhzion.velo.ui.theme.UiSize
@@ -121,11 +126,12 @@ class SettingsShownSettingTest {
             for (failed in listOf(false, true)) {
                 val started = CountDownLatch(1)
                 val release = CountDownLatch(1)
+                val unavailable = java.util.concurrent.atomic.AtomicBoolean(failed)
                 compose.runOnIdle {
                     host.readSsh = { url ->
                         started.countDown()
                         assertTrue(release.await(10, TimeUnit.SECONDS))
-                        if (failed) error("unavailable") else read(url)
+                        if (unavailable.get()) error("unavailable") else read(url)
                     }
                     session.go(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = lab.id, setting = tag))
                 }
@@ -140,6 +146,22 @@ class SettingsShownSettingTest {
                 }
                 val loaded = hasText(if (failed) SSH_DETAILS_UNREAD else "Host key")
                 compose.waitUntil(5_000) { compose.onAllNodes(loaded, true).fetchSemanticsNodes().isNotEmpty() }
+                if (failed) {
+                    // A new key host forces a second read after the first one left only the error line.
+                    compose.waitForIdle()
+                    assertVisible(tag)
+                    assertEquals(tag, session.shown.tag)
+                    try {
+                        compose.runOnIdle {
+                            unavailable.set(false)
+                            ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example")
+                        }
+                        compose.awaitHostKeyRow()
+                        assertVisible(tag)
+                    } finally {
+                        compose.runOnIdle { ConnectionEnds.forget(lab.url) }
+                    }
+                }
                 compose.mainClock.advanceTimeBy(4_000)
                 compose.waitForIdle()
                 assertNull(session.shown.tag)
@@ -148,6 +170,26 @@ class SettingsShownSettingTest {
                 compose.waitForIdle()
             }
         }
+        // A drag while the first read is pending cancels the jump rather than waiting to steal the scroll back.
+        val release = CountDownLatch(1)
+        val target = "remote-details-tab-starts"
+        try {
+            compose.runOnIdle {
+                host.readSsh = { url ->
+                    assertTrue(release.await(10, TimeUnit.SECONDS))
+                    read(url)
+                }
+                session.go(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = lab.id, setting = target))
+            }
+            compose.waitForIdle()
+            assertEquals(target, session.shown.tag)
+            compose.onNodeWithTag("remote-details-content", true).performTouchInput { swipeUp() }
+            compose.runOnIdle { assertNull(session.shown.tag) }
+        } finally {
+            release.countDown()
+        }
+        compose.awaitHostKeyRow()
+        assertNull(session.shown.tag)
     }
 
     // SettingsSearchReachTest checks the catalog against an independent route list. Here pick the actual result
@@ -205,6 +247,7 @@ class SettingsShownSettingTest {
             val title = expected.remoteId?.let { id -> host.saved.single { it.id == id }.label }
                 ?: expected.level?.title ?: expected.category!!.title
             compose.onNodeWithTag("settings-page-title", true).assertTextEquals(title)
+            if (expected.remoteId == lab.id) compose.awaitHostKeyRow()
             val tag = expected.setting
             if (tag == null) {
                 assertNull(words, session.top)
@@ -265,7 +308,7 @@ class SettingsShownSettingTest {
     private fun assertVisible(tag: String) {
         val target = when (tag) {
             "remote-details-host-key" -> hasText("Host key") and hasAnyAncestor(hasTestTag("remote-details-security-group"))
-            "remote-details-tab-starts" -> hasText(TAB_STARTS_TITLE) and hasAnyAncestor(hasTestTag("remote-details-automation-group"))
+            "remote-details-tab-starts" -> hasText("New Tab with…") and hasAnyAncestor(hasTestTag("remote-details-automation-group"))
             "appearance-highlight-picker" -> hasTestTag("highlight-sv")
             "font-slot" -> hasTestTag("font-slot-menu")
             "keyboard-feel" -> hasTestTag("keyboard-feel-list")

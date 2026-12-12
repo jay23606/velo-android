@@ -90,6 +90,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -231,6 +232,9 @@ internal fun tagged(tag: String?, part: String): Modifier = if (tag != null) Mod
 internal class ShownSetting(initial: String?) {
     var tag by mutableStateOf(initial)
         private set
+    // A page with asynchronous groups can move the marked row while its highlight is still visible.
+    var pageOffset by mutableIntStateOf(0)
+
 
     /** The row is in view and was marked: coming back to the page scrolls nowhere. */
     fun shown() { tag = null }
@@ -253,7 +257,7 @@ internal fun Modifier.shownSetting(tag: String?): Modifier {
     val mark = remember(shown) { Animatable(1f) }
     // Asked once the row has its place: a request before the first layout has no rectangle to bring into view.
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(shown, placed) {
+    LaunchedEffect(shown, placed, shown.pageOffset) {
         if (!placed) return@LaunchedEffect
         requester.bringIntoView()
         delay(2_000)

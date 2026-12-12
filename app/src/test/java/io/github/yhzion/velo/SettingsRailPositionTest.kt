@@ -46,7 +46,7 @@ class SettingsRailPositionTest {
 
     @Test fun theOptionsAreInTheApprovedOrderWithTheirNames() {
         assertEquals(listOf("left" to "Left", "right" to "Right", "dynamic" to "Dynamic"), RailPosition.entries.map { it.saved to it.label })
-        assertEquals(listOf("double-tap-rail" to "Double tap rail", "long-press-sidebar" to "Long press sidebar button", "shake" to "Shake"),
+        assertEquals(listOf("double-tap-rail" to "Double tap rail", "long-press-sidebar" to "Hold sidebar button", "shake" to "Shake"),
             RailSwitchAction.entries.map { it.saved to it.label })
     }
 

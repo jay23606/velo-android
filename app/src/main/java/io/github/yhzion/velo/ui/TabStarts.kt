@@ -42,7 +42,7 @@ internal const val TAB_STARTS_TITLE = "New Tab with"
 internal const val TAB_START_BLANK = "Enter a shell or a command."
 
 /** What the list is for, under its name. */
-internal const val TAB_STARTS_NOTE = "Start shells and commands on this remote from the tab menu or command palette. Saved on this phone."
+internal const val TAB_STARTS_NOTE = "Choose this item in the tab menu or command palette to start a shell or command on this remote. Saved on this phone."
 
 /** The words of a [TabStart.Kind], on its choice and as its field's label. */
 internal fun tabStartKindLabel(kind: TabStart.Kind): String = when (kind) {
@@ -68,7 +68,7 @@ internal fun TabStartsEditor(store: HostStore, remote: Remote) {
     }
     GroupDivider()
     Column(Modifier.fillMaxWidth().shownSetting("remote-details-tab-starts").padding(vertical = s.cellInset).semantics(mergeDescendants = true) {}) {
-        Text(TAB_STARTS_TITLE, style = VeloTheme.type.bodyStrong, color = c.text)
+        Text(NewTabWithCommand, style = VeloTheme.type.bodyStrong, color = c.text)
         Text(TAB_STARTS_NOTE, style = VeloTheme.type.caption, color = c.secondary)
     }
     list.forEachIndexed { i, start ->

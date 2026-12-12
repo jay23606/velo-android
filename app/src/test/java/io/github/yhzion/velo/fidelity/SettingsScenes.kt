@@ -53,6 +53,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import io.github.yhzion.velo.BackgroundConnection
 import io.github.yhzion.velo.FakeKeys
 import io.github.yhzion.velo.FakeSealer
@@ -100,10 +104,16 @@ import kotlinx.coroutines.Dispatchers
 import org.robolectric.RuntimeEnvironment
 import kotlin.coroutines.CoroutineContext
 
+/** The staged SSH read still runs on Dispatchers.IO. Wait for the security rows before timing a mark or taking a picture. */
+internal fun ComposeTestRule.awaitHostKeyRow() {
+    val row = hasText("Host key") and hasAnyAncestor(hasTestTag("remote-details-security-group"))
+    waitUntil(5_000) { onAllNodes(row, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    waitForIdle()
+}
+
 /**
  * Settings with real preferences, fonts, notifications and SSH keys (with the test sealer and key tool).
- * Only Remote Details needs an [AppController]; the other pages use the values given here. What a
- * page reads runs in place ([io]), so the first frame captured has it.
+ * Only Remote Details needs an [AppController]. The other pages run their reads in place ([io]).
  */
 internal class FakeSettingsHost(val context: Context) : SettingsHost {
     override val settings = Settings(context.getSharedPreferences("fidelity-settings", Context.MODE_PRIVATE))
@@ -366,7 +376,13 @@ internal val SettingsScenes: Map<String, @Composable () -> Unit> = linkedMapOf(
     "settings-notif" to { SettingsScene(SettingsRoute(SettingsCategory.Notifications)) { boardNotifications() } },
     // The kinds of alert on their own page (#921), in the board's state: nothing holds a switch back, so no line says why one would.
     "settings-alerts" to { SettingsScene(SettingsRoute(SettingsCategory.Notifications, SettingsLevel.AlertTypes)) { boardNotifications() } },
-    "settings-alert-types" to { SettingsScene(SettingsRoute(SettingsCategory.Notifications, SettingsLevel.AlertTypes)) { boardNotifications() } },
+    // The alert choices stay saved but cannot play while activity sounds are off.
+    "settings-alert-types" to {
+        SettingsScene(SettingsRoute(SettingsCategory.Notifications, SettingsLevel.AlertTypes)) {
+            boardNotifications()
+            settings.saveActivitySounds(false)
+        }
+    },
     "settings-remote-details" to {
         SettingsScene(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = "studio-mac"))
     },

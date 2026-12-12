@@ -31,6 +31,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -468,9 +473,26 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
     val c = VeloTheme.surface
     val ssh = isSshLocator(remote.url)
     var securityReady by remember(remote.id, remote.url) { mutableStateOf(!ssh) }
+    val request = LocalShownSetting.current
+    val automation = when (request?.tag) {
+        "remote-details-open-links", "remote-details-tab-starts" -> request
+        else -> null
+    }
+    // A late read must not take the page back from someone already scrolling or editing it.
+    val follow = if (automation == null) Modifier else Modifier.pointerInput(automation) {
+        awaitPointerEventScope {
+            while (true) {
+                val type = awaitPointerEvent(PointerEventPass.Initial).type
+                if (type == PointerEventType.Press || type == PointerEventType.Scroll) {
+                    automation.shown()
+                    break
+                }
+            }
+        }
+    }
     val state = app.connectionOf(remote)?.steady
     val (ended, node) = lastEnded(app, remote, state, LocalContext.current)
-    Column(Modifier.fillMaxWidth().testTag("remote-details-content").padding(bottom = VeloTheme.space.s24)) {
+    Column(follow.fillMaxWidth().testTag("remote-details-content").padding(bottom = VeloTheme.space.s24)) {
         Text(if (ssh) sshLogin(remote.url) else remote.url, Modifier.fillMaxWidth().testTag("remote-details-address").padding(horizontal = VeloTheme.medium(4.dp)),
             style = VeloTheme.type.caption.copy(fontFamily = FontFamily.Monospace), color = c.secondary)
         GroupHeader(DIAGNOSTICS, Modifier.testTag("remote-details-diagnostics-header"), first = true)
@@ -487,10 +509,13 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
             }
         }
         GroupHeader(AUTOMATION, Modifier.testTag("remote-details-automation-header"))
-        GroupCard(Modifier.testTag("remote-details-automation-group")) {
-            // The first SSH read inserts rows above Automation. Keep the editor usable, but let only the
-            // final layout consume a pending jump, including when the read ends with an error message.
-            val jump = if (securityReady) LocalShownSetting.current else null
+        // Diagnostics and later SSH reads can move this group even after its first placement. Its position
+        // in the page changes when rows arrive above it, but not when the page itself scrolls.
+        val anchor = if (automation == null) Modifier else Modifier.onGloballyPositioned {
+            automation.pageOffset = it.positionInParent().y.toInt()
+        }
+        GroupCard(anchor.testTag("remote-details-automation-group")) {
+            val jump = if (securityReady) request else null
             CompositionLocalProvider(LocalShownSetting provides jump) {
                 OpenLinksRow(app, remote, divided = false)
                 TabStartsEditor(app.store, remote)

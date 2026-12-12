@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -145,7 +146,10 @@ class RailPositionSettingTest {
             compose.onNodeWithTag("$action-row").assertDoesNotExist()
             assertEquals(RailSwitchAction.LongPressSidebar, settings.railSwitchAction)
             pick(RailPosition.Dynamic)
-            menuButton().assertContentDescriptionEquals("Switch action: Long press sidebar button. Change rail sides.")
+            menuButton().assertContentDescriptionEquals("Switch action: Hold sidebar button. Change rail sides.")
+            menuButton().assertTextEquals("Hold sidebar button")
+            openMenu()
+            menuOption(RailSwitchAction.LongPressSidebar).assertIsSelected().assertTextEquals("Hold sidebar button").performClick()
         }
     }
 
