@@ -148,6 +148,9 @@ class SettingsShownSettingTest {
                 compose.waitUntil(5_000) { compose.onAllNodes(loaded, true).fetchSemanticsNodes().isNotEmpty() }
                 if (failed) {
                     // A new key host forces a second read after the first one left only the error line.
+                    // Let the initial scroll settle before inserting more rows. Otherwise the first
+                    // bringIntoView can follow them in flight even without a second request.
+                    compose.mainClock.advanceTimeBy(1_000)
                     compose.waitForIdle()
                     assertVisible(tag)
                     assertEquals(tag, session.shown.tag)
@@ -157,7 +160,8 @@ class SettingsShownSettingTest {
                             ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example")
                         }
                         compose.awaitHostKeyRow()
-                        assertVisible(tag)
+                        val row = assertVisible(tag).fetchSemanticsNode()
+                        assertEquals("$tag clipped after the retry", row.size.height.toFloat(), row.boundsInRoot.height, 1f)
                     } finally {
                         compose.runOnIdle { ConnectionEnds.forget(lab.url) }
                     }
@@ -305,7 +309,7 @@ class SettingsShownSettingTest {
         pick("Control server", settingRoute(CONTROL_SERVER), hint = true)
     }
 
-    private fun assertVisible(tag: String) {
+    private fun assertVisible(tag: String): androidx.compose.ui.test.SemanticsNodeInteraction {
         val target = when (tag) {
             "remote-details-host-key" -> hasText("Host key") and hasAnyAncestor(hasTestTag("remote-details-security-group"))
             "remote-details-tab-starts" -> hasText("New Tab with…") and hasAnyAncestor(hasTestTag("remote-details-automation-group"))
@@ -320,6 +324,6 @@ class SettingsShownSettingTest {
                 else -> hasTestTag("$tag-row")
             }
         }
-        compose.onNode(target, useUnmergedTree = true).assertIsDisplayed()
+        return compose.onNode(target, useUnmergedTree = true).assertIsDisplayed()
     }
 }
