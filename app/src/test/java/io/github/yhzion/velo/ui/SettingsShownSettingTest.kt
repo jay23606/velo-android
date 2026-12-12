@@ -124,16 +124,20 @@ class SettingsShownSettingTest {
         val read = host.readSsh
         for (tag in listOf("remote-details-tab-starts", "remote-details-open-links")) {
             for (failed in listOf(false, true)) {
+                // Each detail page saves its scroll by remote ID. A previous successful jump can
+                // otherwise leave this one scrolled far enough to hide a missed retry.
+                val remote = lab.copy(id = "$tag-$failed")
                 val started = CountDownLatch(1)
                 val release = CountDownLatch(1)
                 val unavailable = java.util.concurrent.atomic.AtomicBoolean(failed)
                 compose.runOnIdle {
+                    host.saved = listOf(remote)
                     host.readSsh = { url ->
                         started.countDown()
                         assertTrue(release.await(10, TimeUnit.SECONDS))
                         if (unavailable.get()) error("unavailable") else read(url)
                     }
-                    session.go(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = lab.id, setting = tag))
+                    session.go(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id, setting = tag))
                 }
                 try {
                     compose.waitForIdle()
@@ -179,6 +183,7 @@ class SettingsShownSettingTest {
         val target = "remote-details-tab-starts"
         try {
             compose.runOnIdle {
+                host.saved = listOf(lab)
                 host.readSsh = { url ->
                     assertTrue(release.await(10, TimeUnit.SECONDS))
                     read(url)
