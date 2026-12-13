@@ -524,9 +524,6 @@ class GridMeasures(
         return stripRoom + grid.top + sessionTops[k] + headerRoom + inSession(index, k) / grid.columns * rowStep
     }
 
-    /** Where the header of the session [session] has its top at scroll 0 with no home, from the pane area's top. */
-    fun headerTop(session: Int, stripRoom: Float): Float = stripRoom + grid.top + sessionTops[session]
-
     /** The first place of each line of cards, from the grid's top: where a screen reader's step goes ([readerStep]). */
     val lineStarts: List<Int> = sizes.indices.flatMap { k -> (starts[k] until starts[k] + sizes[k] step grid.columns).toList() }
 

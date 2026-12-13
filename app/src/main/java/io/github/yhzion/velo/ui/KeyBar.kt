@@ -791,9 +791,6 @@ internal open class KeyBarCells {
         this.scrolled = scrolled
     }
 
-    /** The bar's size as it last placed its keys, in px; 0 by 0 before the first placing. */
-    val barSize: IntSize get() = size
-
     /** Each shown key's cell as it shows now, in px from the bar's top-left, with the scroll and mirroring taken. */
     fun cells(): Map<String, IntRect> {
         val by = scrolled()
