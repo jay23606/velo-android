@@ -129,7 +129,7 @@ class Settings internal constructor(
     /** How the tab overview lays its cards out (Appearance → Interface → Overview); phone only, not sent with `app.setting`. */
     var overviewLayout by mutableStateOf(OverviewLayout.parse(prefs.getString("overviewLayout", null)))
         private set
-    /** What closing a session's last tab does (Appearance → Interface → Closing last tab); phone only, not sent with `app.setting`. */
+    /** What closing a session's last tab does (Appearance → Interface → Session on last tab closed); phone only, not sent with `app.setting`. */
     var lastTabClose by mutableStateOf(LastTabClose.parse(prefs.getString("lastTabClose", null)))
         private set
     /**

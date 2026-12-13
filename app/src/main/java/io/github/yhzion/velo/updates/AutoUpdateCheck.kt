@@ -25,10 +25,10 @@ internal fun manualCheck(context: Context, channel: UpdateChannel, installed: Lo
 
 /**
  * "Check for updates automatically": when Velo comes to the foreground, a feed check of the
- * selected channel if one is due ([foregroundCheckDue]). It runs off the main thread, outlives
- * the activity that asked for it, and fails silently; its result is what [UpdateSettings.status]
- * reports. A debug build does not check: test installs and launches would use up the API limit
- * the whole network shares. Main thread only.
+ * selected channel if one is due ([foregroundCheckDue]) — and the app's start is, whatever the
+ * interval says. It runs off the main thread, outlives the activity that asked for it, and fails
+ * silently; its result is what [UpdateSettings.status] reports. A debug build does not check:
+ * test installs and launches would use up the API limit the whole network shares. Main thread only.
  */
 internal object AutoUpdateCheck {
     // The process's own scope: a check that started is not tied to one activity instance.
@@ -37,6 +37,8 @@ internal object AutoUpdateCheck {
     internal var running = false
         private set
     private var lastAttempt = 0L
+    /** Whether [onForeground] has run: its first call in the process is the app's start. */
+    private var foregrounded = false
 
     /**
      * Forgets the last attempt, as a new process would. Tests only: Robolectric shares this object across
@@ -46,6 +48,7 @@ internal object AutoUpdateCheck {
     internal fun resetForTests() {
         check(!running) { "A foreground check is still under way" }
         lastAttempt = 0L
+        foregrounded = false
     }
 
     fun onForeground(context: Context) {
@@ -54,7 +57,9 @@ internal object AutoUpdateCheck {
         // Release APKs are arm64 only: another device has no update to be told about.
         if (running || "arm64-v8a" !in Build.SUPPORTED_ABIS) return
         if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) return
-        if (!foregroundCheckDue(UpdateSettings.automatic(app), UpdateSettings.lastCheck(app), lastAttempt, now)) return
+        val atStart = !foregrounded
+        foregrounded = true
+        if (!foregroundCheckDue(UpdateSettings.automatic(app), UpdateSettings.lastCheck(app), lastAttempt, now, atStart)) return
         running = true
         lastAttempt = now
         val channel = UpdateSettings.channel(app)

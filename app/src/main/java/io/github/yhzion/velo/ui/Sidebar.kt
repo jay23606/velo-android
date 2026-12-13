@@ -220,7 +220,7 @@ class SidebarActions(
     val moveTab: (Remote, TabRow, forward: Boolean) -> Unit,
     /**
      * Close the tab: at once when it is known to hold only a shell with nothing unread, else after asking ([closeTabQuestion]).
-     * A session's last tab with Closing last tab at Close the session asks to close its session instead ([tabCloseTarget]).
+     * A session's last tab with Session on last tab closed at Close asks to close its session instead ([tabCloseTarget]).
      */
     val closeTab: (Remote, TabRow) -> Unit,
     /** "Close Other Tabs": every other tab of the row's session, after asking ([closeOtherTabsQuestion], #663). */

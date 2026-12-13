@@ -81,7 +81,7 @@ internal fun WorkspaceSettings(host: SettingsHost) {
         }
         GroupHeader("Tabs & splits", Modifier.testTag("workspace-tabs-header"))
         GroupCard {
-            WorkspaceChoice("Closing last tab", LastTabCaption, tag = "workspace-last-tab") {
+            WorkspaceChoice("Session on last tab closed", LastTabCaption, tag = "workspace-last-tab") {
                 // At large text let whole choices wrap below the label instead of squeezing two cells beside it.
                 val compact = LocalDensity.current.fontScale <= 1f
                 VeloSegmented(LastTabClose.entries, s.lastTabClose, { it.label },

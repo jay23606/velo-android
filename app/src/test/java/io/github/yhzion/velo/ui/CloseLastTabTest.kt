@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Closing a session's last tab closes the session, after its question, when Closing last tab says so (#661). */
+/** Closing a session's last tab closes the session, after its question, when Session on last tab closed says so (#661). */
 class CloseLastTabTest {
     private val work = WindowInfo("window:w", layout = LayoutNode(block = "block:1"))
     private val logs = WindowInfo("window:x", layout = LayoutNode(block = "block:2"))

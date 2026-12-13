@@ -215,7 +215,7 @@ class TailnetStatusTest {
 
 class LogoutFailedStateTest {
     @Test fun theReasonSurvivesClosingTheTemporaryNode() = assertEquals(
-        TailnetState.Error("Log out failed: Could not reach the control server. Check your connection and try again."),
+        TailnetState.Error("Logout failed. Could not reach the control server. Check your connection and try again."),
         logoutFailedState(LogoutFailure.Control),
     )
 }

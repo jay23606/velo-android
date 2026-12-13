@@ -696,7 +696,7 @@ internal const val TailnetPausedLine = "Paused while Velo is in the background"
 
 /** The line under the Tailscale switch: what the node is doing, and why when it cannot. */
 fun tailnetStatusLine(state: TailnetState, paused: Boolean): String = when {
-    state == TailnetState.Off -> "Off: Velo connects through the phone's network"
+    state == TailnetState.Off -> NodeOffExplanation
     paused -> TailnetPausedLine
     state == TailnetState.Starting -> "Starting…"
     state is TailnetState.NeedsLogin -> "Needs login"

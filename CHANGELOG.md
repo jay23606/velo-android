@@ -7,6 +7,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Added
 
 - While a newer release is available, the sidebar's toolbar holds an Update Velo button that opens the Updates page; it goes when the release is installed.
+- Starting the app now checks for updates whatever the interval says; foreground returns still wait 12 hours since the last check.
 
 ## 2.39.0 - 2026-12-13
 

@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 /** Where a terminal font comes from, as the font list groups them. */
 enum class FontGroup(val title: String, val id: String) {
-    BuiltIn("Built in", "built-in"), Device("On this device", "device"), Imported("Imported", "imported"),
+    BuiltIn("Built-in", "built-in"), Device("On this device", "device"), Imported("Imported", "imported"),
 }
 
 /** The group of [font]: an imported font's id starts with `import:`, a device font's with `device:`. */
