@@ -110,7 +110,7 @@ private val CardGap = 24.dp
 internal val SessionGap = 64.dp
 
 /** How far a finger pulls the row past its first or last card before the end is felt. derived: the wheel's end pull, 0.35 of its 28 dp detent. */
-internal val RowEndPull = 10.dp
+private val RowEndPull = 10.dp
 
 // The drum of the rail's window wheel (#304). derived: the mockup the owner chose (v2).
 /** The least and the most width of a drum card's name. */
@@ -169,7 +169,7 @@ private val RowPad = 16.dp
 internal fun noteRoom(sizes: VeloSizes): Dp = NoteBottom + NoteMargin * 2 + sizes.gapCompact * 2 + sizes.control
 
 /** How far a card picked up to move its tab (#218) rises above the row, so the hand sees that it holds the card. */
-internal val PickupRaise = 16.dp
+private val PickupRaise = 16.dp
 
 /**
  * What an overview open on the strip hands to the next remote's (#236): the session chosen there, and where the strip was
