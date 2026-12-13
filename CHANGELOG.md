@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- The X that clears a search in Settings or a filter in the sidebar is easier to tap.
+
 ## 2.38.0 - 2026-12-13
 
 ### Changed
