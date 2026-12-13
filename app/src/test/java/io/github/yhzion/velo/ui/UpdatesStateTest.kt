@@ -833,7 +833,7 @@ class UpdatesStateTest {
             compose.onNodeWithTag("updates-channel-menu").assertContentDescriptionEquals("Channel: Stable")
             assertEquals(UpdateChannel.Stable, UpdateSettings.channel(context))
             assertEquals(newer, controller.latest)
-            assertEquals(listOf(UpdateChannel.Stable to 0L), asked.toList())
+            assertEquals(listOf(UpdateChannel.Stable to installedCode), asked.toList())
         } finally { TestJobs.throwsOnSchedule = false }
 
         pick("Edge")
@@ -847,7 +847,7 @@ class UpdatesStateTest {
         toggle.assertIsOff()
         assertFalse(UpdateSettings.enabled(context))
         problem.assertDoesNotExist()
-        assertEquals(listOf(UpdateChannel.Stable to 0L, UpdateChannel.Edge to 0L), asked.toList())
+        assertEquals(listOf(UpdateChannel.Stable to installedCode, UpdateChannel.Edge to installedCode), asked.toList())
     }
 
     @Test @Config(shadows = [TestJobs::class]) fun aChannelPickReportsOnlyAnActualRefusalEvenWhenTheSwitchIsStale() {
