@@ -254,7 +254,7 @@ internal fun keyActionText(action: KeyAction, key: SshKey): String? = when (acti
 internal fun keysNote(count: Int): String? = if (count > MAX_OFFERED_KEYS) "Velo offers the first $MAX_OFFERED_KEYS keys to a host." else null
 
 /** A button of the SSH key page itself: Import adds a key after the ones kept; Replace makes a new phone key. */
-internal enum class KeyPageAction(val label: String) { Import("Import a key…"), Replace("Replace key…") }
+internal enum class KeyPageAction(val label: String) { Import("Import key…"), Replace("Replace key…") }
 
 /** What replacing the phone key costs, said under Replace and in its question. */
 internal const val REPLACE_KEY_NOTE = "Hosts that know only the current key ask for a password again."
@@ -283,7 +283,7 @@ internal fun keyPageQuestion(action: KeyPageAction): KeyQuestion? = when (action
 }
 
 /** What Remove asks before an imported key goes (Global Constraints). */
-internal val REMOVE_KEY_QUESTION = KeyQuestion("Remove this key?", "Hosts that only accept it will ask for a password.", "Remove")
+internal val REMOVE_KEY_QUESTION = KeyQuestion("Remove this key?", "Hosts that accept only this key ask for a password.", "Remove")
 
 /**
  * What Remove asks before [row]'s key goes: [REMOVE_KEY_QUESTION], whose text first names the key
@@ -380,7 +380,7 @@ private fun KeyBusyLine() {
 /**
  * Settings → Remotes → SSH → SSH key: the keys logins offer, in their order ([keyRows]): this
  * phone's key, then the imported keys. Each key's line can be copied, or turned into the command
- * that installs it on a host (convenience B), copied or shared. "Import a key…" adds a private key
+ * that installs it on a host (convenience B), copied or shared. "Import key…" adds a private key
  * file after the keys kept; "Replace key…" makes a new phone key, after asking; Remove forgets an
  * imported key, after asking. Keystore and key work run off the main thread; a key being
  * imported and its passphrase are kept in memory only, while their dialog is open. Keys that
@@ -598,7 +598,7 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
             if (controls.confirm) import(pem, passphrase)
         }
         // While its import runs the dialog stays: Cancel, Back and a tap beside it wait for the answer.
-        VeloDialog("Enter Passphrase", onDismissRequest = { locked = null; passphraseError = null }, confirmText = "Import",
+        VeloDialog("Enter passphrase", onDismissRequest = { locked = null; passphraseError = null }, confirmText = "Import",
             onConfirm = ::unlock, text = SshSecrets.NEEDS_PASSPHRASE, confirmEnabled = controls.confirm, cancelEnabled = controls.cancel,
             closesOnBack = controls.cancel, closesOnTapOutside = controls.cancel, fieldFocus = focus) {
             VeloTextField(
@@ -700,7 +700,7 @@ private fun ImportedKeyRow(row: KeyRow, place: String, busy: Boolean, copied: Bo
 }
 
 /**
- * Import a key…: the imported keys' last row, in the accent, as Add Remote… is the remotes'. Under
+ * Import key…: the imported keys' last row, in the accent, as Add Remote… is the remotes'. Under
  * its words it says why the last import or removal failed ([problem], "" for none). The row is a
  * polite live region that is always there, so a screen reader is told when its words change, as
  * [LiveText] is; with nothing to say the row is as the board draws it.
