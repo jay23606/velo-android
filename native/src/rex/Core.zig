@@ -34,8 +34,6 @@ const json = std.json;
 const Allocator = std.mem.Allocator;
 const WebSocket = ws_mod.WebSocket;
 pub const Net = ws_mod.Net;
-pub const Dialer = ws_mod.Dialer;
-pub const SshDialer = ws_mod.SshDialer;
 pub const SshProblem = ws_mod.SshProblem;
 
 pub const DataStream = ds.DataStream;
