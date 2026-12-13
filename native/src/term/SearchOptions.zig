@@ -203,7 +203,6 @@ pub const OptionsSearch = struct {
     matches_empty: bool = false,
 
     compiled: ?*pcre2.pcre2_code_8 = null,
-    compiled_word_wrapped: bool = false,
     match_data: ?*pcre2.pcre2_match_data_8 = null,
     match_ctx: ?*pcre2.pcre2_match_context_8 = null,
 
@@ -326,7 +325,6 @@ pub const OptionsSearch = struct {
             pcre2.pcre2_code_free_8(code);
             self.compiled = null;
         }
-        self.compiled_word_wrapped = false;
     }
 
     fn freeFormatter(self: *OptionsSearch) void {
@@ -813,7 +811,6 @@ pub const OptionsSearch = struct {
 
         var final_code = raw_code;
         errdefer pcre2.pcre2_code_free_8(final_code);
-        var wrapped_ok = false;
 
         if ((opts & opt_word) != 0) {
             const wrapped = try std.mem.concat(gpa, u8, &.{ word_wrap_prefix, needle, word_wrap_suffix });
@@ -831,7 +828,6 @@ pub const OptionsSearch = struct {
             )) |wrapped_code| {
                 pcre2.pcre2_code_free_8(raw_code);
                 final_code = wrapped_code;
-                wrapped_ok = true;
             }
             // If wrapping failed (e.g. pattern used `(?x)` with a trailing `# comment`), keep the
             // validated standalone `raw_code`; the match loop enforces `hasWordBoundaries`.
@@ -840,7 +836,6 @@ pub const OptionsSearch = struct {
         const md = pcre2.pcre2_match_data_create_from_pattern_8(final_code, null) orelse return error.OutOfMemory;
 
         self.compiled = final_code;
-        self.compiled_word_wrapped = wrapped_ok;
         self.match_data = md;
 
         // Probe once whether the pattern can match an empty logical line `""`.
@@ -1736,7 +1731,7 @@ pub const OptionsSearch = struct {
             const pcre2_unset: usize = std.math.maxInt(usize);
             if (m_start == pcre2_unset or m_end == pcre2_unset or m_start > m_end or m_end > line.len) break;
 
-            // Enforce the exact word boundary rule even when `compiled_word_wrapped` is true
+            // Enforce the exact word boundary rule even when the pattern was word-wrapped
             // (protects against `\K` resetting the match start inside a pattern) or when wrapping
             // fell back to the standalone pattern.
             if (whole_word and !self.hasWordBoundaries(line, m_start, m_end)) {

@@ -37,22 +37,6 @@ pub const Check = enum(u8) {
     unknown = 3,
 };
 
-/// A notification button: `choices` for the reply field of an answer. `choice` is a button that
-/// answers with that one choice, without a reply field: a watch's.
-pub const Button = struct {
-    action: Action,
-    label: []const u8,
-    authentication_required: bool = false,
-    choices: ?[]const []const u8 = null,
-    choice: ?[]const u8 = null,
-};
-
-/// The writes of an answer, in order, and the words the notification shows for it.
-pub const Keys = struct {
-    writes: []const []const u8,
-    shown: []const u8,
-};
-
 const ESC = "\x1b";
 
 // ---- the input shapes (JSON) ----
