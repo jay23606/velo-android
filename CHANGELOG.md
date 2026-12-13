@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- While a newer release is available, the sidebar's toolbar holds an Update Velo button that opens the Updates page; it goes when the release is installed.
+
 ## 2.39.0 - 2026-12-13
 
 ### Changed
