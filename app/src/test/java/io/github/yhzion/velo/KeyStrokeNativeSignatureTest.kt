@@ -3,8 +3,6 @@ package io.github.yhzion.velo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.lang.reflect.Modifier
 
 /**
  * Each `external fun` of [KeyStrokeNative] against its `Java_io_github_yhzion_velo_KeyStrokeNative_*` `export fn` in the
@@ -13,11 +11,12 @@ import java.lang.reflect.Modifier
  * test crosses this boundary (a JVM test asks a fake's rules). The types come from the compiled class (reading it loads
  * no library), the names from `KeyStrokeNative.kt`'s source.
  */
-class KeyStrokeNativeSignatureTest {
-    private data class Signature(val params: List<Pair<String, String>>, val returns: String) {
-        val types get() = params.map { it.second }
-        val names get() = params.map { it.first }
-    }
+class KeyStrokeNativeSignatureTest : NativeSignatureHarness(
+    EXPORT_PREFIX = "Java_io_github_yhzion_velo_KeyStrokeNative_",
+    nativeClass = KeyStrokeNative::class.java,
+    kotlinFile = "src/main/java/io/github/yhzion/velo/KeyStrokeNative.kt",
+    zigFiles = listOf("native/src/jni.zig"),
+) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {
         val zig = zigExports()
@@ -55,48 +54,5 @@ class KeyStrokeNativeSignatureTest {
         // The plan crosses as three numbers in the order KeyOnset.unpack reads them.
         assertTrue(rule.contains("return .{ p.onset, p.haptic, p.sound };"))
         assertTrue(rule.contains("pub const plan_len = 3;"))
-    }
-
-    private fun kotlinExternals(): Map<String, Signature> {
-        val text = source("src/main/java/io/github/yhzion/velo/KeyStrokeNative.kt", "app/src/main/java/io/github/yhzion/velo/KeyStrokeNative.kt")
-        val names = Regex("""external fun (\w+)\(([^)]*)\)""").findAll(text).associate { m ->
-            m.groupValues[1] to m.groupValues[2].split(',').map(String::trim).filter(String::isNotEmpty).map { it.substringBefore(':').trim() }
-        }
-        val methods = KeyStrokeNative::class.java.declaredMethods.filter { Modifier.isNative(it.modifiers) }
-        assertEquals("each native method is declared once in the source", methods.map { it.name }.sorted(), names.keys.sorted())
-        return methods.associate { m ->
-            val paramNames = names.getValue(m.name)
-            assertEquals("${m.name}: the source's parameters", m.parameterTypes.size, paramNames.size)
-            m.name to Signature(paramNames.zip(m.parameterTypes.map(::jniType)), jniType(m.returnType))
-        }
-    }
-
-    private fun zigExports(): Map<String, Signature> =
-        Regex("""export fn ${Regex.escape(EXPORT_PREFIX)}(\w+)\(([^)]*)\)\s*callconv\(\.c\)\s*([\w.]+)""").findAll(zigSource()).associate { m ->
-            val params = m.groupValues[2].split(',').map(String::trim).filter(String::isNotEmpty).map {
-                it.substringBefore(':').trim() to it.substringAfter(':').trim().removePrefix("c.")
-            }
-            assertTrue("${m.groupValues[1]} takes the JNIEnv and the class first", params.size >= 2)
-            m.groupValues[1] to Signature(params.drop(2), m.groupValues[3].removePrefix("c."))
-        }
-
-    /** The JNI type a JVM type crosses as, spelled as jni.h spells it. */
-    private fun jniType(type: Class<*>) = when (type) {
-        Int::class.javaPrimitiveType -> "jint"
-        Long::class.javaPrimitiveType -> "jlong"
-        Boolean::class.javaPrimitiveType -> "jboolean"
-        LongArray::class.java -> "jlongArray"
-        String::class.java -> "jstring"
-        else -> "unexpected ${type.name}"
-    }
-
-    private fun snakeCase(name: String) = name.replace(Regex("(?<=[a-z0-9])(?=[A-Z])"), "_").lowercase()
-
-    private fun zigSource() = source("../native/src/jni.zig", "native/src/jni.zig")
-
-    private fun source(vararg paths: String) = paths.map(::File).first { it.isFile }.readText()
-
-    private companion object {
-        const val EXPORT_PREFIX = "Java_io_github_yhzion_velo_KeyStrokeNative_"
     }
 }

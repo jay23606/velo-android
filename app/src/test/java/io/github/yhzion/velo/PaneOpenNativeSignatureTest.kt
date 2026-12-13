@@ -5,7 +5,6 @@ import kotlinx.serialization.descriptors.elementNames
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import java.lang.reflect.Modifier
 
 /**
@@ -16,7 +15,12 @@ import java.lang.reflect.Modifier
  * differently would reach the rule as its default with no error. The types come from the compiled class (reading it
  * loads no library), the names from the sources.
  */
-class PaneOpenNativeSignatureTest {
+class PaneOpenNativeSignatureTest : NativeSignatureHarness(
+    EXPORT_PREFIX = "Java_io_github_yhzion_velo_PaneOpenNative_",
+    nativeClass = PaneOpenNative::class.java,
+    kotlinFile = "src/main/java/io/github/yhzion/velo/PaneOpenNative.kt",
+    zigFiles = listOf("native/src/jni.zig"),
+) {
     @Test fun theExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {
         val methods = PaneOpenNative::class.java.declaredMethods.filter { Modifier.isNative(it.modifiers) }
         assertEquals(listOf("open"), methods.map { it.name })
@@ -58,13 +62,5 @@ class PaneOpenNativeSignatureTest {
         val rule = source("../native/src/rex/PaneOpen.zig", "native/src/rex/PaneOpen.zig")
         val body = rule.substringAfter("$head {\n").substringBefore("\n};")
         return Regex("""^    (\w+)\s*[:,]""", RegexOption.MULTILINE).findAll(body).map { it.groupValues[1] }.toList()
-    }
-
-    private fun zigSource() = source("../native/src/jni.zig", "native/src/jni.zig")
-
-    private fun source(vararg paths: String) = paths.map(::File).first { it.isFile }.readText()
-
-    private companion object {
-        const val EXPORT_PREFIX = "Java_io_github_yhzion_velo_PaneOpenNative_"
     }
 }
