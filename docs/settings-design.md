@@ -204,7 +204,7 @@ About opens with Velo's card: its mark, name, version, and what it is. The app n
 
 ### Updates
 
-- **Check for updates automatically** is on by default. When Velo comes to the foreground, it checks the selected channel if the last successful check is at least 12 hours old. The check runs in the background and never blocks the interface. A failure is silent and waits 15 minutes before the next foreground attempt.
+- **Check for updates automatically** is on by default. When Velo comes to the foreground, it checks the selected channel if the last successful check is at least 12 hours old; starting the app checks whatever the interval says. The check runs in the background and never blocks the interface. A failure is silent and waits 15 minutes before the next foreground attempt.
 - **Notify me about updates** is off by default and independent of automatic checks. It schedules a periodic background check that posts an Android notification for a new release.
 - Every successful check, whether automatic, background, or manual, remembers the newest eligible release it found. A check that started earlier never replaces the result of one that started later. Changing the channel forgets what the previous channel found and saw.
 - While that release is newer than the installed build, About's **Updates** row shows "X.Y.Z available" until it is installed. The raised dot (`AttentionBadge`) appears on that row, on the sidebar's Settings gear, and on the start screen's **Settings** link until the Updates page has shown the release.

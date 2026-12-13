@@ -216,6 +216,35 @@ class UpdateCheckCallersTest {
         assertEquals("after the reset the check runs", 2, asked.get())
     }
 
+    /**
+     * The app's start checks whatever the interval says: even a successful check an hour ago does not hold it
+     * off, while a foreground return within the interval still does.
+     */
+    @Test fun anAppStartChecksWhateverTheIntervalSays() {
+        ReflectionHelpers.setStaticField(Build::class.java, "SUPPORTED_ABIS", arrayOf("arm64-v8a"))
+        context.applicationInfo.flags = savedFlags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
+        UpdateSettings.select(context, UpdateChannel.Preview)
+        val asked = AtomicInteger()
+        ReleaseFeed.source = ReleaseFeed.network(open = { uri ->
+            asked.incrementAndGet()
+            Answer(uri, 200, limitHeaders(7, base + 3_600_000), "[]", base)
+        }, clock = { time.get() })
+        // A successful check an hour ago: within the 12-hour interval.
+        time.addAndGet(-3_600_000L)
+        UpdateSettings.record(context, UpdateChannel.Preview, time.get(), null)
+        time.set(base)
+
+        AutoUpdateCheck.onForeground(context)
+        assertTrue("the check started", AutoUpdateCheck.running)
+        settle { !AutoUpdateCheck.running }
+        assertEquals("the start checked whatever the interval says", 1, asked.get())
+
+        time.addAndGet(60_000L)
+        AutoUpdateCheck.onForeground(context)
+        settle { !AutoUpdateCheck.running }
+        assertEquals("a foreground return within the interval does not check", 1, asked.get())
+    }
+
     @Test fun theBackgroundCheckStoresTheLimitAsOfItsStart() {
         UpdateSettings.select(context, UpdateChannel.Preview)
         UpdateSettings.enable(context, true)

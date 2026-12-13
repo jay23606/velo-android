@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- Starting the app now checks for updates whatever the interval says; foreground returns still wait 12 hours since the last check.
+
 ### Changed
 
 - Settings: the Workspace row Closing last tab is now Session on last tab closed, and its choices read Keep and Close.

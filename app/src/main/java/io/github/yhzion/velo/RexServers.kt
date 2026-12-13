@@ -196,7 +196,8 @@ class RexServers(private val prefs: SharedPreferences, private val rules: Server
 
 /**
  * Reads Rex's release list for [servers] when Velo comes to the foreground ([onForeground]), as often as Velo's own
- * automatic update check ([foregroundCheckDue]) and only while that check is on ([automatic]). [read] is one GET of
+ * automatic update check ([foregroundCheckDue]) — which the app's start is, whatever the interval says — and only
+ * while that check is on ([automatic]). [read] is one GET of
  * the list ([readStableList]). A read that fails, or a list that is not Rex's, changes nothing and shows nothing: the
  * Stable read before stays. Main thread only.
  */
@@ -209,8 +210,14 @@ class RexStableCheck(
     // Not ended with its controller: a read that started keeps its Stable for the next one ([RexServers.close]).
     private val scope = MainScope()
     private var running = false
+    /** Whether [due] has run: the first call in this process is the app's start, which reads whatever the interval says. */
+    private var foregrounded = false
 
-    private fun due(now: Long) = !running && foregroundCheckDue(automatic(), servers.lastRead, servers.lastTried, now)
+    private fun due(now: Long): Boolean {
+        val atStart = !foregrounded
+        foregrounded = true
+        return !running && foregroundCheckDue(automatic(), servers.lastRead, servers.lastTried, now, atStart)
+    }
 
     /** Velo came to the foreground: the list is read off the main thread if a read is due. */
     fun onForeground() {
