@@ -100,14 +100,14 @@ internal fun alertTagId(kind: PaneAlertKind): String = when (kind) {
 fun volumeValue(volume: Float): String = "${(volume * 100).roundToInt()}%"
 
 /**
- * What keeps an activity sound from being heard, as the page says under Sound volume (#921). [row] is the setting a
+ * What keeps an activity sound from being heard, as the page says under Activity sound volume (#921). [row] is the setting a
  * line is about, so the search finds it there; each line is a reason [PaneNotifications.play] plays nothing for. Each
  * is one line at the phone's width, so the page keeps to its 620dp with what Android holds back above it.
  */
 internal enum class ActivitySilence(val row: String, val words: String) {
     /** The volume is at its lowest stop. */
     Zero("notifications-volume", "At 0%, activity sounds make no sound."),
-    Muted("notifications-sounds", "On silent, activity sounds make no sound."),
+    Muted("notifications-sounds", "Muted: activity sounds make no sound."),
     Vibrate("notifications-sounds", "On vibrate, activity sounds make no sound."),
     /** Do Not Disturb lets no notification sound, however the ringer is set. */
     Dnd("notifications-sounds", "Do Not Disturb silences activity sounds."),
@@ -157,10 +157,10 @@ internal const val AppHeldNote = "Notifications are off for Velo in Android."
  * to its 620dp with the line of a silent phone below it too. The kinds Android turned off are counted here and named
  * on the Alert types page. [PermissionUnclearLine] sits beside two links, and is short enough to keep its one line there.
  */
-internal const val PermissionOpenLine = "Alerts not allowed yet."
-internal const val PermissionUnclearLine = "Alerts not allowed."
+internal const val PermissionOpenLine = "Not allowed yet."
+internal const val PermissionUnclearLine = "Not allowed."
 internal const val AppHeldLine = "Notifications off in Android."
-internal fun channelsHeldLine(count: Int) = "Android turned off $count alert${if (count == 1) "" else "s"}."
+internal fun channelsHeldLine(count: Int) = "Android turned off $count kind${if (count == 1) "" else "s"}."
 
 /**
  * What Velo can say of whether Android would show its own question for the notification permission again (#921). Velo
@@ -202,7 +202,7 @@ internal data class HeldBackAlerts(val permission: Boolean, val ask: PermissionA
     val reason: String get() = listOfNotNull(
         (if (ask == PermissionAsk.Open) PermissionOpenNote else PermissionUnclearNote).takeIf { permission },
         AppHeldNote.takeIf { app },
-        "Android turned off these alerts: ${channels.joinToString { it.label }}.".takeIf { channels.isNotEmpty() },
+        "Android turned off these notifications: ${channels.joinToString { it.label }}.".takeIf { channels.isNotEmpty() },
     ).joinToString(" ")
 
     /** What the Notifications page says of it, in one line. */
@@ -647,7 +647,7 @@ private fun VolumeSetting(volume: Float, onChange: (Float) -> Unit, speech: Modi
         Modifier.groupBleed().shownSetting("notifications-volume").testTag("notifications-volume-row").fillMaxWidth().groupInset().padding(end = space.s4, top = VeloTheme.space.s14),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        val label = "Sound volume"
+        val label = "Activity sound volume"
         Text(label, Modifier.testTag("notifications-volume-label").saidElsewhere(label), style = VeloTheme.type.body, color = VeloTheme.surface.text)
         Text(value, Modifier.testTag("notifications-volume-value").saidElsewhere(value), style = VeloTheme.type.value, color = VeloTheme.surface.secondary)
     }
@@ -672,7 +672,7 @@ private fun VolumeSetting(volume: Float, onChange: (Float) -> Unit, speech: Modi
     }
 }
 
-/** What the volume slider is called: the label's "Sound volume", of the activity sounds. */
+/** What the volume slider is called: the row's label, of the activity sounds. */
 private const val VolumeName = "Activity sound volume"
 
 /**
