@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui.theme
 
-import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +41,7 @@ import kotlin.math.roundToInt
 @RunWith(RobolectricTestRunner::class)
 // Native graphics: the edges are drawn as on a phone, and their pixels are read.
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi")
+@Config(qualifiers = "w393dp-h894dp-420dpi")
 class ControlsEdgesTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -27,7 +26,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 
 /** A provider that only answers getType, and counts the calls: a call on main is what fix 2 of the #106 review removed. */
 class TypedProvider : ContentProvider() {
@@ -45,7 +43,6 @@ class TypedProvider : ContentProvider() {
 
 /** A file that another app put on the clipboard (#107): which clips are files, their name, and their read. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class ClipboardFileTest {
     private val t = LocalDateTime.of(2026, 11, 27, 15, 30, 12)
     private lateinit var resolver: ContentResolver

@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.content.Context
 import android.media.AudioManager
 import android.view.View
@@ -39,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi")
+@Config(qualifiers = "w393dp-h894dp-420dpi")
 class TypingSpeechTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

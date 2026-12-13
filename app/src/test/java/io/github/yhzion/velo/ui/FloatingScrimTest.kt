@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -34,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The docked panes are dimmed under a floating pane only while a floating pane takes the keys (#566). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class FloatingScrimTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

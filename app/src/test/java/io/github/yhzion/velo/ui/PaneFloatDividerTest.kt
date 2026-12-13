@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -57,7 +56,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h800dp-mdpi",
+@Config(qualifiers = "w400dp-h800dp-mdpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class PaneFloatDividerTest {
     private val compose = createComposeRule()

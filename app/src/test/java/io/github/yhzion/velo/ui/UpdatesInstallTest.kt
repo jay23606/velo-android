@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.activity.ComponentActivity
@@ -33,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi")
+@Config(qualifiers = "w393dp-h894dp-420dpi")
 class UpdatesInstallTest {
     private val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

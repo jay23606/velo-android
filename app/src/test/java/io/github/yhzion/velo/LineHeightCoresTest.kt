@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
  * the person's factor, with its settings as it is made, and again when the font changes.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LineHeightCoresTest {
     private lateinit var app: AppController

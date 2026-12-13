@@ -66,7 +66,7 @@ private const val TRUSTED = "ssh-ed25519 SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NM
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi",
+@Config(qualifiers = "w393dp-h894dp-420dpi",
     shadows = [ShadowVeloCore::class, PoolRecorder::class], instrumentedPackages = [CorePackage])
 class HostKeyForgetQuestionTest {
     private val compose = createComposeRule()

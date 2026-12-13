@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
  * [SshQuestionPollPathTest] takes [AppController]'s own way. The core is [ShadowVeloCore].
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class HostConnectionWaitTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val conns = mutableListOf<HostConnection>()

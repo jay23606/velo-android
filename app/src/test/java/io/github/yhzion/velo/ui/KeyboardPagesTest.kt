@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w900dp-h894dp-420dpi")
+@Config(qualifiers = "w900dp-h894dp-420dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class KeyboardPagesTest {
     private val compose = createComposeRule()

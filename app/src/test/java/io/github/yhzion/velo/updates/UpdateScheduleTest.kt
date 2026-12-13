@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.updates
 
-import android.app.Application
 import android.app.job.JobScheduler
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -12,7 +11,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class UpdateScheduleTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val prefs = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)

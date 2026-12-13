@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.os.PowerManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -77,7 +76,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w900dp-h894dp-420dpi")
+@Config(qualifiers = "w900dp-h894dp-420dpi")
 class SettingsSearchReachTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

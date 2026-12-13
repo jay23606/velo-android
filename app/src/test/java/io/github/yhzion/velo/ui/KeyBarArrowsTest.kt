@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -69,7 +68,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w821dp-h1088dp-420dpi",
+@Config(qualifiers = "w821dp-h1088dp-420dpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class KeyBarArrowsTest {
     private val compose = createComposeRule()

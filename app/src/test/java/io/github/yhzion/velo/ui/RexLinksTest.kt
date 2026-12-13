@@ -12,7 +12,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * The `rex://` links Velo opens itself (#860): what each form of them is, where a settings link opens Settings, what
@@ -20,7 +19,6 @@ import org.robolectric.annotation.Config
  * one. Where a tab's link then opens is [RexLinkGateTest].
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class RexLinksTest {
     private val window = "window:01234567-89ab-cdef-0123-456789abcde1"
     private val pairing = "rex://pair?a=rxAQEgNyZXgtcmVsYXktYS5leGFtcGxlLmNvbTo0NDM&n=studio&t=Xq3vR8pL2mN0aB7cD4eF"

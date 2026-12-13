@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
@@ -10,7 +9,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
 /**
  * Replays the calls on-screen keyboards make into [TerminalEditor] and checks, after each call,
@@ -19,7 +17,6 @@ import org.robolectric.annotation.Config
  * Hangul syllable is drawn while it is composed and sent once it is finished.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class KeyboardReplayTest {
     /**
      * The remote program's input line, as a shell keeps it: a text appends, Backspace erases the

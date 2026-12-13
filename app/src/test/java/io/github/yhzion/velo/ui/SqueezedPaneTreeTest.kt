@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
@@ -58,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w895dp-h393dp-land-440dpi",
+@Config(qualifiers = "w895dp-h393dp-land-440dpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class SqueezedPaneTreeTest {
     private val compose = createComposeRule()

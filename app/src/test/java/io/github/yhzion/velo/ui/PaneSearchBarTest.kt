@@ -95,7 +95,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage],
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage],
     qualifiers = "w411dp-h914dp-420dpi")
 class PaneSearchBarTest {
     private val compose = createComposeRule()

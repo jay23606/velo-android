@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The copy-mode bar keeps its height on a phone: its words fit in two lines beside the four buttons. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage],
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage],
     qualifiers = "w411dp-h914dp-420dpi")
 class CopyModeBarHeightTest {
     private val compose = createComposeRule()

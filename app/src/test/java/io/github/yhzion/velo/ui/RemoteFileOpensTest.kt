@@ -38,7 +38,7 @@ import org.robolectric.util.ReflectionHelpers
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class RemoteFileOpensTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
     private var conn: HostConnection? = null

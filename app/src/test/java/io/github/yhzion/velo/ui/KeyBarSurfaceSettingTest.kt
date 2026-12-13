@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.provider.Settings as AndroidSettings
 import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.VeloApplication
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,7 +20,7 @@ import org.robolectric.annotation.Config
  * set. The switch is saved only when the person chooses, so a changed default still reaches them.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(application = VeloApplication::class)
 class KeyBarSurfaceSettingTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
 

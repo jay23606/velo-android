@@ -9,7 +9,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 
 /**
  * The leave Android 17 asks before an app reaches the phone's local network (#716). Only on Android 17, only without
@@ -17,7 +16,6 @@ import org.robolectric.annotation.Config
  * at the next dial.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class LocalNetworkAccessTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val local = "http://192.168.1.20:8080"

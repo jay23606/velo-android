@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.fidelity
 
-import android.app.Application
 import android.content.Context
 import android.os.Looper
 import android.view.Surface
@@ -26,7 +25,7 @@ import org.robolectric.annotation.Config
  * or a destroyed session drops it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class PaneScaleRestoreTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 

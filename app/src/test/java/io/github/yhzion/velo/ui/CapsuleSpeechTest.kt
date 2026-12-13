@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi",
+@Config(qualifiers = "w393dp-h894dp-420dpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class CapsuleSpeechTest {
     private val compose = createComposeRule()

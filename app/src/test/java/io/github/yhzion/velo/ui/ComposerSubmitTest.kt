@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -52,7 +51,7 @@ import java.util.concurrent.TimeUnit
 
 /** Send and submit (#797): the composer's action that also presses Return, through the connection to the core. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi",
+@Config(qualifiers = "w393dp-h894dp-420dpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class ComposerSubmitTest {
     private val compose = createComposeRule()

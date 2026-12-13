@@ -32,7 +32,7 @@ import org.robolectric.util.ReflectionHelpers
  * and each caller stores it as of its own start, so a late answer of an earlier check changes nothing.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = VeloApplication::class)
+@Config(application = VeloApplication::class)
 class UpdateCheckCallersTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val base = 1_800_000_000_000L

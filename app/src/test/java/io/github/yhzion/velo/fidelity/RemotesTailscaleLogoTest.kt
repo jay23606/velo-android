@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.fidelity
 
-import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -37,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The Remotes page's Tailscale row draws Tailscale's logo whether Velo's node runs or not; the status line tells which. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi")
+@Config(qualifiers = "w393dp-h894dp-420dpi")
 class RemotesTailscaleLogoTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

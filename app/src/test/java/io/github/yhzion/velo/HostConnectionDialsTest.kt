@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
  * core is [ShadowVeloCore]; its `connect` hook stands for a core that reports a failure while it dials.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class HostConnectionDialsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val conns = mutableListOf<HostConnection>()

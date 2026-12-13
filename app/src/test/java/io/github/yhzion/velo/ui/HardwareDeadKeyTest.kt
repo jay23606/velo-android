@@ -38,7 +38,7 @@ import org.robolectric.annotation.Config
  * [MainActivity.dispatchKeyEvent] (#910).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class HardwareDeadKeyTest {
     private data class SentKey(val block: String, val keyCode: Int, val meta: Int, val unicode: Int, val action: Int)
 

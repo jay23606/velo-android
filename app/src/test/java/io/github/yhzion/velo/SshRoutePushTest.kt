@@ -1,6 +1,5 @@
 package io.github.yhzion.velo
 
-import android.app.Application
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -40,7 +39,7 @@ private const val BASTION = "ssh://ops@bastion.example"
  * core ([ShadowVeloCore]) as stand-ins: each route the pool is given, in order, beside each dial the core was asked for.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class, PoolRecorder::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class, PoolRecorder::class], instrumentedPackages = [CorePackage])
 class SshRoutePushTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var app: AppController

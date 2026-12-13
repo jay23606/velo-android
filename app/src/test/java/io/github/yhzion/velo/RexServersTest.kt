@@ -1,6 +1,5 @@
 package io.github.yhzion.velo
 
-import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.core.UiState
@@ -11,7 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.IOException
 import android.os.Looper
 import androidx.compose.runtime.snapshots.Snapshot
@@ -24,7 +22,6 @@ import org.robolectric.Shadows.shadowOf
  * core's (`ServerVersion.zig`, tested by `zig build test`); here a fake answers with the marks it is given.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class RexServersTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val prefs = context.getSharedPreferences("rex_servers_test", Context.MODE_PRIVATE).also { it.edit().clear().commit() }

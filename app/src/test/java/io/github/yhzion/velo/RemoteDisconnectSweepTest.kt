@@ -1,6 +1,5 @@
 package io.github.yhzion.velo
 
-import android.app.Application
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -35,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * probes are counted, and whose first one waits as a test holds it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class, ProbingTailnet::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class, ProbingTailnet::class], instrumentedPackages = [CorePackage])
 class RemoteDisconnectSweepTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val nas = Remote("remote:nas", "home-nas", "https://nas.ts.net")

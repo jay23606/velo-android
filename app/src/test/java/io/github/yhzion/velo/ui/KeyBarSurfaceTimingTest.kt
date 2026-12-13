@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.yhzion.velo.fidelity.HostActivityRule
@@ -30,7 +29,7 @@ import org.robolectric.annotation.Config
  * bar holds the key as the phone's own.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w821dp-h1088dp-420dpi")
+@Config(qualifiers = "w821dp-h1088dp-420dpi")
 class KeyBarSurfaceTimingTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

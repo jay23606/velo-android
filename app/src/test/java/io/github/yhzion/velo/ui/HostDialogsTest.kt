@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import io.github.yhzion.velo.TailnetState
 import io.github.yhzion.velo.core.Remote
 import io.github.yhzion.velo.core.remoteWithUrl
@@ -17,7 +16,7 @@ import org.robolectric.annotation.Config
 
 /** A scan asks the core's QR rule (#659), which [ShadowVeloCore] answers here from the rule's own rows. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class HostDialogsTest {
 
     @Test

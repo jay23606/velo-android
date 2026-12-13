@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.os.Build
 import android.view.View
 import androidx.compose.foundation.layout.Box
@@ -66,7 +65,7 @@ import org.robolectric.util.ReflectionHelpers
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h800dp-mdpi",
+@Config(qualifiers = "w400dp-h800dp-mdpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class PaneFloatMoveTest {
     private val compose = createComposeRule()

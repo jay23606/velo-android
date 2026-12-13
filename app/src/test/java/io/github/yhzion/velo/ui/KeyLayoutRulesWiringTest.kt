@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.yhzion.velo.FakePrefs
@@ -12,14 +11,12 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
  * The key bar's grid is the rules' answer (#379): what [LocalKeyLayoutRules] provides is asked with the saved grid and
  * the one row, again when either changes. The rules themselves are the core's (`zig build test`).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class KeyLayoutRulesWiringTest {
     private val compose = createComposeRule()
     @get:Rule val chain: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

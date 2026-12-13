@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.fidelity
 
-import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.view.View
@@ -83,7 +82,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class MenuSpeechTest(private val width: ScanWidth) {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

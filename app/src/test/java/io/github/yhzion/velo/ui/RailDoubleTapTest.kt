@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.view.ViewConfiguration
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -37,7 +36,7 @@ import org.robolectric.annotation.Config
  * and which lift is a cancel; here a [FakeRailTapJudges] answers.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowEndPullNative::class], qualifiers = "w393dp-h894dp-420dpi")
+@Config(shadows = [ShadowEndPullNative::class], qualifiers = "w393dp-h894dp-420dpi")
 class RailDoubleTapTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

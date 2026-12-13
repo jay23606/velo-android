@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.fidelity
 
-import android.app.Application
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -24,7 +23,7 @@ import org.robolectric.annotation.Config
  * its state's `blocks`. The union itself is `StreamDemandTest`'s.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class StreamDemandWiringTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val q1 = SessionBlock("s2", "q1")

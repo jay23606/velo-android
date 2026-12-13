@@ -36,7 +36,7 @@ private const val NetworkDown = "Tailscale cannot connect because the network is
  * main looper's time with it: where the tick that asks for "Can't connect" waits.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi",
+@Config(qualifiers = "w393dp-h894dp-420dpi",
     shadows = [RecordingNode::class, ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class TailnetConnectionWiringTest {
     private val compose = createComposeRule()

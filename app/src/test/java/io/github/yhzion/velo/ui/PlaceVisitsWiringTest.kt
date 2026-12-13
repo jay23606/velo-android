@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -101,7 +100,7 @@ private fun selectWindow(session: String, window: String) = """{"op":"selectWind
  * test's: what a step sends is read before its effect arrives.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi",
+@Config(qualifiers = "w393dp-h894dp-420dpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class PlaceVisitsWiringTest {
     private val compose = createComposeRule()

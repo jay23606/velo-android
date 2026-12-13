@@ -43,7 +43,6 @@ import org.robolectric.annotation.Implements
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(
-    sdk = [34], application = Application::class,
     shadows = [ShadowVeloCore::class, ShadowSshNative::class, ShadowTailnetNative::class],
     instrumentedPackages = [CorePackage],
 )

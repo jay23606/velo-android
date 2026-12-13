@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -11,14 +10,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
 /**
  * A real [TerminalEditor] on a plain view, driven with the calls keyboards make (#18): Latin that
  * composes nothing reaches the remote as it is typed, and everything else as before.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class TerminalEditorStreamTest {
     /** What reaches the remote: each text as it is sent, ⌫ for a Backspace, and the line they make. */
     private class Remote {

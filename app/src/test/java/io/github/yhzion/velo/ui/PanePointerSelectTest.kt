@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.os.Looper
 import android.os.SystemClock
 import android.view.ActionMode
@@ -57,7 +56,7 @@ import java.time.Duration
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowPointerCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowPointerCore::class], instrumentedPackages = [CorePackage])
 class PanePointerSelectTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

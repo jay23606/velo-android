@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui.theme
 
-import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -29,7 +28,7 @@ import org.robolectric.annotation.Config
  * left to right and right to left: the face sits at the box's start, so the box is placed relative to the direction.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi")
+@Config(qualifiers = "w393dp-h894dp-420dpi")
 class TabTileFaceLayoutTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

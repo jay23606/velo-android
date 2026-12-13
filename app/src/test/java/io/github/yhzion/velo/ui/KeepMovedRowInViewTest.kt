@@ -1,7 +1,6 @@
 package io.github.yhzion.velo.ui
 
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.app.Application
 import android.content.Context
 import android.view.View
 import android.view.accessibility.AccessibilityManager
@@ -55,7 +54,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w475dp-h751dp-420dpi")
+@Config(qualifiers = "w475dp-h751dp-420dpi")
 class KeepMovedRowInViewTest {
     private val compose = createComposeRule()
     @get:Rule val chain: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

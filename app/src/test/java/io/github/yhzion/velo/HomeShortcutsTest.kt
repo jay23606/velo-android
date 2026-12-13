@@ -1,6 +1,5 @@
 package io.github.yhzion.velo
 
-import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import io.github.yhzion.velo.core.Remote
@@ -22,7 +21,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 
 /**
@@ -31,7 +29,6 @@ import java.io.File
  * `zig build test`); a JVM test cannot load it, so a fake stands in where one is needed.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class HomeShortcutsTest {
     private val remote = Remote("remote:r1", "Studio", "https://rex.example.ts.net")
     private val state = UiState(

@@ -75,7 +75,7 @@ import org.robolectric.annotation.Config
  * lockout nor the keys.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi",
+@Config(qualifiers = "w393dp-h894dp-420dpi",
     shadows = [RecordingNode::class, ShadowVeloCore::class, ShadowSshNative::class], instrumentedPackages = [CorePackage])
 class TailnetLockTest {
     private val compose = createComposeRule()

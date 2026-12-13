@@ -9,11 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /** The two facts the sign-in offer reads, kept across the app's processes (#794). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class TailnetOfferFactsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val prefs get() = context.getSharedPreferences("velo", Application.MODE_PRIVATE)

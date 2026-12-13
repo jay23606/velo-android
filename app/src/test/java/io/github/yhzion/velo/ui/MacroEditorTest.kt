@@ -10,7 +10,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import android.view.KeyEvent
 import org.robolectric.shadows.ShadowDialog
-import android.app.Application
 import android.content.Context
 import android.view.View
 import androidx.compose.foundation.layout.Column
@@ -53,7 +52,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-420dpi")
+@Config(qualifiers = "w411dp-h891dp-420dpi")
 class MacroEditorTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

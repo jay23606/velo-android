@@ -1,6 +1,5 @@
 package io.github.yhzion.velo
 
-import android.app.Application
 import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -39,7 +38,7 @@ import java.util.concurrent.CountDownLatch
  * ([PoolStandIn]) and the core ([ShadowVeloCore]) as stand-ins.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class, PoolStandIn::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class, PoolStandIn::class], instrumentedPackages = [CorePackage])
 class RemoteDisconnectSshTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var app: AppController

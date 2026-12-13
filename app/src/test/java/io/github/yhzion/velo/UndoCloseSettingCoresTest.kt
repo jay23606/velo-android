@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
  * core's rule (`native/src/rex/Core.zig`, tested there).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class UndoCloseSettingCoresTest {
     private lateinit var app: AppController
 

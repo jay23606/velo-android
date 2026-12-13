@@ -1,6 +1,5 @@
 package io.github.yhzion.velo
 
-import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.core.Remote
@@ -36,7 +35,7 @@ private const val trusted = "ssh-ed25519 SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NM
  * computer asks to trust its key again.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class RemoteRemoveHostKeyTest {
     private lateinit var context: Context
     private lateinit var app: AppController

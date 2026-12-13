@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.fidelity
 
-import android.app.Application
 import android.view.View
 import android.view.accessibility.AccessibilityNodeProvider
 import androidx.compose.foundation.horizontalScroll
@@ -36,7 +35,6 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
 /**
  * The sweep the speech scans use (#276) reaches the nodes off the screen that a scan of the window alone misses: the
@@ -46,7 +44,6 @@ import org.robolectric.annotation.Config
  * of a list the column first shows only in part.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class ScrollSweepTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

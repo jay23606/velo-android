@@ -55,7 +55,7 @@ import org.robolectric.annotation.Config
  * the app's; only JNI is replaced ([RecordingNode]).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi",
+@Config(qualifiers = "w393dp-h894dp-420dpi",
     shadows = [RecordingNode::class, ShadowVeloCore::class, ShadowSshNative::class], instrumentedPackages = [CorePackage])
 class TailnetSendLogsTest {
     private val compose = createComposeRule()

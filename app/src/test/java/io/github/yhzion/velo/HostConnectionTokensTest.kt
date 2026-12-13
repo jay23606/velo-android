@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
  * filed under the address that issued it. The core is [ShadowVeloCore], which keeps what `connect` was given.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class HostConnectionTokensTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val conns = mutableListOf<HostConnection>()

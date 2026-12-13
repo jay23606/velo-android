@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.content.ClipDescription
 import android.content.ContentResolver
 import android.net.Uri
@@ -26,11 +25,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 
 /** An image the keyboard inserts into a pane (#160): the declared types, the decision, the editor's hook, and the read's end. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class KeyboardContentTest {
     private lateinit var resolver: ContentResolver
     private val main = Handler(Looper.getMainLooper())

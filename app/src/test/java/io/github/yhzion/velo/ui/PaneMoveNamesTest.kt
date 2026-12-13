@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.HostConnection
@@ -24,7 +23,7 @@ import org.robolectric.annotation.Config
  * tab's program reports a title; the steady state the move's overlay is drawn from has none, so it said the program alone.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class PaneMoveNamesTest {
     private val shell = WindowInfo("t1", layout = LayoutNode(block = "a"))
     private val vim = WindowInfo("t2", layout = LayoutNode(block = "c"))

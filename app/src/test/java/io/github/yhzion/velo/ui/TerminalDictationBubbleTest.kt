@@ -1,7 +1,6 @@
 package io.github.yhzion.velo.ui
 
 import android.app.Activity
-import android.app.Application
 import android.os.Bundle
 import android.os.Looper
 import android.view.View
@@ -30,7 +29,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class TerminalDictationBubbleTest {
     private val controller = Robolectric.buildActivity(Activity::class.java)
     private lateinit var host: HostConnection

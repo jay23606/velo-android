@@ -12,6 +12,7 @@ import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.VeloApplication
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -41,7 +42,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(application = VeloApplication::class)
 class UpdateSessionTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val installer = context.packageManager.packageInstaller

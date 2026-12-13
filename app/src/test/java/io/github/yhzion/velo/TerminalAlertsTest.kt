@@ -1,7 +1,6 @@
 package io.github.yhzion.velo
 
 import android.Manifest
-import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
@@ -21,7 +20,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class TerminalAlertsTest {
     private val app = RuntimeEnvironment.getApplication()
     private val prefs = app.getSharedPreferences("terminal-alert-test", Context.MODE_PRIVATE)

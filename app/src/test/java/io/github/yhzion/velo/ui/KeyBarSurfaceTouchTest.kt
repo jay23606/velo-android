@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -27,7 +26,7 @@ import org.robolectric.annotation.Config
  * made `cancelGesture()` send nothing (round 2's finding).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w821dp-h1088dp-420dpi")
+@Config(qualifiers = "w821dp-h1088dp-420dpi")
 class KeyBarSurfaceTouchTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule())
 

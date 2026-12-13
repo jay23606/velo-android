@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 
 /** #264, #274: what the API told the checks of its limit, as the automatic checks read it. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = VeloApplication::class)
+@Config(application = VeloApplication::class)
 class ApiLimitSettingsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val now = System.currentTimeMillis()

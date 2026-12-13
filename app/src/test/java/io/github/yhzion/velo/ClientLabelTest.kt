@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit
  * test that has it come up while a dial waits.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class, ShadowTailnetNative::class],
+@Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class],
     instrumentedPackages = [CorePackage])
 class ClientLabelTest {
     private var app: AppController? = null

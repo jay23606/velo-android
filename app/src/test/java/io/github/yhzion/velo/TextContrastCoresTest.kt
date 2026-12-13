@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
  * itself is the core's (`native/src/term/Contrast.zig`, tested there and in `rex/test_core.zig`).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class TextContrastCoresTest {
     private lateinit var app: AppController
 

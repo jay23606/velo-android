@@ -1,7 +1,6 @@
 package io.github.yhzion.velo.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
-import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -47,7 +46,6 @@ import org.robolectric.annotation.Config
  * the pin and [toggleSidebarDock] for its tap.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class SidebarDockPinTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

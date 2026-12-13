@@ -45,7 +45,7 @@ import org.robolectric.annotation.Config
  * a device. The scene is a column of ten focusable rows, five of them on the screen; Next moves through all and wraps.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = VeloApplication::class)
+@Config(application = VeloApplication::class)
 class OffscreenFocusEventTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

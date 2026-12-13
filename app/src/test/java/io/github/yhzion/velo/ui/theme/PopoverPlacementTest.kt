@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui.theme
 
-import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -35,7 +34,7 @@ import org.robolectric.annotation.Config
  * as every popover but the minimap's picker opens, it is placed as before ([menuPosition]).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w894dp-h393dp-420dpi")
+@Config(qualifiers = "w894dp-h393dp-420dpi")
 class PopoverPlacementTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

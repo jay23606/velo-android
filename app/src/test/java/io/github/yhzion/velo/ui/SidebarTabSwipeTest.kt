@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,7 +68,7 @@ import kotlin.math.abs
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w1088dp-h821dp-420dpi",
+@Config(qualifiers = "w1088dp-h821dp-420dpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class SidebarTabSwipeTest {
     private val compose = createComposeRule()

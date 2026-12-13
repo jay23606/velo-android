@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.os.Handler
 import android.os.Looper
 import io.github.yhzion.velo.ComposerFailure
@@ -16,11 +15,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 
 /** The palette's Insert File… and Insert Photo… (#656): the read on its worker, its limit, and what the notices say. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class InsertDocumentTest {
     private val main = Handler(Looper.getMainLooper())
     private val photo = ComposerAttachment("photo.png", byteArrayOf(1, 2))

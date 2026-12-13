@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
  * changes, once for each change, and a core made later hears the state of that moment.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class UrlOpenScreenTest {
     private lateinit var app: AppController
 

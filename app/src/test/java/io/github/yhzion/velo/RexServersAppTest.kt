@@ -1,6 +1,5 @@
 package io.github.yhzion.velo
 
-import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.core.UiState
@@ -24,7 +23,7 @@ import android.os.Looper
  * the remote: a remote removed and added again starts with nothing kept, and nothing of it stays on the phone.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class RexServersAppTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 

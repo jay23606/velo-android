@@ -50,7 +50,7 @@ import org.robolectric.annotation.Config
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = VeloApplication::class)
+@Config(application = VeloApplication::class)
 class ScrollFocusEventTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
  * and an SSH host's waiting notice would be replaced by, so none of these tests may see a second one.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class, ShadowSshNative::class],
+@Config(shadows = [ShadowVeloCore::class, ShadowSshNative::class],
     instrumentedPackages = [CorePackage])
 class ForegroundRetryTest {
     private var app: AppController? = null

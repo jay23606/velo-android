@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -11,14 +10,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
 /**
  * The key bar's Paste (#219) reads the clipboard as the pane menu's Paste does: text goes through
  * the paste question, a file another app copied through the upload, and an empty clipboard does nothing.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
 class ClipboardPasteTest {
     private val app = RuntimeEnvironment.getApplication()
     private val clipboard = app.getSystemService(ClipboardManager::class.java)

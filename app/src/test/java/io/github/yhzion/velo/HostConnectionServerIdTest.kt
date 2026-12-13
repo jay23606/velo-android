@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  * [ShadowVeloCore]; states are published to the connection as the core's would be.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class HostConnectionServerIdTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
 

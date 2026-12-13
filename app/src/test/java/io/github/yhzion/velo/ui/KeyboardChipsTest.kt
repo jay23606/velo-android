@@ -1,7 +1,6 @@
 package io.github.yhzion.velo.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
-import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
@@ -25,7 +24,7 @@ import org.robolectric.annotation.Config
 
 /** The Keyboard settings offer Shift+Tab, Delete and Paste (#219), and Page Up and Down, as keys of the list drawn with their icons. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-420dpi")
+@Config(qualifiers = "w411dp-h891dp-420dpi")
 class KeyboardChipsTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

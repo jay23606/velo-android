@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
  * core, is not started: that it calls those two is read in its source, not tested.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage], qualifiers = "w393dp-h894dp-420dpi")
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage], qualifiers = "w393dp-h894dp-420dpi")
 class HomeShortcutRestoreTest {
     private val compose = createComposeRule()
     // Robolectric resolves the compose rule's host activity only once it is registered.

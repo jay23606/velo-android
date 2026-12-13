@@ -122,7 +122,7 @@ private class RemotesHost(val fake: FakeSettingsHost, initial: List<Remote>) : S
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w900dp-h894dp-420dpi")
+@Config(qualifiers = "w900dp-h894dp-420dpi")
 class RemotesPageTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

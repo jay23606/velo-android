@@ -30,7 +30,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 @Suppress("DEPRECATION") // Robolectric sets the default network through its NetworkInfo.
 class DefaultNetworkTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()

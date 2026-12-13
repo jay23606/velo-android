@@ -1,6 +1,5 @@
 package io.github.yhzion.velo
 
-import android.app.Application
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
 import io.github.yhzion.velo.fidelity.SshRulesStandIn
@@ -21,7 +20,7 @@ import org.robolectric.annotation.Config
  * keeps what it was given. [SshQuestionPollSignatureTest] holds the two sides' values together.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class SshQuestionPollWrapperTest {
     /** Answers each rule with what it is told to, and keeps each call as it crossed. */
     private class Recording(

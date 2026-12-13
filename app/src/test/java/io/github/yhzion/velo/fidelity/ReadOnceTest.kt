@@ -13,7 +13,6 @@ import io.github.yhzion.velo.ui.FakeReorderRules
 import io.github.yhzion.velo.ui.LocalFloatMoveRules
 import io.github.yhzion.velo.ui.LocalFloatResizeRules
 import io.github.yhzion.velo.ui.LocalReorderRules
-import android.app.Application
 import android.view.View
 import androidx.compose.foundation.background
 import io.github.yhzion.velo.ui.theme.VeloSegmented
@@ -96,7 +95,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi",
+@Config(qualifiers = "w393dp-h894dp-420dpi",
     shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class ReadOnceTest {
     private val compose = createComposeRule()

@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
  * tested there and in `rex/test_core.zig`).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class BoldBrightCoresTest {
     private lateinit var app: AppController
 

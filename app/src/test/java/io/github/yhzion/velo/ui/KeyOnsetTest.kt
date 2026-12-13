@@ -8,6 +8,7 @@ import io.github.yhzion.velo.FakeKeySoundCore
 import io.github.yhzion.velo.KeySoundAnswer
 import io.github.yhzion.velo.KeySounds
 import io.github.yhzion.velo.KeyVoice
+import io.github.yhzion.velo.VeloApplication
 import io.github.yhzion.velo.ui.theme.KeyTouch
 import io.github.yhzion.velo.ui.theme.nextRepeat
 import io.github.yhzion.velo.ui.theme.repeatWait
@@ -30,7 +31,7 @@ private const val Ms = 1_000_000L
  * only record what they were asked and give the answers each test chose.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(application = VeloApplication::class)
 class KeyOnsetTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
 

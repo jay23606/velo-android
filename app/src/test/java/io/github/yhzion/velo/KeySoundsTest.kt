@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
  * fake ([FakeKeySoundCore]): its gate rule is the core's own, and which sound a moment makes is what each test says.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(application = VeloApplication::class)
 class KeySoundsTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val audio = app.getSystemService(AudioManager::class.java)

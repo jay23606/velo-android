@@ -48,7 +48,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage],
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage],
     qualifiers = "w393dp-h894dp-420dpi")
 class SameServerWorkspaceTest {
     private val compose = createComposeRule()

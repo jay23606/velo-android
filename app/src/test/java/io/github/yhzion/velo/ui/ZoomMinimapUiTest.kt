@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.app.Application
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Column
@@ -72,7 +71,7 @@ import org.robolectric.shadows.ShadowDialog
 
 /** The caption of a zoomed tab shows its minimap (#141); the picker and a swipe zoom another pane. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w393dp-h894dp-420dpi")
+@Config(qualifiers = "w393dp-h894dp-420dpi")
 class ZoomMinimapUiTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)

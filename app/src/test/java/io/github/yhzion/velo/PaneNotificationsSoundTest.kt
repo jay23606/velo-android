@@ -26,7 +26,7 @@ import java.time.Duration
  * becomes of the new one, and it does not wait for the pause between alerts' sounds.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [HearingMediaPlayer::class])
+@Config(shadows = [HearingMediaPlayer::class])
 class PaneNotificationsSoundTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val manager = app.getSystemService(NotificationManager::class.java)

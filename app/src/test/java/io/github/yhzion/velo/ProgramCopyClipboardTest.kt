@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
  * the app writes the report `{"copy":…}` only with the switch on, for the remote on screen, while Velo is resumed.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class ProgramCopyClipboardTest {
     private lateinit var app: AppController
     private lateinit var conn: HostConnection
