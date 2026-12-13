@@ -938,6 +938,14 @@ const SshFake = struct {
     /// for the stream to hang up instead of closing it (#854): `DataServer`.
     idle_ms: u32 = 0,
     late_data: ?[]const u8 = null,
+    /// A two-connection script for #988: the first HELLO gets `data` and a resumable close, the
+    /// next dial must RESUME, gets no data, and is held open until the stream hangs up.
+    resume_script: bool = false,
+    /// What the data server saw on that RESUME, and how many bytes it sent after it.
+    resume_seen: std.atomic.Value(u32) = .init(0),
+    resume_served: std.atomic.Value(u32) = .init(0),
+    resume_consumed: std.atomic.Value(u64) = .init(0),
+    resume_data_bytes: std.atomic.Value(u64) = .init(0),
     /// Streams a stalling server has read the request or the HELLO of (#854): each is waiting
     /// for an answer from then on.
     stalled: std.atomic.Value(u32) = .init(0),
@@ -1057,15 +1065,22 @@ const SshFake = struct {
 
     /// What the server of a data mode plays for one stream (`serveDataWelcome`).
     fn dataServer(self: *SshFake) DataServer {
+        const first = self.entered == 1;
+        const resumed = self.resume_script and !first;
         return .{
-            .close_code = self.close_code,
-            .data = self.data,
-            .split = self.split_data,
+            .close_code = if (self.resume_script) 1001 else self.close_code,
+            .data = if (resumed) null else self.data,
+            .split = if (resumed) false else self.split_data,
             .stall = self.stall,
             .upgrade_delay_ms = self.upgrade_delay_ms,
-            .idle_ms = self.idle_ms,
-            .late_data = self.late_data,
+            .idle_ms = if (resumed) 0 else self.idle_ms,
+            .late_data = if (resumed) null else self.late_data,
+            .hold_open = resumed,
             .stalled = &self.stalled,
+            .resume_seen = &self.resume_seen,
+            .resume_served = &self.resume_served,
+            .resume_consumed = &self.resume_consumed,
+            .resume_data_bytes = &self.resume_data_bytes,
         };
     }
 
@@ -1073,6 +1088,15 @@ const SshFake = struct {
     fn waitStalled(self: *SshFake, n: usize, ms: u32) !void {
         var waited: u32 = 0;
         while (self.stalled.load(.acquire) < n) : (waited += 5) {
+            if (waited >= ms) return error.Timeout;
+            try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+        }
+    }
+
+    /// Wait up to `ms` for `n` resumed streams to have been welcomed and sent their data.
+    fn waitResumeServed(self: *SshFake, n: u32, ms: u32) !void {
+        var waited: u32 = 0;
+        while (self.resume_served.load(.acquire) < n) : (waited += 5) {
             if (waited >= ms) return error.Timeout;
             try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
         }
@@ -1207,6 +1231,13 @@ const DataServer = struct {
     /// stream to hang up instead of closing it (#854).
     idle_ms: u32 = 0,
     late_data: ?[]const u8 = null,
+    /// Keep the connection open after WELCOME and any data, until the stream hangs up (#988).
+    hold_open: bool = false,
+    /// What a RESUME carried and what the server sent after it (#988).
+    resume_seen: ?*std.atomic.Value(u32) = null,
+    resume_served: ?*std.atomic.Value(u32) = null,
+    resume_consumed: ?*std.atomic.Value(u64) = null,
+    resume_data_bytes: ?*std.atomic.Value(u64) = null,
     /// Counted up to once the server read what the stream waits for an answer to (#854).
     stalled: ?*std.atomic.Value(u32) = null,
 
@@ -1272,10 +1303,18 @@ fn serveDataWelcome(fd: std.posix.fd_t, server: DataServer) void {
     wire.upgrade() catch return;
     var message: [64]u8 = undefined;
     const hello = wire.frame(&message) catch return;
-    // The first frame is the stream's HELLO. When the test's stop lands between the stream's
-    // connect and its HELLO, the only frame the core sends is its answer to the stop, a CLOSE
-    // whose payload is the 2-byte status: a stream stopped so early is not welcomed.
+    // The first frame is the stream's HELLO or RESUME. When the test's stop lands between the
+    // stream's connect and its HELLO, the only frame the core sends is its answer to the stop, a
+    // CLOSE whose payload is the 2-byte status: a stream stopped so early is not welcomed.
     if (hello.len < 17) return;
+    const is_resume = hello[0] == protocol.data_resume;
+    if (is_resume) {
+        if (hello.len != 25) return;
+        if (server.resume_seen) |seen| _ = seen.fetchAdd(1, .release);
+        if (server.resume_consumed) |consumed| {
+            consumed.store(std.mem.readInt(u64, hello[17..25], .little), .release);
+        }
+    }
     if (server.stall == .welcome) {
         countStalled(&server);
         _ = hangsUp(fd, DataServer.stall_ms);
@@ -1289,10 +1328,20 @@ fn serveDataWelcome(fd: std.posix.fd_t, server: DataServer) void {
     std.mem.writeInt(u64, welcome[24..32], 7, .little);
     wire.sendBinary(&welcome) catch return;
     if (server.data) |bytes| {
+        if (is_resume) {
+            if (server.resume_data_bytes) |count| count.store(@as(u64, @intCast(bytes.len)), .release);
+        }
         // The envelope first, the rest after: a snapshot that comes in several messages (#801).
         const cut = if (server.split) @min(10, bytes.len) else bytes.len;
         wire.sendBinary(bytes[0..cut]) catch return;
         if (bytes.len > cut) wire.sendBinary(bytes[cut..]) catch return;
+    }
+    if (is_resume) {
+        if (server.resume_served) |served| _ = served.fetchAdd(1, .release);
+    }
+    if (server.hold_open) {
+        _ = hangsUp(fd, DataServer.stall_ms);
+        return;
     }
     if (server.idle_ms != 0) {
         // The stream idles for longer than its bound, and is sent more on the same connection (#854).
@@ -2019,6 +2068,36 @@ test "DataStream: a stream that was answered is not cut at the bound" {
     try testing.expectEqual(@as(usize, 1), dials);
 }
 
+// #988: a RESUME continues the stream the pane already holds, so the program need not write
+// again before scrolling, clicking, and bracketed paste are live.
+test "DataStream: a resumed stream is live before the program writes again" {
+    const snapshot = try markedSnapshot(1, "welcome");
+    defer testing.allocator.free(snapshot);
+    var fake: SshFake = .{ .mode = .serve_data_always, .data = snapshot, .resume_script = true };
+    defer fake.finish();
+    var owner: TicketOwner = .{};
+    const p = try pane.Pane.create(testing.allocator, no_glyphs);
+    defer p.destroy();
+    const stream = try ds.DataStream.start(testing.allocator, testing.io, "ssh://me@h", fake.net(), p, own_ticket, owner.owner());
+    errdefer {
+        stream.stop();
+        if (waitEnded(&owner, 5000)) |_| stream.destroy() else |_| {}
+    }
+
+    // The first connection's snapshot is in the pane. Its close keeps the resume token, so the
+    // second dial continues that stream with a RESUME and no data at all.
+    _ = try fake.waitEntered(2, 5000);
+    try fake.waitResumeServed(1, 5000);
+    try testing.expect(stream.isRestored());
+    try testing.expectEqual(@as(u32, 1), fake.resume_seen.load(.acquire));
+    try testing.expectEqual(@as(u64, snapshot.len), fake.resume_consumed.load(.acquire));
+    try testing.expectEqual(@as(u64, 0), fake.resume_data_bytes.load(.acquire));
+
+    // The program has written nothing on the resumed connection. Its input is live all the same.
+    try waitLive(stream, 5000);
+    try endStream(stream, &owner);
+}
+
 // #854: `stop` ends a stream whose upgrade read waits. Its connection is noted from the moment
 // it is connected and shut down, so the thread ends at once: the bound of a phone is ten seconds.
 test "DataStream: a stop while the upgrade read waits ends the stream at once, not at the bound" {
@@ -2105,6 +2184,15 @@ fn waitEnded(owner: *TicketOwner, ms: u32) !void {
 fn waitRestored(stream: *ds.DataStream, ms: u32) !void {
     var waited: u32 = 0;
     while (!stream.isRestored()) : (waited += 5) {
+        if (waited >= ms) return error.Timeout;
+        try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+    }
+}
+
+/// Wait up to `ms` for the stream to be live on its current connection.
+fn waitLive(stream: *ds.DataStream, ms: u32) !void {
+    var waited: u32 = 0;
+    while (!stream.live_snapshot.load(.acquire)) : (waited += 5) {
         if (waited >= ms) return error.Timeout;
         try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
     }
