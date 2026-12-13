@@ -157,7 +157,7 @@ class SettingsSearchReachTest {
         "Rail position" to route(Workspace, setting = "workspace-rail-position"),
         "Switch action" to route(Workspace, setting = "workspace-rail-switch-action"),
         "Minimized windows" to route(Workspace, setting = "workspace-minimized"),
-        "Closing last tab" to route(Workspace, setting = "workspace-last-tab"),
+        "Session on last tab closed" to route(Workspace, setting = "workspace-last-tab"),
         "Undo Close lasts" to route(Workspace, setting = "workspace-undo-close"),
         "Balance splits after opening or closing" to route(Workspace, setting = "workspace-auto-balance"),
         "Keep screen on while using Velo" to route(Workspace, setting = "workspace-keep-screen-on"),

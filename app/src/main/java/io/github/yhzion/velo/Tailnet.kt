@@ -1002,7 +1002,7 @@ internal enum class LogoutFailure(val caption: String) {
     Changed("The node changed."),
 }
 
-internal fun logoutFailedState(reason: LogoutFailure) = TailnetState.Error("Log out failed: ${reason.caption}")
+internal fun logoutFailedState(reason: LogoutFailure) = TailnetState.Error("Logout failed. ${reason.caption}")
 
 /**
  * 7297: the port Tailscale Serve publishes a Rex server on by default, the second one an address without a port is

@@ -277,8 +277,10 @@ internal fun foregroundAlerts(settings: Settings, held: HeldBackAlerts): List<Pa
  * while Velo is in the foreground with Show background notifications off; "Off" where nothing would.
  */
 internal fun alertSummary(settings: Settings, held: HeldBackAlerts): String = listOfNotNull(
-    PaneAlertKind.entries.count { settings.posts(it) && settings.activityNotices && !held.holds(it) }.takeIf { it > 0 }?.let { "$it notify" },
-    PaneAlertKind.entries.count { settings.plays(it) && settings.activitySounds }.takeIf { it > 0 }?.let { "$it sound" },
+    PaneAlertKind.entries.count { settings.posts(it) && settings.activityNotices && !held.holds(it) }.takeIf { it > 0 }
+        ?.let { "$it notification${if (it == 1) "" else "s"}" },
+    PaneAlertKind.entries.count { settings.plays(it) && settings.activitySounds }.takeIf { it > 0 }
+        ?.let { "$it sound${if (it == 1) "" else "s"}" },
     foregroundAlerts(settings, held).takeIf { it.isNotEmpty() }?.let { "${it.size} in the foreground" },
 ).joinToString(" · ").ifEmpty { "Off" }
 

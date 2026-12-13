@@ -159,19 +159,19 @@ private fun CursorSettings(host: SettingsHost) {
             SwitchRow("Force style", s.forceCursorStyle, {
                 s.saveForceCursorStyle(it)
                 host.pushSetting(CURSOR_SETTING, cursorSetting(s, motion))
-            }, subtitle = "Keep this cursor when a program asks for another", tag = "appearance-force-cursor-style")
+            }, subtitle = FORCE_STYLE_LINE, tag = "appearance-force-cursor-style")
             GroupDivider()
             CursorThicknessSetting(host, motion)
             GroupDivider()
             SwitchRow("Rounded corners", s.cursorRounded, { on ->
                 s.saveCursorRounded(on)
                 host.pushSetting(CURSOR_SETTING, cursorSetting(s, motion))
-            }, subtitle = "Round the corners of the cursor's block, bar and underline", tag = "appearance-cursor-rounded")
+            }, subtitle = CURSOR_ROUNDED_LINE, tag = "appearance-cursor-rounded")
             GroupDivider()
             SwitchRow("Smooth movement", s.cursorSmooth, { on ->
                 s.saveCursorSmooth(on)
                 host.pushSetting(CURSOR_SETTING, cursorSetting(s, motion))
-            }, subtitle = "Glide between cells; Reduce Motion turns it off", tag = "appearance-cursor-smooth")
+            }, subtitle = CURSOR_SMOOTH_LINE, tag = "appearance-cursor-smooth")
         }
     }
 }
@@ -187,6 +187,15 @@ internal const val TEXT_CONTRAST = "Improve text contrast"
 /** What the switch does: the core's rule for a cell's text against its background (#653). */
 internal const val TEXT_CONTRAST_LINE =
     "Adjust hard-to-read text colors."
+
+/** What Force style says under itself; the search shares the line. */
+internal const val FORCE_STYLE_LINE = "Keep this cursor when a program asks for another"
+
+/** What Rounded corners says under itself; the search shares the line. */
+internal const val CURSOR_ROUNDED_LINE = "Round the corners of the cursor's block, bar and underline"
+
+/** What Smooth movement says under itself; the search shares the line. */
+internal const val CURSOR_SMOOTH_LINE = "Glide between cells; Reduce Motion turns it off"
 
 /** A cursor shape for a program that asks for none ([Settings.cursorStyle]); [saved] is also its name in the core's `cursor` setting. */
 enum class CursorStyle(val saved: String) {

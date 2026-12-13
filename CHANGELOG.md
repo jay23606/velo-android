@@ -4,6 +4,20 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- While a newer release is available, the sidebar's toolbar holds an Update Velo button that opens the Updates page; it goes when the release is installed.
+- Starting the app now checks for updates whatever the interval says; foreground returns still wait 12 hours since the last check.
+
+### Changed
+
+- Settings: the Workspace row Closing last tab is now Session on last tab closed, and its choices read Keep and Close.
+
+### Fixed
+
+- Settings: the Alert types row counts agree with their number ("1 notification · 3 sounds"), and a failed logout reads "Logout failed." without a doubled colon.
+- Settings: the font list spells its built-in group Built-in, and the tap-gestures hint no longer reads as if taps switched the feature on.
+
 ## 2.39.0 - 2026-12-13
 
 ### Changed

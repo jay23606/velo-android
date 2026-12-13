@@ -761,14 +761,14 @@ fun closeSessionQuestion(label: String, tabs: Int?): String = when (tabs) {
     else -> "Close $label? $tabs tabs will end."
 }
 
-/** What closing a session's last tab does (Appearance › Interface › Closing last tab, #661); kept on this phone only. */
+/** What closing a session's last tab does (Appearance › Interface › Session on last tab closed, #661); kept on this phone only. */
 enum class LastTabClose(
     /** The value kept in the settings. */
     val saved: String,
     /** The label on the control. */
     val label: String,
 ) {
-    KeepSession("keep", "Keep the session"), CloseSession("close", "Close the session");
+    KeepSession("keep", "Keep"), CloseSession("close", "Close");
 
     companion object {
         /** The choice a saved value stands for; a missing or unknown one is [KeepSession]. */

@@ -126,10 +126,11 @@ class SegmentCellTest {
     }
 
     /**
-     * "Closing last tab" (`LastTabClose`) on a 393 dp phone at Medium with the text twice as large, in a control 331 wide:
+     * Two long choice names on a 393 dp phone at Medium with the text twice as large, in a control 331 wide:
      * too narrow for both names on one line and wide enough for either alone. A cell that does not stretch is placed on a
      * row by its whole width, so each name takes a row of its own. Given its place by its longest word instead, both would
-     * share the row, and the second would be broken inside its words.
+     * share the row, and the second would be broken inside its words. Session on last tab closed's own choices, Keep and
+     * Close, fit one line; these names stand for choices that do not.
      */
     @Test fun whereTheCellsDoNotStretchAChoiceThatDoesNotFitTakesTheNextRowWhole() {
         show("Keep the session", "Close the session", width = 331.dp, scale = 2f)

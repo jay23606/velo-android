@@ -4,6 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -40,6 +44,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
@@ -181,6 +187,7 @@ class SidebarActions(
     // App: the toolbar.
     val toggleSidebar: () -> Unit,
     val openSettings: () -> Unit,
+    val openUpdates: () -> Unit = {},
     val openPalette: () -> Unit,
     /** Tapped the This Device row: its own screen. */
     val openDevice: () -> Unit,
@@ -213,7 +220,7 @@ class SidebarActions(
     val moveTab: (Remote, TabRow, forward: Boolean) -> Unit,
     /**
      * Close the tab: at once when it is known to hold only a shell with nothing unread, else after asking ([closeTabQuestion]).
-     * A session's last tab with Closing last tab at Close the session asks to close its session instead ([tabCloseTarget]).
+     * A session's last tab with Session on last tab closed at Close asks to close its session instead ([tabCloseTarget]).
      */
     val closeTab: (Remote, TabRow) -> Unit,
     /** "Close Other Tabs": every other tab of the row's session, after asking ([closeOtherTabsQuestion], #663). */
@@ -409,7 +416,7 @@ private val Int.bd: Dp @Composable @ReadOnlyComposable get() = VeloTheme.medium(
 
 /**
  * The sidebar of Rex for Mac, as the Sidebar board draws it: a toolbar of app-level controls
- * (sidebar, the pin that docks it where the window can, activity, command palette, settings), then This Device, one block per saved remote
+ * (sidebar, the pin that docks it where the window can, the update button an update holds, activity, command palette, settings), then This Device, one block per saved remote
  * (its row and, when expanded, a group per session: a header and one row per tab), the Rex servers
  * found on the tailnet and "Add Remote…", over the filter. Activity and the filter cover every remote.
  * Every part carries the board's name as its test tag.
@@ -419,6 +426,8 @@ internal fun Sidebar(
     device: DeviceRow, hosts: List<SidebarHost>, modifier: Modifier, actions: SidebarActions,
     /** The gear's dot: an update was found that the Updates page has not shown yet. */
     settingsBadge: Boolean = false,
+    /** The version an update offers ("2.39.1"); null while the installed build is the newest: the toolbar's update button. */
+    updateAvailable: String? = null,
     /** The pin beside the toggle ([dockSwitch]): whether the sidebar is docked beside the panes; null draws no pin. */
     docked: Boolean? = null,
     /**
@@ -564,6 +573,20 @@ internal fun Sidebar(
                     { actions.toggleDock() }, Modifier.testTag("sidebar-dock"))
             }
             Spacer(Modifier.weight(1f))
+            // An update waits: a button of its own, left of the settings capsule, that opens the Updates page at once
+            // (ChatGPT and Claude desktop hold such a control beside their account area while an update waits). It takes
+            // only the room the weight spacer holds, so no existing control moves, and goes once the release is installed.
+            val version = updateAvailable
+            AnimatedVisibility(version != null, enter = fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.85f),
+                exit = fadeOut(tween(120))) {
+                Row {
+                    Spacer(Modifier.width(8.bd))
+                    GlassIconButton(ImageVector.vectorResource(R.drawable.ic_toolbar_update), "Update Velo",
+                        actions.openUpdates, Modifier.testTag("update-button").semantics {
+                            if (version != null) stateDescription = "Version $version available"
+                        })
+                }
+            }
             GlassCapsule(Modifier.testTag("sidebar-actions")) {
                 // Rex for Mac draws eye while Activity is off and eye.fill while it is on; on, its cell is the accent (#660).
                 CapsuleIcon(painterResource(if (activityOnly) R.drawable.ic_toolbar_eye_fill else R.drawable.ic_toolbar_eye),

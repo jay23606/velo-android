@@ -55,6 +55,9 @@ internal const val BackgroundExplanation =
 internal const val UnrestrictedExplanation =
     "Allow Velo to run without battery restrictions, or Android may cut its connection after a while."
 
+/** What Stay connected in the background says under itself; the search shares the line. */
+internal const val STAY_CONNECTED_LINE = "Android shows a quiet notification while Velo stays connected."
+
 /**
  * Notifications → Background (canvas SetNotifications block): staying connected, which Android
  * marks with a quiet notification, and while it is on the battery: Unrestricted with a check, or a
@@ -69,7 +72,7 @@ internal fun BackgroundSettings(host: SettingsHost, staySpeech: Modifier = Modif
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { unrestricted = background.unrestricted() }
     LifecycleResumeEffect(Unit) { unrestricted = background.unrestricted(); onPauseOrDispose { } }
     SwitchRow("Stay connected in the background", settings.stayConnected, { settings.saveStayConnected(it) },
-        modifier = staySpeech, subtitle = "Android shows a quiet notification while Velo stays connected.",
+        modifier = staySpeech, subtitle = STAY_CONNECTED_LINE,
         tag = "notifications-stay-connected", paragraph = true)
     if (settings.stayConnected) {
         GroupDivider()

@@ -272,7 +272,7 @@ class SettingsAlertTypesTest {
     /** The node a tag names, scrolled into view. */
     private fun row(tag: String) = compose.onNodeWithTag(tag).performScrollTo()
 
-    /** What the value of the row [tag] says, as "3 notify · 3 sound". */
+    /** What the value of the row [tag] says, as "3 notifications · 3 sounds". */
     private fun value(tag: String) = compose.onNodeWithTag("$tag-value", useUnmergedTree = true).fetchSemanticsNode()
         .config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
 
@@ -398,11 +398,11 @@ class SettingsAlertTypesTest {
         shell { settings.savePosts(PaneAlertKind.Terminal, true) }
         val nav = "notifications-alert-types-nav"
         // With the switch on, the Terminal kind's notification is counted with the others', and nothing is said of the foreground.
-        assertEquals("4 notify · 3 sound", value(nav))
+        assertEquals("4 notifications · 3 sounds", value(nav))
         row("notifications-background-row").performClick()
         // No kind is posted in the background, but the Terminal kind's notification is posted while Velo is in the foreground, whatever the
         // switch above (AppController's gate): the row does not say Off, and says what still notifies and where.
-        assertEquals("3 sound · 1 in the foreground", value(nav))
+        assertEquals("3 sounds · 1 in the foreground", value(nav))
         // The sounds off too: the Terminal kind alone is left of the summary, and the row still does not say Off.
         row("notifications-sounds-row").performClick()
         assertEquals("1 in the foreground", value(nav))
@@ -428,7 +428,7 @@ class SettingsAlertTypesTest {
         assertNull(session.level)
         assertEquals("Off", value(nav))
         row("notifications-sounds-row").performClick()
-        assertEquals("3 sound", value(nav))
+        assertEquals("3 sounds", value(nav))
     }
 
     // What Android holds back (#921).
@@ -439,7 +439,7 @@ class SettingsAlertTypesTest {
         // Never asked: Android's own question is the way, and the page offers it in a line beside the link.
         row("notifications-permission-note").assertTextEquals("Alerts not allowed yet.")
         compose.onNodeWithTag("notifications-android-settings").assertDoesNotExist()
-        assertEquals("2 sound", value("notifications-alert-types-nav"))
+        assertEquals("2 sounds", value("notifications-alert-types-nav"))
         openAlertTypes()
         eachRow("notification-row") { assertIsNotEnabled() }
         eachRow("sound-row") { assertIsEnabled() }
@@ -481,7 +481,7 @@ class SettingsAlertTypesTest {
         row("notifications-android-settings").performClick()
         assertEquals(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS, shadowOf(app).nextStartedActivity.action)
         assertTrue("the page is ${contentHeight()} high with two kinds held", contentHeight() <= 620.dp)
-        assertEquals("1 notify · 3 sound", value("notifications-alert-types-nav"))
+        assertEquals("1 notification · 3 sounds", value("notifications-alert-types-nav"))
         openAlertTypes()
         // Both kinds are named on the page of the kinds, and only their switches are dimmed.
         val said = "Android turned off these alerts: Work completed, Work failed."
@@ -897,12 +897,12 @@ class SettingsAlertTypesTest {
         allow()
         shell()
         // By default three kinds post a notification and three make a sound; Work started and Terminal notifications are off.
-        assertEquals("3 notify · 3 sound", value("notifications-alert-types-nav"))
+        assertEquals("3 notifications · 3 sounds", value("notifications-alert-types-nav"))
         row("notifications-background-row").performClick()
-        assertEquals("3 sound", value("notifications-alert-types-nav"))
+        assertEquals("3 sounds", value("notifications-alert-types-nav"))
         row("notifications-background-row").performClick()
         row("notifications-sounds-row").performClick()
-        assertEquals("3 notify", value("notifications-alert-types-nav"))
+        assertEquals("3 notifications", value("notifications-alert-types-nav"))
         row("notifications-background-row").performClick()
         assertEquals("Off", value("notifications-alert-types-nav"))
     }

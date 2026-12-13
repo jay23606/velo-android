@@ -24,13 +24,14 @@ internal data class UpdateStatus(val tag: String?, val code: Long, val seen: Lon
 }
 
 /**
- * Whether coming to the foreground starts a check: automatic checks are on, the last successful
- * check is [FOREGROUND_CHECK_INTERVAL] old, and no attempt failed in the last
- * [FOREGROUND_RETRY_INTERVAL]. A time in the future (the clock was set back) counts as old.
+ * Whether coming to the foreground starts a check: automatic checks are on, and either this is the app's start
+ * ([atStart], which checks whatever the interval says) or the last successful check is [FOREGROUND_CHECK_INTERVAL]
+ * old, and no attempt failed in the last [FOREGROUND_RETRY_INTERVAL]. A time in the future (the clock was set back)
+ * counts as old.
  */
-internal fun foregroundCheckDue(automatic: Boolean, lastSuccess: Long, lastAttempt: Long, now: Long): Boolean {
+internal fun foregroundCheckDue(automatic: Boolean, lastSuccess: Long, lastAttempt: Long, now: Long, atStart: Boolean = false): Boolean {
     fun older(time: Long, interval: Long) = time <= 0 || now < time || now - time >= interval
-    return automatic && older(lastSuccess, FOREGROUND_CHECK_INTERVAL) && older(lastAttempt, FOREGROUND_RETRY_INTERVAL)
+    return automatic && (atStart || older(lastSuccess, FOREGROUND_CHECK_INTERVAL)) && older(lastAttempt, FOREGROUND_RETRY_INTERVAL)
 }
 
 /**

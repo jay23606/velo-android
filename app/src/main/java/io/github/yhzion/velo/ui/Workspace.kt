@@ -506,7 +506,7 @@ internal fun Workspace(
         val current = conn.state
         val session = current.session
         val tab = current.windows.firstOrNull { tabBlocks(it).singleOrNull() == block }
-        // The only pane of a session's only tab may close the session ([tabCloseTarget], Closing last tab).
+        // The only pane of a session's only tab may close the session ([tabCloseTarget], Session on last tab closed).
         if (session != null && tab != null) askToClose(tabCloseTarget(current, session, tab.id, s.lastTabClose).takeIf { it is CloseTarget.Session }
             ?: CloseTarget.LastPane(session, tab.id, block))
         else askToClosePane(block)
@@ -526,7 +526,7 @@ internal fun Workspace(
 
     /**
      * Close a tab: at once when it is known to hold only a shell with nothing unread, else after asking ([closeTabQuestion]).
-     * A session's last tab with Closing last tab at Close the session asks to close its session instead ([tabCloseTarget]).
+     * A session's last tab with Session on last tab closed at Close asks to close its session instead ([tabCloseTarget]).
      */
     fun closeTab(c: HostConnection, row: TabRow) {
         val target = tabCloseTarget(c.state, row.session, row.tab, s.lastTabClose)
@@ -1112,6 +1112,8 @@ internal fun Workspace(
             Sidebar(device, hosts, sidebarSlot(fit.place), SidebarActions(
                 toggleSidebar = { sidebar = false },
                 openSettings = { onSettings(null) },
+                // The update button goes straight to the Updates page (the gear opens Settings at its start).
+                openUpdates = { onSettings(RexLink.Settings(listOf("software-update"))) },
                 openPalette = ::openPalette,
                 openDevice = onTailscale,
                 selectRemote = { remote -> showing { on(remote) {} }() },
@@ -1164,7 +1166,7 @@ internal fun Workspace(
                 homeScreen = homeScreen,
                 addToHomeScreen = { remote, session, row -> pinHomeShortcut(fileContext, app, remote, session, row) },
                 addNewTabToHomeScreen = { remote, session -> pinNewTabShortcut(fileContext, app, remote, session) },
-            ), settingsBadge = updateDot(), docked = dockSwitch(dockable, s.sidebarDocked),
+            ), settingsBadge = updateDot(), updateAvailable = updateVersion(), docked = dockSwitch(dockable, s.sidebarDocked),
                 // Without the panes there is no pane area to hold the notices: the sidebar that covers them does, under
                 // its Filter field, so that they lie over neither the field nor the rail (#165). With the keyboard
                 // up too: they stay where they are, so the keyboard neither covers the Filter field with them nor makes

@@ -370,7 +370,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Velo came to the foreground: an automatic update check, if one is due. It never waits here.
+        // Velo came to the foreground: an automatic update check, if one is due — and at the app's start
+        // whatever the interval says. It never waits here.
         AutoUpdateCheck.onForeground(this)
         // And the latest Rex Stable, which the remotes' servers are compared with (#620), as often and only while it does.
         app.rexStable.onForeground()

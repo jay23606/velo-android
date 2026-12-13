@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Settings › Workspace › Tabs & splits › Undo Close lasts (#793): the row after Closing last tab, with Rex's range and a
+ * Settings › Workspace › Tabs & splits › Undo Close lasts (#793): the row after Session on last tab closed, with Rex's range and a
  * minute picked until the person picks another. Each pick is kept, and every remote's core hears it
  * (`setting{undoCloseSecs}`), with 0 for Off.
  */
@@ -74,7 +74,7 @@ class UndoCloseLastsSettingTest {
         compose.waitForIdle()
         compose.onNodeWithTag("workspace-undo-close-row").performScrollTo()
         compose.onNodeWithTag("workspace-undo-close-label", useUnmergedTree = true).assertTextEquals("Undo Close lasts")
-        // Right after Closing last tab, and before Balance splits: read with the three rows on the screen together.
+        // Right after Session on last tab closed, and before Balance splits: read with the three rows on the screen together.
         fun top(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
         assertTrue(top("workspace-last-tab-row") < top("workspace-undo-close-row") && top("workspace-undo-close-row") < top("workspace-auto-balance-row"))
         // Rex's range, each said in words, and a minute picked until the person picks another.
