@@ -12,6 +12,10 @@ printf 'std\n' >"$work/src/zig-fake/lib/std/std.zig"
 tar -cJf "$work/zig.tar.xz" -C "$work/src" zig-fake
 prefix=$work/opt
 std=$prefix/zig-fake/lib/std/std.zig
+# The marker a verified install leaves: the archive's own sha256 in its name.
+sum=$(sha256sum "$work/zig.tar.xz")
+sum=${sum%% *}
+marker=$prefix/zig-fake/.verified-$sum
 
 fail() {
   echo "FAIL $1"
@@ -19,6 +23,8 @@ fail() {
 }
 # The work folders the script leaves in the prefix: none, on success or failure.
 leftovers() { find "$prefix" -mindepth 1 -maxdepth 1 -name '.zig-install.*' | wc -l; }
+# What the folder holds apart from the install's marker, which no archive holds.
+contents() { (cd "$1" && find . -name '.verified-*' -prune -o -print | sort); }
 # Runs the script and keeps its status, what it prints and what it says.
 install() {
   set +e
@@ -32,6 +38,9 @@ install "$work/zig.tar.xz"
 [[ $(cat "$std") == std && $(cat "$prefix/zig-fake/zig") == zig ]] || fail "a first install unpacks the archive"
 [[ $(leftovers) == 0 ]] || fail "a first install leaves a work folder"
 echo "ok a first install"
+[[ -f $marker ]] || fail "a first install leaves no marker for the archive"
+[[ $(cut -d' ' -f1 "$marker") == "$sum" ]] || fail "a first install's marker does not name the archive"
+[[ $(find "$prefix/zig-fake" -name '.verified-*' | wc -l) == 1 ]] || fail "a first install leaves a marker besides the one it writes"
 
 # The folder in place is not unpacked again: its files keep their inode and time.
 touch -d @1000000000 "$std"
@@ -39,7 +48,7 @@ inode=$(stat -c %i "$std")
 install "$work/zig.tar.xz"
 [[ $status == 0 && $(cat "$work/out") == "$prefix/zig-fake" ]] || fail "a second install prints the folder: $status $(cat "$work/out")"
 [[ $(stat -c %i "$std") == "$inode" && $(stat -c %Y "$std") == 1000000000 ]] || fail "a second install unpacked the folder again"
-diff <(cd "$prefix/zig-fake" && find . | sort) <(cd "$work/src/zig-fake" && find . | sort) >/dev/null ||
+diff <(contents "$prefix/zig-fake") <(contents "$work/src/zig-fake") >/dev/null ||
   fail "a second install changed what the folder holds"
 [[ $(leftovers) == 0 ]] || fail "a second install leaves a work folder"
 echo "ok the folder in place is kept as it is"
@@ -100,3 +109,15 @@ wait "$second" || fail "the second of two installs at once failed: $(cat "$work/
 [[ $(cat "$work/a") == "$prefix/zig-fake" && $(cat "$work/b") == "$prefix/zig-fake" ]] || fail "two installs at once print different folders"
 [[ $(cat "$std") == std && $(leftovers) == 0 ]] || fail "two installs at once leave a broken folder or a work folder"
 echo "ok two installs at once"
+
+# A folder that differs is refused and leaves no marker, so the next run takes the full path again
+# rather than trusting a folder the install never checked.
+mkdir -p "$work/opt2/zig-fake/lib"
+printf 'other\n' >"$work/opt2/zig-fake/zig"
+set +e
+bash "$script" "$work/zig.tar.xz" "$work/opt2" >"$work/out" 2>"$work/err"
+status=$?
+set -e
+[[ $status != 0 && ! -s $work/out ]] || fail "a differing folder in a new prefix should fail the install: $status"
+[[ $(find "$work/opt2/zig-fake" -name '.verified-*' | wc -l) == 0 ]] || fail "a failed install left a marker"
+echo "ok a failed install leaves no marker"

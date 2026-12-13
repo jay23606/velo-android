@@ -83,12 +83,29 @@ jobs:
 
       # Gradle, the Android platform and JDK 25 as release.yml pins them; keep the two in step.
       # No zig, Go or NDK: see the test step.
+      # The checked archive is kept once, in ~/.local/opt/.toolchains, with a marker named by its
+      # sha256: a later job copies it into runner.temp instead of fetching 135 MB again (#958). The
+      # unpacking stays per job, in runner.temp, where two jobs cannot meet.
       - name: Install Gradle and the Android platform
         working-directory: ${{ runner.temp }}
         run: |
           set -eu
-          curl -fsSLo gradle.zip https://services.gradle.org/distributions/gradle-9.6.0-bin.zip
-          echo 'bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01  gradle.zip' | sha256sum -c -
+          gradle_sha=bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
+          gradle_cache=$HOME/.local/opt/.toolchains
+          if [ -f "$gradle_cache/gradle-9.6.0-bin.zip.verified-$gradle_sha" ]; then
+            echo "already verified: an earlier job checked $gradle_cache/gradle-9.6.0-bin.zip, so the download is skipped (#958)"
+            cp "$gradle_cache/gradle-9.6.0-bin.zip" gradle.zip
+          else
+            curl -fsSLo gradle.zip https://services.gradle.org/distributions/gradle-9.6.0-bin.zip
+            echo "$gradle_sha  gradle.zip" | sha256sum -c -
+            mkdir -p "$gradle_cache"
+            tmp=$(mktemp "$gradle_cache/.gradle-9.6.0-bin.zip.XXXXXX")
+            cp gradle.zip "$tmp"
+            mv "$tmp" "$gradle_cache/gradle-9.6.0-bin.zip"
+            tmp=$(mktemp "$gradle_cache/.verified.XXXXXX")
+            echo "$gradle_sha  gradle-9.6.0-bin.zip" >"$tmp"
+            mv "$tmp" "$gradle_cache/gradle-9.6.0-bin.zip.verified-$gradle_sha"
+          fi
           unzip -q gradle.zip
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.1' 'build-tools;36.0.0'
           echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
@@ -97,9 +114,11 @@ jobs:
       # Gradle's downloaded plugins and libraries (#257), Robolectric's android-all jar among them:
       # app/build.gradle.kts resolves it as the robolectricSdk configuration since #214, so it is
       # no longer fetched into ~/.m2. release.yml restores this cache too (read only, since the
-      # v2.18.0-edge.1 run failed on 429s); keep its path and key the same. The Gradle distribution is not cached:
-      # services.gradle.org has not failed a run, and the step above checks its hash. The key
-      # names the Gradle version above, which no hashed file holds; change it here with that step.
+      # v2.18.0-edge.1 run failed on 429s); keep its path and key the same. The Gradle distribution
+      # is not in this cache: the step above keeps a copy of the checked archive in
+      # ~/.local/opt/.toolchains (#958), so services.gradle.org sees one download per pinned
+      # archive. The key names the Gradle version above, which no hashed file holds; change it here
+      # with that step.
       # A new key starts from the newest older cache and saves the result under itself, but only
       # a cache saved with the same path list restores: the first runs after #214, which dropped
       # ~/.m2/repository, start empty.
