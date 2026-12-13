@@ -61,15 +61,42 @@ jobs:
 
       # zig as pr-check-native.yml installs it: into the one folder every runner shares, with
       # ZIG_LIB_DIR naming its lib (zig-install.sh, #740).
+      # A marker named by each archive's sha256, left by the step below or by an earlier job, lets
+      # this one skip the downloads; the Gradle copy is re-hashed before it is used, and zig's
+      # marker also skips the compare of its folder (#958).
       - name: Install native and Android toolchains
         working-directory: ${{ runner.temp }}
         run: |
           set -eu
-          curl -fsSLo zig.tar.xz https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
-          echo '3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  zig.tar.xz' | sha256sum -c -
-          zig=$(bash "$GITHUB_WORKSPACE/.github/scripts/zig-install.sh" zig.tar.xz "$HOME/.local/opt")
-          curl -fsSLo gradle.zip https://services.gradle.org/distributions/gradle-9.6.0-bin.zip
-          echo 'bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01  gradle.zip' | sha256sum -c -
+          zig_sha=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+          zig=$HOME/.local/opt/zig-x86_64-linux-0.17.1
+          if [ -f "$zig/.verified-$zig_sha" ]; then
+            echo "already verified: $zig holds this archive's contents, so the download and the folder compare are skipped (#958)"
+          else
+            curl -fsSLo zig.tar.xz https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+            echo "$zig_sha  zig.tar.xz" | sha256sum -c -
+            zig=$(bash "$GITHUB_WORKSPACE/.github/scripts/zig-install.sh" zig.tar.xz "$HOME/.local/opt")
+          fi
+          gradle_sha=bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
+          gradle_cache=$HOME/.local/opt/.toolchains
+          if [ -f "$gradle_cache/gradle-9.6.0-bin.zip.verified-$gradle_sha" ] &&
+            echo "$gradle_sha  $gradle_cache/gradle-9.6.0-bin.zip" | sha256sum -c -; then
+            echo "already verified: an earlier job checked $gradle_cache/gradle-9.6.0-bin.zip and its sha256 still matches, so the download is skipped (#958)"
+            cp "$gradle_cache/gradle-9.6.0-bin.zip" gradle.zip
+          else
+            curl -fsSLo gradle.zip https://services.gradle.org/distributions/gradle-9.6.0-bin.zip
+            echo "$gradle_sha  gradle.zip" | sha256sum -c -
+            mkdir -p "$gradle_cache"
+            tmp=$(mktemp "$gradle_cache/.gradle-9.6.0-bin.zip.XXXXXX")
+            tmp_marker=$(mktemp "$gradle_cache/.verified.XXXXXX")
+            # A job that dies between the copy and the renames would leave a 135 MB temporary in the
+            # shared home; the trap removes both, and reaching the renames leaves nothing to remove.
+            trap 'rm -f "$tmp" "$tmp_marker"' EXIT
+            cp gradle.zip "$tmp"
+            mv "$tmp" "$gradle_cache/gradle-9.6.0-bin.zip"
+            echo "$gradle_sha  gradle-9.6.0-bin.zip" >"$tmp_marker"
+            mv "$tmp_marker" "$gradle_cache/gradle-9.6.0-bin.zip.verified-$gradle_sha"
+          fi
           unzip -q gradle.zip
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.1' 'build-tools;36.0.0' 'ndk;30.0.16248370'
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"

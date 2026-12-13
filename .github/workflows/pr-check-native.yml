@@ -41,13 +41,21 @@ jobs:
       # test-jni out silently, and a check-jni asked for on its own fails saying it needs the NDK.
       # zig-install.sh unpacks zig once into ~/.local/opt, one folder for every run and runner, and
       # ZIG_LIB_DIR names its lib: a lib folder unpacked anew each run hung zig-test (#740).
+      # A marker named by the archive's sha256, which zig-install.sh leaves after it has verified
+      # the folder, lets a later job skip the download and the compare of thousands of files (#958).
       - name: Install zig and the NDK
         working-directory: ${{ runner.temp }}
         run: |
           set -eu
-          curl -fsSLo zig.tar.xz https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
-          echo '3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  zig.tar.xz' | sha256sum -c -
-          zig=$(bash "$GITHUB_WORKSPACE/.github/scripts/zig-install.sh" zig.tar.xz "$HOME/.local/opt")
+          zig_sha=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+          zig=$HOME/.local/opt/zig-x86_64-linux-0.17.1
+          if [ -f "$zig/.verified-$zig_sha" ]; then
+            echo "already verified: $zig holds this archive's contents, so the download and the folder compare are skipped (#958)"
+          else
+            curl -fsSLo zig.tar.xz https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+            echo "$zig_sha  zig.tar.xz" | sha256sum -c -
+            zig=$(bash "$GITHUB_WORKSPACE/.github/scripts/zig-install.sh" zig.tar.xz "$HOME/.local/opt")
+          fi
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;30.0.16248370'
           ndk=$ANDROID_HOME/ndk/30.0.16248370
           test -f "$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/jni.h"
