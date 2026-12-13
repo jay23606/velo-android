@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.38.1 - 2026-12-13
+
 ### Fixed
 
 - Settings: Updates now shows installation errors in red so they stand out from progress messages.
