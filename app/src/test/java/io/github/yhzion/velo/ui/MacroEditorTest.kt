@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -117,10 +118,9 @@ class MacroEditorTest {
         val id = settings.macros.single().id
         val row = compose.onNodeWithTag("keyboard-${keyTagId(id)}-row").assertContentDescriptionEquals("Edit M0")
         val create = compose.onNodeWithTag("keyboard-create-macro-row").assertIsEnabled()
-        // Each row is as tall as the Controls board draws it (a navigation row 60, an action row 56), so neither
-        // touches the group's border.
-        assertTrue(row.getBoundsInRoot().height >= 60.dp)
-        assertTrue(create.getBoundsInRoot().height >= 56.dp)
+        // Measure each height directly. Subtracting two dp positions loses precision at 420dpi.
+        row.assertHeightIsAtLeast(60.dp)
+        create.assertHeightIsAtLeast(56.dp)
         // A screen reader hears the row's description alone, not the title beside it.
         val said = compose.runOnIdle { Speech.saidAt(view, row.fetchSemanticsNode().id) }
         assertEquals(listOf("Edit M0"), said)

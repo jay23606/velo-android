@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
@@ -23,7 +24,8 @@ import io.github.yhzion.velo.ui.theme.OverlayLayer
 import io.github.yhzion.velo.ui.theme.OverlayLayerBox
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
-import org.junit.Assert.assertArrayEquals
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -60,13 +62,26 @@ class RemotesTailscaleLogoTest {
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         val off = logoPixels()
-        assertTrue("the logo draws nothing", on.toSet().size > 1)
-        assertArrayEquals(on, off)
+        assertEquals(on.width, off.width)
+        assertEquals(on.height, off.height)
+        // A longer status can wrap. Moving the centred logo changes the rasteriser's dithering
+        // by one RGB level. Compare every pixel in place with exact alpha and no spatial tolerance.
+        var painted = false
+        val channels = intArrayOf(16, 8, 0)
+        for (y in 0 until on.height) for (x in 0 until on.width) {
+            val a = on[x, y].toArgb()
+            val b = off[x, y].toArgb()
+            if (a != on[0, 0].toArgb()) painted = true
+            assertEquals("alpha at $x,$y", a ushr 24, b ushr 24)
+            for (shift in channels) {
+                val delta = abs((a ushr shift and 255) - (b ushr shift and 255))
+                assertTrue("logo at $x,$y changed by $delta levels", delta <= 1)
+            }
+        }
+        assertTrue("the logo draws nothing", painted)
     }
 
-    private fun logoPixels(): IntArray {
-        val logo = compose.onNodeWithTag("remotes-tailscale-logo", useUnmergedTree = true).assertIsDisplayed()
-        val map = logo.captureToImage().toPixelMap()
-        return IntArray(map.width * map.height) { map[it % map.width, it / map.width].toArgb() }
-    }
+    private fun logoPixels(): PixelMap =
+        compose.onNodeWithTag("remotes-tailscale-logo", useUnmergedTree = true)
+            .assertIsDisplayed().captureToImage().toPixelMap()
 }
