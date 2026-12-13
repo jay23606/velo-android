@@ -17,7 +17,7 @@ class KeySoundNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_KeySoundNative_",
     nativeClass = KeySoundNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/KeySoundNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {

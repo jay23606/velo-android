@@ -15,7 +15,7 @@ class FloatMoveNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_FloatMoveNative_",
     nativeClass = FloatMoveNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/FloatMoveNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {

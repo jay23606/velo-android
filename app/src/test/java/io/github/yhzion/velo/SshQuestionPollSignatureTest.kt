@@ -17,7 +17,7 @@ class SshQuestionPollSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_core_VeloCore_",
     nativeClass = VeloCore::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/core/VeloCore.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
     only = RULES,
 ) {
 

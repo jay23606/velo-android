@@ -15,7 +15,7 @@ class KeyStrokeNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_KeyStrokeNative_",
     nativeClass = KeyStrokeNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/KeyStrokeNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {

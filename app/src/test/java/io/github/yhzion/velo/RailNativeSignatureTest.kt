@@ -14,7 +14,7 @@ class RailNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_RailNative_",
     nativeClass = RailNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/RailNative.kt",
-    zigFiles = listOf("native/src/jni_rail.zig", "native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni_rail.zig", "../native/src/jni.zig"),
     references = mapOf(io.github.yhzion.velo.ui.RailShakeListener::class.java to "jobject"),
 ) {
 

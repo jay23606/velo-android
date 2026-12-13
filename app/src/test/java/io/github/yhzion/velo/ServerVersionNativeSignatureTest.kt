@@ -15,7 +15,7 @@ class ServerVersionNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_ServerVersionNative_",
     nativeClass = ServerVersionNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/ServerVersionNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {

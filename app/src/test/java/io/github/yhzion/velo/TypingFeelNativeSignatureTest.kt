@@ -15,7 +15,7 @@ class TypingFeelNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_TypingFeelNative_",
     nativeClass = TypingFeelNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/TypingFeelNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {

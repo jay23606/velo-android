@@ -19,7 +19,7 @@ class PaneOpenNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_PaneOpenNative_",
     nativeClass = PaneOpenNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/PaneOpenNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
     @Test fun theExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {
         val methods = PaneOpenNative::class.java.declaredMethods.filter { Modifier.isNative(it.modifiers) }

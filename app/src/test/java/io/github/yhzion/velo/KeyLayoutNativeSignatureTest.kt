@@ -13,7 +13,7 @@ class KeyLayoutNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_KeyLayoutNative_",
     nativeClass = KeyLayoutNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/KeyLayoutNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {

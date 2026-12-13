@@ -15,7 +15,7 @@ class ShortcutNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_ShortcutNative_",
     nativeClass = ShortcutNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/ShortcutNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {

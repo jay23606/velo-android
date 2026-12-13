@@ -13,7 +13,8 @@ import java.lang.reflect.Modifier
  * Kotlin source.
  *
  * A test names its object's [EXPORT_PREFIX], the [nativeClass] whose `external fun`s it holds, the [kotlinFile] that
- * declares them and the [zigFiles] that export them. [only] narrows a class that declares more functions than the rule
+ * declares them and the [zigFiles] that export them, each spelled as Gradle's working directory (`app/`) sees it:
+ * (`../native/src/jni.zig`). [only] narrows a class that declares more functions than the rule
  * a test reads (VeloCore), and [references] names a parameter type the core takes as a plain `jobject`, so [jniType]
  * can stay closed over jni.h's own names and still fail loudly on a type nobody has thought about yet.
  */
@@ -74,7 +75,7 @@ abstract class NativeSignatureHarness(
     }
 
     /** The Zig files that export the object's functions, read as one text. */
-    protected fun zigSource(): String = zigFiles.joinToString("\n") { source("../$it", it) }
+    protected fun zigSource(): String = zigFiles.joinToString("\n") { File(it).readText() }
 
     /** A file from the app module's directory (Gradle's) or the repository's. */
     protected fun source(vararg paths: String) = paths.map(::File).first { it.isFile }.readText()

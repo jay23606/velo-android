@@ -15,7 +15,7 @@ class FloatResizeNativeSignatureTest : NativeSignatureHarness(
     EXPORT_PREFIX = "Java_io_github_yhzion_velo_FloatResizeNative_",
     nativeClass = FloatResizeNative::class.java,
     kotlinFile = "src/main/java/io/github/yhzion/velo/FloatResizeNative.kt",
-    zigFiles = listOf("native/src/jni.zig"),
+    zigFiles = listOf("../native/src/jni.zig"),
 ) {
 
     @Test fun eachExternalFunTakesAndGivesWhatItsExportedZigFunctionDoes() {
