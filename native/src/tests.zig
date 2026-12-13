@@ -21,6 +21,7 @@ test {
     // Reconnect tokens by the address that issued each (#632).
     _ = @import("rex/Tokens.zig");
     _ = @import("rex/test_core.zig");
+    _ = @import("rex/test_size_rules.zig");
     _ = @import("rex/Download.zig");
     // Its own tests: an import from Core.zig alone does not run them.
     _ = @import("rex/TabMetadata.zig");
