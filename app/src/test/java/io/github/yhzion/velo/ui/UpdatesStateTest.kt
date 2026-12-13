@@ -56,6 +56,7 @@ import io.github.yhzion.velo.updates.ChangeKind
 import io.github.yhzion.velo.updates.ChangeSection
 import io.github.yhzion.velo.updates.RateLimitedException
 import io.github.yhzion.velo.updates.ReleaseChanges
+import io.github.yhzion.velo.updates.ReleaseCheck
 import io.github.yhzion.velo.updates.ReleaseFeed
 import io.github.yhzion.velo.updates.UpdateChannel
 import io.github.yhzion.velo.updates.UpdateSettings
@@ -219,10 +220,11 @@ class UpdatesStateTest {
             val host = remember { object : SettingsHost by f {
                 override val io: CoroutineContext = io ?: f.io
                 // GitHub as the controller asks it, remembered, and answered as the test says.
-                override fun newerReleases(channel: UpdateChannel, installed: Long): List<AppRelease> {
+                override fun channelReleases(channel: UpdateChannel, installed: Long): ReleaseCheck {
                     asked += channel to installed
                     checks.incrementAndGet()
-                    return answer(channel)
+                    val releases = answer(channel)
+                    return ReleaseCheck(releases.firstOrNull(), releases.filter { it.versionCode > installed })
                 }
             } }
             session = rememberSettingsSession(route)
@@ -362,15 +364,17 @@ class UpdatesStateTest {
         button().assertDoesNotExist()
         nothingSays("No newer release")
         assertEquals(ReleaseStanding.Older, controller.standing)
-        // GitHub is asked for all the channel has, whatever this build is: the page is what compares.
-        assertEquals(listOf(UpdateChannel.Stable to 0L), asked.toList())
+        assertEquals(older, controller.latest)
+        assertEquals(0L, UpdateSettings.status(context).code)
+        assertEquals(listOf(UpdateChannel.Stable to installedCode), asked.toList())
 
         // Another channel, with a release this build is behind: its card is there and the line is gone.
         compose.runOnIdle { fake.releases = listOf(edge); controller.select(UpdateChannel.Edge) }
         buttonSays("Download update")
         compose.onNodeWithTag("updates-downgrade-note").assertDoesNotExist()
         compose.onNodeWithTag("new-version-title").assertTextContains("2.40.0-edge.2", substring = true)
-        assertEquals(UpdateChannel.Edge to 0L, asked.last())
+        assertEquals(ReleaseStanding.Newer, controller.standing)
+        assertEquals(UpdateChannel.Edge to installedCode, asked.last())
         assertEquals(2, checks.get())
     }
 
@@ -381,6 +385,14 @@ class UpdatesStateTest {
         compose.onNodeWithTag("updates-downgrade-note").assertDoesNotExist()
         compose.onNodeWithTag("new-version-card").assertDoesNotExist()
         assertEquals(ReleaseStanding.Same, controller.standing)
+        assertEquals(same, controller.latest)
+        assertTrue(controller.releases.isEmpty())
+
+        compose.runOnIdle { fake.releases = emptyList(); controller.check() }
+        checked()
+        assertEquals(ReleaseStanding.None, controller.standing)
+        assertNull(controller.latest)
+        compose.onNodeWithTag("updates-downgrade-note").assertDoesNotExist()
     }
 
     @Test fun aCheckThatCouldNotSayIsWrittenInTheRedAndReadAsNeitherAnswer() {
@@ -470,7 +482,7 @@ class UpdatesStateTest {
         compose.onNode(hasText("Stable") and isSelectable()).assertIsSelected()
         compose.onNode(hasText("Edge") and isSelectable()).assertIsNotSelected()
         compose.onNode(hasText("Stable") and isSelectable()).performClick()
-        assertEquals(listOf(UpdateChannel.Edge to 0L, UpdateChannel.Stable to 0L), asked.toList())
+        assertEquals(listOf(UpdateChannel.Edge to installedCode, UpdateChannel.Stable to installedCode), asked.toList())
     }
 
     @Test fun aChannelChangedWhileACheckIsStillReadIsTheOneTheButtonSaysAtOnce() {
@@ -501,7 +513,7 @@ class UpdatesStateTest {
             // Stable's read is begun on a thread of its own, which the page does not wait for: what was asked is read once
             // that thread has entered GitHub, and not before.
             assertTrue("Stable was asked", stableBegun.await(10, TimeUnit.SECONDS))
-            assertEquals(listOf(UpdateChannel.Edge to 0L, UpdateChannel.Stable to 0L), asked.toList())
+            assertEquals(listOf(UpdateChannel.Edge to installedCode, UpdateChannel.Stable to installedCode), asked.toList())
             assertEquals(2, checks.get())
         } finally { given.countDown() }
     }
@@ -608,10 +620,14 @@ class UpdatesStateTest {
             compose.onNodeWithTag("updates-last-checked").assertTextEquals("Checking GitHub Releases…")
             compose.onNodeWithTag("updates-downgrade-note").assertDoesNotExist()
             compose.onNodeWithTag("updates-check-now-button").assertIsNotEnabled()
+            assertNull(controller.standing)
+            assertNull(controller.latest)
 
             edgeGiven.countDown()
             buttonSays("Download update")
             compose.onNodeWithTag("new-version-title").assertTextContains("2.40.0-edge.2", substring = true)
+            assertEquals(edge, controller.latest)
+            assertEquals(listOf(edge), controller.releases)
         } finally {
             stableGiven.countDown()
             edgeGiven.countDown()

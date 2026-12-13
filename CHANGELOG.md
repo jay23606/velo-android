@@ -6,6 +6,9 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ### Fixed
 
+- Settings: Updates now shows installation errors in red so they stand out from progress messages.
+- Updates: checking Stable no longer uses GitHub’s hourly request allowance for release history when you already have the latest build or a newer one.
+- The X that clears a search in Settings or a filter in the sidebar is easier to tap.
 - Updates: if Android throws an error while scheduling notifications for a new channel, Velo keeps the previous channel and shows the error instead of crashing.
 
 ## 2.38.0 - 2026-12-13

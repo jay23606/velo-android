@@ -96,6 +96,7 @@ import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.FakeReorderRules
 import io.github.yhzion.velo.ui.ReorderRules
 import io.github.yhzion.velo.updates.AppRelease
+import io.github.yhzion.velo.updates.ReleaseCheck
 import io.github.yhzion.velo.updates.ChangeKind
 import io.github.yhzion.velo.updates.ChangeSection
 import io.github.yhzion.velo.updates.UpdateChannel
@@ -176,7 +177,8 @@ internal class FakeSettingsHost(val context: Context) : SettingsHost {
     var releases: List<AppRelease> = emptyList()
     /** What else happens while the page checks. */
     var onCheck: () -> Unit = {}
-    override fun newerReleases(channel: UpdateChannel, installed: Long) = releases.also { onCheck() }
+    override fun channelReleases(channel: UpdateChannel, installed: Long) =
+        ReleaseCheck(releases.firstOrNull(), releases.filter { it.versionCode > installed }).also { onCheck() }
     override val installsReleases = true
     override var licenses: List<LicenseComponent> = OpenSourceLicenses.all
     /** Texts in place of the APK's notices, by their asset path. */

@@ -1,6 +1,10 @@
 package io.github.yhzion.velo.ui
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Application
+import android.view.View
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -11,17 +15,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -32,11 +43,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.OpenSourceLicenses
 import io.github.yhzion.velo.findLicense
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
+import io.github.yhzion.velo.fidelity.Speech
 import io.github.yhzion.velo.ui.theme.SettingsPanelSurface
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
@@ -47,6 +61,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -140,6 +155,67 @@ class LicenseSearchTest {
         search("license-parts-search").performTextReplacement("nothing here")
         assertTrue(rows().isEmpty())
         compose.onNodeWithTag("license-parts-none").assertTextEquals("No license matches “nothing here”.")
+    }
+
+    @Test fun theLicenseListSearchClearsAtEveryEdgeAtSmall() = checkClearEdges(UiSize.Small, "licenses-search")
+    @Test fun theLicenseListSearchClearsAtEveryEdgeAtMedium() = checkClearEdges(UiSize.Medium, "licenses-search")
+    @Test fun thePartsSearchClearsAtEveryEdgeAtSmall() = checkClearEdges(UiSize.Small, "license-parts-search")
+    @Test fun thePartsSearchClearsAtEveryEdgeAtMedium() = checkClearEdges(UiSize.Medium, "license-parts-search")
+
+    private fun checkClearEdges(size: UiSize, tag: String) {
+        val manager = ApplicationProvider.getApplicationContext<Application>().getSystemService(AccessibilityManager::class.java)
+        shadowOf(manager).setEnabled(true)
+        shadowOf(manager).setTouchExplorationEnabled(true)
+        shadowOf(manager).setEnabledAccessibilityServiceList(listOf(AccessibilityServiceInfo()))
+        lateinit var view: View
+        lateinit var focus: FocusManager
+        compose.setContent {
+            view = LocalView.current
+            focus = LocalFocusManager.current
+            VeloTheme(size) {
+                if (tag == "licenses-search") {
+                    Column(Modifier.verticalScroll(rememberScrollState())) { OpenSourceLicenseList(OpenSourceLicenses.all, {}) }
+                } else {
+                    val context = LocalContext.current
+                    val fake = remember { FakeSettingsHost(context) }
+                    LicenseDetail(findLicense("go-modules")!!, {}, Modifier.fillMaxWidth(), fake)
+                }
+            }
+        }
+        val input = search(tag)
+        val field = input.fetchSemanticsNode().boundsInRoot
+        val clear = compose.onNodeWithContentDescription("Clear search")
+        clear.assertDoesNotExist()
+        input.performTextInput("a")
+        val box = clear.fetchSemanticsNode().boundsInRoot
+        val density = compose.density.density
+        assertTrue("$tag $size: clear is ${box.width / density} x ${box.height / density} dp",
+            box.width >= 48 * density && box.height >= 48 * density)
+        assertEquals(field, input.fetchSemanticsNode().boundsInRoot)
+        assertEquals(box, field.intersect(box))
+        assertEquals(if (size == UiSize.Small) 48f else 52f, field.height / density, 0.2f)
+
+        // One pixel outside the X must still focus the input without clearing it (#940).
+        compose.runOnIdle { focus.clearFocus() }
+        input.assertIsNotFocused().performTouchInput { click(Offset(box.left - field.left - 1f, centerY)) }
+        input.assertIsFocused().assertTextEquals("a").performTextInput("b")
+        input.assertTextEquals("ab")
+        for (edge in listOf(box.centerLeft, box.centerRight - Offset(1f, 0f), box.topCenter, box.bottomCenter - Offset(0f, 1f))) {
+            input.performTouchInput { click(edge - field.topLeft) }
+            input.assertIsFocused().assertTextEquals("")
+            clear.assertDoesNotExist()
+            input.performTextInput("ab")
+            input.assertTextEquals("ab")
+        }
+
+        // A service finds a single button, separate from the editable field, and can clear the query too.
+        compose.runOnIdle {
+            val button = Speech.focusableNodes(view).single { "Clear search" in it.second }.first
+            assertTrue(button.isVisibleToUser && button.isClickable && !button.isEditable)
+            assertTrue(view.accessibilityNodeProvider.performAction(Speech.virtualId(button), AccessibilityNodeInfo.ACTION_CLICK, null))
+        }
+        input.assertTextEquals("")
+        clear.assertDoesNotExist()
     }
 
     @Test fun aLicenseRowKeepsATouchTargetAtTheSmallestSize() {

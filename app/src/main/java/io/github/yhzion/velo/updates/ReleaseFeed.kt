@@ -50,6 +50,9 @@ data class AppRelease(
     val changes: List<ChangeSection> = emptyList(),
 )
 
+/** [latest] is for comparison only. Only [newer], newest first, may be offered for download (#938). */
+internal class ReleaseCheck(val latest: AppRelease?, val newer: List<AppRelease>)
+
 object ReleaseFeed {
     private const val REPO_PATH = "yhzion/velo-android"
     private const val REPOSITORY = "https://github.com/$REPO_PATH"
@@ -74,12 +77,11 @@ object ReleaseFeed {
     private val latestPath = Regex(Regex.escape("/$REPO_PATH/releases/download/") + "([^/]+)" + Regex.escape("/$MANIFEST"))
 
     /**
-     * Blocking I/O. Eligible releases newer than [installedCode], newest first; the first of them is
-     * the update. Every one when the API answered; on the stable channel, the manifest's release alone
-     * when the API failed or saw no newer one ([check]). Empty means no eligible update, not a failed check.
+     * Blocking I/O. The channel's latest release, even when this build is ahead, and the releases
+     * newer than [installedCode]. Stable keeps the manifest's update alone if the API fails or disagrees.
      * [limit] is told what each of the API's answers says of its limit. [now] is when the check started.
      */
-    fun newer(channel: UpdateChannel, installedCode: Long, limit: ApiLimit, now: Long): List<AppRelease> =
+    internal fun channelReleases(channel: UpdateChannel, installedCode: Long, limit: ApiLimit, now: Long): ReleaseCheck =
         check(channel, installedCode, everyRelease = true, apiBlockedUntil = 0L, source, now, limit)
 
     /**
@@ -88,7 +90,7 @@ object ReleaseFeed {
      * started, the API is not asked.
      */
     fun update(channel: UpdateChannel, installedCode: Long, apiBlockedUntil: Long, limit: ApiLimit, now: Long): AppRelease? =
-        check(channel, installedCode, everyRelease = false, apiBlockedUntil, source, now, limit).firstOrNull()
+        check(channel, installedCode, everyRelease = false, apiBlockedUntil, source, now, limit).newer.firstOrNull()
 
     /**
      * Stable checks read the latest release's update manifest first: a release download, so not under
@@ -104,7 +106,7 @@ object ReleaseFeed {
     internal fun check(
         channel: UpdateChannel, installedCode: Long, everyRelease: Boolean, apiBlockedUntil: Long, source: FeedSource,
         now: Long = System.currentTimeMillis(), limit: ApiLimit = ApiLimit {},
-    ): List<AppRelease> {
+    ): ReleaseCheck {
         val blocked = apiBlockedUntil > now && apiBlockedUntil - now <= RATE_LIMIT_WAIT.last
         val readPage = { page: Int ->
             val answer = try {
@@ -118,22 +120,26 @@ object ReleaseFeed {
         }
         if (channel == UpdateChannel.Stable) {
             val found = try {
-                listOfNotNull(fromManifest(installedCode, source))
+                fromManifest(installedCode, everyRelease, source)
             } catch (e: IOException) {
                 null // No manifest yet (releases before it), or one that does not hold up: the API decides.
             }
             if (found != null) {
-                if (found.isEmpty() || !everyRelease || blocked) return found
+                val update = found.newer.firstOrNull() ?: return found
+                if (!everyRelease || blocked) return found
                 val all = try { fromApi(channel, installedCode, readPage) } catch (e: IOException) { null }
                 // The API's list, checked in full, when it has the manifest's release with the same digest or a newer one.
                 val first = all?.firstOrNull() ?: return found
-                val agrees = first.versionCode > found[0].versionCode ||
-                    first.versionCode == found[0].versionCode && first.sha256 == found[0].sha256
-                return if (agrees) all else found
+                val agrees = first.versionCode > update.versionCode ||
+                    first.versionCode == update.versionCode && first.sha256 == update.sha256
+                return if (agrees) ReleaseCheck(first, all) else found
             }
         }
         if (blocked) throw RateLimitedException(apiBlockedUntil)
-        return fromApi(channel, installedCode, readPage)
+        // Without a manifest the page needs the latest eligible release even if it is older (#923).
+        val releases = fromApi(channel, if (everyRelease) 0L else installedCode, readPage)
+        val newer = if (everyRelease) releases.takeWhile { it.versionCode > installedCode } else releases
+        return ReleaseCheck(releases.firstOrNull(), newer)
     }
 
     internal fun latest(channel: UpdateChannel, installedCode: Long, readPage: (Int) -> String): AppRelease? =
@@ -207,12 +213,11 @@ object ReleaseFeed {
     }
 
     /**
-     * The latest release by its update manifest (made by release.yml): null when it is not newer than
-     * [installedCode]. Throws when the manifest is missing or does not hold up: it must name the
-     * release the redirect named, a stable tag, the canonical APK, and the digest in the release's own
-     * `.sha256` asset. The installer still checks the downloaded APK against that digest.
+     * The latest stable release by its update manifest. The redirect, tag and version marker must agree.
+     * The page also checks the APK name and digest format for a comparison, but only an update needs
+     * the release's `.sha256` asset. The installer still checks the downloaded APK against that digest.
      */
-    private fun fromManifest(installedCode: Long, source: FeedSource): AppRelease? {
+    private fun fromManifest(installedCode: Long, everyRelease: Boolean, source: FeedSource): ReleaseCheck {
         val (latestTag, text) = source.manifest()
         val manifest = try {
             Json.parseToJsonElement(text) as? JsonObject
@@ -227,16 +232,18 @@ object ReleaseFeed {
         val code = (manifest["versionCode"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull ?: invalid()
         val notes = manifest.text("notes") ?: invalid()
         if (modernCode(notes) != code) invalid()
-        if (code <= installedCode) return null
+        if (code <= installedCode && !everyRelease) return ReleaseCheck(null, emptyList())
         val name = apkName(tag)
         if (manifest.text("apk") != name) invalid()
         val sha256 = manifest.text("sha256")?.takeIf { sha256Pattern.matches(it) }?.lowercase() ?: invalid()
+        val release = AppRelease(tag, code, UpdateChannel.Stable, downloadUrl(tag, name), sha256,
+            "$REPOSITORY/releases/tag/$tag", changeNotes(notes))
+        if (code <= installedCode) return ReleaseCheck(release, emptyList())
         val listed = checksumLine.matchEntire(source.asset(tag, "$name.sha256"))?.destructured
         if (listed == null || listed.component1() != sha256 || listed.component2() != name) {
             throw IOException("The update manifest's digest differs from the release's checksum.")
         }
-        return AppRelease(tag, code, UpdateChannel.Stable, downloadUrl(tag, name), sha256,
-            "$REPOSITORY/releases/tag/$tag", changeNotes(notes))
+        return ReleaseCheck(release, listOf(release))
     }
 
     /** The tag of the release a `releases/latest/download/` redirect to [location] stands for, or null. */
@@ -289,7 +296,7 @@ object ReleaseFeed {
 
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-    /** Where [newer] and [update] read from: GitHub, or a fake in the tests of their callers (#289). */
+    /** Where [channelReleases] and [update] read from: GitHub, or a fake in the tests of their callers (#289). */
     @Volatile internal var source: FeedSource = network()
 
     /**

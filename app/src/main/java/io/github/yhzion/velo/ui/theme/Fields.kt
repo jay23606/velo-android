@@ -86,7 +86,9 @@ fun VeloTextField(
     minHeight: Dp = VeloTheme.sizes.field, iconGap: Dp = VeloTheme.space.s8,
     /** On the text's own box, between the icon and [trailing]. */
     inputModifier: Modifier = Modifier,
-) = FieldFrame(value.isEmpty(), modifier, placeholder, label, error, icon, trailing, help, mono, tagPrefix, minHeight, iconGap, inputModifier) { style, brush, interaction, semantic, decoration ->
+    /** Whether [trailing]'s touch target takes a cell inset from the gap and the end padding. */
+    trailingUsesInsets: Boolean = false,
+) = FieldFrame(value.isEmpty(), modifier, placeholder, label, error, icon, trailing, help, mono, tagPrefix, minHeight, iconGap, inputModifier, trailingUsesInsets) { style, brush, interaction, semantic, decoration ->
     BasicTextField(
         value, onValueChange, semantic, singleLine = true, textStyle = style, cursorBrush = brush,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, visualTransformation = visualTransformation,
@@ -120,6 +122,7 @@ fun VeloTextField(
 private fun FieldFrame(
     empty: Boolean, modifier: Modifier, placeholder: String, label: String?, error: String?, icon: Painter?, trailing: (@Composable () -> Unit)?,
     help: String?, mono: Boolean, tagPrefix: String?, minHeight: Dp, iconGap: Dp, inputModifier: Modifier,
+    trailingUsesInsets: Boolean = false,
     input: @Composable (TextStyle, Brush, MutableInteractionSource, Modifier, @Composable (@Composable () -> Unit) -> Unit) -> Unit,
 ) {
     val c = VeloTheme.surface
@@ -144,8 +147,9 @@ private fun FieldFrame(
             Modifier.fillMaxWidth().semantics { description?.let { contentDescription = it } },
         ) { field ->
             val bare = icon == null && trailing == null
+            val trailingOutset = if (trailingUsesInsets) VeloTheme.sizes.cellInset else 0.dp
             Row(Modifier.then(if (bare) Modifier.part("input") else Modifier).heightIn(min = minHeight).glassControl(Capsule, ring = ring)
-                .padding(start = VeloTheme.medium(18.dp), end = if (trailing != null) VeloTheme.medium(6.dp) else VeloTheme.medium(18.dp)),
+                .padding(start = VeloTheme.medium(18.dp), end = if (trailing != null) VeloTheme.medium(6.dp) - trailingOutset else VeloTheme.medium(18.dp)),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
                     Icon(icon, null, Modifier.size(VeloTheme.space.s20), tint = c.secondary)
@@ -157,7 +161,7 @@ private fun FieldFrame(
                     field()
                 }
                 if (trailing != null) {
-                    Spacer(Modifier.width(VeloTheme.space.s8))
+                    Spacer(Modifier.width(VeloTheme.space.s8 - trailingOutset))
                     trailing()
                 }
             }
@@ -193,9 +197,11 @@ fun SearchField(
         query, onQueryChange, modifier, placeholder = placeholder, icon = rememberVectorPainter(Icons.Default.Search),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         minHeight = searchFieldHeight, iconGap = VeloTheme.space.s12, inputModifier = inputModifier,
+        // Give the X its insets as well: the field takes taps outside the button's own box (#940).
+        trailingUsesInsets = true,
         trailing = if (query.isEmpty()) null else {
             {
-                Box(Modifier.size(s.field - s.cellInset * 2).clip(Capsule).clickable(role = Role.Button) { onQueryChange("") }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(s.field).clip(Capsule).clickable(role = Role.Button) { onQueryChange("") }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Close, "Clear search", Modifier.size(s.iconSmall), tint = c.secondary)
                 }
             }
