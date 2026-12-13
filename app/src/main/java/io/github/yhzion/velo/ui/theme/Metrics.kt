@@ -108,7 +108,7 @@ class VeloSpace(
 class VeloSizes(
     /** A round glass control and the least touch target (D12 rail disc 47.3, L06 49.6). */
     val control: Dp = 48.dp,
-    /** A button's, a row control's, a square logo's and the app mark's height as the boards draw them (44 at Medium; #955). */
+    /** A button's and a row control's height, a square logo's side and the app mark's width as the boards draw them (44 at Medium; #955). */
     val controlHeight: Dp = medium(44f),
     /** The thickness of a capsule that holds several icons: its round controls and 2 around them (Sidebar board, sidebar-actions: 52). */
     val capsule: Dp = 48.dp + medium(2f) * 2,
@@ -120,7 +120,10 @@ class VeloSizes(
     val iconSmall: Dp = 20.dp,
     /** A row's disclosure chevron and a small icon inside a control (14 at Medium; #955). */
     val iconRow: Dp = medium(14f),
-    /** One board unit: how a drawing counts the boards' dp (a caption's tile, the minimap, a key's cap; #955). */
+    /**
+     * One board unit, the length [mediumAt] derives from 1: how a drawing counts the boards' dp (a caption's tile, the minimap,
+     * a key's cap). Exactly 1 dp at Medium, which a key's face rounds its whole pixels on (#955).
+     */
     val unit: Dp = medium(1f),
     /** A row of settings and a list row (Tokens board: "설정 행은 최소 60 높이"). */
     val row: Dp = medium(60f),
@@ -305,7 +308,7 @@ fun veloSizes(size: UiSize): VeloSizes {
         icon = base.icon.s(),
         iconSmall = base.iconSmall.s(),
         iconRow = base.iconRow.s(),
-        unit = base.unit.s(),
+        unit = 1.dp * (f / UiSize.Medium.factor),
         row = base.row.at(MinTouch),
         tabRow = base.tabRow.at(MinTouch),
         rowPadding = base.rowPadding.s(),

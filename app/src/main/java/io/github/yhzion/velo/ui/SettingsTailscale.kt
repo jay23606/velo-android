@@ -333,7 +333,7 @@ internal fun DeviceSettings(host: SettingsHost) {
     val controlAt = controlServerRow(s, state)
     fun standsForControl(row: ControlServerRow) = CONTROL_SERVER.takeIf { controlAt == row }
     Column(Modifier.fillMaxWidth().testTag("tailscale-content").padding(top = space.s8, bottom = space.s24)) {
-        RaisedCard(Modifier.testTag("tailscale-status-card"), padding = VeloTheme.space.s18 + VeloTheme.sizes.edge) {
+        RaisedCard(Modifier.testTag("tailscale-status-card"), padding = space.s18 + VeloTheme.sizes.edge) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
                 Box(Modifier.testTag("tailscale-logo").size(VeloTheme.sizes.controlHeight).clip(rounded(space.s12)).background(c.glass), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_brand_tailscale), null, Modifier.size(VeloTheme.medium(24.dp)), tint = c.text)

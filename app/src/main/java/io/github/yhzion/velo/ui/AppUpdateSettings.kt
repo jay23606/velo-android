@@ -483,7 +483,7 @@ private fun ChannelRelease(controller: UpdateController, host: SettingsHost, ins
             style = VeloTheme.type.value.paragraph(1.45.em), color = colors.text,
         )
         candidate?.let { candidate ->
-            RaisedCard(Modifier.testTag("new-version-card"), padding = VeloTheme.space.s18 + s.edge) {
+            RaisedCard(Modifier.testTag("new-version-card"), padding = space.s18 + s.edge) {
                 val label = remember(ctx) { ctx.applicationInfo.loadLabel(ctx.packageManager).toString() }
                 Column(verticalArrangement = Arrangement.spacedBy(space.s4)) {
                     Eyebrow("NEW VERSION", Modifier.fillMaxWidth().testTag("new-version-eyebrow"))

@@ -881,9 +881,10 @@ private fun PickerTitle(text: String = "Pick a computer", tag: String = "compute
 @Composable
 private fun PickerCard(model: StartCardModel) {
     // No padding of the card's own: the rows run from border to border.
+    val space = VeloTheme.space
     StartCard(Modifier.testTag("computer-picker-card"), padding = 0.dp, spacing = 0.dp) {
-        Column(Modifier.fillMaxWidth().padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(20.dp), top = VeloTheme.space.s18, bottom = VeloTheme.space.s6),
-            verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s4)) {
+        Column(Modifier.fillMaxWidth().padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(20.dp), top = space.s18, bottom = space.s6),
+            verticalArrangement = Arrangement.spacedBy(space.s4)) {
             PickerTitle()
             ComputersHeading(model.found.size)
         }
@@ -924,8 +925,9 @@ private fun Modifier.topRule(color: Color, width: Dp): Modifier = drawBehind {
  */
 @Composable
 private fun SavedRemotesCard(model: StartCardModel) {
+    val space = VeloTheme.space
     StartCard(Modifier.testTag("saved-computers-card"), padding = 0.dp, spacing = 0.dp) {
-        Column(Modifier.fillMaxWidth().padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(20.dp), top = VeloTheme.space.s18, bottom = VeloTheme.space.s6)) {
+        Column(Modifier.fillMaxWidth().padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(20.dp), top = space.s18, bottom = space.s6)) {
             PickerTitle("Saved computers", tag = "saved-computers-title")
         }
         model.disconnected.forEach { ComputerRow(it, model.connectSaved) }

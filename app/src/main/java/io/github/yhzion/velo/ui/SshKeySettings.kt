@@ -620,7 +620,7 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
 private fun PhoneKeyCard(row: KeyRow, copied: Boolean, onAction: (KeyRow, KeyAction) -> Unit) {
     val c = VeloTheme.surface
     val space = VeloTheme.space
-    RaisedCard(Modifier.testTag("ssh-phone-key-card"), padding = VeloTheme.space.s18 + VeloTheme.sizes.edge) {
+    RaisedCard(Modifier.testTag("ssh-phone-key-card"), padding = space.s18 + VeloTheme.sizes.edge) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
             Box(Modifier.size(VeloTheme.sizes.controlHeight).clip(rounded(space.s12)).background(c.glass), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Key, null, Modifier.size(VeloTheme.medium(22.dp)), tint = c.text)
