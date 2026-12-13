@@ -9,7 +9,6 @@
   load.py lines SEED COUNT COLS [DISTINCT]  COUNT lines of that text at once; another SEED is
                                             another part of the same document
   load.py file PATH SECONDS LINES_PER_S     the lines of a text file, looped
-  load.py fill COLS ROWS                    one screen of distinct Hangul, then stop
   load.py title SECONDS HZ                  OSC 0 title changes and nothing else
 """
 import random
@@ -89,12 +88,6 @@ def main():
         lines = [l.rstrip("\n") for l in open(path, encoding="utf-8") if l.strip()]
         it = iter(range(1 << 62))
         paced(lambda: lines[next(it) % len(lines)], seconds, rate)
-    elif mode == "fill":
-        cols, rows = int(sys.argv[2]), int(sys.argv[3])
-        pool = HANGUL[:]
-        random.shuffle(pool)
-        per = max(1, cols // 2 - 1)
-        sys.stdout.write("\n".join("".join(pool[(r * per + i) % len(pool)] for i in range(per)) for r in range(rows)))
     elif mode == "title":
         seconds, hz = float(sys.argv[2]), float(sys.argv[3])
         end = time.monotonic() + seconds

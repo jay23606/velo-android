@@ -83,7 +83,6 @@ android {
         }
     }
     buildFeatures { compose = true }
-    packaging { jniLibs { useLegacyPackaging = false } }
     // Robolectric reads the merged resources; the fidelity capture tests (docs/fidelity.md) need them.
     testOptions { unitTests { isIncludeAndroidResources = true } }
     sourceSets["main"].assets.directories.add(noticeAssets.get().asFile.path)

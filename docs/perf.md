@@ -67,27 +67,11 @@ uv run --with perfetto python tools/perf/analyze.py build/perf/traces/new-title.
 | `analyze.py` | sections, misses per frame, swaps, state deliveries, UI frames, CPU per thread |
 | `buckets.py` | the render threads' work per 500 ms |
 | `top.py TRACE THREAD` | where one thread's time went |
-| `contention.py` | waits for the glyph rasterizer's lock |
+| `contention.py` | the render threads' `Renderer.buildFrame` slices over 10 ms |
 | `cpuplace.py` | the cost of one glyph by core kind and clock |
 | `compare.py TRACE...` | one line per trace for an A/B table: swaps, CPU per thread, recomposition, missed frames, SurfaceFlinger's GPU compositions, gaps between the window's frames on the screen |
 | `composables.py TRACE` | which composables a composition-traced run composed, how often and for how long |
 | `firstframe.py TRACE...` | each atlas fill (`Renderer.drawMissing`): how long, glyphs drawn, glyphs from the shared cache |
-
-### Composition tracing
-
-A release build names no composable in its trace. To see which composables each state delivery
-composes again, build a measuring APK with `tools/perf/compose-tracing.patch`: it hands the
-composer a tracer that writes every composable it composes into the app's trace, and keeps R8
-from removing the composer's trace calls.
-
-```sh
-git apply tools/perf/compose-tracing.patch
-ANDROID_HOME=$HOME/Android/Sdk gradle :app:assembleRelease
-git apply -R tools/perf/compose-tracing.patch
-```
-
-Sign and install it as above, record a scene, and read it with `composables.py`. The build is
-slower than a release build: compare counts, and times only with each other.
 
 ## Pitfalls
 

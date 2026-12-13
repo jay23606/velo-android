@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The composables composed on the app's main thread in a composition-traced run
-(tools/perf/compose-tracing.patch): how often, inclusive and self time, by name.
+"""The composables composed on the app's main thread in a composition-traced run: how often,
+inclusive and self time, by name.
 
   uv run --with perfetto python tools/perf/composables.py TRACE [LIMIT]
 
