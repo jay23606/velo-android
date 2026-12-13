@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.42.0 - 2026-12-14
+
 ### Changed
 
 - Settings now follows the sidebar with simple icons, quieter groups and a clear mark on the open page.
