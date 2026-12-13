@@ -82,6 +82,10 @@ internal fun rememberInstalledCode(): Long {
 @Composable
 internal fun updateDot(): Boolean = rememberUpdateStatus().unseen(rememberInstalledCode())
 
+/** The version an update offers ("2.39.1"), or null while the installed build is the newest: the sidebar's update button. */
+@Composable
+internal fun updateVersion(): String? = rememberUpdateStatus().available(rememberInstalledCode())
+
 /** What the Updates page says when GitHub's limit is used up until [resetAt]. */
 internal fun rateLimitText(resetAt: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()) =
     "GitHub’s hourly limit for update checks is reached. Try again after ${shortTime(Instant.ofEpochMilli(resetAt).atZone(zone), locale)}."
