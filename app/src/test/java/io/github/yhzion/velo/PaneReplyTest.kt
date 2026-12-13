@@ -38,7 +38,6 @@ class PaneReplyTest {
         rules.wearAnswer = listOf(ReplyButton(ReplyAction.Answer, "A", false, choice = "A"))
         rules.keysAnswer = ReplyKeys(listOf("2"), "B")
         rules.checkAnswer = ReplyCheck.Same
-        rules.cleanAnswer = "a b"
 
         assertEquals(question, replyPlan(rules, PaneAlertKind.Blocked, "question", TabAgent.Claude, listOf("A", "B"), at))
         assertEquals(listOf(listOf<Any?>(PaneAlertKind.Blocked, "question", TabAgent.Claude, listOf("A", "B"), at)), rules.asked)
@@ -46,7 +45,6 @@ class PaneReplyTest {
         assertEquals(rules.wearAnswer, wearButtons(rules, question))
         assertEquals(ReplyKeys(listOf("2"), "B"), replyKeys(rules, question, ReplyAction.Answer, "B"))
         assertEquals(ReplyCheck.Same, replyCheck(rules, SeenReport("blocked", at, "question"), "question", at))
-        assertEquals("a b", cleanAnswer(rules, "a\nb"))
     }
 
     @Test fun aPromptWithoutAPlanIsNotAnswered() {

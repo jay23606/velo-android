@@ -127,8 +127,6 @@ interface ReplyRules {
      * it writes (`Core.paneWrite`).
      */
     fun check(seen: SeenReport?, reason: String?, updatedAt: String?): ReplyCheck
-    /** [text] as one line the terminal takes as typed: line breaks and tabs become a space and other control characters go. */
-    fun clean(text: String): String
 }
 
 private val replyJson = Json { ignoreUnknownKeys = true }
@@ -217,7 +215,6 @@ internal object NativeReplyRules : ReplyRules {
     override fun check(seen: SeenReport?, reason: String?, updatedAt: String?): ReplyCheck =
         ReplyCheck.entries.getOrElse(PaneReplyNative.check(checkRequest(seen, reason, updatedAt))) { ReplyCheck.Unknown }
 
-    override fun clean(text: String): String = PaneReplyNative.clean(text)
 }
 
 /** The plan ([ReplyRules.plan]). */
@@ -229,9 +226,6 @@ internal fun replyButtons(rules: ReplyRules, plan: ReplyPlan?): List<ReplyButton
 
 /** The buttons a watch shows for [plan] ([ReplyRules.wear]). */
 internal fun wearButtons(rules: ReplyRules, plan: ReplyPlan?): List<ReplyButton> = rules.wear(plan)
-
-/** [text] as one line the terminal takes as typed ([ReplyRules.clean]). */
-internal fun cleanAnswer(rules: ReplyRules, text: String): String = rules.clean(text)
 
 /** The terminal writes of an answer, in order, and the words the notification shows for it. */
 data class ReplyKeys(val writes: List<String>, val shown: String)

@@ -15,7 +15,6 @@ internal class FakeReplyRules : ReplyRules {
     var wearAnswer: List<ReplyButton> = emptyList()
     var keysAnswer: ReplyKeys? = null
     var checkAnswer: ReplyCheck = ReplyCheck.Unknown
-    var cleanAnswer = "cleaned"
 
     override fun plan(kind: PaneAlertKind, reason: String?, agent: TabAgent?, choices: List<String>?, updatedAt: String?): ReplyPlan? {
         asked += listOf(kind, reason, agent, choices, updatedAt)
@@ -26,5 +25,4 @@ internal class FakeReplyRules : ReplyRules {
     override fun wear(plan: ReplyPlan?): List<ReplyButton> = wearAnswer
     override fun keys(plan: ReplyPlan, action: ReplyAction, text: String?): ReplyKeys? = keysAnswer
     override fun check(seen: SeenReport?, reason: String?, updatedAt: String?): ReplyCheck = checkAnswer
-    override fun clean(text: String): String = cleanAnswer
 }
