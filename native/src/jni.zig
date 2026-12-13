@@ -2546,15 +2546,6 @@ export fn Java_io_github_yhzion_velo_PaneReplyNative_check(env: Env, _: c.jclass
     return @intFromEnum(pane_reply.check(text));
 }
 
-/// PaneReplyNative.clean(text: String): String  `text` as one line the terminal takes as typed.
-export fn Java_io_github_yhzion_velo_PaneReplyNative_clean(env: Env, _: c.jclass, text: c.jstring) callconv(.c) c.jstring {
-    const value = jni.stringToUtf8(gpa, env, text) catch return null;
-    defer gpa.free(value);
-    const out = pane_reply.clean(gpa, value) catch return null;
-    defer gpa.free(out);
-    return jni.newString(gpa, env, out);
-}
-
 // ---- io.github.yhzion.velo.FloatMoveNative: moving a floating layer (rex/FloatMove.zig, #567) ----
 //
 // Pure decisions with no state, one axis at a time. A position and a size are fractions of the

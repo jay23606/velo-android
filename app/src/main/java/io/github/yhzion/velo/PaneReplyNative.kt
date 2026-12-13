@@ -20,6 +20,4 @@ object PaneReplyNative {
     @JvmStatic external fun keys(input: String): String?
     /** The app's record read against the notification (`PaneReply.check`), as `ReplyCheck`'s ordinal. */
     @JvmStatic external fun check(input: String): Int
-    /** [text] as one line the terminal takes as typed (`PaneReply.clean`). */
-    @JvmStatic external fun clean(text: String): String
 }

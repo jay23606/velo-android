@@ -181,7 +181,7 @@ pub fn wear(gpa: Allocator, input: []const u8) ![]u8 {
     return wearOf(gpa, found);
 }
 
-/// `text` as one line the terminal takes as typed (`cleanAnswer`): line breaks and tabs become a
+/// `text` as one line the terminal takes as typed: line breaks and tabs become a
 /// space and other control characters go. The code adds the Enter that submits.
 pub fn clean(gpa: Allocator, text: []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
@@ -215,7 +215,7 @@ pub fn clean(gpa: Allocator, text: []const u8) ![]u8 {
         try out.append(gpa, b);
         i += 1;
     }
-    // `trim`: the whitespace ends go. Kotlin's `cleanAnswer` trimmed with `String.trim()`, which
+    // `trim`: the whitespace ends go. Kotlin's rule trimmed with `String.trim()`, which
     // reads a character as whitespace when `Character.isWhitespace` or `Character.isSpaceChar`
     // says so: the union of the two, so the non-breaking spaces U+00A0, U+2007 and U+202F go too
     // (#818). The line breaks and the controls are gone by now, turned into spaces or dropped.
@@ -545,7 +545,7 @@ test "answers lose control characters and line breaks" {
 }
 
 test "an answer's ends lose the non-breaking spaces and the separators the old trim lost" {
-    // `String.trim()` of `cleanAnswer` read a character as whitespace when `Character.isWhitespace`
+    // `String.trim()` of the Kotlin rule read a character as whitespace when `Character.isWhitespace`
     // or `Character.isSpaceChar` said so; the union keeps the non-breaking spaces at the ends from
     // surviving (#818).
     const nbsp = try clean(testing.allocator, "\u{a0}b\u{a0}");
