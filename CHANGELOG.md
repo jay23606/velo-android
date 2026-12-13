@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.39.0 - 2026-12-13
+
 ### Changed
 
 - The rail's free strip is a tab switcher only: a drag turns the window wheel, and it works with a single tab too. Its terminal scroll and the long press are gone.
