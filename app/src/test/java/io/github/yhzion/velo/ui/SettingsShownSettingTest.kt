@@ -32,6 +32,7 @@ import io.github.yhzion.velo.ui.theme.OverlayLayerBox
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -247,7 +248,16 @@ class SettingsShownSettingTest {
             val hit = hits.first { it.route.remoteId == expected.remoteId }
             assertEquals(words, expected, hit.route)
             assertEquals(words, hint, hit.hint != null)
-            compose.onNodeWithTag("settings-search-hit-${hit.key}").performScrollTo().assertIsDisplayed().performClick()
+            val result = compose.onNodeWithTag("settings-search-hit-${hit.key}").performScrollTo().assertIsDisplayed()
+            val previous = session.shown
+            // Check the request at the tap. Waiting for SSH and layout can advance the test
+            // clock past the highlight, especially on a repeated jump to the same row.
+            result.performClick()
+            val tag = expected.setting
+            if (tag != null) {
+                assertNotSame(words, previous, session.shown)
+                assertEquals(words, tag, session.shown.tag)
+            }
             compose.waitForIdle()
             assertEquals(words, expected.category, session.category)
             assertEquals(words, expected.level, session.level)
@@ -256,12 +266,10 @@ class SettingsShownSettingTest {
                 ?: expected.level?.title ?: expected.category!!.title
             compose.onNodeWithTag("settings-page-title", true).assertTextEquals(title)
             if (expected.remoteId == lab.id) compose.awaitHostKeyRow()
-            val tag = expected.setting
             if (tag == null) {
                 assertNull(words, session.top)
                 compose.onNodeWithTag("settings-page-title", true).assertIsDisplayed()
             } else {
-                assertEquals(words, tag, session.shown.tag)
                 compose.mainClock.advanceTimeBy(3_500)
                 compose.waitForIdle()
                 assertNull("$words did not mark $tag", session.shown.tag)

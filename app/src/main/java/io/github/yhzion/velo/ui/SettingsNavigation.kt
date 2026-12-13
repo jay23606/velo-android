@@ -49,12 +49,14 @@ internal fun settingsListWidth(width: Dp, height: Dp): Dp? {
             if (it == SettingsCategory.About) word + sizes.dot.roundToPx() + gap else word
         }
         val margins = space.s8.roundToPx() * 2
-        val list = maxOf(sizes.sheetList.roundToPx(), title + margins + gap * 4 + space.s20.roundToPx() + space.s16.roundToPx())
+        val required = title + margins + gap * 4 + space.s20.roundToPx() + space.s16.roundToPx()
+        val list = maxOf(sizes.sheetList, required.toDp())
         val sheet = minOf(width.roundToPx() - margins, sizes.sheetWidth.roundToPx())
-        val detail = sheet - list - sizes.edge.roundToPx() - space.s24.roundToPx() * 2 - space.s16.roundToPx() * 2
+        // The divider is part of the column's width. Round their sum only once, as the sheet does.
+        val detail = sheet - (list + sizes.edge).roundToPx() - space.s24.roundToPx() * 2 - space.s16.roundToPx() * 2
         val minimum = maxOf(title + sizes.switchWidth.roundToPx() + space.s14.roundToPx(),
             MinTouch.roundToPx() * 4 + space.s8.roundToPx() * 3)
-        list.toDp().takeIf { detail >= minimum }
+        list.takeIf { detail >= minimum }
     }
 }
 
