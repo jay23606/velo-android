@@ -330,12 +330,9 @@ internal class UpdateController(
     init { check() }
 
     /**
-     * Asks GitHub for the channel's releases, as the page first opens and as Check for updates asks. It takes every
-     * release the channel has, newest first: the first says where this build stands to the channel, and those newer
-     * than the build are what the page offers and records; the first of them counts as seen once its card is drawn.
-     * Asked for the newer ones alone, a channel with none and a channel whose latest is older than the build both
-     * answer nothing (#923). A check dropped while it read, as the channel changed or it was asked again, writes
-     * nothing when its answer comes, its failures included.
+     * The channel's latest release says where this build stands even when there is no update (#923).
+     * Only newer releases are offered and recorded. A check dropped while it read, as the channel
+     * changed or it was asked again, writes nothing when its answer comes, its failures included.
      */
     fun check() {
         checkJob?.cancel()
@@ -355,9 +352,8 @@ internal class UpdateController(
                 if (!host.installsReleases) { problem = "Release APKs require an ARM64 device."; return@launch }
                 val startedAt = System.currentTimeMillis()
                 val found = withContext(host.io) {
-                    val all = host.newerReleases(asked, 0L)
-                    val newer = all.filter { it.versionCode > installed }
-                    ChannelReleases(all.firstOrNull(), newer, newer.firstOrNull()?.let(kept))
+                    val result = host.channelReleases(asked, installed)
+                    ChannelReleases(result.latest, result.newer, result.newer.firstOrNull()?.let(kept))
                 }
                 if (checkJob !== mine) return@launch
                 UpdateSettings.record(context, asked, startedAt, found.newer.firstOrNull())

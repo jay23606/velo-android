@@ -72,6 +72,26 @@ class UpdateCheckCallersTest {
     private fun limitHeaders(remaining: Int, resetAt: Long) =
         mapOf("X-RateLimit-Remaining" to "$remaining", "X-RateLimit-Reset" to "${resetAt / 1000}")
 
+    @Test fun aCurrentStableBuildLeavesTheStoredLimitAloneAndOffersNoUpdate() {
+        val text = requireNotNull(javaClass.getResource("/velo-update.json")).readText()
+        ReleaseFeed.source = object : FeedSource {
+            override fun manifest() = ("v2.16.1" to text).also { asked.incrementAndGet() }
+            override fun page(page: Int) = throw AssertionError("The API was asked")
+            override fun asset(tag: String, name: String) = throw AssertionError("The checksum was requested")
+        }
+        val until = base + 60_000
+        UpdateSettings.apiSeen(context, base - 1, until)
+        val result = manualCheck(context, UpdateChannel.Stable, 3000053)
+        assertEquals(3000053L, result.latest?.versionCode)
+        assertTrue(result.newer.isEmpty())
+        assertEquals(1, asked.get())
+        assertEquals(until, UpdateSettings.apiBlockedUntil(context))
+        assertEquals(base - 1, storedBy())
+
+        assertEquals(null, ReleaseFeed.update(UpdateChannel.Stable, 3000053, until, ApiLimit {}, base))
+        assertEquals(2, asked.get())
+    }
+
     @Test fun aPageWithNoRequestLeftStoresTheLimitByItsHeaders() {
         val serverNow = base - 5 * 60_000 // The phone's clock is five minutes ahead of GitHub's.
         val remaining = AtomicInteger(0)
@@ -80,7 +100,9 @@ class UpdateCheckCallersTest {
             Answer(uri, 200, limitHeaders(remaining.get(), serverNow + 25 * 60_000), "[]", serverNow)
         }, clock = { time.get() })
 
-        assertEquals(emptyList<AppRelease>(), manualCheck(context, UpdateChannel.Preview, 0))
+        val empty = manualCheck(context, UpdateChannel.Preview, 0)
+        assertEquals(null, empty.latest)
+        assertTrue(empty.newer.isEmpty())
         // 25 minutes by the server's clock, counted from the phone's.
         assertEquals(base + 25 * 60_000, UpdateSettings.apiBlockedUntil(context))
 

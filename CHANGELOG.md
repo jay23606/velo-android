@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- Updates: checking Stable no longer uses GitHub’s hourly request allowance for release history when you already have the latest build or a newer one.
+
 ## 2.38.0 - 2026-12-13
 
 ### Changed

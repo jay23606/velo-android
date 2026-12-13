@@ -40,10 +40,16 @@ class UpdateManifestTest {
         /** Until when each page's headers say no request is left: 0 while some are. */
         val usedUp: (Int) -> Long = { 0L },
     ) : FeedSource {
+        var manifestCalls = 0
+        var assetCalls = 0
         var apiCalls = 0
         override fun page(page: Int): ApiPage { apiCalls++; return ApiPage(api(page), usedUp(page)) }
-        override fun manifest(): Pair<String, String> = (latest ?: throw IOException("404")) to text
+        override fun manifest(): Pair<String, String> {
+            manifestCalls++
+            return (latest ?: throw IOException("404")) to text
+        }
         override fun asset(tag: String, name: String): String {
+            assetCalls++
             assertEquals("velo-$tag-arm64-v8a.apk.sha256", name)
             return checksum(tag)
         }
@@ -51,7 +57,52 @@ class UpdateManifestTest {
 
     private fun check(source: FeedSource, channel: UpdateChannel = UpdateChannel.Stable, installed: Long = 3000052,
         everyRelease: Boolean = false, blockedUntil: Long = 0) =
-        ReleaseFeed.check(channel, installed, everyRelease, blockedUntil, source, now)
+        ReleaseFeed.check(channel, installed, everyRelease, blockedUntil, source, now).newer
+
+    @Test fun aStablePageAtOrAheadOfTheManifestLearnsTheLatestWithoutASecondRequest() {
+        for (installed in listOf(3000053L, 3000054L)) {
+            val fake = Fake()
+            val result = ReleaseFeed.check(UpdateChannel.Stable, installed, true, 0, fake, now) {
+                throw AssertionError("No API answer can change the stored limit")
+            }
+            assertEquals(3000053L, result.latest?.versionCode)
+            assertEquals("v2.16.1", result.latest?.tag)
+            assertTrue(result.newer.isEmpty())
+            assertEquals(1, fake.manifestCalls)
+            assertEquals(0, fake.assetCalls)
+            assertEquals(0, fake.apiCalls)
+        }
+    }
+
+    @Test fun aNewerStableManifestNeedsItsChecksumAndOnlyNewerHistoryIsOffered() {
+        val fake = Fake(api = { "[${apiEntry("v2.16.0", 3000052)},${apiEntry("v2.15.0", 3000051)},${apiEntry("v2.16.1", 3000053)}]" })
+        val result = ReleaseFeed.check(UpdateChannel.Stable, 3000051, true, 0, fake, now)
+        assertEquals(1, fake.manifestCalls)
+        assertEquals(1, fake.assetCalls)
+        assertEquals(1, fake.apiCalls)
+        assertEquals(listOf(3000053L, 3000052L), result.newer.map { it.versionCode })
+        assertEquals(result.newer.first(), result.latest)
+
+        val wrong = Fake(checksum = { "${"0".repeat(64)}  velo-$it-arm64-v8a.apk\n" }, api = { "[]" })
+        val rejected = ReleaseFeed.check(UpdateChannel.Stable, 3000051, true, 0, wrong, now)
+        assertNull(rejected.latest)
+        assertTrue(rejected.newer.isEmpty())
+        assertEquals(1, wrong.apiCalls)
+    }
+
+    @Test fun aDoubtfulManifestAndEdgeKeepTheLatestEvenWhenTheApiHasNothingNewer() {
+        val page = { _: Int -> "[${apiEntry("v2.16.0", 3000052)},${apiEntry("v2.17.0-edge.1", 3000054)}]" }
+        for (channel in listOf(UpdateChannel.Stable, UpdateChannel.Edge)) {
+            val fake = Fake(text = manifest(apk = "wrong.apk"), api = page)
+            val result = ReleaseFeed.check(channel, 3000054, true, 0, fake, now)
+            val stable = channel == UpdateChannel.Stable
+            assertEquals(if (stable) 3000052L else 3000054L, result.latest?.versionCode)
+            assertTrue(result.newer.isEmpty())
+            assertEquals(if (stable) 1 else 0, fake.manifestCalls)
+            assertEquals(0, fake.assetCalls)
+            assertEquals(1, fake.apiCalls)
+        }
+    }
 
     @Test fun aStableCheckFindsTheUpdateInTheManifestWithoutTheApi() {
         val found = check(Fake()).single()
@@ -174,7 +225,8 @@ class UpdateManifestTest {
         val refused = Fake(api = { if (it == 1) full else throw RateLimitedException(now + 20 * 60_000) })
         val told = mutableListOf<Long>()
         val found = ReleaseFeed.check(UpdateChannel.Stable, 2_000_000, everyRelease = true, apiBlockedUntil = 0, refused, now) { told += it }
-        assertEquals(listOf("v2.16.1"), found.map { it.tag })
+        assertEquals(listOf("v2.16.1"), found.newer.map { it.tag })
+        assertEquals(found.newer.single(), found.latest)
         assertEquals(listOf(0L, now + 20 * 60_000), told)
     }
 
