@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.core
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -14,6 +15,7 @@ import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.json.Json
 
 /** UI model published by the core through [CoreListener.onState]. Decoding only; no logic. */
+@Immutable
 @Serializable
 data class UiState(
     val status: String = "idle",
@@ -258,6 +260,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
  * the phone at `127.0.0.1:`[localPort] through the tunnel block [block]. [connections] counts the
  * connections it relays now.
  */
+@Immutable
 @Serializable
 data class ForwardInfo(val block: String, val host: String, val port: Int, val localPort: Int, val connections: Int = 0) {
     /** The remote's address as a link writes it, with an IPv6 host in brackets. */
@@ -269,6 +272,7 @@ data class ForwardInfo(val block: String, val host: String, val port: Int, val l
  * session's view has not arrived, the request for it failed, or the connection is parked. An
  * empty list is a session that really has no tabs.
  */
+@Immutable
 @Serializable
 data class SessionInfo(val id: String, val label: String = "", val tabs: List<TabInfo>? = null)
 
@@ -279,6 +283,7 @@ data class SessionInfo(val id: String, val label: String = "", val tabs: List<Ta
  * when unknown), and [title], [program], [cwd], [activity] and [since] describe that block as the same
  * fields of [BlockInfo] do ([program] is "" while the core has not learned it).
  */
+@Immutable
 @Serializable
 data class TabInfo(
     val id: String,
@@ -322,6 +327,7 @@ data class TabInfo(
     val resume: String = "",
 )
 
+@Immutable
 @Serializable
 data class WindowInfo(
     val id: String,
@@ -372,6 +378,7 @@ data class FloatingLayout(val layer: String, val layout: LayoutNode)
  * `activity` is what its program last reported: idle, done, working, error or blocked.
  * `since` is when that report arrived at the server, as Unix milliseconds.
  */
+@Immutable
 @Serializable
 data class BlockInfo(
     val title: String = "",
