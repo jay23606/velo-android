@@ -228,6 +228,25 @@ private fun TabInfo.row(state: UiState, session: String, shown: Boolean, pane: B
  *  action's mark reads it (#804), and marks it as the tab menu's Mark as Unread and Mark as Read do. */
 internal fun TabInfo.actionRow(session: String): TabRow = derivedRow(session, shown = false, pane = false, others = emptyList())
 
+/**
+ * The row Activity's bookkeeping reads (#961): a tab's report as [ActivityReadState.activity] and [activityPriority]
+ * take it, with the mark [activityMark] gives it and the worst of its panes' reports ([worstPaneReport], #790). It
+ * deliberately skips what [derivedRow] does for the sidebar — the name's fallback chains, the Nerd Font and regex
+ * scans, [otherPanePrograms] — because [observeActivity] builds it for every tab on every state and every report of a
+ * connected remote. It carries each field those two read and is not for drawing: its name, folder, title and shown
+ * are empty or false.
+ */
+internal fun TabInfo.activityRow(state: UiState, session: String): TabRow {
+    val hint = programHint(icon, program)
+    return TabRow(
+        session = session, tab = id, name = "", folder = "", icon = hint, program = program, panes = panes,
+        minimized = minimized, activity = activity, ownLabel = "", shown = false, since = since,
+        indicator = activityMark(hint), block = block, terminalBlocks = terminalBlocks, kind = kind,
+        others = emptyList(), progress = progress, pane = false, title = "",
+        worst = state.worstPaneReport(session, this), resume = resume,
+    )
+}
+
 /** [row] without the memo: for a caller that has no state to keep it in ([paneName], [displayName]). */
 private fun TabInfo.derivedRow(session: String, shown: Boolean, pane: Boolean, others: List<String?>, worst: TileReport? = null): TabRow {
     // A blank program says no more than none does (a capsule named a pane so before #208).
@@ -269,14 +288,22 @@ private fun TabInfo.derivedRow(session: String, shown: Boolean, pane: Boolean, o
     }
     val display = named { it }
     val name = if (nerdFontIconRuns(display).isEmpty()) display else named(::withoutNerdFontIcons)
-    val mark = reportMark(activity, kind) ?: when {
-        reportedIdle -> TabIndicator.Idle
-        spinner != null -> TabIndicator.CodexActive
-        else -> null
-    }
+    val mark = activityMark(hint)
     return TabRow(session, id, name, cwd, hint, program, panes, minimized, activity, own, shown,
         since, mark, block, terminalBlocks, kind, others, progress, pane, display, worst, resume = resume)
 }
+
+/**
+ * The mark a tab's own report draws ([derivedRow]'s and [activityRow]'s): what its program reported, else that it
+ * reported itself idle, else Codex at work while its spinner turns in the [title] it reports. [hint] names its
+ * program, as its icon does ([programHint]).
+ */
+private fun TabInfo.activityMark(hint: String?): TabIndicator? =
+    reportMark(activity, kind) ?: when {
+        reportedIdle -> TabIndicator.Idle
+        codexSpinner(hint, title, titleIsLabel) != null -> TabIndicator.CodexActive
+        else -> null
+    }
 
 /**
  * The line a pane's row says of its resume record ([BlockInfo.resume]): that the program resumes after a restart,

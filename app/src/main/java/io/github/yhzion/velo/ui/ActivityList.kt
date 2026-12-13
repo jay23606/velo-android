@@ -114,12 +114,15 @@ internal class ActivityEntered {
 /**
  * Notes in [read]'s [ActivityReadState.entered] the group every tab of [state] is in now ([activityPriority] of what
  * its row draws), at the clock's [now]: called with every state and every report of a connected remote, so the
- * times stay right while nothing shows them. A tab of a session whose tabs are not known keeps what it had; one that
- * has gone is forgotten.
+ * times stay right while nothing shows them. Each tab is read from its activity-only row ([TabInfo.activityRow],
+ * #961) rather than the sidebar's: the names and Nerd Fonts a row draws are not what a group is read from, and this
+ * runs on every state message and every panel report. A tab of a session whose tabs are not known keeps what it had;
+ * one that has gone is forgotten.
  */
 internal fun observeActivity(state: UiState, read: ActivityReadState, now: Long) {
     val entered = read.entered
-    for (group in sessionGroups(state, false, emptySet(), false, "")) for (row in group.rows) {
+    for (s in state.sessions) for (tab in s.tabs.orEmpty()) {
+        val row = tab.activityRow(state, s.id)
         val drawn = read.activity(row, true)
         val priority = activityPriority(row, drawn)
         if (priority == null) entered.leave(row.session, row.tab) else entered.note(row.session, row.tab, priority, drawn.since, now)

@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- Activity and the eye keep up while an agent retitles its tab several times a second: they read each tab's report, not its name.
+
 ### Fixed
 
 - Settings: copy toasts and node errors say what failed and what was copied, and the update dot no longer repeats what the row already says.
