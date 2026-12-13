@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import kotlin.coroutines.CoroutineContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.text
+import io.github.yhzion.velo.ui.theme.LabelFit
+import io.github.yhzion.velo.ui.theme.SettingLine
+import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.textAt
 import io.github.yhzion.velo.ui.theme.rounded
 import io.github.yhzion.velo.ui.theme.paragraph
@@ -17,11 +20,11 @@ import io.github.yhzion.velo.ui.theme.groupBleed
 import io.github.yhzion.velo.ui.theme.VeloMenu
 import io.github.yhzion.velo.ui.theme.RaisedCard
 import io.github.yhzion.velo.ui.theme.MenuItem
+import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.ButtonKind
 import io.github.yhzion.velo.ui.theme.shownSetting
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
@@ -666,40 +669,42 @@ private fun PhoneKeyCard(row: KeyRow, copied: String?, onAction: (KeyRow, KeyAct
 private fun ImportedKeyRow(row: KeyRow, place: String, busy: Boolean, copied: String?, onAction: (KeyRow, KeyAction) -> Unit) {
     val c = VeloTheme.surface
     var menu by remember { mutableStateOf(false) }
-    Row(
+    SettingLine(
         Modifier.groupBleed().testTag("ssh-imported-key-row-$place").fillMaxWidth().heightIn(min = VeloTheme.medium(64.dp))
             .padding(start = VeloTheme.space.s16, end = VeloTheme.space.s8, top = VeloTheme.space.s8, bottom = VeloTheme.space.s8),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12),
-    ) {
-        Box(Modifier.weight(1f)) {
-            Row(
-                Modifier.fillMaxWidth().clickable(onClickLabel = "Copy or share ${row.spoken}", role = Role.Button) { menu = true },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
-                    Text(row.name, Modifier.fillMaxWidth().testTag("ssh-imported-key-name-$place").semantics { heading() }, style = VeloTheme.type.body, color = c.text,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    WithCopiedNote(copied, VeloTheme.space.s2, Modifier.fillMaxWidth().testTag("ssh-imported-key-copied-$place"), Modifier.fillMaxWidth()) {
-                        Text(keySummary(row.key), Modifier.fillMaxWidth().testTag("ssh-imported-key-fingerprint-$place"), style = monoAt(12.5f), color = c.secondary,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        gap = VeloTheme.space.s12, fit = LabelFit.WithCaption,
+        label = {
+            Box(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = MinTouch).choiceFocus(rounded(VeloTheme.radii.small))
+                        .clickable(onClickLabel = "Copy or share ${row.spoken}", role = Role.Button) { menu = true },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
+                        Text(row.name, Modifier.fillMaxWidth().testTag("ssh-imported-key-name-$place").semantics { heading() }, style = VeloTheme.type.body, color = c.text)
+                        WithCopiedNote(copied, VeloTheme.space.s2, Modifier.fillMaxWidth().testTag("ssh-imported-key-copied-$place"), Modifier.fillMaxWidth()) {
+                            Text(keySummary(row.key), Modifier.fillMaxWidth().testTag("ssh-imported-key-fingerprint-$place"), style = monoAt(12.5f), color = c.secondary)
+                        }
                     }
+                    // The key opens a menu: the arrow says so, as a menu button's does.
+                    Icon(Icons.Default.ArrowDropDown, null, Modifier.testTag("ssh-imported-key-menu-cue-$place").size(VeloTheme.medium(24.dp)), tint = c.secondary)
                 }
-                // The key opens a menu: the arrow says so, as a menu button's does.
-                Icon(Icons.Default.ArrowDropDown, null, Modifier.testTag("ssh-imported-key-menu-cue-$place").size(VeloTheme.medium(24.dp)), tint = c.secondary)
+                VeloMenu(menu, { menu = false }) {
+                    for (action in row.actions - KeyAction.Remove) MenuItem(action.label, {
+                        menu = false
+                        onAction(row, action)
+                    }, contentDescription = keyActionDescription(action, row), wrapLabel = true)
+                }
             }
-            VeloMenu(menu, { menu = false }) {
-                for (action in row.actions - KeyAction.Remove) MenuItem(action.label, {
-                    menu = false
-                    onAction(row, action)
-                }, contentDescription = keyActionDescription(action, row))
-            }
-        }
-        if (KeyAction.Remove in row.actions) VeloButton(
-            KeyAction.Remove.label, { onAction(row, KeyAction.Remove) },
-            kind = ButtonKind.Text, row = true, enabled = !busy, danger = true, tag = "ssh-imported-key-remove-$place",
-            contentDescription = keyActionDescription(KeyAction.Remove, row),
-        )
-    }
+        },
+        value = {
+            if (KeyAction.Remove in row.actions) VeloButton(
+                KeyAction.Remove.label, { onAction(row, KeyAction.Remove) },
+                kind = ButtonKind.Text, row = true, enabled = !busy, danger = true, tag = "ssh-imported-key-remove-$place",
+                contentDescription = keyActionDescription(KeyAction.Remove, row),
+            )
+        },
+    )
 }
 
 /**

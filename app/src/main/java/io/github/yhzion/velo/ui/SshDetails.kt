@@ -55,9 +55,11 @@ import io.github.yhzion.velo.core.usableUrl
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
+import io.github.yhzion.velo.ui.theme.LabelFit
 import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.OverlayHost
 import io.github.yhzion.velo.ui.theme.PopoverSurface
+import io.github.yhzion.velo.ui.theme.SettingLine
 import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloDialog
@@ -810,20 +812,25 @@ internal fun DetailRow(row: SshDetailRow, focus: FocusRequester, takesFocus: Boo
     val c = VeloTheme.surface
     // Not read while composing: a change recomposes nothing.
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().shownSetting(row.detail.tag).heightIn(min = s.row), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(s.rowGap)) {
-        Column(Modifier.weight(1f).focusRequester(focus).focusProperties { canFocus = takesFocus }
-            .onFocusChanged {
-                if (focused != it.isFocused) onFocus(it.isFocused)
-                focused = it.isFocused
+    SettingLine(
+        Modifier.fillMaxWidth().shownSetting(row.detail.tag).heightIn(min = s.row),
+        gap = s.rowGap, fit = LabelFit.WholeWords,
+        label = {
+            Column(Modifier.fillMaxWidth().focusRequester(focus).focusProperties { canFocus = takesFocus }
+                .onFocusChanged {
+                    if (focused != it.isFocused) onFocus(it.isFocused)
+                    focused = it.isFocused
+                }
+                .focusable().padding(vertical = s.cellInset).semantics(mergeDescendants = true) {}) {
+                Text(row.detail.label, style = VeloTheme.type.bodyStrong, color = c.text)
+                for (line in row.lines) {
+                    val style = if (line.code) VeloTheme.type.caption.copy(fontFamily = FontFamily.Monospace) else VeloTheme.type.caption
+                    Text(line.text, style = style, color = c.secondary)
+                }
             }
-            .focusable().padding(vertical = s.cellInset).semantics(mergeDescendants = true) {}) {
-            Text(row.detail.label, style = VeloTheme.type.bodyStrong, color = c.text)
-            for (line in row.lines) {
-                val style = if (line.code) VeloTheme.type.caption.copy(fontFamily = FontFamily.Monospace) else VeloTheme.type.caption
-                Text(line.text, style = style, color = c.secondary)
-            }
-        }
-        if (row.canForget) VeloButton(FORGET, onForget, enabled = forgetEnabled, contentDescription = row.detail.forgetDescription)
-    }
+        },
+        value = {
+            if (row.canForget) VeloButton(FORGET, onForget, enabled = forgetEnabled, contentDescription = row.detail.forgetDescription)
+        },
+    )
 }

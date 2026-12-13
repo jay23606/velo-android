@@ -757,12 +757,12 @@ fun TagBadge(text: String, modifier: Modifier = Modifier) {
         text, modifier.clip(rounded(VeloTheme.radii.badge)).background(VeloTheme.surface.glass)
             .padding(horizontal = VeloTheme.medium(9.dp), vertical = VeloTheme.space.s4),
         style = type.caption.copy(fontSize = type.eyebrow.fontSize, lineHeight = type.eyebrow.lineHeight),
-        color = VeloTheme.colors.textOnRaised, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        color = VeloTheme.colors.textOnRaised,
     )
 }
 
 /** A small heading in capitals over what it names, such as NEW VERSION (Tokens board "eyebrow"). Write [text] in capitals. */
 @Composable
 fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = VeloTheme.surface.accent) {
-    Text(text, modifier.lineBox(VeloTheme.type.eyebrow).semantics { heading() }, style = VeloTheme.type.eyebrow, color = color, maxLines = 1)
+    Text(text, modifier.semantics { heading() }, style = VeloTheme.type.eyebrow, color = color)
 }

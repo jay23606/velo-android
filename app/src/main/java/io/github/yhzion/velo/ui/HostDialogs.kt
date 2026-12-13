@@ -1,7 +1,6 @@
 package io.github.yhzion.velo.ui
 
 import io.github.yhzion.velo.ui.theme.monoAt
-import io.github.yhzion.velo.ui.theme.lineBox
 import io.github.yhzion.velo.ui.theme.Eyebrow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
@@ -213,8 +212,8 @@ private fun AddressExamples() {
         verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         Eyebrow("EXAMPLES", color = c.secondary)
-        Text("https://rex.example.ts.net", Modifier.fillMaxWidth().testTag("add-remote-example-https").lineBox(mono), style = mono, color = c.text)
-        Text("ssh://user@rex.example.ts.net", Modifier.fillMaxWidth().testTag("add-remote-example-ssh").lineBox(mono), style = mono, color = c.text)
+        Text("https://rex.example.ts.net", Modifier.fillMaxWidth().testTag("add-remote-example-https"), style = mono, color = c.text)
+        Text("ssh://user@rex.example.ts.net", Modifier.fillMaxWidth().testTag("add-remote-example-ssh"), style = mono, color = c.text)
     }
 }
 

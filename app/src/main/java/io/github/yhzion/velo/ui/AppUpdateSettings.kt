@@ -1,5 +1,7 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.theme.LabelFit
+import io.github.yhzion.velo.ui.theme.SettingLine
 import io.github.yhzion.velo.ui.theme.textAt
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -542,16 +544,18 @@ private fun ChannelRelease(controller: UpdateController, host: SettingsHost, ins
             else -> listOfNotNull(if (controller.releases.isEmpty() && controller.standing != ReleaseStanding.Older) "No newer release" else null,
                 lastCheckedText(controller.lastCheck, System.currentTimeMillis())).joinToString(" · ")
         }
-        Row(
+        SettingLine(
             Modifier.fillMaxWidth().testTag("updates-check-status").padding(start = space.s4, end = space.s4, top = space.s8),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(status, Modifier.weight(1f, fill = false).padding(end = space.s12).testTag("updates-last-checked"), style = VeloTheme.type.caption,
-                color = if (controller.problem != null) colors.dangerText else colors.secondary)
-            VeloButton("Check for updates", { installation.clearFinished(); controller.check() }, kind = ButtonKind.Text,
-                enabled = !controller.busy && !installing && host.installsReleases, tag = "updates-check-now-button")
-        }
+            gap = space.s12, fit = LabelFit.WithCaption, labelFills = false,
+            label = {
+                Text(status, Modifier.testTag("updates-last-checked"), style = VeloTheme.type.caption,
+                    color = if (controller.problem != null) colors.dangerText else colors.secondary)
+            },
+            value = {
+                VeloButton("Check for updates", { installation.clearFinished(); controller.check() }, kind = ButtonKind.Text,
+                    enabled = !controller.busy && !installing && host.installsReleases, tag = "updates-check-now-button")
+            },
+        )
     }
 }
 

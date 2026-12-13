@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -282,6 +283,9 @@ private fun TypingScene(group: TypingGroup, prepare: Settings.() -> Unit = {}) {
     SettingsScene(SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyFeel), typing = group) { settings.prepare() }
 }
 
+/** Use the boards' size for ordinary captures. Large-type tests exercise the same scenes. */
+internal val LocalSettingsSceneSize = staticCompositionLocalOf { UiSize.Medium }
+
 /** The settings at [route] as the app draws them, over the black the boards put around the sheet. */
 @Composable
 private fun SettingsScene(
@@ -293,7 +297,7 @@ private fun SettingsScene(
     val session = rememberSettingsSession(route)
     remember(session) { session.query = query }
     val rules = remember { if (typing == null) FakeTypingFeelRules() else FakeTypingFeelRules(typing) }
-    VeloTheme(UiSize.Medium) {
+    VeloTheme(LocalSettingsSceneSize.current) {
         CompositionLocalProvider(
             LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
             LocalTypingFeelRules provides rules, LocalKeyLayoutRules provides host.keyLayoutRules,

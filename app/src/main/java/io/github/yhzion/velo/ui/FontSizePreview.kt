@@ -4,7 +4,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,7 +25,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.heightIn
@@ -95,7 +95,7 @@ internal fun FontSizePreview(host: SettingsHost) {
     val tallest = ceil(fontPx * effectiveLineHeight(fontLineHeight, LineHeightScaleRange.endInclusive))
     val least = with(density) { (tallest * 2).toDp() } + inset * 2
     Column(Modifier.fillMaxWidth()) {
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxWidth().testTag("appearance-font-sample").heightIn(min = least).clip(shape).background(backdrop.surface)
                 .border(sizes.edge, VeloTheme.surface.divider, shape).padding(horizontal = VeloTheme.space.s14, vertical = inset)
                 .clearAndSetSemantics {
@@ -107,24 +107,35 @@ internal fun FontSizePreview(host: SettingsHost) {
                 Text(failure, style = VeloTheme.type.caption, color = VeloTheme.surface.dangerText)
             } else if (face != null && metrics != null) {
                 val accent = VeloTheme.colors.chrome.accent
-                val sample = buildAnnotatedString {
-                    withStyle(SpanStyle(color = accent)) { append("~/src/web") }
-                    withStyle(SpanStyle(color = BranchColour)) { append(" main") }
-                    withStyle(SpanStyle(color = backdrop.secondary)) { append("$ ") }
-                    append("ls\n")
-                    withStyle(SpanStyle(color = accent)) { append("app  docs  native") }
-                    append("  0O 1lI 한글")
-                }
-                Text(
-                    sample, maxLines = 2, softWrap = false, overflow = TextOverflow.Clip, color = backdrop.text,
-                    style = TextStyle(
-                        fontFamily = remember(face) { FontFamily(face) },
-                        // As the rasterizer does: the face's 'M' fills a cell, and a line is a cell high.
-                        // px.toSp() undoes Compose's own scaling, so the px come out as the terminal's.
-                        fontSize = with(density) { (cellW / metrics.advance.coerceAtLeast(0.1f)).toSp() },
-                        lineHeight = with(density) { cellH.toSp() },
-                    ),
+                val style = TextStyle(
+                    fontFamily = remember(face) { FontFamily(face) },
+                    // As the rasterizer does: the face's 'M' fills a cell, and a line is a cell high.
+                    // px.toSp() undoes Compose's own scaling, so the px come out as the terminal's.
+                    fontSize = with(density) { (cellW / metrics.advance.coerceAtLeast(0.1f)).toSp() },
+                    lineHeight = with(density) { cellH.toSp() },
                 )
+                // Shorten the example, keeping the actual face and cell size. Wrapping to a third
+                // line would move the slider below it while the line height is being adjusted.
+                val measure = rememberTextMeasurer()
+                val available = constraints.maxWidth
+                val sample = remember(available, measure, style, accent, backdrop.secondary) {
+                    fun example(dir: String, branch: String, names: String, glyphs: String) = buildAnnotatedString {
+                        withStyle(SpanStyle(color = accent)) { append(dir) }
+                        withStyle(SpanStyle(color = BranchColour)) { append(branch) }
+                        withStyle(SpanStyle(color = backdrop.secondary)) { append("$ ") }
+                        append("ls\n")
+                        withStyle(SpanStyle(color = accent)) { append(names) }
+                        append(glyphs)
+                    }
+                    sequenceOf(
+                        example("~/src/web", " main", "app  docs  native", "  0O 1lI 한글"),
+                        example("~/src", " main", "app", "  0O 1lI 한글"),
+                        example("~", "", "app", "  0O"),
+                    ).firstOrNull { measure.measure(it, style, softWrap = false).size.width <= available }
+                        ?: example("", "", "app", "")
+                }
+                Text(sample, Modifier.testTag("appearance-font-lines"), color = backdrop.text,
+                    maxLines = 2, softWrap = false, style = style)
             }
         }
         val paneSize = pane?.paneSize

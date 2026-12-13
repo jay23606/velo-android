@@ -2,6 +2,7 @@ package io.github.yhzion.velo.ui
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import io.github.yhzion.velo.ui.theme.LabelFit
 import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.monoAt
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,11 +37,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.yhzion.velo.LicenseComponent
@@ -55,6 +54,7 @@ import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.SearchField
+import io.github.yhzion.velo.ui.theme.SettingLine
 import io.github.yhzion.velo.ui.theme.TagBadge
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.groupBleed
@@ -136,26 +136,22 @@ private fun LicenseRows(components: List<LicenseComponent>, open: (String) -> Un
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
             ) {
-                Column(Modifier.weight(1f).padding(vertical = VeloTheme.space.s6), verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.hairline)) {
-                    Text(component.name, Modifier.fillMaxWidth().testTag("license-name-$id"), style = VeloTheme.type.value, color = c.text)
-                    val version = component.version.ifEmpty { null }
-                    if (version != null) Text(version, Modifier.fillMaxWidth().testTag("license-version-$id"), style = textAt(12.5f),
-                        color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                // At most half the row: a long license ("BSD-3-Clause, MIT, Apache-2.0 and others") ends in "…"
-                // and leaves the name its room. The license page shows it whole.
-                if (component.license.isNotEmpty()) TagBadge(component.license, Modifier.atMostHalfWidth().testTag("license-badge-$id"))
+                SettingLine(
+                    Modifier.weight(1f).padding(vertical = VeloTheme.space.s6),
+                    gap = VeloTheme.space.s10, fit = LabelFit.WithCaption,
+                    label = {
+                        Text(component.name, Modifier.fillMaxWidth().testTag("license-name-$id"), style = VeloTheme.type.value, color = c.text)
+                        if (component.version.isNotEmpty()) Text(component.version, Modifier.fillMaxWidth().testTag("license-version-$id"),
+                            style = textAt(12.5f), color = c.secondary)
+                    },
+                    value = {
+                        if (component.license.isNotEmpty()) TagBadge(component.license, Modifier.testTag("license-badge-$id"))
+                    },
+                )
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(VeloTheme.sizes.iconRow), tint = c.disabled)
             }
         }
     }
-}
-
-/** At most half the width this is offered, so what comes beside it in a row keeps the other half. */
-private fun Modifier.atMostHalfWidth() = layout { measurable, constraints ->
-    val half = if (constraints.hasBoundedWidth) constraints.maxWidth / 2 else constraints.maxWidth
-    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = half))
-    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /** A notice as the page shows it: its blocks, or null when the APK could not give it. */

@@ -51,9 +51,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.yhzion.velo.ui.theme.LabelFit
 import io.github.yhzion.velo.ui.theme.MinTouch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -343,17 +343,24 @@ internal fun DeviceSettings(host: SettingsHost) {
     fun standsForControl(row: ControlServerRow) = CONTROL_SERVER.takeIf { controlAt == row }
     Column(Modifier.fillMaxWidth().testTag("tailscale-content").padding(top = space.s8, bottom = space.s24)) {
         RaisedCard(Modifier.testTag("tailscale-status-card"), padding = space.s18 + VeloTheme.sizes.edge) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-                Box(Modifier.testTag("tailscale-logo").size(VeloTheme.sizes.controlHeight).clip(rounded(space.s12)).background(c.glass), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_brand_tailscale), null, Modifier.size(VeloTheme.medium(24.dp)), tint = c.text)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
-                    Text("Tailscale", Modifier.fillMaxWidth().testTag("tailscale-title"), style = textAt(20f, FontWeight.SemiBold), color = c.text)
-                    Text("Velo's own node on this phone", Modifier.fillMaxWidth().testTag("tailscale-subtitle"), style = VeloTheme.type.caption, color = c.secondary)
-                }
-                val chip = tailnetChip(state, host.tailnetPaused)
-                StateChip(chip.text, chip.status, Modifier.testTag("tailscale-state-chip"))
-            }
+            SettingLine(
+                Modifier.fillMaxWidth(), gap = space.s12, fit = LabelFit.WithCaption,
+                label = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
+                        Box(Modifier.testTag("tailscale-logo").size(VeloTheme.sizes.controlHeight).clip(rounded(space.s12)).background(c.glass), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_brand_tailscale), null, Modifier.size(VeloTheme.medium(24.dp)), tint = c.text)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
+                            Text("Tailscale", Modifier.fillMaxWidth().testTag("tailscale-title"), style = textAt(20f, FontWeight.SemiBold), color = c.text)
+                            Text("Velo's own node on this phone", Modifier.fillMaxWidth().testTag("tailscale-subtitle"), style = VeloTheme.type.caption, color = c.secondary)
+                        }
+                    }
+                },
+                value = {
+                    val chip = tailnetChip(state, host.tailnetPaused)
+                    StateChip(chip.text, chip.status, Modifier.testTag("tailscale-state-chip"))
+                },
+            )
             Box(Modifier.fillMaxWidth().height(hairline()).background(c.divider))
             NodeSwitch(s.tailnet, host::setTailnet,
                 nodeCaption(state, host.tailnetPaused, saidBelow = host.tailnetConnection?.cantConnect?.let(::tailnetErrorSentence)), standsForControl(ControlServerRow.Node))
@@ -375,19 +382,19 @@ internal fun DeviceSettings(host: SettingsHost) {
         host.tailnetConnection?.let { ConnectionPart(it, hideLockedOutWarning = state is TailnetState.LockedOut) }
         GroupHeader("This node", Modifier.testTag("tailscale-this-node-header"))
         GroupCard(Modifier.testTag("tailscale-this-node-group")) {
-            Row(
+            SettingLine(
                 Modifier.groupBleed().shownSetting("tailscale-name").testTag("tailscale-name-row").fillMaxWidth().heightIn(min = VeloTheme.sizes.row)
-                    .padding(start = space.s16, end = space.s8),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
+                    .padding(start = space.s16, end = space.s8, top = space.s4, bottom = space.s4),
+                gap = space.s12, fit = LabelFit.WithCaption,
+                label = {
                     Text("Node name", Modifier.fillMaxWidth().testTag("tailscale-name-label"), style = VeloTheme.type.caption, color = c.secondary)
-                    Text(name.ifEmpty { "Not named yet" }, Modifier.fillMaxWidth().testTag("tailscale-name-value"), style = VeloTheme.type.body, color = c.text,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                VeloButton("Rename", { renaming = true }, kind = ButtonKind.Text, row = true, tag = "tailscale-rename-button",
-                    contentDescription = "Rename node")
-            }
+                    Text(name.ifEmpty { "Not named yet" }, Modifier.fillMaxWidth().testTag("tailscale-name-value"), style = VeloTheme.type.body, color = c.text)
+                },
+                value = {
+                    VeloButton("Rename", { renaming = true }, kind = ButtonKind.Text, row = true, tag = "tailscale-rename-button",
+                        contentDescription = "Rename node")
+                },
+            )
             GroupDivider()
             SidebarIconRow(LocalRemoteIconRules.current.parse(s.deviceIcon, forDevice = true)) { choosingIcon = true }
             if (controlHost != null) {
@@ -467,22 +474,22 @@ internal fun ControlLoginAction(
 private fun SidebarIconRow(icon: RemoteIconChoice, onChange: () -> Unit) {
     val c = VeloTheme.surface
     val space = VeloTheme.space
-    Row(
+    SettingLine(
         Modifier.groupBleed().shownSetting("tailscale-icon").testTag("tailscale-icon-row").fillMaxWidth().heightIn(min = VeloTheme.sizes.row)
-            .padding(start = space.s16, end = space.s8),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
+            .padding(start = space.s16, end = space.s8, top = space.s4, bottom = space.s4),
+        gap = space.s12, fit = LabelFit.WithCaption,
+        label = {
             Text("Sidebar icon", Modifier.fillMaxWidth().testTag("tailscale-icon-label"), style = VeloTheme.type.caption, color = c.secondary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
                 Icon(painterResource(remoteIconDrawableOf(icon.id)), null, Modifier.size(VeloTheme.medium(20.dp)).testTag("tailscale-icon-glyph"), tint = c.text)
-                Text(icon.label, Modifier.weight(1f).testTag("tailscale-icon-value"), style = VeloTheme.type.body, color = c.text,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(icon.label, Modifier.weight(1f).testTag("tailscale-icon-value"), style = VeloTheme.type.body, color = c.text)
             }
-        }
-        VeloButton("Change", onChange, kind = ButtonKind.Text, row = true, tag = "tailscale-icon-button",
-            contentDescription = "Change sidebar icon")
-    }
+        },
+        value = {
+            VeloButton("Change", onChange, kind = ButtonKind.Text, row = true, tag = "tailscale-icon-button",
+                contentDescription = "Change sidebar icon")
+        },
+    )
 }
 
 /**
@@ -619,7 +626,7 @@ internal fun TailnetLockBlock(
 }
 
 /**
- * One-line warning shown above the rows of [AddRemoteDialog] while Tailnet Lock keeps this node off
+ * Warning shown above the rows of [AddRemoteDialog] while Tailnet Lock keeps this node off
  * the tailnet (#889); tapping it expands [TailnetLockBlock] with the sign command and copy button.
  */
 @Composable
@@ -641,8 +648,6 @@ internal fun TailnetLockWarningRow(expanded: Boolean, onClick: () -> Unit, modif
             Modifier.weight(1f),
             style = VeloTheme.type.value,
             color = c.dangerText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         Icon(
             if (expanded) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -674,7 +679,7 @@ private fun Addresses(ips: List<String>) {
                 Modifier.fillMaxWidth().testTag("tailscale-address-$id").heightIn(min = touch),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
             ) {
-                Text(ip, Modifier.weight(1f).testTag("tailscale-address-$id-value"), style = monoAt(14f), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ip, Modifier.weight(1f).testTag("tailscale-address-$id-value"), style = monoAt(14f), color = c.text)
                 // The note's gap to the button only while it speaks: an empty note takes none of the row's spacing.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CopiedNote(note, Modifier.padding(end = if (note != null) VeloTheme.space.s8 else 0.dp).testTag("tailscale-address-$id-copied"))

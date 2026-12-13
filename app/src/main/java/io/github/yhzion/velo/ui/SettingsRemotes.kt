@@ -341,11 +341,11 @@ private fun SavedRemoteRow(
         Icon(painterResource(remoteIconDrawable(remote.icon, forDevice = false)), null, Modifier.size(VeloTheme.medium(22.dp)).testTag("saved-remote-icon-$name"), tint = if (remote.disconnected) c.disabled else c.accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
             Text(name, Modifier.fillMaxWidth().testTag("saved-remote-name-$name"), style = VeloTheme.type.body, color = ink,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(remote.url, Modifier.fillMaxWidth().testTag("saved-remote-address-$name"), style = VeloTheme.type.caption, color = if (remote.disconnected) c.disabled else c.secondary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                maxLines = 4, overflow = TextOverflow.Ellipsis)
             if (sameServer) Text(SAME_SERVER_NOTE, Modifier.fillMaxWidth().testTag("saved-remote-same-server-$name"), style = VeloTheme.type.caption,
-                color = if (remote.disconnected) c.disabled else c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = if (remote.disconnected) c.disabled else c.secondary)
             if (server != null) OlderServerLine(name, server, ago)
         }
         }
@@ -366,7 +366,7 @@ private fun SavedRemoteRow(
                             else -> onAction(item.action)
                         }
                     }, glyph = remoteActionGlyph(item.action, remote), Modifier.testTag("remote-menu-${remoteActionTag(item.action)}"), enabled = item.enabled,
-                        destructive = item.action == RemoteAction.Remove)
+                        destructive = item.action == RemoteAction.Remove, wrapLabel = true)
                 }
             }
         }
@@ -401,10 +401,10 @@ private fun OlderServerLine(name: String, server: RemoteServer, ago: (Long) -> S
             append("Rex $version")
             if (lastSeen != null) append(" ($lastSeen)")
             append(" · ")
-            // Kept in one piece: on a narrow phone the line goes on to a second, as the mockup's does.
+            // Keep the version with "available", even when larger type needs more than two lines.
             withStyle(SpanStyle(color = warning)) { append("${latest.version}\u00A0available") }
         }, Modifier.weight(1f).testTag("saved-remote-server-text-$name"), style = VeloTheme.type.caption,
-            color = if (server.live) c.text else c.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            color = if (server.live) c.text else c.secondary)
     }
 }
 

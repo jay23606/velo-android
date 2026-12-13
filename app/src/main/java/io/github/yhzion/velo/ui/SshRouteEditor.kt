@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import io.github.yhzion.velo.AppController
 import io.github.yhzion.velo.core.ProxyScheme
 import io.github.yhzion.velo.core.Remote
@@ -147,7 +146,7 @@ internal fun SshRouteRows(
         trailing = if (draft.readyToConfirm(target)) null else {
             {
                 Text(NEEDS_ATTENTION, Modifier.testTag("$tagPrefix-advanced-value"), style = VeloTheme.type.value,
-                    color = if (problem != null) c.dangerText else c.warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    color = if (problem != null) c.dangerText else c.warning)
             }
         })
     if (expanded) {

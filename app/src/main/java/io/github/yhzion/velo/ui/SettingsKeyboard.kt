@@ -84,7 +84,6 @@ import io.github.yhzion.velo.ui.theme.WarningNote
 import io.github.yhzion.velo.ui.theme.groupBleed
 import io.github.yhzion.velo.ui.theme.groupInset
 import io.github.yhzion.velo.ui.theme.hairline
-import io.github.yhzion.velo.ui.theme.lineBox
 import io.github.yhzion.velo.ui.theme.paragraph
 import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.shownSetting
@@ -526,7 +525,7 @@ private fun KeyList(onBar: List<String>, drag: KeyDrag, speech: EditorSpeech, li
             val takesFocus = if (first) Modifier.takesFocusAfterRemove(speech, null) else Modifier
             first = false
             Text(group?.caption ?: "Macros", Modifier.fillMaxWidth().testTag("keyboard-chip-group-${group?.name?.lowercase() ?: "macros"}").padding(top = between)
-                .lineBox(caption).then(takesFocus).semantics { heading() }, style = caption, color = VeloTheme.surface.secondary)
+                .then(takesFocus).semantics { heading() }, style = caption, color = VeloTheme.surface.secondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(between), verticalArrangement = Arrangement.spacedBy(between)) {
                 for (choice in keys) key(choice) { ListKey(choice, choice in onBar, choice == lifted, drag) { onTap(choice) } }
             }

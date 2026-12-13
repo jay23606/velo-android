@@ -292,7 +292,7 @@ internal fun TerminalFontSettings(host: SettingsHost, modifier: Modifier = Modif
     }
 }
 
-/** The chosen font's sample, on the terminal's black: a line in the font, and what it is at which size. */
+/** The chosen font's sample, on the terminal's black: a sample in the font, and what it is at which size. */
 @Composable
 private fun FontSample(font: TerminalFont, preview: Result<FontFamily>?, size: String) {
     val c = VeloTheme.surface
@@ -310,7 +310,7 @@ private fun FontSample(font: TerminalFont, preview: Result<FontFamily>?, size: S
                 style = VeloTheme.type.caption, color = c.dangerText)
         } else {
             Text("Aa 0O 1Il  ->  {code}", Modifier.fillMaxWidth().testTag("font-sample-text"), style = textAt(17f).copy(fontFamily = face),
-                color = c.text, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)
+                color = c.text)
             Text("${font.label} · terminal size $size", Modifier.fillMaxWidth().testTag("font-sample-caption"), style = VeloTheme.type.caption, color = c.secondary)
         }
     }
