@@ -498,9 +498,9 @@ private fun ChannelRelease(controller: UpdateController, host: SettingsHost, ins
                 WhatsNew(whatsNew(controller.releases))
                 if (controller.downloading) DownloadUnderWay(controller, candidate)
                 else {
-                    val installSaid = installStatus?.takeIf { it.digest == candidate.sha256 }?.message
-                    val said = installSaid ?: controller.notice?.text
-                    val failed = installSaid == null && controller.notice?.failed == true
+                    val install = installStatus?.takeIf { it.digest == candidate.sha256 }
+                    val said = install?.message ?: controller.notice?.text
+                    val failed = install?.failed ?: (controller.notice?.failed == true)
                     if (said != null) Text(said, Modifier.testTag("updates-download-message"), style = VeloTheme.type.body,
                         color = if (failed) colors.dangerText else colors.text)
                     val file = controller.verified
