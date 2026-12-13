@@ -15,12 +15,12 @@ internal fun installedVersionCode(context: Context): Long =
     context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
 
 /**
- * Blocking I/O. The Updates page's check of [channel]: every release newer than [installed]. What the API
+ * Blocking I/O. The Updates page's check of [channel]: its latest release and those newer than [installed]. What the API
  * says of its limit is stored as of this check's start (#274): the time it is called (#289).
  */
-internal fun manualCheck(context: Context, channel: UpdateChannel, installed: Long): List<AppRelease> {
+internal fun manualCheck(context: Context, channel: UpdateChannel, installed: Long): ReleaseCheck {
     val startedAt = UpdateSettings.clock()
-    return ReleaseFeed.newer(channel, installed, UpdateSettings.apiLimit(context.applicationContext, startedAt), startedAt)
+    return ReleaseFeed.channelReleases(channel, installed, UpdateSettings.apiLimit(context.applicationContext, startedAt), startedAt)
 }
 
 /**
