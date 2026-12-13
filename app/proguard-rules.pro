@@ -47,7 +47,6 @@
     public boolean onUrlOpen(java.lang.String);
     public boolean onAction(java.lang.String);
     public void onReconnectToken(java.lang.String, java.lang.String);
-    public void onError(java.lang.String, java.lang.String, java.lang.String);
     public byte[] rasterizeGlyph(byte[], boolean, boolean, int, int, int);
 }
 -keep interface io.github.yhzion.velo.ui.RailShakeListener { <methods>; }

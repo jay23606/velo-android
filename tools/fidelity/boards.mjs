@@ -143,7 +143,7 @@ const EXTRACT = `(() => {
       x: +r.left.toFixed(2), y: +r.top.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2),
       text,
       label: el.getAttribute('aria-label'),
-      background: cs.backgroundColor, color: cs.color,
+      background: cs.backgroundColor,
     });
   }
   const clipToAncestors = (rect, startEl) => {
@@ -241,8 +241,7 @@ const EXTRACT = `(() => {
       if (clipped) textBoxes.push(clipped);
     }
   }
-  return { elements: out, text_boxes: textBoxes, fonts: document.fonts.status,
-    families: [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight) };
+  return { elements: out, text_boxes: textBoxes };
 })()`;
 
 // Settled when the data-el count and the font state stay the same for three polls in a row.
@@ -326,7 +325,7 @@ async function main() {
     const index = [];
     for (const b of boards) {
       const r = await renderBoard(cdp, sessionId, base, b.name, b.size, a.dsf, a.out);
-      const rec = { ...r, device: b.device, title: b.title, fontSource: a.fonts };
+      const rec = { ...r, device: b.device, title: b.title };
       writeFileSync(join(a.out, `${b.name}.json`), JSON.stringify(rec, null, 1));
       index.push({ board: b.name, device: b.device, elements: r.elements.length, settled: r.settled });
       process.stderr.write(`${b.name} (${b.device}): ${r.elements.length} elements${r.settled ? '' : ' [not settled]'}\n`);
