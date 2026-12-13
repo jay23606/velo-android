@@ -322,7 +322,7 @@ private fun FontSample(font: TerminalFont, preview: Result<FontFamily>?, size: S
     Column(
         Modifier.fillMaxWidth().testTag("font-sample").clip(shape).background(VeloTheme.colors.backdrop.surface)
             .border(VeloTheme.sizes.edge, c.divider, shape).padding(VeloTheme.space.s16),
-        verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp)),
+        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         val face = preview?.getOrNull()
         if (preview == null) {
@@ -345,13 +345,13 @@ private fun FontRow(font: TerminalFont, face: FontFamily?, checked: Boolean, ena
     val id = fontTagId(font.label)
     val note = fontNote(font)
     Row(
-        Modifier.fillMaxWidth().testTag("font-row-$id").heightIn(min = VeloTheme.medium(52.dp).coerceAtLeast(MinTouch)).clip(rounded(VeloTheme.medium(10.dp)))
+        Modifier.fillMaxWidth().testTag("font-row-$id").heightIn(min = VeloTheme.medium(52.dp).coerceAtLeast(MinTouch)).clip(rounded(VeloTheme.radii.small))
             .background(if (checked) c.selected else Color.Transparent)
             .selectable(checked, enabled = enabled, role = Role.RadioButton, onClick = onClick).padding(horizontal = VeloTheme.space.s12),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(1.dp))) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.hairline)) {
             Text(font.label, Modifier.fillMaxWidth().testTag("font-name-$id"), style = VeloTheme.type.body.copy(fontFamily = face),
                 color = if (enabled) c.text else c.disabled, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (note != null) Text(note, Modifier.fillMaxWidth().testTag("font-note-$id"), style = textAt(12f), color = c.secondary)

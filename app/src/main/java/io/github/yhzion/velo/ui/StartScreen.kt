@@ -606,9 +606,9 @@ fun StartScreenBody(model: StartCardModel, onAddByQr: () -> Unit, onSettings: ()
 private fun StartIntro(current: Int, namedByTheHeading: Boolean, wide: Boolean, modifier: Modifier) {
     val c = VeloTheme.surface
     CssColumn(VeloTheme.medium(28.dp), modifier.testTag("start-intro")) {
-        CssColumn(VeloTheme.medium(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp))) {
-                AppMark(Modifier.testTag("start-mark").size(VeloTheme.medium(44.dp), VeloTheme.medium(31.dp)))
+        CssColumn(VeloTheme.space.s14) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14)) {
+                AppMark(Modifier.testTag("start-mark").size(VeloTheme.sizes.controlHeight, VeloTheme.medium(31.dp)))
                 val word = VeloTheme.type.wordmark
                 val size = if (wide) 44f else 38f
                 // The board's line is as tall as the type (line-height 1), the glyphs centred in it; Compose does not draw a
@@ -639,18 +639,18 @@ private val StepDoneFill = Color(0xFF1E3A2A)
 @Composable
 private fun StartStepList(current: Int, namedByTheHeading: Boolean) {
     val c = VeloTheme.surface
-    CssColumn(VeloTheme.medium(4.dp), Modifier.fillMaxWidth().testTag("start-steps").semantics(mergeDescendants = true) {
+    CssColumn(VeloTheme.space.s4, Modifier.fillMaxWidth().testTag("start-steps").semantics(mergeDescendants = true) {
         contentDescription = startStepsDescription(current, namedByTheHeading)
         liveRegion = LiveRegionMode.Polite
     }) {
         StartSteps.forEachIndexed { i, (title, hint) ->
             val number = i + 1
             val marker = stepMarker(number, current)
-            Row(Modifier.fillMaxWidth().testTag("start-step-$number").semantics(mergeDescendants = true) { hideFromAccessibility() }.padding(vertical = VeloTheme.medium(6.dp)),
-                horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp))) {
+            Row(Modifier.fillMaxWidth().testTag("start-step-$number").semantics(mergeDescendants = true) { hideFromAccessibility() }.padding(vertical = VeloTheme.space.s6),
+                horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14)) {
                 StepDisc(number, marker, Modifier.testTag("start-step-$number-marker"))
                 // As wide as the longer of its two lines, as the board's column is.
-                Column(Modifier.width(IntrinsicSize.Max).padding(top = VeloTheme.medium(3.dp)), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+                Column(Modifier.width(IntrinsicSize.Max).padding(top = VeloTheme.medium(3.dp)), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
                     LineText(title, 16f, modifier = Modifier.fillMaxWidth().testTag("start-step-$number-title"),
                         weight = if (marker == StepMarker.Now) FontWeight.SemiBold else FontWeight.Normal,
                         color = when (marker) {
@@ -692,7 +692,7 @@ private fun StartAction(model: StartCardModel, current: Int, modifier: Modifier)
         // The steps list says the number, and the step's name where the card's heading does not name it, so this visual line stays quiet (#761).
         val stepLine = startStepLine(current)
         LineText(stepLine, 13f, c.secondary, Modifier.fillMaxWidth().testTag("start-step-line")
-            .saidElsewhere(stepLine).padding(horizontal = VeloTheme.medium(4.dp)))
+            .saidElsewhere(stepLine).padding(horizontal = VeloTheme.space.s4))
         val opening = model.opening
         if (opening != null) {
             OpeningCard(opening, model.openingProgress, model.cancelOpening)
@@ -775,7 +775,7 @@ private fun CardHeading(title: String, modifier: Modifier = Modifier, titleTag: 
 @Composable
 private fun TailscaleLogo() {
     val c = VeloTheme.surface
-    Box(Modifier.testTag("login-tailscale-logo").size(VeloTheme.medium(40.dp)).clip(rounded(VeloTheme.medium(10.dp))).background(c.glass),
+    Box(Modifier.testTag("login-tailscale-logo").size(VeloTheme.medium(40.dp)).clip(rounded(VeloTheme.radii.small)).background(c.glass),
         contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_brand_tailscale), null, Modifier.size(VeloTheme.medium(22.dp)), tint = c.text)
     }
@@ -860,7 +860,7 @@ private fun Spinner(size: Dp, color: Color, modifier: Modifier = Modifier, strok
 /** "Connected as <node>" with the green dot of a running node: one line, the end of a long MagicDNS name cut with "…". */
 @Composable
 private fun ConnectedAs(line: String) {
-    Row(Modifier.fillMaxWidth().testTag("tailnet-connected").clearAndSetSemantics { contentDescription = line }.padding(horizontal = VeloTheme.medium(4.dp)),
+    Row(Modifier.fillMaxWidth().testTag("tailnet-connected").clearAndSetSemantics { contentDescription = line }.padding(horizontal = VeloTheme.space.s4),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(8.dp))) {
         StatusMark(Status.Ok, line)
         LineText(line, 14f, VeloTheme.colors.textOnRaised, Modifier.weight(1f))
@@ -882,8 +882,8 @@ private fun PickerTitle(text: String = "Pick a computer", tag: String = "compute
 private fun PickerCard(model: StartCardModel) {
     // No padding of the card's own: the rows run from border to border.
     StartCard(Modifier.testTag("computer-picker-card"), padding = 0.dp, spacing = 0.dp) {
-        Column(Modifier.fillMaxWidth().padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(20.dp), top = VeloTheme.medium(18.dp), bottom = VeloTheme.medium(6.dp)),
-            verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(4.dp))) {
+        Column(Modifier.fillMaxWidth().padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(20.dp), top = VeloTheme.space.s18, bottom = VeloTheme.space.s6),
+            verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s4)) {
             PickerTitle()
             ComputersHeading(model.found.size)
         }
@@ -905,7 +905,7 @@ private fun ComputersHeading(found: Int) {
     val style = VeloTheme.type.eyebrow.copy(fontWeight = FontWeight.SemiBold, lineHeight = TextUnit.Unspecified)
     Row(Modifier.fillMaxWidth().testTag("computer-picker-header")
         .clearAndSetSemantics { contentDescription = listOfNotNull(ComputersHeader, count).joinToString(" ") }
-        .padding(top = VeloTheme.medium(10.dp))) {
+        .padding(top = VeloTheme.space.s10)) {
         LineText(ComputersHeader, 12f, c.secondary, Modifier.weight(1f, fill = false), style = style)
         count?.let { LineText(" $it", 12f, c.secondary, style = style) }
     }
@@ -925,7 +925,7 @@ private fun Modifier.topRule(color: Color, width: Dp): Modifier = drawBehind {
 @Composable
 private fun SavedRemotesCard(model: StartCardModel) {
     StartCard(Modifier.testTag("saved-computers-card"), padding = 0.dp, spacing = 0.dp) {
-        Column(Modifier.fillMaxWidth().padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(20.dp), top = VeloTheme.medium(18.dp), bottom = VeloTheme.medium(6.dp))) {
+        Column(Modifier.fillMaxWidth().padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(20.dp), top = VeloTheme.space.s18, bottom = VeloTheme.space.s6)) {
             PickerTitle("Saved computers", tag = "saved-computers-title")
         }
         model.disconnected.forEach { ComputerRow(it, model.connectSaved) }
@@ -955,9 +955,9 @@ private fun ComputerRow(name: String, url: String, icon: Painter, tag: String, c
     // 68 under its 1 dp rule; the least height is given whole, so that the two do not round up one by one.
     Row(Modifier.fillMaxWidth().testTag("$tag-row-$name").heightIn(min = VeloTheme.medium(69.dp)).topRule(c.divider, VeloTheme.sizes.edge)
         .padding(start = VeloTheme.medium(20.dp), end = VeloTheme.medium(16.dp)),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp))) {
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14)) {
         Icon(icon, null, Modifier.size(VeloTheme.medium(24.dp)), tint = c.accent)
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
             LineText(name, 16f, c.text, Modifier.fillMaxWidth().testTag("$tag-name-$name"), weight = FontWeight.Medium)
             LineText(url, 13f, c.secondary, Modifier.fillMaxWidth().testTag("$tag-detail-$name"))
         }
@@ -976,7 +976,7 @@ private fun SearchingRow(text: String, spinning: Boolean) {
     val c = VeloTheme.surface
     Row(Modifier.fillMaxWidth().testTag("computer-searching").heightIn(min = VeloTheme.medium(53.dp)).topRule(c.divider, VeloTheme.sizes.edge)
         .padding(horizontal = VeloTheme.medium(20.dp)),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp))) {
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10)) {
         if (spinning) Spinner(VeloTheme.medium(16.dp), c.secondary, stroke = 3.5f / 28f)
         LineText(text, 14f, c.secondary, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
@@ -1016,7 +1016,7 @@ fun tailnetServerHint(controlUrl: String): String =
 private fun NoComputerCard(model: StartCardModel) {
     val c = VeloTheme.surface
     var browserUnavailable by remember { mutableStateOf(false) }
-    StartCard(Modifier.testTag("no-computer-card"), spacing = VeloTheme.medium(14.dp)) {
+    StartCard(Modifier.testTag("no-computer-card"), spacing = VeloTheme.space.s14) {
         PickerTitle()
         Text(FoundNote.NothingFound.text!!, Modifier.fillMaxWidth().testTag("no-computer-message").semantics { liveRegion = LiveRegionMode.Polite },
             style = paragraph(16f), color = c.text)
@@ -1039,13 +1039,13 @@ private fun NoComputerCard(model: StartCardModel) {
 @Composable
 private fun OpeningCard(name: String, progress: Float, cancel: () -> Unit) {
     val c = VeloTheme.surface
-    val bar = rounded(VeloTheme.medium(2.dp))
+    val bar = rounded(VeloTheme.radii.bar)
     StartCard(Modifier.testTag("connecting-card")) {
         CardHeading("Opening $name", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, titleTag = "connecting-title") {
             Icon(painterResource(R.drawable.ic_start_computer), null, Modifier.size(VeloTheme.medium(24.dp)), tint = c.accent)
         }
         // The bar shows time, not a measure ([openingProgress]): TalkBack hears that something is under way.
-        Box(Modifier.fillMaxWidth().testTag("connecting-progress").progressSemantics().height(VeloTheme.medium(4.dp)).clip(bar).background(c.divider)) {
+        Box(Modifier.fillMaxWidth().testTag("connecting-progress").progressSemantics().height(VeloTheme.sizes.sliderTrack).clip(bar).background(c.divider)) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(bar).background(c.accent))
         }
         Text("Sessions and tabs as on the computer. Your tabs appear here as soon as they load.",

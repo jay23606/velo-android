@@ -311,7 +311,7 @@ fun TabTile(
 ) {
     val colors = VeloTheme.colors.sheet
     // One board unit at this size, and the face in board units: the rules are in those.
-    val unit = VeloTheme.medium(1.dp).value
+    val unit = VeloTheme.sizes.unit.value
     val s = size.value / unit
     fun u(v: Float): Dp = (v * unit).dp
     fun Modifier.tagged(part: String) = if (tag != null) testTag(if (part.isEmpty()) tag else "$tag-$part") else this

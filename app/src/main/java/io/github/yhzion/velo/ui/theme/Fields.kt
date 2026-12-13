@@ -139,7 +139,7 @@ private fun FieldFrame(
     }
     val textStyle = if (mono) monoAt(15f) else type.body
     fun Modifier.part(name: String) = if (tagPrefix != null) testTag("$tagPrefix-$name") else this
-    Column(modifier.part("field"), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp))) {
+    Column(modifier.part("field"), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6)) {
         // The input says the label itself ([fieldDescription]): drawn text only, so it is not read twice.
         if (label != null) Text(label, Modifier.padding(start = VeloTheme.space.s4).clearAndSetSemantics {}, style = type.caption, color = c.secondary)
         input(
@@ -149,7 +149,7 @@ private fun FieldFrame(
             val bare = icon == null && trailing == null
             val trailingOutset = if (trailingUsesInsets) VeloTheme.sizes.cellInset else 0.dp
             Row(Modifier.then(if (bare) Modifier.part("input") else Modifier).heightIn(min = minHeight).glassControl(Capsule, ring = ring)
-                .padding(start = VeloTheme.medium(18.dp), end = if (trailing != null) VeloTheme.medium(6.dp) - trailingOutset else VeloTheme.medium(18.dp)),
+                .padding(start = VeloTheme.space.s18, end = if (trailing != null) VeloTheme.space.s6 - trailingOutset else VeloTheme.space.s18),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
                     Icon(icon, null, Modifier.size(VeloTheme.space.s20), tint = c.secondary)

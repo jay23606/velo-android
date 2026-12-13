@@ -190,7 +190,7 @@ fun CapsuleIcon(
  */
 @Composable
 fun AttentionBadge(tint: Color, modifier: Modifier = Modifier, ring: Color = VeloTheme.surface.surface) {
-    val width = VeloTheme.medium(2.dp)
+    val width = VeloTheme.sizes.stroke
     Canvas(modifier) {
         drawCircle(ring, size.minDimension / 2 + width.toPx())
         drawCircle(tint)
@@ -499,7 +499,7 @@ fun KeyCap(
     // Back up only once neither a finger nor the latch holds the face: a modifier that latches as the finger leaves never rises.
     // A key a finger left is on its way already, from the pointer input.
     LaunchedEffect(down, press.count) { if (down) press.stay() else press.rise() }
-    val unit = with(LocalDensity.current) { VeloTheme.medium(1.dp).toPx() }
+    val unit = with(LocalDensity.current) { VeloTheme.sizes.unit.toPx() }
     // Read where the cap is drawn: the press shows in the next frame, whenever the next composition comes, and the
     // latch with it. Nothing a latch changes is a remember here, so a modifier's lift frame swaps looks instead of
     // building one (#809).
@@ -682,7 +682,7 @@ fun VeloButton(
         else -> c.accent
     }
     val height = when {
-        words || row -> VeloTheme.medium(44.dp)
+        words || row -> VeloTheme.sizes.controlHeight
         small -> VeloTheme.medium(40.dp)
         else -> s.control
     }
@@ -691,7 +691,7 @@ fun VeloButton(
     val padding = when {
         // Words at the end of a settings row keep 12 at their sides (Rename); beside a status, 8 (Check for updates).
         words -> if (row) VeloTheme.space.s12 else VeloTheme.space.s8
-        small || row -> VeloTheme.medium(18.dp)
+        small || row -> VeloTheme.space.s18
         else -> VeloTheme.space.s20
     }
     // The caller's modifier goes inside the least touch target: a small button's box (its test tag, its semantics) is
@@ -707,7 +707,7 @@ fun VeloButton(
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null && !iconAtEnd) Icon(icon, null, Modifier.size(VeloTheme.medium(18.dp)), tint = label)
+        if (icon != null && !iconAtEnd) Icon(icon, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = label)
         // Large text wraps to a second line instead of losing its end; the button grows to hold it.
         Text(text, Modifier.saidBy(contentDescription), style = style, color = label, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
         if (icon != null && iconAtEnd) Icon(icon, null, Modifier.size(VeloTheme.space.s16), tint = label)
@@ -723,9 +723,9 @@ fun StateChip(text: String, status: Status, modifier: Modifier = Modifier) {
     val c = VeloTheme.surface
     val tint = statusColor(status, c)
     Row(
-        modifier.clip(Capsule).background(tint.copy(alpha = 0.12f)).padding(horizontal = VeloTheme.medium(10.dp), vertical = VeloTheme.medium(6.dp)),
+        modifier.clip(Capsule).background(tint.copy(alpha = 0.12f)).padding(horizontal = VeloTheme.space.s10, vertical = VeloTheme.space.s6),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp)),
+        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         Box(Modifier.size(VeloTheme.medium(7.dp)).clip(Capsule).background(tint))
         Text(text, style = VeloTheme.type.caption, color = stateChipText(status, tint, c), maxLines = 1)

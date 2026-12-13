@@ -535,12 +535,12 @@ private fun PageTitle(title: String, above: String?, back: (() -> Unit)?) {
     val c = VeloTheme.surface
     if (above != null && back != null) {
         Row(
-            Modifier.padding(top = VeloTheme.space.s8).offset(x = -VeloTheme.medium(10.dp)).testTag("settings-back")
-                .heightIn(min = VeloTheme.medium(44.dp).coerceAtLeast(MinKey)).clip(Capsule)
+            Modifier.padding(top = VeloTheme.space.s8).offset(x = -VeloTheme.space.s10).testTag("settings-back")
+                .heightIn(min = VeloTheme.sizes.controlHeight.coerceAtLeast(MinKey)).clip(Capsule)
                 .clickable(role = Role.Button, onClickLabel = "Back", onClick = back)
-                .padding(start = VeloTheme.medium(2.dp), end = VeloTheme.medium(10.dp)),
+                .padding(start = VeloTheme.space.s2, end = VeloTheme.space.s10),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp)),
+            horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s2),
         ) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, Modifier.size(VeloTheme.space.s20), tint = c.accent)
             Text(above, style = VeloTheme.type.value, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -562,7 +562,7 @@ private fun SheetHeader(onClose: () -> Unit) {
     val c = VeloTheme.surface
     Row(
         Modifier.testTag("settings-header").fillMaxWidth().height(VeloTheme.medium(64.dp) + VeloTheme.sizes.edge).drawBottomLine(c.divider)
-            .padding(start = VeloTheme.space.s20, end = VeloTheme.medium(10.dp), bottom = VeloTheme.sizes.edge),
+            .padding(start = VeloTheme.space.s20, end = VeloTheme.space.s10, bottom = VeloTheme.sizes.edge),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Settings", Modifier.weight(1f).testTag("settings-sheet-title").semantics { heading() },
@@ -576,7 +576,7 @@ private fun SheetHeader(onClose: () -> Unit) {
 private fun HomeHeader(onClose: () -> Unit) {
     Row(
         Modifier.testTag("settings-header").fillMaxWidth().height(VeloTheme.medium(72.dp))
-            .padding(start = VeloTheme.space.s20, end = VeloTheme.medium(10.dp), top = VeloTheme.space.s8, bottom = VeloTheme.space.s8),
+            .padding(start = VeloTheme.space.s20, end = VeloTheme.space.s10, top = VeloTheme.space.s8, bottom = VeloTheme.space.s8),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
     ) {
@@ -592,7 +592,7 @@ private fun PageHeader(title: String, back: () -> Unit, onClose: () -> Unit) {
     val c = VeloTheme.surface
     Row(
         Modifier.testTag("settings-header").fillMaxWidth().height(VeloTheme.medium(64.dp)).drawBottomLine(c.divider)
-            .padding(start = VeloTheme.space.s4, end = VeloTheme.medium(10.dp), top = VeloTheme.space.s8, bottom = VeloTheme.space.s8 + VeloTheme.sizes.edge),
+            .padding(start = VeloTheme.space.s4, end = VeloTheme.space.s10, top = VeloTheme.space.s8, bottom = VeloTheme.space.s8 + VeloTheme.sizes.edge),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s4),
     ) {
@@ -640,10 +640,10 @@ private fun CategoryList(nav: NavState, chevrons: Boolean, modifier: Modifier) {
                     .selectable(selected, role = Role.Tab) { nav.onSelect(category) }
                     .padding(horizontal = VeloTheme.space.s12 + if (chevrons) sizes.edge else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+                horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
             ) {
                 CategoryIcon(painterResource(category.icon), category.tint, Modifier.testTag("settings-nav-$id-icon"))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(1.dp))) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.hairline)) {
                     Text(category.title, Modifier.fillMaxWidth().testTag("settings-nav-$id-label"), style = type.body,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (chevrons) Text(if (category == SettingsCategory.About) nav.about else category.summary,

@@ -425,7 +425,7 @@ internal fun ZoomMinimap(
     // The least height the picker is of use in (#182): its title, a row of cells, and each row under the map there
     // is. With less room on both sides of the caption it opens over it, as it did before.
     val textLine = with(density) { VeloTheme.type.caption.lineHeight.toDp() }
-    val unitDp = VeloTheme.medium(1.dp)
+    val unitDp = VeloTheme.sizes.unit
     val rowUnder = remember(map.cells.map { it.rect to it.floating }, mapW, mapH, least) { zoomCoveredCells(map, mapW, mapH, least).isNotEmpty() }
     val rowsUnder = listOf(rowUnder, map.cells.any { it.minimized }).count { it }
     val leastHeight = padding * 2 + textLine + unitDp * 8 + least.dp + (unitDp * 14 + textLine + MinimizedCapsuleHeight) * rowsUnder
@@ -473,7 +473,7 @@ private fun ColumnScope.ZoomPicker(
 ) {
     val c = VeloTheme.surface
     val sheet = VeloTheme.colors.sheet
-    val unit = VeloTheme.medium(1.dp)
+    val unit = VeloTheme.sizes.unit
     Text("Panes in this tab", Modifier.padding(bottom = unit * 8), color = c.secondary, style = VeloTheme.type.caption)
     val width = mapW.dp
     val height = mapH.dp
@@ -566,7 +566,7 @@ private fun PickerCapsules(
     val c = VeloTheme.surface
     val sheet = VeloTheme.colors.sheet
     val sizes = VeloTheme.sizes
-    val unit = VeloTheme.medium(1.dp)
+    val unit = VeloTheme.sizes.unit
     val along = rememberScrollState()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // The zoomed pane's capsule in the row, its left from the row's left and its width in px, with its block.

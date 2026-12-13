@@ -268,7 +268,7 @@ private fun ConnectionPart(connection: TailnetConnection, hideLockedOutWarning: 
     GroupCard(Modifier.testTag("tailscale-connection")) {
         Column(
             Modifier.groupBleed().testTag("tailscale-connection-step").fillMaxWidth().heightIn(min = VeloTheme.sizes.row).groupInset()
-                .padding(vertical = VeloTheme.medium(6.dp)).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                .padding(vertical = VeloTheme.space.s6).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         ) {
             Text(cantConnect?.let { "Can't connect" } ?: connection.step.text, Modifier.fillMaxWidth().testTag("tailscale-connection-step-text"),
                 style = VeloTheme.type.body, color = if (cantConnect != null) c.dangerText else c.text)
@@ -288,7 +288,7 @@ private fun ConnectionPart(connection: TailnetConnection, hideLockedOutWarning: 
             GroupDivider()
             SelectionContainer {
                 Text(warning, Modifier.groupBleed().fillMaxWidth().testTag("tailscale-connection-warning-$index").groupInset()
-                    .padding(vertical = VeloTheme.medium(10.dp)), style = VeloTheme.type.caption.paragraph(1.45.em), color = c.secondary)
+                    .padding(vertical = VeloTheme.space.s10), style = VeloTheme.type.caption.paragraph(1.45.em), color = c.secondary)
             }
         }
     }
@@ -299,9 +299,9 @@ private fun ConnectionPart(connection: TailnetConnection, hideLockedOutWarning: 
 private fun ConnectionRow(label: String, value: String, tag: String) {
     val c = VeloTheme.surface
     Row(
-        Modifier.groupBleed().testTag(tag).fillMaxWidth().heightIn(min = VeloTheme.sizes.row).groupInset().padding(vertical = VeloTheme.medium(6.dp))
+        Modifier.groupBleed().testTag(tag).fillMaxWidth().heightIn(min = VeloTheme.sizes.row).groupInset().padding(vertical = VeloTheme.space.s6)
             .clearAndSetSemantics { contentDescription = "$label: $value" },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         Text(label, Modifier.weight(1f), style = VeloTheme.type.body, color = c.text)
         Text(value, style = VeloTheme.type.value, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -333,12 +333,12 @@ internal fun DeviceSettings(host: SettingsHost) {
     val controlAt = controlServerRow(s, state)
     fun standsForControl(row: ControlServerRow) = CONTROL_SERVER.takeIf { controlAt == row }
     Column(Modifier.fillMaxWidth().testTag("tailscale-content").padding(top = space.s8, bottom = space.s24)) {
-        RaisedCard(Modifier.testTag("tailscale-status-card"), padding = VeloTheme.medium(18.dp) + VeloTheme.sizes.edge) {
+        RaisedCard(Modifier.testTag("tailscale-status-card"), padding = VeloTheme.space.s18 + VeloTheme.sizes.edge) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-                Box(Modifier.testTag("tailscale-logo").size(VeloTheme.medium(44.dp)).clip(rounded(space.s12)).background(c.glass), contentAlignment = Alignment.Center) {
+                Box(Modifier.testTag("tailscale-logo").size(VeloTheme.sizes.controlHeight).clip(rounded(space.s12)).background(c.glass), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_brand_tailscale), null, Modifier.size(VeloTheme.medium(24.dp)), tint = c.text)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
                     Text("Tailscale", Modifier.fillMaxWidth().testTag("tailscale-title"), style = textAt(20f, FontWeight.SemiBold), color = c.text)
                     Text("Velo's own node on this phone", Modifier.fillMaxWidth().testTag("tailscale-subtitle"), style = VeloTheme.type.caption, color = c.secondary)
                 }
@@ -371,7 +371,7 @@ internal fun DeviceSettings(host: SettingsHost) {
                     .padding(start = space.s16, end = space.s8),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
                     Text("Node name", Modifier.fillMaxWidth().testTag("tailscale-name-label"), style = VeloTheme.type.caption, color = c.secondary)
                     Text(name.ifEmpty { "Not named yet" }, Modifier.fillMaxWidth().testTag("tailscale-name-value"), style = VeloTheme.type.body, color = c.text,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -462,7 +462,7 @@ private fun SidebarIconRow(icon: RemoteIconChoice, onChange: () -> Unit) {
             .padding(start = space.s16, end = space.s8),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
             Text("Sidebar icon", Modifier.fillMaxWidth().testTag("tailscale-icon-label"), style = VeloTheme.type.caption, color = c.secondary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
                 Icon(painterResource(remoteIconDrawableOf(icon.id)), null, Modifier.size(VeloTheme.medium(20.dp)).testTag("tailscale-icon-glyph"), tint = c.text)
@@ -517,7 +517,7 @@ private fun CardSwitch(on: Boolean, onChange: (Boolean) -> Unit, label: String, 
     val c = VeloTheme.surface
     Row(
         Modifier.shownSetting(tag).shownSetting(marks).fillMaxWidth().testTag("$tag-row").toggleable(on, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         // The words are as wide as the wider of them, as the board sets them.
         Box(Modifier.weight(1f)) {
@@ -624,7 +624,7 @@ internal fun TailnetLockWarningRow(expanded: Boolean, onClick: () -> Unit, modif
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.s8),
     ) {
-        Icon(Icons.Default.Warning, null, Modifier.size(VeloTheme.medium(18.dp)), tint = c.dangerText)
+        Icon(Icons.Default.Warning, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = c.dangerText)
         Text(
             TailnetLockedOutSummary,
             Modifier.weight(1f),
@@ -649,11 +649,11 @@ private fun Addresses(ips: List<String>) {
     val clipboard = LocalClipboardManager.current
     val feedback = rememberCopyFeedback()
     // Stacked two apart, so each button keeps the least touch size whatever the interface size.
-    val touch = VeloTheme.medium(44.dp).coerceAtLeast(MinTouch)
+    val touch = VeloTheme.sizes.controlHeight.coerceAtLeast(MinTouch)
     Column(
         Modifier.groupBleed().testTag("tailscale-addresses").fillMaxWidth()
             .padding(start = VeloTheme.space.s16, end = VeloTheme.space.s8, top = VeloTheme.space.s12, bottom = VeloTheme.space.s8),
-        verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp)),
+        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2),
     ) {
         Text("Addresses", Modifier.fillMaxWidth().testTag("tailscale-addresses-label"), style = VeloTheme.type.caption, color = c.secondary)
         for (ip in ips) {
@@ -670,7 +670,7 @@ private fun Addresses(ips: List<String>) {
                         Modifier.testTag("tailscale-address-$id-copy").size(touch).clip(rounded(touch / 2))
                             .clickable(role = Role.Button, onClickLabel = "Copy $ip") { clipboard.setText(AnnotatedString(ip)); feedback.done(ip) },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Default.ContentCopy, "Copy $ip", Modifier.size(VeloTheme.medium(18.dp)), tint = VeloTheme.colors.textOnRaised) }
+                    ) { Icon(Icons.Default.ContentCopy, "Copy $ip", Modifier.size(VeloTheme.sizes.keyIcon), tint = VeloTheme.colors.textOnRaised) }
                 }
             }
         }

@@ -67,6 +67,10 @@ class VeloRadii(
     val card: Dp = medium(16f),
     /** A tab tile of 30 (Tokens board "tile": the tile's size times 0.27). */
     val tile: Dp = medium(8f),
+    /** A chip, a code block and the app mark (Controls board: 10 at Medium; #955). */
+    val small: Dp = medium(10f),
+    /** The end of a progress bar (2 at Medium; #955). */
+    val bar: Dp = medium(2f),
     /** A small badge, such as a license name (Tokens board "badge"). */
     val badge: Dp = medium(11f),
     /** A group of setting rows (Tokens board "group"). */
@@ -81,14 +85,21 @@ class VeloRadii(
 
 /**
  * The spacing steps of the redesign (Tokens board: "간격은 4, 8, 12, 16, 20, 24 단계만 씁니다"),
- * at Medium, scaled with the Size setting.
+ * at Medium, scaled with the Size setting. The boards and the screens also lay a row and its
+ * control, a title and its second line 2, 6, 10, 14 or 18 at Medium apart: #955 made those
+ * steps too, rather than a raw board length at each use.
  */
 @Immutable
 class VeloSpace(
+    val s2: Dp = medium(2f),
     val s4: Dp = medium(4f),
+    val s6: Dp = medium(6f),
     val s8: Dp = medium(8f),
+    val s10: Dp = medium(10f),
     val s12: Dp = medium(12f),
+    val s14: Dp = medium(14f),
     val s16: Dp = medium(16f),
+    val s18: Dp = medium(18f),
     val s20: Dp = medium(20f),
     val s24: Dp = medium(24f),
 )
@@ -97,6 +108,8 @@ class VeloSpace(
 class VeloSizes(
     /** A round glass control and the least touch target (D12 rail disc 47.3, L06 49.6). */
     val control: Dp = 48.dp,
+    /** A button's, a row control's, a square logo's and the app mark's height as the boards draw them (44 at Medium; #955). */
+    val controlHeight: Dp = medium(44f),
     /** The thickness of a capsule that holds several icons: its round controls and 2 around them (Sidebar board, sidebar-actions: 52). */
     val capsule: Dp = 48.dp + medium(2f) * 2,
     /** How far a selected cell stays inside its capsule (Controls board: the segmented track's 3 around its cells). */
@@ -105,6 +118,10 @@ class VeloSizes(
     val icon: Dp = 28.dp,
     /** An icon beside a header or inside a row (L06 "+" ink 17.3). */
     val iconSmall: Dp = 20.dp,
+    /** A row's disclosure chevron and a small icon inside a control (14 at Medium; #955). */
+    val iconRow: Dp = medium(14f),
+    /** One board unit: how a drawing counts the boards' dp (a caption's tile, the minimap, a key's cap; #955). */
+    val unit: Dp = medium(1f),
     /** A row of settings and a list row (Tokens board: "설정 행은 최소 60 높이"). */
     val row: Dp = medium(60f),
     /** A tab's row in the sidebar (Controls board, sample-tab-row: 56). */
@@ -115,6 +132,8 @@ class VeloSizes(
     val rowGap: Dp = 14.dp,
     /** A state dot (Controls board, sample-status-dot: 8). */
     val mark: Dp = medium(8f),
+    /** The tick in the badge of a key that is on the bar (10 at Medium; #955). */
+    val badgeIcon: Dp = medium(10f),
     /** The update dot and a tab tile's state dot, each in a ring of the surface (Controls board: 9). */
     val dot: Dp = medium(9f),
     /** A tab tile's face in a sidebar row (Controls board, sample-tab-row: 30). */
@@ -166,8 +185,12 @@ class VeloSizes(
     val overlayShadow: Dp = 12.dp,
     /** The glass edge, a group's border and a divider (Controls board: 1). */
     val edge: Dp = 1.dp,
+    /** The scaled line: the gap between two tight lines of a row and the room a key's shadow takes (1 at Medium; #955). */
+    val hairline: Dp = medium(1f),
     /** The edge of the pane that takes the keys. derived: the app's width today. */
     val paneFocus: Dp = 2.dp,
+    /** The ring of a badge and the outline of a lifted key (2 at Medium; #955). */
+    val stroke: Dp = medium(2f),
     /** A switch's track (Controls board: 51 by 31). */
     val switchWidth: Dp = medium(51f),
     val switchHeight: Dp = medium(31f),
@@ -276,15 +299,19 @@ fun veloSizes(size: UiSize): VeloSizes {
     val keyGap = base.keyGap.s()
     return VeloSizes(
         control = control,
+        controlHeight = base.controlHeight.s(),
         capsule = control + medium(2f) * (2 * f),
         cellInset = base.cellInset.s(),
         icon = base.icon.s(),
         iconSmall = base.iconSmall.s(),
+        iconRow = base.iconRow.s(),
+        unit = base.unit.s(),
         row = base.row.at(MinTouch),
         tabRow = base.tabRow.at(MinTouch),
         rowPadding = base.rowPadding.s(),
         rowGap = base.rowGap.s(),
         mark = base.mark.at(6.dp),
+        badgeIcon = base.badgeIcon.s(),
         dot = base.dot.at(6.dp),
         tabTile = base.tabTile.s(),
         field = base.field.at(MinTouch),
@@ -313,7 +340,9 @@ fun veloSizes(size: UiSize): VeloSizes {
         blur = base.blur,
         overlayShadow = base.overlayShadow,
         edge = base.edge,
+        hairline = base.hairline.s(),
         paneFocus = base.paneFocus,
+        stroke = base.stroke.s(),
         switchWidth = base.switchWidth.s(),
         switchHeight = base.switchHeight.s(),
         switchInset = base.switchInset.s(),
@@ -490,7 +519,7 @@ fun veloRadii(size: UiSize): VeloRadii {
     val f = size.factor
     return VeloRadii(
         pane = base.pane * f, paneCompact = base.paneCompact * f, overlay = base.overlay * f,
-        card = base.card * f, tile = base.tile * f,
+        card = base.card * f, tile = base.tile * f, small = base.small * f, bar = base.bar * f,
         badge = base.badge * f, group = base.group * f, sheet = base.sheet * f, pill = base.pill * f, nav = base.nav * f,
     )
 }
@@ -499,5 +528,9 @@ fun veloRadii(size: UiSize): VeloRadii {
 fun veloSpace(size: UiSize): VeloSpace {
     val base = VeloSpace()
     val f = size.factor
-    return VeloSpace(s4 = base.s4 * f, s8 = base.s8 * f, s12 = base.s12 * f, s16 = base.s16 * f, s20 = base.s20 * f, s24 = base.s24 * f)
+    return VeloSpace(
+        s2 = base.s2 * f, s4 = base.s4 * f, s6 = base.s6 * f, s8 = base.s8 * f, s10 = base.s10 * f,
+        s12 = base.s12 * f, s14 = base.s14 * f, s16 = base.s16 * f, s18 = base.s18 * f,
+        s20 = base.s20 * f, s24 = base.s24 * f,
+    )
 }

@@ -80,12 +80,12 @@ fun TabListRow(
                 contentDescription = (tileSaid + listOfNotNull(title.takeIf { titleSaid }, subtitleSaid ?: subtitle)).joinToString(", ")
                 if (selected) this.selected = true
             }
-            .padding(start = VeloTheme.space.s12, end = VeloTheme.medium(6.dp)),
+            .padding(start = VeloTheme.space.s12, end = VeloTheme.space.s6),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12),
     ) {
         tile()
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
             // The row says the title and the line; their texts stay for what reads them, hidden from a screen reader.
             if (titleContent != null) Box(Modifier.part("tab-title").fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(title); hideFromAccessibility() }) { titleContent() }
             else Text(rememberTitleText(drawnTitle), Modifier.part("tab-title").fillMaxWidth().semantics { hideFromAccessibility() }, style = type.body.naturalLines(), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

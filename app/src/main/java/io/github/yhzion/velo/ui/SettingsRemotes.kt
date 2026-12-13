@@ -215,7 +215,7 @@ internal fun RemoteSettings(host: SettingsHost, openDevice: () -> Unit, openSshK
         }
         // When the latest Stable the rows compare with is read (#620): with Velo's own update check, and not while it is off.
         Text(if (host.checksUpdates) SAVED_NOTE_CHECKING else SAVED_NOTE_NOT_CHECKING,
-            Modifier.fillMaxWidth().testTag("remotes-saved-note").padding(start = VeloTheme.medium(4.dp), end = VeloTheme.medium(4.dp), top = VeloTheme.space.s8),
+            Modifier.fillMaxWidth().testTag("remotes-saved-note").padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.space.s8),
             style = VeloTheme.type.caption, color = c.secondary)
         // What programs on a remote may do on this phone (#650): nothing until the person turns it on.
         // Opening links from Rex is each saved remote's own switch, in its details (#557).
@@ -226,7 +226,7 @@ internal fun RemoteSettings(host: SettingsHost, openDevice: () -> Unit, openSshK
                 host.pushSetting("programCopy", on)
             }, subtitle = REMOTE_PROGRAM_COPY_LINE, tag = "remotes-program-copy", paragraph = true)
         }
-        Text(REMOTE_PROGRAM_COPY_NOTE, Modifier.fillMaxWidth().testTag("remotes-program-copy-note").padding(start = VeloTheme.medium(4.dp), end = VeloTheme.medium(4.dp), top = VeloTheme.space.s8),
+        Text(REMOTE_PROGRAM_COPY_NOTE, Modifier.fillMaxWidth().testTag("remotes-program-copy-note").padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.space.s8),
             style = VeloTheme.type.caption, color = c.secondary)
     }
     if (draft.open) {
@@ -288,10 +288,10 @@ private fun PageRow(
     Row(
         Modifier.groupBleed().testTag("$tag-row").fillMaxWidth().heightIn(min = VeloTheme.medium(64.dp)).clickable(role = Role.Button, onClick = onClick)
             .groupInset().padding(vertical = VeloTheme.space.s8),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         Icon(icon, null, Modifier.testTag("$tag-logo").size(VeloTheme.medium(22.dp)), tint = tint)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
             Text(label, Modifier.fillMaxWidth().testTag("$tag-label"), style = VeloTheme.type.body, color = c.text)
             Text(status, Modifier.fillMaxWidth().testTag("$tag-$line"), style = VeloTheme.type.caption, color = c.secondary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -326,7 +326,7 @@ private fun SavedRemoteRow(
             .background(if (menu) c.selected else Color.Transparent)
             // The menu button keeps 4 from the border; the row's words 16, as every row's.
             .padding(start = VeloTheme.space.s16, end = VeloTheme.space.s4, top = VeloTheme.space.s8, bottom = VeloTheme.space.s8),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         // A tap on the remote itself opens its details; the menu button beside it keeps the quick actions.
         // The tap is a node of its own under the row's words, so the name and the address keep their own stops and are
@@ -334,10 +334,10 @@ private fun SavedRemoteRow(
         Box(Modifier.weight(1f).testTag("saved-remote-open-$name")) {
         if (open != null) Box(Modifier.matchParentSize().clickable(role = Role.Button, onClick = open).semantics { contentDescription = "Open details of $name" })
         Row(
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
         ) {
         Icon(painterResource(remoteIconDrawable(remote.icon, forDevice = false)), null, Modifier.size(VeloTheme.medium(22.dp)).testTag("saved-remote-icon-$name"), tint = if (remote.disconnected) c.disabled else c.accent)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
             Text(name, Modifier.fillMaxWidth().testTag("saved-remote-name-$name"), style = VeloTheme.type.body, color = ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(remote.url, Modifier.fillMaxWidth().testTag("saved-remote-address-$name"), style = VeloTheme.type.caption, color = if (remote.disconnected) c.disabled else c.secondary,
@@ -393,7 +393,7 @@ private fun OlderServerLine(name: String, server: RemoteServer, ago: (Long) -> S
     val version = server.seen.version
     val said = listOfNotNull("Rex server $version", lastSeen, "${latest.version} available").joinToString(", ")
     Row(Modifier.fillMaxWidth().testTag("saved-remote-server-$name").clearAndSetSemantics { contentDescription = said },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp))) {
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s6)) {
         Box(Modifier.testTag("saved-remote-server-dot-$name").size(VeloTheme.sizes.mark).clip(Capsule).background(warning))
         Text(buildAnnotatedString {
             append("Rex $version")

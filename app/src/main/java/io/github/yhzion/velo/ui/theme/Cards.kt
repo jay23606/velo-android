@@ -39,8 +39,8 @@ fun RaisedCard(modifier: Modifier = Modifier, padding: Dp? = null, spacing: Dp? 
     val shape = rounded(VeloTheme.radii.card)
     Column(
         modifier.fillMaxWidth().clip(shape).background(VeloTheme.colors.raised).border(VeloTheme.sizes.edge, VeloTheme.surface.divider, shape)
-            .padding(padding ?: VeloTheme.medium(18.dp)),
-        verticalArrangement = Arrangement.spacedBy(spacing ?: VeloTheme.medium(14.dp)),
+            .padding(padding ?: VeloTheme.space.s18),
+        verticalArrangement = Arrangement.spacedBy(spacing ?: VeloTheme.space.s14),
         content = content,
     )
 }
@@ -54,11 +54,11 @@ fun WarningNote(text: String, modifier: Modifier = Modifier) {
     val c = VeloTheme.surface
     val size = VeloTheme.medium(14.dp).value.sp
     Row(
-        modifier.fillMaxWidth().clip(rounded(VeloTheme.medium(10.dp))).background(c.warning.copy(alpha = 0.10f))
-            .padding(horizontal = VeloTheme.space.s12, vertical = VeloTheme.medium(10.dp)),
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp)),
+        modifier.fillMaxWidth().clip(rounded(VeloTheme.radii.small)).background(c.warning.copy(alpha = 0.10f))
+            .padding(horizontal = VeloTheme.space.s12, vertical = VeloTheme.space.s10),
+        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
     ) {
-        Icon(Icons.Outlined.WarningAmber, null, Modifier.size(VeloTheme.medium(18.dp)), tint = c.warning)
+        Icon(Icons.Outlined.WarningAmber, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = c.warning)
         Text(text, style = VeloTheme.type.body.copy(fontSize = size).paragraph(1.45.em), color = c.text)
     }
 }
@@ -67,6 +67,6 @@ fun WarningNote(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun CategoryIcon(icon: Painter, tint: Color, modifier: Modifier = Modifier) {
     Box(modifier.size(VeloTheme.medium(32.dp)).clip(rounded(VeloTheme.medium(9.dp))).background(tint), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(VeloTheme.medium(18.dp)), tint = Color.White)
+        Icon(icon, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = Color.White)
     }
 }

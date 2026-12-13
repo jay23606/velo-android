@@ -326,7 +326,7 @@ fun MenuItem(
     ) {
         if (icon != null) {
             Icon(icon, null, Modifier.size(VeloTheme.space.s20), tint = iconColor)
-            Spacer(Modifier.width(VeloTheme.medium(14.dp)))
+            Spacer(Modifier.width(VeloTheme.space.s14))
         }
         // With a description, each text is hidden one by one: a hidden node's children are still said.
         Column(Modifier.padding(vertical = if (note != null) s.menuPadding else 0.dp)) {
@@ -374,7 +374,7 @@ fun SelectMenuItem(
                 Text(note, Modifier.saidBy(contentDescription).then(if (noteTag != null) Modifier.testTag(noteTag) else Modifier), style = VeloTheme.type.caption, color = c.secondary)
             }
         }
-        if (selected) Icon(Icons.Default.Check, null, Modifier.size(VeloTheme.medium(18.dp)), tint = c.accent)
+        if (selected) Icon(Icons.Default.Check, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = c.accent)
     }
 }
 
@@ -572,11 +572,11 @@ fun ToastSurface(
             modifier.testTag("toast").shadow(s.overlayShadow, Capsule, clip = false).heightIn(min = s.control).clip(Capsule)
                 .background(c.surface).border(s.edge, c.divider, Capsule)
                 .semantics { if (live) liveRegion = LiveRegionMode.Polite }
-                .padding(start = VeloTheme.medium(18.dp), end = VeloTheme.space.s8),
+                .padding(start = VeloTheme.space.s18, end = VeloTheme.space.s8),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp)),
+            horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
         ) {
-            if (icon != null) Icon(icon, null, Modifier.size(VeloTheme.medium(18.dp)), tint = iconTint ?: c.ok)
+            if (icon != null) Icon(icon, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = iconTint ?: c.ok)
             Text(message, Modifier.weight(1f, fill = false).testTag("toast-message").padding(vertical = VeloTheme.space.s8),
                 style = VeloTheme.type.value, color = c.text)
             if (actionLabel != null && onAction != null) {

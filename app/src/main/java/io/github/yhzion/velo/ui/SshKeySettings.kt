@@ -544,7 +544,7 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
         else LiveText(if (shown == KeyList.Unavailable) KEYS_UNAVAILABLE else "", c.secondary)
         // While the passphrase question is open it says so itself, over the page.
         if (busy && locked == null) KeyBusyLine()
-        Text(AUTHORIZED_KEYS_TEXT, Modifier.fillMaxWidth().testTag("ssh-install-hint").padding(start = VeloTheme.medium(6.dp), end = VeloTheme.medium(6.dp), top = VeloTheme.medium(10.dp)),
+        Text(AUTHORIZED_KEYS_TEXT, Modifier.fillMaxWidth().testTag("ssh-install-hint").padding(start = VeloTheme.space.s6, end = VeloTheme.space.s6, top = VeloTheme.space.s10),
             style = VeloTheme.type.caption.paragraph(1.5.em), color = c.secondary)
         if (shown is KeyList.Ready) {
             GroupHeader(IMPORTED_KEYS_HEADER, Modifier.testTag("ssh-imported-header"))
@@ -620,13 +620,13 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
 private fun PhoneKeyCard(row: KeyRow, copied: Boolean, onAction: (KeyRow, KeyAction) -> Unit) {
     val c = VeloTheme.surface
     val space = VeloTheme.space
-    RaisedCard(Modifier.testTag("ssh-phone-key-card"), padding = VeloTheme.medium(18.dp) + VeloTheme.sizes.edge) {
+    RaisedCard(Modifier.testTag("ssh-phone-key-card"), padding = VeloTheme.space.s18 + VeloTheme.sizes.edge) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-            Box(Modifier.size(VeloTheme.medium(44.dp)).clip(rounded(space.s12)).background(c.glass), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(VeloTheme.sizes.controlHeight).clip(rounded(space.s12)).background(c.glass), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Key, null, Modifier.size(VeloTheme.medium(22.dp)), tint = c.text)
             }
             // As wide as its words, at most the rest of the row, as the board sets them.
-            Column(Modifier.weight(1f, fill = false).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+            Column(Modifier.weight(1f, fill = false).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
                 Text(keyType(row.key), Modifier.fillMaxWidth().testTag("ssh-phone-key-type"), style = textAt(18f, FontWeight.SemiBold), color = c.text)
                 Text(cardFingerprint(row.key), Modifier.fillMaxWidth().testTag("ssh-phone-key-fingerprint"), style = monoAt(12.5f), color = c.secondary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -635,15 +635,15 @@ private fun PhoneKeyCard(row: KeyRow, copied: Boolean, onAction: (KeyRow, KeyAct
         // Broken anywhere, as the board breaks a key; a screen reader reads the line itself, and Copy copies it.
         Text(
             breakAnywhere(row.key.publicLine),
-            Modifier.fillMaxWidth().testTag("ssh-public-key").clip(rounded(VeloTheme.medium(10.dp))).background(VeloTheme.colors.backdrop.surface)
-                .border(VeloTheme.sizes.edge, c.divider, rounded(VeloTheme.medium(10.dp))).padding(space.s12)
+            Modifier.fillMaxWidth().testTag("ssh-public-key").clip(rounded(VeloTheme.radii.small)).background(VeloTheme.colors.backdrop.surface)
+                .border(VeloTheme.sizes.edge, c.divider, rounded(VeloTheme.radii.small)).padding(space.s12)
                 .clearAndSetSemantics { text = AnnotatedString(row.key.publicLine) },
             style = monoAt(12f).paragraph(1.5.em), color = VeloTheme.colors.textOnRaised,
         )
         VeloButton(KeyAction.CopyInstallCommand.label, { onAction(row, KeyAction.CopyInstallCommand) }, Modifier.fillMaxWidth(),
             kind = ButtonKind.Primary, tag = "ssh-copy-install-command", contentDescription = keyActionDescription(KeyAction.CopyInstallCommand, row))
         // Under the Copy and Share buttons in one child of the card, so the card's spacing is not added while the note says nothing.
-        WithCopiedNote(copied, VeloTheme.medium(14.dp), Modifier.fillMaxWidth().testTag("ssh-phone-key-copied"), Modifier.fillMaxWidth()) {
+        WithCopiedNote(copied, VeloTheme.space.s14, Modifier.fillMaxWidth().testTag("ssh-phone-key-copied"), Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(space.s8)) {
                 VeloButton(KeyAction.Copy.label, { onAction(row, KeyAction.Copy) }, Modifier.weight(1f), row = true, tag = "ssh-copy-key",
                     contentDescription = keyActionDescription(KeyAction.Copy, row))
@@ -673,10 +673,10 @@ private fun ImportedKeyRow(row: KeyRow, place: String, busy: Boolean, copied: Bo
                 Modifier.fillMaxWidth().clickable(onClickLabel = "Copy or share ${row.spoken}", role = Role.Button) { menu = true },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
                     Text(row.name, Modifier.fillMaxWidth().testTag("ssh-imported-key-name-$place").semantics { heading() }, style = VeloTheme.type.body, color = c.text,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    WithCopiedNote(copied, VeloTheme.medium(2.dp), Modifier.fillMaxWidth().testTag("ssh-imported-key-copied-$place"), Modifier.fillMaxWidth()) {
+                    WithCopiedNote(copied, VeloTheme.space.s2, Modifier.fillMaxWidth().testTag("ssh-imported-key-copied-$place"), Modifier.fillMaxWidth()) {
                         Text(keySummary(row.key), Modifier.fillMaxWidth().testTag("ssh-imported-key-fingerprint-$place"), style = monoAt(12.5f), color = c.secondary,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -721,7 +721,7 @@ private fun ImportKeyRow(enabled: Boolean, problem: String, onClick: () -> Unit)
                 onClick { onClick(); true }
             }
             .groupInset().padding(end = VeloTheme.space.s4),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         Icon(Icons.Default.Add, null, Modifier.size(VeloTheme.medium(20.dp)), tint = ink)
         Column(Modifier.padding(vertical = if (problem.isEmpty()) 0.dp else VeloTheme.space.s8)) {

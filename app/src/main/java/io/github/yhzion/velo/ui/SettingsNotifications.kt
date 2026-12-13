@@ -591,7 +591,7 @@ private fun AlertTypesPage(
         for (block in alertBlocks(settings, held)) {
             AlertBlockNote(block, onChange = if (session == null) null else ({ session.backTo(block.tag) }), speech)
         }
-        Column(Modifier.fillMaxWidth().testTag("alert-types"), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp))) {
+        Column(Modifier.fillMaxWidth().testTag("alert-types"), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s10)) {
             for (kind in PaneAlertKind.entries) AlertSettings(host, kind, held, speech,
                 hear = { k, sound, volume -> hearing = k; hear(k, sound, volume) },
                 stopHearing = { if (hearing == kind) { hearing = null; stopHearing() } })
@@ -642,7 +642,7 @@ private fun VolumeSetting(volume: Float, onChange: (Float) -> Unit, speech: Modi
     val shown = movedTo ?: volume
     val value = volumeValue(shown)
     Row(
-        Modifier.groupBleed().shownSetting("notifications-volume").testTag("notifications-volume-row").fillMaxWidth().groupInset().padding(end = space.s4, top = VeloTheme.medium(14.dp)),
+        Modifier.groupBleed().shownSetting("notifications-volume").testTag("notifications-volume-row").fillMaxWidth().groupInset().padding(end = space.s4, top = VeloTheme.space.s14),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         val label = "Sound volume"
@@ -699,7 +699,7 @@ private fun AlertSettings(
             // The heading's node takes the row's bounds: set before the row's inset.
             Modifier.groupBleed().shownSetting("alert-$id").testTag("alert-$id-title").fillMaxWidth().heightIn(min = VeloTheme.medium(48.dp))
                 .semantics(mergeDescendants = true) { heading() }.groupInset(),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
         ) {
             Box(Modifier.size(VeloTheme.space.s8).clip(Capsule).background(alertColour(kind)).testTag("alert-$id-dot"))
             Text(kind.label, style = VeloTheme.type.body, fontWeight = FontWeight.Medium, color = c.text)
@@ -780,7 +780,7 @@ private fun AlertRow(
         .heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(MinTouch))
         .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).semantics { contentDescription = description }
         .groupInset().padding(vertical = VeloTheme.space.s4).padding(end = VeloTheme.space.s4),
-    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp)),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
 ) { content(description) }
 
 /** The colour that marks a kind of alert, as Rex for Mac's badges do. */

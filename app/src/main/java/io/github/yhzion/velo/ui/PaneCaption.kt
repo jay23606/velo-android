@@ -67,7 +67,7 @@ internal fun PaneCaption(
         dotsBackdrop = VeloTheme.colors.backdrop.surface,
         trailing = zoom?.let { map ->
             {
-                val unit = VeloTheme.medium(1.dp)
+                val unit = VeloTheme.sizes.unit
                 // The screen reader hears it from the minimap, a button.
                 Text(zoomLabel(map), Modifier.testTag("caption-zoom-label").clearAndSetSemantics { },
                     color = VeloTheme.surface.accent, style = VeloTheme.type.caption.naturalLines(), maxLines = 1)
@@ -102,7 +102,7 @@ internal fun TabCaption(
 ) {
     // One board unit beside this text: the caption type's, or more for a larger name.
     val scale = style.fontSize.value / VeloTheme.type.caption.fontSize.value
-    val unit = VeloTheme.medium(1.dp) * scale
+    val unit = VeloTheme.sizes.unit * scale
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(unit * 8),

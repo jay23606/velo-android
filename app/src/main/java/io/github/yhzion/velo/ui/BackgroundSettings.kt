@@ -78,7 +78,7 @@ internal fun BackgroundSettings(host: SettingsHost, staySpeech: Modifier = Modif
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12),
         ) {
             Text("Battery", Modifier.weight(1f).testTag("notifications-battery-label"), style = VeloTheme.type.body, color = VeloTheme.surface.text)
-            Icon(Icons.Default.Check, null, Modifier.size(VeloTheme.medium(18.dp)), tint = VeloTheme.surface.ok)
+            Icon(Icons.Default.Check, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = VeloTheme.surface.ok)
             Text("Unrestricted", Modifier.testTag("notifications-battery-status"), style = VeloTheme.type.value, color = VeloTheme.colors.textOnRaised)
         } else ActionRow("Allow background running", Icons.Default.BatteryAlert, { ask.askUnrestricted(background) },
             batterySpeech, tag = "notifications-battery-row")

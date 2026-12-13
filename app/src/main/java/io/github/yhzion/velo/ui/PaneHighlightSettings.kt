@@ -141,7 +141,7 @@ private fun HighlightPreview(colour: Color) {
     val paneRadius = VeloTheme.space.s8
     Row(
         Modifier.fillMaxWidth().testTag("appearance-highlight-preview").height(VeloTheme.medium(108.dp)).clip(rounded(VeloTheme.radii.group))
-            .background(palette.backdrop.surface).padding(VeloTheme.medium(10.dp))
+            .background(palette.backdrop.surface).padding(VeloTheme.space.s10)
             // One picture, a stop in its place: its panes' tags make them nodes, so it merges them (#235).
             .semantics(mergeDescendants = true) { contentDescription = "Preview of the focused pane's edge" },
         horizontalArrangement = Arrangement.spacedBy(space.s8),
@@ -186,7 +186,7 @@ private fun Swatches(highlight: PaneHighlight, onPick: (PaneHighlight) -> Unit) 
         Modifier.fillMaxWidth().padding(top = VeloTheme.space.s16).testTag("appearance-highlight-swatches")
             // In place of selectableGroup, which would count each place over again and drop the one given here.
             .semantics { collectionInfo = CollectionInfo(rowCount = 1, columnCount = choices.size) },
-        verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         for (row in choices.withIndex().chunked(4)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
             for ((place, choice) in row) SwatchCell(choice, Modifier.weight(1f).semantics { collectionItemInfo = CollectionItemInfo(0, 1, place, 1) })
@@ -204,7 +204,7 @@ private fun SwatchCell(choice: SwatchChoice, modifier: Modifier) {
             .selectable(choice.selected, role = Role.RadioButton, onClick = choice.pick)
             .semantics { contentDescription = choice.label }.padding(vertical = VeloTheme.space.s4),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp)),
+        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         Swatch(choice.fill, choice.ring, choice.selected, empty = choice.ring != null && choice.fill == null)
         Text(choice.label, Modifier.saidBy(choice.label), style = VeloTheme.type.caption, color = if (choice.selected) c.text else c.secondary, maxLines = 1)
@@ -242,7 +242,7 @@ private fun Swatch(fill: Color?, ring: Brush?, selected: Boolean, empty: Boolean
         }
         val mark = if (selected) Icons.Default.Check else if (empty) Icons.Default.Add else null
         val markTint = if (fill != null && fill.luminance() > 0.3f) c.onAccent else c.text
-        if (mark != null) Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.medium(14.dp) else VeloTheme.medium(18.dp)), tint = if (empty) c.text else markTint)
+        if (mark != null) Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.sizes.iconRow else VeloTheme.sizes.keyIcon), tint = if (empty) c.text else markTint)
     }
 }
 

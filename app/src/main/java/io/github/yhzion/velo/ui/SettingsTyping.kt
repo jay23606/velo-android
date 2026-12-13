@@ -185,7 +185,7 @@ internal fun TypingSettings(s: Settings, sounds: TypingSounds) {
         GroupDivider()
         SettingRow("Volume", tag = "keyboard-volume", labelFills = false, enabled = !group.volumeDimmed) {
             VeloSegmented(KeyVolume.entries, KeyVolume.of(s.keySoundVolume), { it.label }, Modifier.testTag("keyboard-volume-switch"),
-                optionTag = { "keyboard-volume-${it.id}" }, cellPadding = VeloTheme.medium(14.dp), enabled = !group.volumeDimmed) { volume ->
+                optionTag = { "keyboard-volume-${it.id}" }, cellPadding = VeloTheme.space.s14, enabled = !group.volumeDimmed) { volume ->
                 s.saveKeySoundVolume(volume.id)
                 tap.answer(TypingChange.Volume)
             }
@@ -221,14 +221,14 @@ private fun KeyFeelList(chosen: KeyFeelPreset, dimmed: Boolean, onPick: (KeyFeel
         for (choice in KeyFeelPreset.entries) {
             val checked = choice == chosen
             Row(
-                Modifier.fillMaxWidth().testTag("keyboard-feel-${choice.setting}").heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(48.dp)).clip(rounded(VeloTheme.medium(10.dp)))
+                Modifier.fillMaxWidth().testTag("keyboard-feel-${choice.setting}").heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(48.dp)).clip(rounded(VeloTheme.radii.small))
                     .background(if (checked) c.selected else Color.Transparent)
                     .selectable(checked, enabled = !dimmed, role = Role.RadioButton) { onPick(choice) }
                     .padding(horizontal = space.s12, vertical = space.s8),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(space.s12),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(1.dp))) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.hairline)) {
                     Text(choice.label, Modifier.fillMaxWidth().testTag("keyboard-feel-${choice.setting}-name"), style = VeloTheme.type.body,
                         color = if (dimmed) c.disabled else c.text)
                     Text(choice.line, Modifier.fillMaxWidth().testTag("keyboard-feel-${choice.setting}-line"), style = caption,
@@ -261,7 +261,7 @@ private fun TryIt(s: Settings, sounds: TypingSounds, feel: KeyFeelPlayer, tap: A
         sounds.barShown(owner, true)
         onDispose { sounds.barShown(owner, false) }
     }
-    KeyBarBand(s, "keyboard-try", spacing = VeloTheme.medium(10.dp)) { radius ->
+    KeyBarBand(s, "keyboard-try", spacing = VeloTheme.space.s10) { radius ->
         Text("Try it", Modifier.testTag("keyboard-try-title").semantics { contentDescription = TryBarName; heading() },
             style = textAt(12f).paragraph(TryTitleLine), color = VeloTheme.surface.secondary)
         // One row whatever the window: the bar is a sample of keys, not the saved layout.

@@ -89,7 +89,7 @@ internal fun MinimizedPanes(
 ) {
     val sizes = VeloTheme.sizes
     val colors = VeloTheme.surface
-    val unit = VeloTheme.medium(1.dp)
+    val unit = VeloTheme.sizes.unit
     val view = LocalView.current
     val shown by rememberUpdatedState(corner)
     val moveTo by rememberUpdatedState(onMoveTo)

@@ -104,14 +104,14 @@ internal fun AboutSettings(host: SettingsHost, openUpdates: () -> Unit, openLice
         }
         GroupCard(Modifier.testTag("about-links-group")) {
             // The release found is said by its text: no state says it again (#167).
-            NavigationRow("Updates", openUpdates, tag = "about-updates", spacing = VeloTheme.medium(10.dp)) {
+            NavigationRow("Updates", openUpdates, tag = "about-updates", spacing = VeloTheme.space.s10) {
                 if (available != null) Text("$available available", Modifier.testTag("about-updates-available"),
                     style = textAt(14f, FontWeight.SemiBold), color = c.accent, maxLines = 1)
                 if (dot) Box(Modifier.testTag("about-updates-dot").size(VeloTheme.sizes.dot).clip(Capsule).background(c.accent)
                     .semantics { contentDescription = "Update available" })
             }
             GroupDivider()
-            NavigationRow("Open source licenses", openLicenses, tag = "about-licenses", spacing = VeloTheme.medium(10.dp)) {
+            NavigationRow("Open source licenses", openLicenses, tag = "about-licenses", spacing = VeloTheme.space.s10) {
                 Text(LICENSES_SUMMARY, Modifier.testTag("about-licenses-summary"), style = textAt(14f), color = c.secondary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -120,7 +120,7 @@ internal fun AboutSettings(host: SettingsHost, openUpdates: () -> Unit, openLice
                 "Source code on GitHub", {
                     try { uri.openUri(SOURCE_URL) } catch (_: IllegalArgumentException) { unopened = true }
                 },
-                tag = "about-source", spacing = VeloTheme.medium(10.dp), icon = Icons.AutoMirrored.Filled.OpenInNew,
+                tag = "about-source", spacing = VeloTheme.space.s10, icon = Icons.AutoMirrored.Filled.OpenInNew,
             )
             GroupDivider()
             NavigationRow("Copy version info", {
@@ -136,7 +136,7 @@ internal fun AboutSettings(host: SettingsHost, openUpdates: () -> Unit, openLice
         if (unopened) SelectionContainer { Text("Open in a browser: $SOURCE_URL", style = type.caption, color = c.secondary) }
         Text(
             "Velo is not affiliated with or endorsed by the Rex authors.",
-            Modifier.fillMaxWidth().testTag("about-disclaimer").padding(horizontal = VeloTheme.medium(6.dp)),
+            Modifier.fillMaxWidth().testTag("about-disclaimer").padding(horizontal = VeloTheme.space.s6),
             style = type.caption.paragraph(1.5.em), color = c.secondary,
         )
     }

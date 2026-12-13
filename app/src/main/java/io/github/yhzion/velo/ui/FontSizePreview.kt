@@ -88,8 +88,8 @@ internal fun FontSizePreview(host: SettingsHost) {
     val lineHeight = effectiveLineHeight(fontLineHeight, settings.lineHeightScale)
     val cellW = ceil(fontPx * 0.6f)
     val cellH = ceil(fontPx * lineHeight)
-    val inset = VeloTheme.medium(2.dp)
-    val shape = rounded(VeloTheme.medium(10.dp))
+    val inset = VeloTheme.space.s2
+    val shape = rounded(VeloTheme.radii.small)
     // As tall as two sample lines at the top of the Line height slider's range (#907), so that the box keeps
     // its height and the rows under it hold still while the slider moves; the lines in it keep the terminal's own height.
     val tallest = ceil(fontPx * effectiveLineHeight(fontLineHeight, LineHeightScaleRange.endInclusive))
@@ -97,7 +97,7 @@ internal fun FontSizePreview(host: SettingsHost) {
     Column(Modifier.fillMaxWidth()) {
         Box(
             Modifier.fillMaxWidth().testTag("appearance-font-sample").heightIn(min = least).clip(shape).background(backdrop.surface)
-                .border(sizes.edge, VeloTheme.surface.divider, shape).padding(horizontal = VeloTheme.medium(14.dp), vertical = inset)
+                .border(sizes.edge, VeloTheme.surface.divider, shape).padding(horizontal = VeloTheme.space.s14, vertical = inset)
                 .clearAndSetSemantics {
                     if (failure != null) liveRegion = LiveRegionMode.Polite
                     contentDescription = failure ?: if (face == null) "Loading preview" else "Preview of ${font.label} at $shown"

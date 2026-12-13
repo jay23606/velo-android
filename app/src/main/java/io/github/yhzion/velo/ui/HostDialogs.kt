@@ -177,7 +177,7 @@ internal fun AddRemoteDialog(
                             } else permission.launch(Manifest.permission.CAMERA)
                         },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Default.QrCodeScanner, "Scan QR code", Modifier.size(VeloTheme.medium(18.dp)), tint = glass.text) }
+                ) { Icon(Icons.Default.QrCodeScanner, "Scan QR code", Modifier.size(VeloTheme.sizes.keyIcon), tint = glass.text) }
             })
         if (cameraUnavailable) Text(CameraUnavailableMessage, color = VeloTheme.surface.secondary)
         if (cameraDenied) CameraDeniedNotice { cameraDenied = false }
@@ -209,8 +209,8 @@ private fun AddressExamples() {
     val mono = monoAt(13f)
     Column(
         Modifier.fillMaxWidth().testTag("add-remote-examples").clip(rounded(VeloTheme.space.s16)).background(c.glass)
-            .padding(horizontal = VeloTheme.medium(14.dp), vertical = VeloTheme.space.s12),
-        verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp)),
+            .padding(horizontal = VeloTheme.space.s14, vertical = VeloTheme.space.s12),
+        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         Eyebrow("EXAMPLES", color = c.secondary)
         Text("https://rex.example.ts.net", Modifier.fillMaxWidth().testTag("add-remote-example-https").lineBox(mono), style = mono, color = c.text)

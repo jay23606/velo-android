@@ -483,7 +483,7 @@ private fun ChannelRelease(controller: UpdateController, host: SettingsHost, ins
             style = VeloTheme.type.value.paragraph(1.45.em), color = colors.text,
         )
         candidate?.let { candidate ->
-            RaisedCard(Modifier.testTag("new-version-card"), padding = VeloTheme.medium(18.dp) + s.edge) {
+            RaisedCard(Modifier.testTag("new-version-card"), padding = VeloTheme.space.s18 + s.edge) {
                 val label = remember(ctx) { ctx.applicationInfo.loadLabel(ctx.packageManager).toString() }
                 Column(verticalArrangement = Arrangement.spacedBy(space.s4)) {
                     Eyebrow("NEW VERSION", Modifier.fillMaxWidth().testTag("new-version-eyebrow"))
@@ -580,7 +580,7 @@ private fun ShowAllChanges(expanded: Boolean, total: Int, onToggle: () -> Unit) 
     val accent = VeloTheme.surface.accent
     val kind = if (expanded) "show-less" else "show-all"
     Row(
-        Modifier.fillMaxWidth().heightIn(min = VeloTheme.medium(44.dp).coerceAtLeast(MinTouch)).clip(rounded(VeloTheme.medium(10.dp)))
+        Modifier.fillMaxWidth().heightIn(min = VeloTheme.sizes.controlHeight.coerceAtLeast(MinTouch)).clip(rounded(VeloTheme.radii.small))
             .clickable(role = Role.Button, onClickLabel = null, onClick = onToggle)
             .testTag("whats-new-$kind").padding(horizontal = VeloTheme.space.s4),
         verticalAlignment = Alignment.CenterVertically,
@@ -588,7 +588,7 @@ private fun ShowAllChanges(expanded: Boolean, total: Int, onToggle: () -> Unit) 
         Icon(Icons.Default.ArrowDropDown, null, Modifier.size(VeloTheme.medium(20.dp)).rotate(if (expanded) 180f else 0f), tint = accent)
         Text(
             if (expanded) "Show less" else "Show all $total changes",
-            Modifier.padding(start = VeloTheme.medium(4.dp)),
+            Modifier.padding(start = VeloTheme.space.s4),
             style = VeloTheme.type.body, color = accent,
         )
     }
@@ -657,12 +657,12 @@ internal fun WhatsNew(changes: List<ReleaseChanges>) {
             Text(it, Modifier.semantics { heading() }, style = type.header, color = colors.text)
         }
         for (section in release.sections) {
-            Column(Modifier.fillMaxWidth().testTag("whats-new-section-${section.kind.title.lowercase()}"), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp))) {
+            Column(Modifier.fillMaxWidth().testTag("whats-new-section-${section.kind.title.lowercase()}"), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6)) {
                 Eyebrow(section.kind.title.uppercase(), Modifier.fillMaxWidth().testTag("whats-new-section-${section.kind.title.lowercase()}-title"), color = colors.secondary)
                 for (item in section.items) {
                     n++
                     drawn++
-                    Row(Modifier.fillMaxWidth().testTag("whats-new-item-$n"), horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp))) {
+                    Row(Modifier.fillMaxWidth().testTag("whats-new-item-$n"), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10)) {
                         Box(Modifier.padding(top = VeloTheme.medium(9.dp)).size(VeloTheme.medium(5.dp)).clip(Capsule).background(colors.accent).clearAndSetSemantics { })
                         Text(item, style = type.value.paragraph(1.45.em), color = colors.text)
                     }

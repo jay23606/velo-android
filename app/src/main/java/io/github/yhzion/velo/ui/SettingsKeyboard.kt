@@ -180,7 +180,7 @@ private fun KeyboardPage(level: SettingsLevel, tag: String, summary: String, ope
     val space = VeloTheme.space
     Row(Modifier.groupBleed().shownSetting(tag).testTag("$tag-row").fillMaxWidth()
         .heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch)).clickable(role = Role.Button) { open(level) }
-        .groupInset().padding(vertical = VeloTheme.medium(6.dp)),
+        .groupInset().padding(vertical = VeloTheme.space.s6),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
         Layout(content = {
             Text(level.title, Modifier.testTag("$tag-label"), style = VeloTheme.type.body, color = VeloTheme.surface.text)
@@ -270,11 +270,11 @@ private fun workspaceKeyBarWidthPx(s: Settings, sidebar: Boolean = false): Int {
 @Composable
 private fun LayoutRow(layout: KeyBarLayout, used: KeyBarLayout, varies: Boolean, onPick: (KeyBarLayout) -> Unit) {
     val c = VeloTheme.surface
-    SettingRow("Layout", Modifier.padding(top = VeloTheme.medium(6.dp)), tag = "keyboard-layout", labelFills = false) {
+    SettingRow("Layout", Modifier.padding(top = VeloTheme.space.s6), tag = "keyboard-layout", labelFills = false) {
         VeloSegmented(KeyBarLayout.entries, layout, { it.label }, Modifier.testTag("keyboard-layout-switch"), optionTag = { "keyboard-layout-${it.id}" },
-            cellPadding = VeloTheme.medium(14.dp), marked = { !varies && it == used }, onPick = onPick)
+            cellPadding = VeloTheme.space.s14, marked = { !varies && it == used }, onPick = onPick)
     }
-    Row(Modifier.fillMaxWidth().padding(top = VeloTheme.medium(2.dp), bottom = VeloTheme.space.s12), verticalAlignment = Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth().padding(top = VeloTheme.space.s2, bottom = VeloTheme.space.s12), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SegmentMark)) {
         if (!varies) Box(Modifier.size(SegmentMark).clip(Capsule).background(c.accent))
         Text(if (varies) SidebarLayoutNote else usedLayoutNote(used), Modifier.testTag("keyboard-layout-caption"), style = VeloTheme.type.caption.paragraph(CaptionLine), color = c.secondary)
@@ -390,7 +390,7 @@ private fun GridEditor(s: Settings, previewWidth: Int) {
     val barWidth = lastWidth?.let { (it * density.density).roundToInt() } ?: previewWidth
     KeyEditor(s, drag, board, speech, onBar = onBar, changes = grid,
         preview = { radius ->
-            Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp))) {
+            Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s10)) {
                 if (lastWidth != null) Text(lastTwoRowNote(lastWidth), Modifier.testTag("keyboard-grid-width-note"),
                     style = textAt(12f).paragraph(GridNoteLine), color = VeloTheme.surface.secondary)
                 GridEditorPreview(board, drag, grid, barWidth, radius, speech,
@@ -448,7 +448,7 @@ private val GridNoteLine = (16f / 12f).em
 private fun EditorHint(words: String, last: Boolean = true) {
     val space = VeloTheme.space
     Text(words, Modifier.groupBleed().testTag("keyboard-key-bar-hint").fillMaxWidth()
-        .padding(start = space.s16, end = space.s16, top = space.s12, bottom = if (last) space.s12 else VeloTheme.medium(4.dp)),
+        .padding(start = space.s16, end = space.s16, top = space.s12, bottom = if (last) space.s12 else VeloTheme.space.s4),
         style = VeloTheme.type.caption.paragraph(HintLine), color = VeloTheme.surface.secondary)
 }
 
@@ -537,12 +537,12 @@ private fun KeyList(onBar: List<String>, drag: KeyDrag, speech: EditorSpeech, li
         (macros.map { it.id } + onBar.filter { macros.macroLabel(it) != null }).distinct()
     }
     val offered = OfferedKeys + onBar.filter { it !in OfferedKeys && it !in macroKeys }.distinct()
-    val between = VeloTheme.medium(10.dp)
+    val between = VeloTheme.space.s10
     val caption = VeloTheme.type.caption.paragraph(CaptionLine)
     Column(
         Modifier.groupBleed().testTag("keyboard-key-chips").fillMaxWidth().then(if (hidden) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier)
             .padding(top = space.s4, bottom = space.s16, start = space.s16, end = space.s16),
-        verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp)),
+        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         var first = true
         for (index in 0..KeyGroup.entries.size) {
@@ -572,12 +572,12 @@ private fun ListKey(key: String, onBar: Boolean, lifted: Boolean, drag: KeyDrag,
     val description = LocalMacroKeys.current.macroLabel(key) ?: spokenKeyName(key)
     Box(
         Modifier.testTag("keyboard-chip-${keyTagId(key)}").onGloballyPositioned { drag.offer(key, it) }
-            .height(VeloTheme.medium(44.dp).coerceAtLeast(MinTouch))
+            .height(VeloTheme.sizes.controlHeight.coerceAtLeast(MinTouch))
             .selectable(onBar, role = Role.Checkbox, onClick = onTap)
             .semantics { contentDescription = description },
     ) {
         // The cap keeps its room while it is lifted, so the keys after it stay where they are.
-        KeyFace(key, Modifier.fadedWhole(if (lifted) 0f else 1f, VeloTheme.medium(4.dp)).fillMaxHeight().widthIn(min = VeloTheme.medium(48.dp).coerceAtLeast(MinTouch)),
+        KeyFace(key, Modifier.fadedWhole(if (lifted) 0f else 1f, VeloTheme.space.s4).fillMaxHeight().widthIn(min = VeloTheme.medium(48.dp).coerceAtLeast(MinTouch)),
             legendRoom = VeloTheme.medium(11.dp))
         if (lifted) ListKeyOrigin(Modifier.matchParentSize())
         else if (onBar) {

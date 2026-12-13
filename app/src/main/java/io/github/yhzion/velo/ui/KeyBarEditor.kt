@@ -665,7 +665,7 @@ internal val KeyScrollStep = 12.dp
 @Composable
 internal fun KeyFace(key: String, modifier: Modifier = Modifier, legendRoom: Dp = keyLegendPadding()) {
     val tone = KeyCapColors.of(rememberKeyCapGroup(key))
-    val unit = with(LocalDensity.current) { VeloTheme.medium(1.dp).toPx() }
+    val unit = with(LocalDensity.current) { VeloTheme.sizes.unit.toPx() }
     // One modifier while nothing it draws with changes, as the bar's caps keep theirs: the cap's drawing is built once.
     val body = remember(tone, unit, key) { Modifier.keyCapBody(tone, unit, key.hashCode(), null, AtRest, AtRest) }
     Box(modifier.then(body), contentAlignment = Alignment.Center) {
@@ -839,8 +839,8 @@ internal fun LiftedKey(lift: KeyDrag.Lift, removing: Boolean, bounds: Size, capS
     val density = LocalDensity.current
     val c = VeloTheme.surface
     val outline = if (removing) c.dangerText else keyMark
-    val line = VeloTheme.medium(2.dp)
-    val around = VeloTheme.medium(1.dp)
+    val line = VeloTheme.sizes.stroke
+    val around = VeloTheme.sizes.hairline
     val corner = VeloTheme.medium(CapCorner)
     val shape = rounded(corner)
     val cap = with(density) { DpSize(capSize.width.toDp(), capSize.height.toDp()) }
@@ -878,12 +878,12 @@ private val BinIcon = lineIcon("Bin", "M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 20 H17 L1
 @Composable
 internal fun OnBarBadge(modifier: Modifier = Modifier) {
     val c = VeloTheme.surface
-    val ring = VeloTheme.medium(2.dp)
+    val ring = VeloTheme.sizes.stroke
     Box(modifier.size(VeloTheme.medium(16.dp)).testTag("keyboard-chip-badge").drawBehind {
         drawCircle(c.surface, radius = size.minDimension / 2 + ring.toPx())
         drawCircle(c.accent)
     }, contentAlignment = Alignment.Center) {
-        Icon(TickIcon, null, Modifier.size(VeloTheme.medium(10.dp)), tint = c.onAccent)
+        Icon(TickIcon, null, Modifier.size(VeloTheme.sizes.badgeIcon), tint = c.onAccent)
     }
 }
 
@@ -926,7 +926,7 @@ internal fun RemoveZone(modifier: Modifier = Modifier) {
         // Under the zone's middle, where the canvas has it under the key: a key held in the middle does not cover the words.
         Row(Modifier.testTag("keyboard-remove-zone-label").padding(top = VeloTheme.medium(RemoveLabelDrop) * 2),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
-            Icon(BinIcon, null, Modifier.size(VeloTheme.medium(18.dp)), tint = c.dangerText)
+            Icon(BinIcon, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = c.dangerText)
             Text(RemoveZoneLabel, style = textAt(15f, FontWeight.SemiBold), color = c.dangerText, maxLines = 1)
         }
     }
@@ -1209,8 +1209,8 @@ private fun GridRows(widths: List<Int>, gap: Int, capHeight: Int, columns: Int, 
 private fun GridKey(
     key: String, cell: GridCell, columns: Int, swaps: Boolean, removable: Boolean, speech: EditorSpeech, onStep: (GridMove) -> Boolean, onRemove: () -> Boolean,
 ) {
-    val line = VeloTheme.medium(2.dp)
-    val around = VeloTheme.medium(1.dp)
+    val line = VeloTheme.sizes.stroke
+    val around = VeloTheme.sizes.hairline
     val corner = VeloTheme.medium(CapCorner)
     val shows = remember { BringIntoViewRequester() }
     val bringIntoView = speech.said?.takeIf { it.key == key }?.id
@@ -1276,7 +1276,7 @@ private fun ExtraCell(marked: Boolean) {
  */
 @Composable
 private fun BarEdge(radius: Dp) {
-    val line = VeloTheme.medium(2.dp)
+    val line = VeloTheme.sizes.stroke
     val reach = EdgeLineReach
     Box(Modifier.testTag("keyboard-grid-edge").clearAndSetSemantics { }.drawBehind {
         val over = reach.toPx()

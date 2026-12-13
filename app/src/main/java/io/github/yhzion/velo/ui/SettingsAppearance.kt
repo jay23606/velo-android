@@ -357,7 +357,7 @@ private fun CursorThicknessSetting(host: SettingsHost, motion: Float) {
     val value = cursorThicknessValue(s.cursorThickness)
     Row(
         Modifier.groupBleed().shownSetting("appearance-cursor-thickness").testTag("appearance-cursor-thickness-row")
-            .fillMaxWidth().groupInset().padding(end = space.s4, top = VeloTheme.medium(14.dp)),
+            .fillMaxWidth().groupInset().padding(end = space.s4, top = VeloTheme.space.s14),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(CursorThicknessName, Modifier.testTag("appearance-cursor-thickness-label").saidElsewhere(CursorThicknessName), style = VeloTheme.type.body, color = VeloTheme.surface.text)

@@ -493,7 +493,7 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
     val state = app.connectionOf(remote)?.steady
     val (ended, node) = lastEnded(app, remote, state, LocalContext.current)
     Column(follow.fillMaxWidth().testTag("remote-details-content").padding(bottom = VeloTheme.space.s24)) {
-        Text(if (ssh) sshLogin(remote.url) else remote.url, Modifier.fillMaxWidth().testTag("remote-details-address").padding(horizontal = VeloTheme.medium(4.dp)),
+        Text(if (ssh) sshLogin(remote.url) else remote.url, Modifier.fillMaxWidth().testTag("remote-details-address").padding(horizontal = VeloTheme.space.s4),
             style = VeloTheme.type.caption.copy(fontFamily = FontFamily.Monospace), color = c.secondary)
         GroupHeader(DIAGNOSTICS, Modifier.testTag("remote-details-diagnostics-header"), first = true)
         GroupCard(Modifier.testTag("remote-details-diagnostics-group")) {
@@ -630,7 +630,7 @@ private fun ServerDetail(label: String, value: List<String>, said: String? = nul
     Column(Modifier.fillMaxWidth().heightIn(min = s.row).padding(vertical = s.cellInset)
         .clearAndSetSemantics { contentDescription = (listOf(label) + value + listOfNotNull(said)).joinToString(", ") }, verticalArrangement = Arrangement.Center) {
         Text(label, style = VeloTheme.type.bodyStrong, color = c.text)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp))) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s6)) {
             if (marked) Box(Modifier.testTag("server-older-mark").size(s.mark).clip(Capsule).background(statusColor(Status.Warning)))
             Text(value.joinToString(" · "), style = VeloTheme.type.caption, color = c.secondary)
         }

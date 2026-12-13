@@ -164,7 +164,7 @@ fun Modifier.groupInset(): Modifier {
 fun GroupHeader(text: String, modifier: Modifier = Modifier, first: Boolean = false) {
     Text(
         text,
-        modifier.fillMaxWidth().padding(start = VeloTheme.medium(4.dp), end = VeloTheme.medium(4.dp), top = VeloTheme.medium(if (first) 12.dp else 20.dp), bottom = VeloTheme.space.s8)
+        modifier.fillMaxWidth().padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.medium(if (first) 12.dp else 20.dp), bottom = VeloTheme.space.s8)
             .lineBox(VeloTheme.type.caption).semantics { heading() },
         style = VeloTheme.type.caption, fontWeight = FontWeight.Medium, color = VeloTheme.surface.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
@@ -284,14 +284,14 @@ fun SettingRow(
     control: @Composable () -> Unit,
 ) {
     val s = VeloTheme.sizes
-    val gapDp = VeloTheme.medium(14.dp)
+    val gapDp = VeloTheme.space.s14
     Layout(
         content = {
             Text(label, tagged(tag, "label").saidElsewhere(label, saidByControl), style = VeloTheme.type.body,
                 color = if (enabled) VeloTheme.surface.text else VeloTheme.surface.disabled)
             Box { control() }
         },
-        modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth().heightIn(min = s.row.coerceAtLeast(MinTouch)).groupInset().padding(vertical = VeloTheme.medium(6.dp)),
+        modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth().heightIn(min = s.row.coerceAtLeast(MinTouch)).groupInset().padding(vertical = VeloTheme.space.s6),
     ) { measurables, constraints ->
         val gap = gapDp.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
@@ -344,7 +344,7 @@ fun SwitchRow(
             // A switch keeps 16 from the group's border, 4 more than the group's other rows.
             .padding(vertical = VeloTheme.medium(padding)).padding(end = VeloTheme.space.s4),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         // The label and the subtitle are as wide as the wider of them, as the boards set them.
         Box(Modifier.weight(1f)) {
@@ -382,7 +382,7 @@ fun NavigationRow(
     Row(
         modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth().heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
-            .groupInset().padding(vertical = VeloTheme.medium(6.dp)),
+            .groupInset().padding(vertical = VeloTheme.space.s6),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
@@ -412,7 +412,7 @@ fun ActionRow(
         modifier.groupBleed().shownSetting(tag).then(if (tag != null) Modifier.testTag(tag) else Modifier).fillMaxWidth()
             .heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(MinTouch)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).groupInset(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(14.dp)),
+        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         Icon(icon, null, Modifier.size(VeloTheme.medium(22.dp)), tint = color)
         Text(text, tagged(tag, "label"), style = VeloTheme.type.bodyStrong, color = color)
@@ -721,7 +721,7 @@ fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, contentDescr
     val c = VeloTheme.surface
     val s = VeloTheme.sizes
     Box(
-        modifier.size(if (small) VeloTheme.medium(44.dp).coerceAtLeast(MinKey) else s.control).clip(Capsule)
+        modifier.size(if (small) VeloTheme.sizes.controlHeight.coerceAtLeast(MinKey) else s.control).clip(Capsule)
             .drawBehind {
                 // A line along the top: the rim, with the fill drawn over it one line lower.
                 if (!small) drawCircle(c.glassEdge)
@@ -736,6 +736,6 @@ fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, contentDescr
             }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Default.Close, contentDescription, Modifier.size(if (small) VeloTheme.medium(18.dp) else VeloTheme.space.s20), tint = c.onGlass) }
+    ) { Icon(Icons.Default.Close, contentDescription, Modifier.size(if (small) VeloTheme.sizes.keyIcon else VeloTheme.space.s20), tint = c.onGlass) }
 }
 

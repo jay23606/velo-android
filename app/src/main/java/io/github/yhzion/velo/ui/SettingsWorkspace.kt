@@ -42,7 +42,7 @@ internal fun WorkspaceChoice(label: String, caption: String, tag: String, saidBy
         modifier = Modifier.groupBleed().shownSetting(tag).testTag("$tag-row").fillMaxWidth().groupInset()
             .heightIn(min = VeloTheme.sizes.row).padding(vertical = VeloTheme.space.s4),
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(2.dp))) {
+            Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
                 Text(label, Modifier.testTag("$tag-label").saidElsewhere(label, saidByControl),
                     style = VeloTheme.type.body, color = VeloTheme.surface.text)
                 Text(caption, Modifier.testTag("$tag-caption").saidElsewhere(caption, saidByControl),

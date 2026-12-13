@@ -109,7 +109,7 @@ internal fun OpenSourceLicenseList(components: List<LicenseComponent>, open: (St
     val found = components.filter { licenseMatches(words, it) }
     Column(
         Modifier.fillMaxWidth().testTag("licenses-content").padding(top = space.s8, bottom = space.s24),
-        verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp)),
+        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         SearchField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = space.s4).testTag("licenses-search"), placeholder = "Search licenses")
         if (words.isEmpty()) Text(
@@ -145,11 +145,11 @@ private fun LicenseRows(components: List<LicenseComponent>, open: (String) -> Un
                     // The line between two rows is the lower row's top edge, as the board draws it.
                     .then(if (index > 0) Modifier.drawBehind { drawLine(divider, Offset(0f, edge.toPx() / 2), Offset(size.width, edge.toPx() / 2), edge.toPx()) } else Modifier)
                     .clickable(role = Role.Button) { open(id) }
-                    .padding(start = VeloTheme.space.s16, end = VeloTheme.medium(10.dp), top = if (index > 0) edge else 0.dp),
+                    .padding(start = VeloTheme.space.s16, end = VeloTheme.space.s10, top = if (index > 0) edge else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(10.dp)),
+                horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
             ) {
-                Column(Modifier.weight(1f).padding(vertical = VeloTheme.medium(6.dp)), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(1.dp))) {
+                Column(Modifier.weight(1f).padding(vertical = VeloTheme.space.s6), verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.hairline)) {
                     Text(component.name, Modifier.fillMaxWidth().testTag("license-name-$id"), style = VeloTheme.type.value, color = c.text)
                     val version = component.version.ifEmpty { null }
                     if (version != null) Text(version, Modifier.fillMaxWidth().testTag("license-version-$id"), style = textAt(12.5f),
@@ -158,7 +158,7 @@ private fun LicenseRows(components: List<LicenseComponent>, open: (String) -> Un
                 // At most half the row: a long license ("BSD-3-Clause, MIT, Apache-2.0 and others") ends in "…"
                 // and leaves the name its room. The license page shows it whole.
                 if (component.license.isNotEmpty()) TagBadge(component.license, Modifier.atMostHalfWidth().testTag("license-badge-$id"))
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(VeloTheme.medium(14.dp)), tint = c.disabled)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(VeloTheme.sizes.iconRow), tint = c.disabled)
             }
         }
     }
@@ -206,7 +206,7 @@ internal fun LicenseDetail(
     val line = with(density) { (mono.fontSize * 1.6f).toPx() }
     // The inset on whole pixels, rounded up: rounded down, the text would be a fraction wider than
     // the board's and fit a character more on each line.
-    val inset = with(density) { ceil((VeloTheme.medium(14.dp) + VeloTheme.sizes.edge).toPx()).toDp() }
+    val inset = with(density) { ceil((VeloTheme.space.s14 + VeloTheme.sizes.edge).toPx()).toDp() }
     // The frame is a group's border, as a GroupCard's is: the line stands 3:1 out of the surface (#917).
     val frame = Frame(c.groupEdge, VeloTheme.radii.group, VeloTheme.sizes.edge, inset)
     @Composable
@@ -329,15 +329,15 @@ private fun ProjectHome(url: String) {
     val c = VeloTheme.surface
     var unopened by remember(url) { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().testTag("license-detail-project-link").heightIn(min = VeloTheme.medium(44.dp).coerceAtLeast(MinTouch))
+        Modifier.fillMaxWidth().testTag("license-detail-project-link").heightIn(min = VeloTheme.sizes.controlHeight.coerceAtLeast(MinTouch))
             .clickable(role = Role.Button) {
                 try { uri.openUri(url) } catch (_: IllegalArgumentException) { unopened = true }
             },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(6.dp)),
+        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         Text("Project home", style = VeloTheme.type.value, color = c.accent)
-        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(VeloTheme.medium(14.dp)), tint = c.accent)
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(VeloTheme.sizes.iconRow), tint = c.accent)
     }
     if (unopened) SelectionContainer {
         Text("Open in a browser: $url", style = VeloTheme.type.caption, color = c.secondary)
