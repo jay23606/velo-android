@@ -120,8 +120,8 @@ class AppearancePagesTest {
         assertTrue("Appearance $appearance", appearance.bottom - appearance.top <= 720.dp)
         assertTrue("Workspace $workspace", workspace.bottom - workspace.top <= 700.dp)
         compose.onNodeWithContentDescription("Grid").performClick()
-        compose.onNode(isSelectable() and hasContentDescription("Keep the session")).assertIsSelected()
-        compose.onNode(isSelectable() and hasContentDescription("Close the session")).performClick()
+        compose.onNode(isSelectable() and hasContentDescription("Keep")).assertIsSelected()
+        compose.onNode(isSelectable() and hasContentDescription("Close")).performClick()
         val kept = fake.settings.keepScreenOn
         tag("workspace-keep-screen-on-row").performClick()
         assertEquals(!kept, fake.settings.keepScreenOn)

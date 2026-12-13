@@ -135,7 +135,7 @@ class KeyboardPagesTest {
         s.saveTripleTapKey(TapKey.None)
         show()
         node("keyboard-tap-gestures-nav-row").performClick()
-        node("keyboard-tap-gestures-caption").assertTextEquals("When enabled, single taps wait briefly for another tap.")
+        node("keyboard-tap-gestures-caption").assertTextEquals("While tap gestures are on, a single tap waits briefly for another tap.")
         node("keyboard-no-taps").assertDoesNotExist()
         node("keyboard-tap-gestures-row").performClick()
         node("keyboard-no-taps").assertIsDisplayed()

@@ -99,7 +99,7 @@ class RexLinksTest {
         assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-line-height"), rexSettingsRoute(settings("terminal", "line-height")))
         assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-text-contrast"), rexSettingsRoute(settings("terminal", "improve-text-contrast")))
         assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-bold-bright"), rexSettingsRoute(settings("terminal", "bold-text-uses-bright-colors")))
-        // Closing last tab moved to Workspace with the rest of the window's behaviour (#918).
+        // The last-tab row (now Session on last tab closed) moved to Workspace with the rest of the window's behaviour (#918).
         assertEquals(SettingsRoute(SettingsCategory.Workspace, setting = "workspace-last-tab"), rexSettingsRoute(settings("interface", "closing-last-tab")))
         assertEquals(SettingsRoute(SettingsCategory.Keyboard, setting = "keyboard-keep-open"), rexSettingsRoute(settings("keyboard", "keep-keyboard-open")))
         assertEquals(SettingsRoute(SettingsCategory.Keyboard, setting = "keyboard-button-only"), rexSettingsRoute(settings("keyboard", "open-keyboard-manually")))

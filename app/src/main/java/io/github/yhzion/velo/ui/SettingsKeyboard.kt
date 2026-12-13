@@ -119,7 +119,7 @@ internal const val JoystickHorizontalCaption = "How far apart its arrows go towa
 
 internal const val SidebarLayoutNote = "This screen uses two rows with the sidebar beside the panes, one row with it closed."
 internal const val ConnectCaption = "Opens it once. You can still close it."
-internal const val TapDelay = "When enabled, single taps wait briefly for another tap."
+internal const val TapDelay = "While tap gestures are on, a single tap waits briefly for another tap."
 internal const val NoTapKeys = "Choose a key for Double tap or Triple tap, or turn off tap gestures."
 internal const val NoJoystick = "Joystick is off for this layout. Add the Arrows key above to use it."
 
