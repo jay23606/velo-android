@@ -8,6 +8,9 @@ import android.content.SharedPreferences
 import android.os.PersistableBundle
 import java.util.concurrent.TimeUnit
 
+/** Only [Refused] means Android turned down a job. Selecting the current channel leaves the schedule alone. */
+internal enum class UpdateSchedule { On, Off, Refused, Unchanged }
+
 internal object UpdateSettings {
     private const val JOB_ID = 0x525855
     internal const val GENERATION = "generation"
@@ -36,17 +39,19 @@ internal object UpdateSettings {
         return UpdateChannel.entries.firstOrNull { it.name == selected } ?: UpdateChannel.Stable
     }
 
-    @Synchronized fun select(context: Context, channel: UpdateChannel) {
-        if (channel(context) == channel) return
+    @Synchronized fun select(context: Context, channel: UpdateChannel): UpdateSchedule {
+        if (channel(context) == channel) return UpdateSchedule.Unchanged
         val prefs = prefs(context)
         val generation = prefs.getLong(GENERATION, 0L) + 1
-        val scheduled = enabled(context) && schedule(context, generation)
+        val result = schedule(context, generation, enabled(context))
+        val scheduled = result == UpdateSchedule.On
         if (!scheduled) context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
         prefs.edit().putString(CHANNEL, channel.name).putBoolean(ENABLED, scheduled)
             .putLong(GENERATION, generation).remove(LAST_CHECK).remove(LAST_NOTICE)
             // What another channel found, or was seen there, says nothing about this one.
             .remove(AVAILABLE_TAG).remove(AVAILABLE_CODE).remove(CHECK_STARTED).remove(SEEN).apply()
         UpdateNotice.cancel(context)
+        return result
     }
 
     /** "Notify me about updates": the periodic background check and its Android notification. */
@@ -73,13 +78,14 @@ internal object UpdateSettings {
         return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    @Synchronized fun enable(context: Context, enabled: Boolean) {
+    @Synchronized fun enable(context: Context, enabled: Boolean): UpdateSchedule {
         val prefs = prefs(context)
         val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
         if (enabled && enabled(context) && scheduler.getPendingJob(JOB_ID)?.extras?.getLong(GENERATION, -1L) ==
-            prefs.getLong(GENERATION, 0L)) return
+            prefs.getLong(GENERATION, 0L)) return UpdateSchedule.On
         val generation = prefs.getLong(GENERATION, 0L) + 1
-        val scheduled = enabled && schedule(context, generation)
+        val result = schedule(context, generation, enabled)
+        val scheduled = result == UpdateSchedule.On
         val edit = prefs.edit().putBoolean(ENABLED, scheduled).putLong(GENERATION, generation)
         if (!scheduled) {
             scheduler.cancel(JOB_ID)
@@ -87,9 +93,11 @@ internal object UpdateSettings {
             edit.remove(LAST_NOTICE)
         }
         edit.apply()
+        return result
     }
 
-    private fun schedule(context: Context, generation: Long): Boolean {
+    private fun schedule(context: Context, generation: Long, enabled: Boolean): UpdateSchedule {
+        if (!enabled) return UpdateSchedule.Off
         val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
         val job = JobInfo.Builder(JOB_ID, ComponentName(context, UpdateCheckJobService::class.java))
             .setExtras(PersistableBundle().apply { putLong(GENERATION, generation) })
@@ -97,7 +105,7 @@ internal object UpdateSettings {
             .setPeriodic(TimeUnit.HOURS.toMillis(12))
             .setPersisted(true)
             .build()
-        return scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+        return if (scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS) UpdateSchedule.On else UpdateSchedule.Refused
     }
 
     fun lastCheck(context: Context): Long = prefs(context).getLong(LAST_CHECK, 0L)

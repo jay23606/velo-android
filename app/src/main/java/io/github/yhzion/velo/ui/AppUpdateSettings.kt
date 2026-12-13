@@ -156,21 +156,22 @@ internal fun AppUpdateSettings(host: SettingsHost) {
     fun allowed() = ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     fun toggle(on: Boolean) {
         try {
-            UpdateSettings.enable(ctx, on)
+            val result = UpdateSettings.enable(ctx, on)
+            enabled = result == UpdateSchedule.On
             blocked = false
-            notice = null
+            notice = if (result == UpdateSchedule.Refused) UpdateNotice(SCHEDULE_REFUSED, failed = true) else null
         } catch (_: Exception) { notice = UpdateNotice("Couldn’t change the background check schedule.", failed = true) }
-        // Android can refuse the schedule and say so by no exception, which [UpdateSettings.enable] stores as off: the switch
-        // stays off, and the page says why (#923).
-        enabled = UpdateSettings.enabled(ctx)
-        if (on && !enabled && notice == null) notice = UpdateNotice(SCHEDULE_REFUSED, failed = true)
     }
     fun pick(next: UpdateChannel) {
-        controller.select(next)
-        // A channel picked has the background check scheduled again for it, and that schedule can be refused as the switch's can be.
-        val was = enabled
-        enabled = UpdateSettings.enabled(ctx)
-        if (was && !enabled) notice = UpdateNotice(SCHEDULE_REFUSED, failed = true)
+        val result = try { controller.select(next) } catch (_: Exception) {
+            notice = UpdateNotice("Couldn’t change the background check schedule.", failed = true)
+            return
+        }
+        if (result == UpdateSchedule.Unchanged) return
+        enabled = result == UpdateSchedule.On
+        // A successful retry replaces a schedule error. With notifications off, keep any permission notice.
+        if (result == UpdateSchedule.Refused) notice = UpdateNotice(SCHEDULE_REFUSED, failed = true)
+        else if (enabled) notice = null
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) toggle(true)
@@ -379,9 +380,9 @@ internal class UpdateController(
     }
 
     /** Picks another channel: what the last one found, downloaded or is still asking for is dropped, and the new one is checked. */
-    fun select(next: UpdateChannel) {
-        if (next == channel) return
-        UpdateSettings.select(context, next)
+    fun select(next: UpdateChannel): UpdateSchedule {
+        if (next == channel) return UpdateSchedule.Unchanged
+        val result = UpdateSettings.select(context, next)
         channel = next
         checkJob?.let { checkJob = null; it.cancel() }
         downloadJob?.let { downloadJob = null; it.cancel() }
@@ -393,6 +394,7 @@ internal class UpdateController(
         notice = null
         lastCheck = UpdateSettings.lastCheck(context)
         check()
+        return result
     }
 
     /** Downloads the release the page offers; [downloading] says it is under way, and [cancelDownload] stops it. */

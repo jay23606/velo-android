@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- Updates: if Android throws an error while scheduling notifications for a new channel, Velo keeps the previous channel and shows the error instead of crashing.
+
 ## 2.38.0 - 2026-12-13
 
 ### Changed

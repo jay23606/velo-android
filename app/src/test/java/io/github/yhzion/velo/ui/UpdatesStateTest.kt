@@ -192,8 +192,14 @@ class UpdatesStateTest {
      */
     @Implements(className = "android.app.JobSchedulerImpl")
     class TestJobs {
-        companion object { var refuses = false }
-        @Implementation protected fun schedule(job: JobInfo) = if (refuses) JobScheduler.RESULT_FAILURE else JobScheduler.RESULT_SUCCESS
+        companion object {
+            var refuses = false
+            var throwsOnSchedule = false
+        }
+        @Implementation protected fun schedule(job: JobInfo): Int {
+            if (throwsOnSchedule) throw IllegalStateException("Cannot schedule")
+            return if (refuses) JobScheduler.RESULT_FAILURE else JobScheduler.RESULT_SUCCESS
+        }
         @Implementation protected fun getPendingJob(jobId: Int): JobInfo? = null
         @Implementation protected fun cancel(jobId: Int) {}
     }
@@ -780,5 +786,83 @@ class UpdatesStateTest {
         compose.onNodeWithTag("updates-notify-problem").assertTextEquals(SCHEDULE_REFUSED)
         assertEquals(red, ink("updates-notify-problem"))
         assertFalse(UpdateSettings.enabled(context))
+    }
+
+    @Test @Config(shadows = [TestJobs::class]) fun aScheduleExceptionKeepsThePreviousChannelAndCheckUntilRetry() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        TestJobs.refuses = false
+        show(listOf(newer))
+        checked()
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        val problem = compose.onNodeWithTag("updates-notify-problem")
+        val error = "Couldn’t change the background check schedule."
+        try {
+            TestJobs.throwsOnSchedule = true
+            toggle.performScrollTo().performClick()
+            toggle.assertIsOff()
+            assertFalse(UpdateSettings.enabled(context))
+            problem.assertTextEquals(error)
+            assertEquals(red, ink("updates-notify-problem"))
+            compose.onNodeWithTag("updates-open-notification-settings").assertDoesNotExist()
+
+            TestJobs.throwsOnSchedule = false
+            toggle.performClick()
+            toggle.assertIsOn()
+            problem.assertDoesNotExist()
+            TestJobs.throwsOnSchedule = true
+            pick("Edge")
+            problem.assertTextEquals(error)
+            toggle.assertIsOn()
+            assertTrue(UpdateSettings.enabled(context))
+            compose.onNodeWithTag("updates-channel-menu").assertContentDescriptionEquals("Channel: Stable")
+            assertEquals(UpdateChannel.Stable, UpdateSettings.channel(context))
+            assertEquals(newer, controller.latest)
+            assertEquals(listOf(UpdateChannel.Stable to 0L), asked.toList())
+        } finally { TestJobs.throwsOnSchedule = false }
+
+        pick("Edge")
+        checked()
+        problem.assertDoesNotExist()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        assertEquals(UpdateChannel.Edge, UpdateSettings.channel(context))
+        compose.onNodeWithTag("updates-channel-menu").assertContentDescriptionEquals("Channel: Edge")
+        toggle.performScrollTo().performClick()
+        toggle.assertIsOff()
+        assertFalse(UpdateSettings.enabled(context))
+        problem.assertDoesNotExist()
+        assertEquals(listOf(UpdateChannel.Stable to 0L, UpdateChannel.Edge to 0L), asked.toList())
+    }
+
+    @Test @Config(shadows = [TestJobs::class]) fun aChannelPickReportsOnlyAnActualRefusalEvenWhenTheSwitchIsStale() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        TestJobs.refuses = false
+        show(emptyList())
+        checked()
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        toggle.performScrollTo().performClick()
+        // Another page turns notifications off. This page still says on, but no job will be requested.
+        UpdateSettings.enable(context, false)
+        toggle.assertIsOn()
+        pick("Preview")
+        checked()
+        toggle.assertIsOff()
+        compose.onNodeWithTag("updates-notify-problem").assertDoesNotExist()
+        assertFalse(UpdateSettings.enabled(context))
+        assertEquals(UpdateChannel.Preview, UpdateSettings.channel(context))
+
+        // The reverse: the page still says off, but Android is asked to replace a job and refuses.
+        UpdateSettings.enable(context, true)
+        assertTrue(UpdateSettings.enabled(context))
+        toggle.assertIsOff()
+        TestJobs.refuses = true
+        pick("Edge")
+        checked()
+        toggle.assertIsOff()
+        compose.onNodeWithTag("updates-notify-problem").assertTextEquals(SCHEDULE_REFUSED)
+        compose.onNodeWithTag("updates-channel-menu").assertContentDescriptionEquals("Channel: Edge")
+        assertFalse(UpdateSettings.enabled(context))
+        assertEquals(UpdateChannel.Edge, UpdateSettings.channel(context))
+        assertEquals(listOf(UpdateChannel.Stable, UpdateChannel.Preview, UpdateChannel.Edge), asked.map { it.first })
     }
 }
