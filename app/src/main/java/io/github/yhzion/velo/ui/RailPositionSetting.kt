@@ -14,7 +14,6 @@ import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.MenuButton
 import io.github.yhzion.velo.ui.theme.SelectMenu
 import io.github.yhzion.velo.ui.theme.VeloSegmented
-import io.github.yhzion.velo.ui.theme.VeloTheme
 
 /**
  * Where the workspace rail sits (Workspace → Layout → Rail position); phone only, not sent with `app.setting`.
@@ -146,7 +145,7 @@ const val NoMotionSensorNote = "No motion sensor on this phone"
 internal fun RailPositionSetting(s: Settings, rules: RailRules, shakeSensor: Int) {
     WorkspaceChoice("Rail position", RailCaption, tag = "workspace-rail-position") {
         VeloSegmented(RailPosition.entries, s.railPosition, { it.label }, Modifier.testTag("workspace-rail-position-options"),
-            cellPadding = VeloTheme.space.s16, optionTag = { "workspace-rail-position-${it.saved}-option" }, onPick = { to ->
+            optionTag = { "workspace-rail-position-${it.saved}-option" }, onPick = { to ->
                 s.saveRailOnLeft(rules.enter(s.railPosition, to, s.railOnLeft))
                 s.saveRailPosition(to)
             })

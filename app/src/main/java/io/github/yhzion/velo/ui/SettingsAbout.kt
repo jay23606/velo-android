@@ -1,7 +1,6 @@
 package io.github.yhzion.velo.ui
 
 import io.github.yhzion.velo.ui.theme.textAt
-import io.github.yhzion.velo.ui.theme.lineBox
 import io.github.yhzion.velo.ui.theme.lineBoxOrTaller
 import io.github.yhzion.velo.ui.theme.shownSetting
 import androidx.compose.foundation.Image
@@ -38,10 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -89,30 +85,29 @@ internal fun AboutSettings(host: SettingsHost, openUpdates: () -> Unit, openLice
         Modifier.fillMaxWidth().testTag("about-content").padding(top = space.s8, bottom = space.s24),
         verticalArrangement = Arrangement.spacedBy(space.s12),
     ) {
-        RaisedCard(Modifier.testTag("about-app-card"), padding = VeloTheme.medium(20.dp) + VeloTheme.sizes.edge) {
+        RaisedCard(Modifier.testTag("about-app-card"), padding = space.s20, spacing = space.s12) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s16)) {
                 Image(painterResource(R.drawable.ic_about_mark), "Velo mark",
                     Modifier.testTag("about-app-mark").size(VeloTheme.medium(56.dp), VeloTheme.medium(40.dp)))
                 Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(3.dp))) {
-                    Text(name, Modifier.fillMaxWidth().testTag("about-app-name").lineBox(type.pageTitle), style = type.pageTitle, color = c.text)
+                    Text(name, Modifier.fillMaxWidth().testTag("about-app-name").lineBoxOrTaller(type.pageTitle), style = type.pageTitle, color = c.text)
                     Text("Version ${info.versionName} (${info.longVersionCode})", Modifier.fillMaxWidth().testTag("about-app-version").lineBoxOrTaller(textAt(14f)),
                         style = textAt(14f), color = c.secondary)
-                    Text("An unofficial Android client for Rex. MIT licensed.", Modifier.fillMaxWidth().testTag("about-app-description"),
-                        style = textAt(14f).paragraph(1.4.em), color = c.secondary)
                 }
             }
+            Text("An unofficial Android client for Rex. MIT licensed.", Modifier.fillMaxWidth().testTag("about-app-description"),
+                style = textAt(14f).paragraph(1.4.em), color = VeloTheme.colors.textOnRaised)
         }
         GroupCard(Modifier.testTag("about-links-group")) {
             // The release found is said by its text: neither a state nor the dot says it again (#167, #979).
             NavigationRow("Updates", openUpdates, tag = "about-updates", spacing = VeloTheme.space.s10) {
                 if (available != null) Text("$available available", Modifier.testTag("about-updates-available"),
-                    style = textAt(14f, FontWeight.SemiBold), color = c.accent, maxLines = 1)
+                    style = textAt(14f, FontWeight.SemiBold), color = c.accent)
                 if (dot) Box(Modifier.testTag("about-updates-dot").size(VeloTheme.sizes.dot).clip(Capsule).background(c.accent))
             }
             GroupDivider()
             NavigationRow("Open source licenses", openLicenses, tag = "about-licenses", spacing = VeloTheme.space.s10) {
-                Text(LICENSES_SUMMARY, Modifier.testTag("about-licenses-summary"), style = textAt(14f), color = c.secondary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(LICENSES_SUMMARY, Modifier.testTag("about-licenses-summary"), style = textAt(14f), color = c.secondary)
             }
             GroupDivider()
             NavigationRow(

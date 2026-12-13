@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -17,10 +18,13 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -38,12 +42,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The words of a segmented control's cell (#917): too long for one line, they wrap to a second instead of having their
- * end cut off, where the control is narrow and where Android's text is half again or twice as large; the cell grows to
- * hold them, and the cells beside it grow with it. A third line is cut off with an ellipsis. Where
- * the cells do not stretch, a choice that does not fit on a row goes to the next one whole.
- */
+/** Short choices share one track. Longer choices stay complete in an accessible list. */
 @RunWith(RobolectricTestRunner::class)
 // Native graphics: the words are measured and laid out as on a phone.
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -70,8 +69,9 @@ class SegmentCellTest {
                     VeloTheme(UiSize.Medium) {
                         VeloSurface(VeloTheme.colors.sheet) {
                             Column(Modifier.fillMaxSize().background(VeloPalettes.dark.sheet.surface).padding(24.dp)) {
-                                VeloSegmented(now.words, now.words.first(), { it }, Modifier.width(now.width).testTag("segmented"),
-                                    optionTag = { "cell-${now.words.indexOf(it)}" }, stretch = now.stretch) {}
+                                var pick by remember { mutableStateOf(now.words.first()) }
+                                VeloSegmented(now.words, pick, { it }, Modifier.width(now.width).testTag("segmented"),
+                                    optionTag = { "cell-${now.words.indexOf(it)}" }, stretch = now.stretch) { pick = it }
                             }
                         }
                     }
@@ -120,8 +120,13 @@ class SegmentCellTest {
         val words = lines("Automatic updates")
         assertEquals(2, words.lineCount)
         assertFalse("the words end before their second line does", words.hasVisualOverflow)
-        // Two of the Medium size's lines still fit in a cell: it is as tall as a cell with one line.
-        assertEquals(cell("Automatic updates").height(), cell("On").height(), 0.01f)
+        val first = cell("On").getBoundsInRoot()
+        val second = cell("Automatic updates").getBoundsInRoot()
+        assertTrue(second.top >= first.bottom)
+        assertEquals(first.left, second.left)
+        assertEquals(first.right, second.right)
+        cell("On").assertHeightIsAtLeast(MinTouch)
+        assertTrue(cell("Automatic updates").height() >= cell("On").height())
     }
 
     /**
@@ -143,18 +148,20 @@ class SegmentCellTest {
         }
     }
 
-    @Test fun aThirdLineIsCutOffWithAnEllipsis() {
-        // Eight words are longer than the two lines this cell shows, and the cell has the row to itself under "On": a
-        // line is cut because of the label's own length, not because a cell beside it leaves too little room.
+    @Test fun longLabelsShowTheirLastWordEvenOnAThirdLine() {
         val words = "One two three four five six seven eight"
         show("On", words, width = 120.dp)
         val on = cell("On").getBoundsInRoot()
         val long = cell(words).getBoundsInRoot()
         assertTrue("the long label is on the row under the short one: On ${on.top}..${on.bottom}, the other ${long.top}..${long.bottom} dp", long.top.value >= on.bottom.value - 0.01f)
         val layout = lines(words)
-        assertEquals(2, layout.lineCount)
+        assertTrue(layout.lineCount >= 3)
         assertBrokenOnlyBetweenWords(words)
-        assertTrue("the second line ends in an ellipsis", layout.isLineEllipsized(layout.lineCount - 1))
+        assertFalse(layout.hasVisualOverflow)
+        assertEquals(words.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
+        compose.onNodeWithContentDescription(words).performClick().assertIsSelected()
+        assertEquals("moving the check leaves the lines in place", long, cell(words).getBoundsInRoot())
+        assertFalse(lines(words).hasVisualOverflow)
     }
 
     @Test fun aCellGrowsToHoldASecondLineOfLargerText() {
@@ -173,19 +180,24 @@ class SegmentCellTest {
         assertTrue("the words stay inside the control: ${text.top}..${text.bottom} in ${grown.top}..${grown.bottom}", text.top >= grown.top && text.bottom <= grown.bottom)
     }
 
-    @Test fun theCellsBesideAWrappedCellAreAsTallAsItIs() {
-        // Cells that share the width sit side by side whatever their words weigh.
+    @Test fun stretchSharesSpaceOnlyWhereBothNamesFit() {
         show("On", "Off", width = 180.dp, scale = 1.5f, stretch = true)
-        val oneLine = cell("On").height()
-        show("On", "Two rows", width = 180.dp, scale = 1.5f, stretch = true)
-        assertEquals(1, lines("On").lineCount)
-        assertEquals(2, lines("Two rows").lineCount)
-        val short = cell("On").getBoundsInRoot()
-        val tall = cell("Two rows").getBoundsInRoot()
-        val tallHeight = (tall.bottom - tall.top).value
-        assertTrue("two lines make the row taller than one: $tallHeight dp, from $oneLine dp", tallHeight > oneLine)
-        assertEquals("side by side at the top of the row", short.top.value, tall.top.value, 0.01f)
-        assertEquals("as tall as the wrapped cell", tallHeight, (short.bottom - short.top).value, 0.01f)
+        val on = cell("On").getBoundsInRoot()
+        val off = cell("Off").getBoundsInRoot()
+        assertEquals(on.top, off.top)
+        assertEquals(on.bottom, off.bottom)
+        assertEquals(on.right, off.left)
+        assertEquals((on.right - on.left).value, (off.right - off.left).value, .5f)
         control.assertHeightIsAtLeast(MinTouch)
+
+        show("On", "Two rows", width = 180.dp, scale = 1.5f, stretch = true)
+        assertOneWholeLine("On")
+        assertOneWholeLine("Two rows")
+        val first = cell("On").getBoundsInRoot()
+        val second = cell("Two rows").getBoundsInRoot()
+        assertTrue(first.bottom <= second.top)
+        assertEquals(first.left, second.left)
+        assertEquals(first.right, second.right)
+        for (word in listOf("On", "Two rows")) cell(word).assertHeightIsAtLeast(MinTouch)
     }
 }

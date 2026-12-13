@@ -3,11 +3,8 @@ package io.github.yhzion.velo.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -15,11 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,13 +21,14 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.effectiveLineHeight
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
 import io.github.yhzion.velo.ui.theme.NavigationRow
+import io.github.yhzion.velo.ui.theme.SettingMenuRow
+import io.github.yhzion.velo.ui.theme.SettingReadout
 import io.github.yhzion.velo.ui.theme.SettingRow
 import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.UiSize
@@ -86,7 +81,6 @@ internal fun AppearanceSettings(host: SettingsHost, openFont: () -> Unit) {
         GroupHeader("Terminal", Modifier.testTag("appearance-terminal-header"))
         GroupCard(Modifier.testTag("appearance-terminal-group")) {
             NavigationRow("Font", openFont, tag = "appearance-font") {
-                // A family name comes from a file. Even a long one must leave room for the row's title.
                 Summary(s.font.label, "appearance-font-value")
             }
             GroupDivider()
@@ -100,20 +94,11 @@ internal fun AppearanceSettings(host: SettingsHost, openFont: () -> Unit) {
                 host.pushSetting("textContrast", on)
             }, subtitle = TEXT_CONTRAST_LINE, tag = "appearance-text-contrast")
             GroupDivider()
-            // The four choices need the whole line. Keep the label close without taking room from the cells.
-            Column(Modifier.groupBleed().shownSetting("appearance-bold-bright").testTag("appearance-bold-bright-row")
-                .groupInset().padding(vertical = VeloTheme.space.s4)) {
-                Text(BOLD_BRIGHT, Modifier.testTag("appearance-bold-bright-label"), style = VeloTheme.type.body, color = VeloTheme.surface.text)
-                BoxWithConstraints {
-                    val share = maxWidth >= VeloTheme.medium(280.dp) && LocalDensity.current.fontScale <= 1f
-                    VeloSegmented(BoldBright.entries, s.boldBright, { it.label }, Modifier.testTag("appearance-bold-bright-options"),
-                        cellPadding = if (share) VeloTheme.space.s4 else VeloTheme.space.s16, stretch = share,
-                        optionTag = { "appearance-bold-bright-${it.saved}" }) {
-                        s.saveBoldBright(it)
-                        // Every remote's core draws its bold text by it.
-                        host.pushSetting(BOLD_BRIGHT_SETTING, it.saved)
-                    }
-                }
+            SettingMenuRow(BOLD_BRIGHT, "appearance-bold-bright", BoldBright.entries, s.boldBright, { it.label },
+                optionTag = { "appearance-bold-bright-${it.saved}" }) { choice ->
+                s.saveBoldBright(choice)
+                // Every remote's core draws its bold text by it.
+                host.pushSetting(BOLD_BRIGHT_SETTING, choice.saved)
             }
             GroupDivider()
             NavigationRow("Cursor", { session.openLevel(SettingsLevel.Cursor) }, tag = "appearance-cursor") {
@@ -126,8 +111,9 @@ internal fun AppearanceSettings(host: SettingsHost, openFont: () -> Unit) {
 
 @Composable
 private fun Summary(value: String, tag: String) {
-    Text(value, Modifier.widthIn(max = 196.dp).testTag(tag), style = VeloTheme.type.value,
-        color = VeloTheme.surface.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // A font name may come from a file. The title always keeps its own line for a long value.
+    Text(value, Modifier.testTag(tag), style = VeloTheme.type.value,
+        color = VeloTheme.surface.secondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -364,14 +350,7 @@ private fun CursorThicknessSetting(host: SettingsHost, motion: Float) {
     val s = host.settings
     val space = VeloTheme.space
     val value = cursorThicknessValue(s.cursorThickness)
-    Row(
-        Modifier.groupBleed().shownSetting("appearance-cursor-thickness").testTag("appearance-cursor-thickness-row")
-            .fillMaxWidth().groupInset().padding(end = space.s4, top = VeloTheme.space.s14),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(CursorThicknessName, Modifier.testTag("appearance-cursor-thickness-label").saidElsewhere(CursorThicknessName), style = VeloTheme.type.body, color = VeloTheme.surface.text)
-        Text(value, Modifier.testTag("appearance-cursor-thickness-value").saidElsewhere(value), style = VeloTheme.type.value, color = VeloTheme.surface.secondary)
-    }
+    SettingReadout(CursorThicknessName, value, "appearance-cursor-thickness", widest = "Default")
     Column(Modifier.fillMaxWidth().padding(end = space.s4, bottom = space.s16)) {
         VeloSlider(
             // Default is the slider's first stop, which is also where a tenth of the cell draws a bar the width the

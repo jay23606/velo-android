@@ -219,6 +219,16 @@ class ReadOnceTest {
         assertMenuRowSaysItsLabelOnce("updates-channel", "Channel: Stable", "Stable")
     }
 
+    @Test fun theBoldColourMenuSaysTheLabelAndChoiceOnce() {
+        scene("settings-appearance")
+        assertMenuRowSaysItsLabelOnce("appearance-bold-bright", "Bold text uses bright colors: Off", "Off")
+    }
+
+    @Test fun theUndoDurationMenuSaysTheLabelAndChoiceOnce() {
+        scene("settings-workspace")
+        assertMenuRowSaysItsLabelOnce("workspace-undo-close", "Undo Close lasts: 1 minute", "1 minute")
+    }
+
     @Test fun theMinimizedWindowsRowSaysItsLabelOnce() {
         scene("settings-rail-right")
         assertMenuRowSaysItsLabelOnce("workspace-minimized", "Minimized windows: Bottom left", "Bottom left")

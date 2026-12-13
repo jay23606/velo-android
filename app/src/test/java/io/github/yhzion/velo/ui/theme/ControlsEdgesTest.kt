@@ -1,5 +1,8 @@
 package io.github.yhzion.velo.ui.theme
 
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,16 +10,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import org.junit.Assert.assertEquals
@@ -28,16 +44,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.roundToInt
 
-/**
- * What the Settings restructure keeps of the Controls board's controls and what it adds to them (#917), as they are
- * drawn on the sheet at Medium: a group has no fill, the group radius and a border of the group's edge, with the
- * hairline between its rows as faint as before; a switch stays 51 by 31; the selected cell of a segmented control and
- * a selected list row keep their fill and are ringed with the selected edge.
- */
+/** The settings groups and choices beside the unchanged switch and main list row. */
 @RunWith(RobolectricTestRunner::class)
 // Native graphics: the edges are drawn as on a phone, and their pixels are read.
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -63,11 +71,7 @@ class ControlsEdgesTest {
     private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
     private fun pixels(tag: String) = node(tag).captureToImage().toPixelMap()
 
-    /** How far apart two colours are: the largest difference of a channel. */
-    private fun apart(a: Color, b: Color) = maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
-
-    @Test fun aGroupHasNoFillAndStandsOutByItsEdge() {
-        // Red under the group: a fill of its own, the sheet's or the raised card's, would cover it.
+    @Test fun settingsHaveOneQuietSurfaceWithOnlyAnInsetDivider() {
         show(under = Color.Red) {
             GroupCard(Modifier.fillMaxWidth().testTag("group")) {
                 SettingRow("Size", tag = "size") { Text("Medium") }
@@ -78,26 +82,18 @@ class ControlsEdgesTest {
         val group = pixels("group")
         val w = group.width
         val h = group.height
-        // The border is the group's edge, on all four sides.
-        for ((x, y) in listOf(0 to h / 2, w - 1 to h / 2, w / 2 to 0, w / 2 to h - 1)) {
-            assertEquals("the border at $x, $y", sheet.groupEdge, group[x, y])
+        val fill = VeloTheme.colors.raised
+        for ((x, y) in listOf(0 to h / 2, w - 1 to h / 2, w / 2 to 0, w / 2 to h - 1, 6 to h / 4, 6 to h * 3 / 4)) {
+            assertEquals("no contrasting edge at $x, $y", fill, group[x, y])
         }
-        // The corners are the group radius': what is under the group shows outside them.
         val radius = with(compose.density) { veloRadii(UiSize.Medium).group.roundToPx() }
-        for ((x, y) in listOf(0 to 0, w - 1 to 0, 0 to h - 1, w - 1 to h - 1, 0 to radius / 2, radius / 2 to 0, w - 1 - radius / 2 to 0)) {
+        for ((x, y) in listOf(0 to 0, w - 1 to 0, 0 to h - 1, w - 1 to h - 1, 0 to radius / 2, radius / 2 to 0)) {
             assertEquals("outside the rounded corner at $x, $y", Color.Red, group[x, y])
         }
-        // The corner is round with the group radius: along its diagonal the border crosses a little under a third of
-        // the radius in from the corner, and the pixel there carries the edge, not what is under the group.
-        val diagonal = (radius * (1f - cos(Math.PI / 4).toFloat())).roundToInt()
-        val drawn = group[diagonal, diagonal]
-        assertTrue("the border on the corner's diagonal at $diagonal, $diagonal: $drawn", apart(sheet.groupEdge, drawn) < apart(Color.Red, drawn))
-        // No fill: inside the border, around the rows' words, what is under the group shows.
+        assertEquals(fill, group[radius / 2, radius / 2])
         val divider = with(compose.density) { (node("divider").getBoundsInRoot().top - node("group").getBoundsInRoot().top).roundToPx() }
-        for (y in listOf(divider / 2, divider + 6, (divider + h) / 2)) for (x in listOf(6, w / 2)) {
-            assertEquals("inside the group at $x, $y", Color.Red, group[x, y])
-        }
-        // The hairline between the rows is still the divider, and not the group's edge.
+        assertEquals(fill, group[4, divider + 1])
+        assertEquals(fill, group[w - 5, divider + 1])
         assertEquals(sheet.divider, group[w / 2, divider + 1])
     }
 
@@ -116,17 +112,77 @@ class ControlsEdgesTest {
         assertEquals(VeloTheme.colors.textOnRaised, off[20, off.height / 2])
     }
 
-    @Test fun theSelectedCellKeepsItsFillAndIsRingedWithTheSelectedEdge() {
+    @Test fun aSelectedCellHasACheckAndNoPermanentOutline() {
         show {
             VeloSegmented(listOf("Off", "On"), "On", { it }, Modifier.testTag("segmented"), optionTag = { "cell-$it" }) {}
         }
         val chosen = pixels("cell-On")
         val other = pixels("cell-Off")
         val mid = chosen.height / 2
-        assertEquals("the ring inside the selected cell", sheet.selectedEdge, chosen[1, mid])
-        assertEquals("the lighter glass inside the ring", sheet.glassSelected, chosen[8, mid])
+        assertEquals("the selection reaches the end without an outline", sheet.glassSelected, chosen[1, mid])
+        assertEquals("the lighter glass inside the selection", sheet.glassSelected, chosen[8, mid])
+        // The leading third of the selected option contains the check, before its label.
+        assertTrue((0 until chosen.width / 3).any { x -> (0 until chosen.height).any { y -> chosen[x, y].red > .85f } })
         assertEquals("no ring on a cell that is not chosen", sheet.glass, other[1, other.height / 2])
         assertEquals("the track where the lighter glass is not", sheet.glass, other[8, other.height / 2])
+    }
+
+    @Test fun bothEndsFollowTheSameCircleAtEachUiSizeAndFocusDoesNotChangeThePick() {
+        var size by mutableStateOf(UiSize.Small)
+        var pick by mutableStateOf("Row")
+        lateinit var inputMode: InputModeManager
+        compose.setContent {
+            inputMode = LocalInputModeManager.current
+            VeloTheme(size) {
+                VeloSurface(VeloTheme.colors.sheet) {
+                    Column(Modifier.fillMaxSize().background(sheet.surface).padding(24.dp)) {
+                        VeloSegmented(listOf("Row", "Grid"), pick, { it }, Modifier.testTag("options")) { pick = it }
+                    }
+                }
+            }
+        }
+        val left = compose.onNodeWithContentDescription("Row")
+        val right = compose.onNodeWithContentDescription("Grid")
+        for (at in UiSize.entries) {
+            compose.runOnIdle { size = at; pick = "Row" }
+            left.assertIsSelected()
+            val bounds = listOf(left, right).map { it.getBoundsInRoot() }
+            for (side in listOf(left, right)) {
+                // Change the bound value directly to sample idle pixels, clear of the tap ripple.
+                compose.runOnIdle { pick = if (side === left) "Row" else "Grid" }
+                side.assertIsSelected()
+                assertEquals(bounds, listOf(left, right).map { it.getBoundsInRoot() })
+                val image = pixels("options")
+                val inset = with(compose.density) { veloSizes(at).cellInset.roundToPx() }
+                val diameter = with(compose.density) { mediumAt(at, 40.dp).roundToPx() }
+                val radius = diameter / 2.0
+                val top = (0 until image.height).first { image[image.width / 2, it] == sheet.glass }
+                val centre = top + radius
+                // Sample in the middle of the gap, and safely to either side of its antialiased edges.
+                for (degrees in -75..75 step 15) {
+                    val angle = Math.toRadians(degrees.toDouble())
+                    fun atRadius(distance: Double): Color {
+                        val x = floor(radius - distance * cos(angle)).toInt()
+                        val y = floor(centre + distance * sin(angle)).toInt()
+                        return image[if (side === left) x else image.width - 1 - x, y]
+                    }
+                    val what = "$at $pick at $degrees degrees"
+                    assertEquals(what, sheet.glass, atRadius(radius - inset / 2.0))
+                    assertEquals(what, sheet.glassSelected, atRadius(radius - inset - 2))
+                    if (degrees != 0 && radius * (1 - cos(angle)) > 2) {
+                        assertEquals(what, sheet.surface, atRadius(radius + 2))
+                    }
+                }
+            }
+        }
+        left.performClick().assertIsSelected()
+        right.performClick().assertIsSelected()
+        compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        left.performSemanticsAction(SemanticsActions.RequestFocus)
+        left.assertIsFocused().assertIsNotSelected()
+        right.assertIsSelected()
+        val focused = left.captureToImage().toPixelMap()
+        assertEquals(sheet.accent, focused[1, focused.height / 2])
     }
 
     @Test fun aSelectedListRowKeepsItsPillAndIsRingedWithTheSelectedEdge() {

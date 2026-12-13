@@ -107,9 +107,10 @@ class RedesignTokensTest {
     @Test fun radiiAreTheBoardsAtMedium() {
         val app: Map<String, Dp> = mapOf(
             "tile" to radii.tile, "badge" to radii.badge, "group" to radii.group, "card" to radii.card,
-            "sheet" to radii.sheet, "pill" to radii.pill, "nav" to radii.nav, "dialog" to radii.overlay,
+            "sheet" to radii.sheet, "pill" to radii.pill, "dialog" to radii.overlay,
         )
-        for ((name, value) in board.getValue("radii").jsonObject) {
+        // The old category pill has been replaced by the same small corners as search results.
+        for ((name, value) in board.getValue("radii").jsonObject - "nav") {
             assertEquals(name, value.jsonPrimitive.float, app.getValue(name).value, 0.01f)
         }
         // The terminal pane is a card.
@@ -132,14 +133,11 @@ class RedesignTokensTest {
         assertEquals(14f * 0.72f / 0.85f, mediumAt(UiSize.Small, Dp(14f)).value, 0.001f)
     }
 
-    @Test fun theSettingsCategoriesKeepTheirTints() {
-        // Controls board, "분류 아이콘".
-        assertEquals(Color(0xFF5B4FC4), CategoryTints.appearance)
-        // The Workspace category's is the Settings restructure's own (#917), not the board's.
-        assertEquals(Color(0xFF7A5212), CategoryTints.workspace)
-        assertEquals(Color(0xFF3E4A5E), CategoryTints.keyboard)
-        assertEquals(Color(0xFF9A3B62), CategoryTints.notifications)
-        assertEquals(Color(0xFF2F6B57), CategoryTints.remotes)
-        assertEquals(Color(0xFF2F5E9E), CategoryTints.about)
+    @Test fun settingsReuseTheSidebarForegroundAndTheSmallerRowCornersAtEverySize() {
+        assertEquals(colors.sheet.text, colors.sidebar.text)
+        for (size in UiSize.entries) {
+            assertEquals(veloSpace(size).s10.value, veloRadii(size).small.value, .01f)
+            assertTrue(veloSizes(size).tabRow >= MinTouch)
+        }
     }
 }

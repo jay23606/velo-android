@@ -5,7 +5,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.ui.theme.VeloSegmented
-import io.github.yhzion.velo.ui.theme.VeloTheme
 
 /** How the tab overview lays its cards out (Workspace → Layout → Overview). */
 enum class OverviewLayout(
@@ -27,6 +26,6 @@ enum class OverviewLayout(
 internal fun OverviewLayoutSetting(s: Settings) {
     WorkspaceChoice("Overview", OverviewCaption, tag = "workspace-overview") {
         VeloSegmented(OverviewLayout.entries, s.overviewLayout, { it.label }, Modifier.testTag("workspace-overview-options"),
-            optionTag = { "workspace-overview-${it.saved}-option" }, cellPadding = VeloTheme.space.s16, onPick = s::saveOverviewLayout)
+            optionTag = { "workspace-overview-${it.saved}-option" }, onPick = s::saveOverviewLayout)
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,7 @@ import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.VeloSegmented
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.WarningNote
+import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.groupBleed
 import io.github.yhzion.velo.ui.theme.paragraph
 import io.github.yhzion.velo.ui.theme.rounded
@@ -185,7 +187,7 @@ internal fun TypingSettings(s: Settings, sounds: TypingSounds) {
         GroupDivider()
         SettingRow("Volume", tag = "keyboard-volume", labelFills = false, enabled = !group.volumeDimmed) {
             VeloSegmented(KeyVolume.entries, KeyVolume.of(s.keySoundVolume), { it.label }, Modifier.testTag("keyboard-volume-switch"),
-                optionTag = { "keyboard-volume-${it.id}" }, cellPadding = VeloTheme.space.s14, enabled = !group.volumeDimmed) { volume ->
+                optionTag = { "keyboard-volume-${it.id}" }, enabled = !group.volumeDimmed) { volume ->
                 s.saveKeySoundVolume(volume.id)
                 tap.answer(TypingChange.Volume)
             }
@@ -215,14 +217,15 @@ private fun KeyFeelList(chosen: KeyFeelPreset, dimmed: Boolean, onPick: (KeyFeel
         .padding(start = space.s16, end = space.s16, top = space.s12, bottom = space.s4).semantics { heading() }, style = caption, color = c.secondary)
     if (dimmed) Text(FeelOffNote, Modifier.groupBleed().testTag("keyboard-feel-off-note").fillMaxWidth()
         .padding(start = space.s16, end = space.s16, bottom = space.s4), style = caption, color = c.secondary)
+    val shape = rounded(VeloTheme.radii.small)
     // The search's "Key feel" ([SettingsCatalog]) is this list: a page opened at it marks it.
     Column(Modifier.groupBleed().shownSetting("keyboard-feel").testTag("keyboard-feel-list").fillMaxWidth()
         .padding(start = space.s4, end = space.s4, bottom = space.s8).selectableGroup()) {
         for (choice in KeyFeelPreset.entries) {
             val checked = choice == chosen
             Row(
-                Modifier.fillMaxWidth().testTag("keyboard-feel-${choice.setting}").heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(48.dp)).clip(rounded(VeloTheme.radii.small))
-                    .background(if (checked) c.selected else Color.Transparent)
+                Modifier.fillMaxWidth().testTag("keyboard-feel-${choice.setting}").heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(48.dp)).clip(shape)
+                    .background(if (checked) c.glass else Color.Transparent).choiceFocus(shape)
                     .selectable(checked, enabled = !dimmed, role = Role.RadioButton) { onPick(choice) }
                     .padding(horizontal = space.s12, vertical = space.s8),
                 verticalAlignment = Alignment.CenterVertically,
@@ -235,6 +238,7 @@ private fun KeyFeelList(chosen: KeyFeelPreset, dimmed: Boolean, onPick: (KeyFeel
                         color = if (dimmed) c.disabled else c.secondary)
                 }
                 if (checked) Icon(Icons.Default.Check, null, Modifier.testTag("keyboard-feel-check").size(space.s20), tint = if (dimmed) c.disabled else c.accent)
+                else Spacer(Modifier.size(space.s20))
             }
         }
     }

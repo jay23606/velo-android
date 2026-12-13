@@ -3,7 +3,6 @@ package io.github.yhzion.velo.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,13 +11,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import io.github.yhzion.velo.FontTooLarge
 import io.github.yhzion.velo.importDigest
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -27,23 +24,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.FontSlot
 import io.github.yhzion.velo.GlyphRasterizer
@@ -133,7 +121,6 @@ internal fun TerminalFontSettings(host: SettingsHost, modifier: Modifier = Modif
     val assets = LocalContext.current.applicationContext.assets
     // A null slot edits the normal family; all other slots pick a single physical face.
     var slot by rememberSaveable { mutableStateOf<FontSlot?>(null) }
-    var choosingSlot by remember { mutableStateOf(false) }
     var all by rememberSaveable { mutableStateOf(!settings.font.fixedPitch) }
     var query by rememberSaveable { mutableStateOf("") }
     var choices by remember { mutableStateOf(TerminalFont.bundled) }
@@ -220,7 +207,7 @@ internal fun TerminalFontSettings(host: SettingsHost, modifier: Modifier = Modif
     val styleChoices = remember(catalogFaces, query) {
         if (query.isBlank()) catalogFaces else catalogFaces.filter { it.label.contains(query.trim(), ignoreCase = true) }
     }
-    val frame = GroupFrame(c.groupEdge, VeloTheme.radii.group, hairline(), VeloTheme.space.s4)
+    val groupInset = space.s4
     // One scroll owner: with the IME up there may not be height left over for a nested list.
     // Keep import above the results so it is reachable even with hundreds of installed fonts.
     // The title stays over the list; the list is as tall as its fonts, at most the rest of the page.
@@ -237,24 +224,17 @@ internal fun TerminalFontSettings(host: SettingsHost, modifier: Modifier = Modif
     LazyColumn(Modifier.weight(1f, fill = false).testTag("font-picker-content"), state = list, contentPadding = PaddingValues(bottom = space.s24)) {
         item {
             Column(Modifier.fillMaxWidth().padding(top = space.s8), verticalArrangement = Arrangement.spacedBy(space.s12)) {
-                // The search's "Text style" ([SettingsCatalog]) is this menu: a page opened at it marks it.
-                Box(Modifier.shownSetting("font-slot")) {
-                    val label = slot?.label ?: "Normal"
-                    MenuButton("Text style: $label", { choosingSlot = true }, enabled = !loading, tag = "font-slot-menu")
-                    SelectMenu(choosingSlot, { choosingSlot = false }, listOf(null) + FontSlot.entries, slot, { it?.label ?: "Normal" }, onPick = {
+                GroupCard {
+                    SettingMenuRow("Text style", "font-slot", listOf(null) + FontSlot.entries, slot, { it?.label ?: "Normal" }, enabled = !loading) {
                         slot = it
                         query = ""
                         all = !(if (it == null) settings.font else settings.styleFaces[it]?.family ?: settings.font).fixedPitch
-                    })
+                    }
                 }
-                Box(Modifier.testTag("font-search")) {
-                    VeloTextField(query, { query = it }, placeholder = "Search fonts", icon = rememberVectorPainter(Icons.Default.Search),
-                        tagPrefix = "font-search", trailing = if (query.isEmpty()) null else {
-                            { RowIconButton(Icons.Default.Close, "Clear search", { query = "" }) }
-                        })
-                }
+                SearchField(query, { query = it }, Modifier.fillMaxWidth().testTag("font-search"), placeholder = "Search fonts", compactHint = "Search",
+                    inputModifier = Modifier.testTag("font-search-input"))
                 VeloSegmented(listOf(false, true), all, { if (it) "All fonts" else "Monospaced" }, Modifier.fillMaxWidth().testTag("font-filter"),
-                    optionTag = { if (it) "font-filter-all" else "font-filter-monospaced" }, cellPadding = space.s4, stretch = true, onPick = { all = it })
+                    optionTag = { if (it) "font-filter-all" else "font-filter-monospaced" }, stretch = true, onPick = { all = it })
                 if (slot == null) FontSample(selected, preview, fontSizeValue(settings.fontSize))
                 else Text("${slot?.label}: ${settings.styleFaces[slot]?.label ?: "Automatic"}", style = VeloTheme.type.value, color = c.text)
                 VeloButton(ImportFont, { importer.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth().shownSetting("font-import-button"), enabled = !loading,
@@ -283,21 +263,19 @@ internal fun TerminalFontSettings(host: SettingsHost, modifier: Modifier = Modif
         }
         for ((group, fonts) in groups) {
             item(key = "header:${group.id}") {
-                Text(group.title, Modifier.fillMaxWidth().padding(top = space.s12).testTag("font-group-${group.id}-header")
-                    .padding(start = space.s4, end = space.s4, top = space.s8).lineBox(VeloTheme.type.caption).semantics { heading() },
-                    style = VeloTheme.type.caption, fontWeight = FontWeight.Medium, color = c.secondary)
+                GroupHeader(group.title, Modifier.testTag("font-group-${group.id}-header"))
             }
-            // A group is one framed box; a long one is drawn a few rows at a time, its top on the first, its bottom on the last.
+            // A group shares one background; a long one is drawn a few rows at a time, its top on the first, its bottom on the last.
             val chunks = fonts.chunked(ROWS_PER_ITEM)
             chunks.forEachIndexed { index, chunk ->
                 item(key = "${group.id}:$index") {
                     val first = index == 0
                     val last = index == chunks.lastIndex
                     Column(
-                        Modifier.fillMaxWidth().padding(top = if (first) space.s12 else 0.dp)
+                        Modifier.fillMaxWidth()
                             .then(if (chunks.size == 1) Modifier.testTag("font-group-${group.id}") else Modifier)
-                            .drawBehind { frame.draw(this, first, last) }
-                            .padding(start = frame.inset, end = frame.inset, top = if (first) frame.inset else 0.dp, bottom = if (last) frame.inset else 0.dp)
+                            .groupSurface(first, last)
+                            .padding(start = groupInset, end = groupInset, top = if (first) groupInset else 0.dp, bottom = if (last) groupInset else 0.dp)
                             .selectableGroup(),
                     ) {
                         for (font in chunk) {
@@ -321,7 +299,7 @@ private fun FontSample(font: TerminalFont, preview: Result<FontFamily>?, size: S
     val shape = rounded(VeloTheme.radii.group)
     Column(
         Modifier.fillMaxWidth().testTag("font-sample").clip(shape).background(VeloTheme.colors.backdrop.surface)
-            .border(VeloTheme.sizes.edge, c.divider, shape).padding(VeloTheme.space.s16),
+            .padding(VeloTheme.space.s16),
         verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         val face = preview?.getOrNull()
@@ -344,34 +322,21 @@ private fun FontRow(font: TerminalFont, face: FontFamily?, checked: Boolean, ena
     val c = VeloTheme.surface
     val id = fontTagId(font.label)
     val note = fontNote(font)
+    val shape = rounded(VeloTheme.radii.small)
     Row(
-        Modifier.fillMaxWidth().testTag("font-row-$id").heightIn(min = VeloTheme.medium(52.dp).coerceAtLeast(MinTouch)).clip(rounded(VeloTheme.radii.small))
-            .background(if (checked) c.selected else Color.Transparent)
-            .selectable(checked, enabled = enabled, role = Role.RadioButton, onClick = onClick).padding(horizontal = VeloTheme.space.s12),
+        Modifier.fillMaxWidth().testTag("font-row-$id").heightIn(min = VeloTheme.medium(52.dp).coerceAtLeast(MinTouch)).clip(shape)
+            .background(if (checked) c.glass else Color.Transparent).choiceFocus(shape)
+            .selectable(checked, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = VeloTheme.space.s12, vertical = VeloTheme.space.s6),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.hairline)) {
             Text(font.label, Modifier.fillMaxWidth().testTag("font-name-$id"), style = VeloTheme.type.body.copy(fontFamily = face),
-                color = if (enabled) c.text else c.disabled, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = if (enabled) c.text else c.disabled, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (note != null) Text(note, Modifier.fillMaxWidth().testTag("font-note-$id"), style = textAt(12f), color = c.secondary)
         }
         if (checked) Icon(Icons.Default.Check, null, Modifier.testTag("font-check-$id").size(VeloTheme.space.s20), tint = c.accent)
-    }
-}
-
-/**
- * The frame of a group drawn a part at a time: a line of [line] with [radius] at its corners,
- * [padding] inside it. A part draws its sides, the top when it is the first and the bottom when it is the last.
- */
-internal class GroupFrame(val line: Color, val radius: Dp, val edge: Dp, val padding: Dp) {
-    val inset: Dp get() = padding + edge
-
-    fun draw(scope: androidx.compose.ui.graphics.drawscope.DrawScope, first: Boolean, last: Boolean) = scope.clipRect {
-        val r = radius.toPx()
-        val w = edge.toPx()
-        val top = if (first) 0f else -r
-        val bottom = if (last) size.height else size.height + r
-        drawPath(Path().apply { addRoundRect(RoundRect(w / 2, top + w / 2, size.width - w / 2, bottom - w / 2, CornerRadius(r - w / 2))) }, line, style = Stroke(w))
+        else Spacer(Modifier.size(VeloTheme.space.s20))
     }
 }

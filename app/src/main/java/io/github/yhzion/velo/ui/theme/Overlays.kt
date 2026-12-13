@@ -360,6 +360,7 @@ fun SelectMenuItem(
     val color = if (enabled) c.text else c.disabled
     Row(
         modifier.fillMaxWidth().heightIn(min = VeloTheme.sizes.menuItem)
+            .choiceFocus(rounded(VeloTheme.radii.small))
             .then(if (checkbox) Modifier.toggleable(selected, enabled = enabled, role = Role.Checkbox) { onClick() }
                 else Modifier.selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick))
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
@@ -367,14 +368,16 @@ fun SelectMenuItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (note == null) {
-            Text(text, Modifier.weight(1f).saidBy(contentDescription), style = VeloTheme.type.body, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, Modifier.weight(1f).padding(vertical = VeloTheme.sizes.menuPadding).saidBy(contentDescription), style = VeloTheme.type.body, color = color)
         } else {
             Column(Modifier.weight(1f).padding(vertical = VeloTheme.sizes.menuPadding)) {
-                Text(text, Modifier.saidBy(contentDescription), style = VeloTheme.type.body, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, Modifier.saidBy(contentDescription), style = VeloTheme.type.body, color = color)
                 Text(note, Modifier.saidBy(contentDescription).then(if (noteTag != null) Modifier.testTag(noteTag) else Modifier), style = VeloTheme.type.caption, color = c.secondary)
             }
         }
-        if (selected) Icon(Icons.Default.Check, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = c.accent)
+        val mark = Modifier.padding(start = VeloTheme.space.s4).size(VeloTheme.sizes.keyIcon)
+        if (selected) Icon(Icons.Default.Check, null, mark, tint = if (enabled) c.accent else c.disabled)
+        else Spacer(mark)
     }
 }
 

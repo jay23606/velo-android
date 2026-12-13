@@ -1,5 +1,7 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.theme.MinTouch
+import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.lineBoxOrTaller
 import androidx.annotation.DrawableRes
 import androidx.activity.compose.BackHandler
@@ -12,7 +14,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material3.Icon
@@ -20,14 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -39,11 +37,9 @@ import io.github.yhzion.velo.ui.theme.LocalOverlayCount
 import io.github.yhzion.velo.ui.theme.OverlayCount
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
-import io.github.yhzion.velo.ui.theme.hairline
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -65,27 +61,22 @@ import io.github.yhzion.velo.ui.theme.OverlayHost
 import io.github.yhzion.velo.ui.theme.SettingsPanelSurface
 import io.github.yhzion.velo.ui.theme.VeloSwitch
 import io.github.yhzion.velo.ui.theme.VeloTheme
-import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.LicenseComponent
 import io.github.yhzion.velo.ui.theme.Capsule
-import io.github.yhzion.velo.ui.theme.CategoryIcon
-import io.github.yhzion.velo.ui.theme.CategoryTints
-import io.github.yhzion.velo.ui.theme.MinKey
 import io.github.yhzion.velo.ui.theme.LocalShownSetting
-import io.github.yhzion.velo.ui.theme.ShownSetting
-import io.github.yhzion.velo.ui.theme.rounded
 
 // Settings is a modal over the originating screen (OverlayHost). On a phone and the folded
 // screen it fills the window: the categories first, each opening a page with Back in its header.
@@ -117,7 +108,7 @@ internal fun TailscaleScreen(host: SettingsHost, onBack: () -> Unit) {
 }
 
 
-/** The settings categories: the line icon on the tile of its tint, and what the category holds (canvas SetNav block). */
+/** The destinations in the settings list and the summary shown on a phone. */
 internal enum class SettingsCategory(val title: String, val id: String, @DrawableRes val icon: Int, val summary: String) {
     Appearance("Appearance", "appearance", R.drawable.ic_category_appearance, "Size, highlight color, font, cursor"),
     Workspace("Workspace", "workspace", R.drawable.ic_category_workspace, "Overview, rail, closing tabs, screen on"),
@@ -126,16 +117,6 @@ internal enum class SettingsCategory(val title: String, val id: String, @Drawabl
     Remotes("Remotes", "remotes", R.drawable.ic_category_remotes, "Tailscale, SSH key, saved remotes, remote control"),
     // About's line is the installed version and the release found ([aboutSummary]).
     About("About", "about", R.drawable.ic_category_about, ""),
-    ;
-
-    val tint: Color get() = when (this) {
-        Appearance -> CategoryTints.appearance
-        Workspace -> CategoryTints.workspace
-        Keyboard -> CategoryTints.keyboard
-        Notifications -> CategoryTints.notifications
-        Remotes -> CategoryTints.remotes
-        About -> CategoryTints.about
-    }
 }
 
 /**
@@ -254,7 +235,8 @@ internal fun SettingsPanel(
     val scrollStates = rememberSaveableStateHolder()
 
     val window = LocalConfiguration.current
-    val expanded = !isCompact(window.screenWidthDp.toFloat(), window.screenHeightDp.toFloat())
+    val listWidth = settingsListWidth(window.screenWidthDp.dp, window.screenHeightDp.dp)
+    val expanded = listWidth != null
     // Unfolded, a category is always shown; folding the screen goes on showing it rather than the categories.
     val category = session.category ?: SettingsCategory.Appearance.takeIf { expanded || session.wasExpanded }
     SideEffect {
@@ -294,7 +276,8 @@ internal fun SettingsPanel(
     val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     val status = rememberUpdateStatus()
     val installed = rememberInstalledCode()
-    val nav = NavState(
+    val nav = SettingsNavState(
+        width = listWidth ?: 0.dp,
         selected = shown.takeIf { expanded }, about = aboutSummary(version, status.available(installed)),
         dot = status.unseen(installed), onSelect = session::select,
     )
@@ -391,7 +374,7 @@ internal fun Modifier.pageScroll(scroll: PageScroll): Modifier = onGloballyPosit
  */
 @Composable
 private fun SettingsLayout(
-    onClose: () -> Unit, nav: NavState, expanded: Boolean, home: Boolean, title: String, back: (() -> Unit)?,
+    onClose: () -> Unit, nav: SettingsNavState, expanded: Boolean, home: Boolean, title: String, back: (() -> Unit)?,
     scrollStates: SaveableStateHolder, keys: Modifier, searchField: @Composable () -> Unit, results: (@Composable () -> Unit)?,
     page: @Composable () -> Unit,
 ) {
@@ -410,10 +393,10 @@ private fun SettingsLayout(
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     scrollStates.SaveableStateProvider("categories") {
                         Box(
-                            Modifier.testTag("settings-nav-column").width(sizes.sheetList + sizes.edge).fillMaxHeight()
+                            Modifier.testTag("settings-nav-column").width(nav.width + sizes.edge).fillMaxHeight()
                                 .background(VeloTheme.colors.sidebar.surface).drawEndLine(VeloTheme.surface.divider),
                         ) {
-                            Column(Modifier.width(sizes.sheetList).verticalScroll(rememberScrollState())) {
+                            Column(Modifier.width(nav.width).verticalScroll(rememberScrollState())) {
                                 Box(Modifier.padding(start = space.s8, end = space.s8, top = space.s8)) { searchField() }
                                 if (results != null) Box(Modifier.padding(space.s8)) { results() }
                                 else CategoryList(nav, chevrons = false, Modifier.fillMaxWidth())
@@ -536,7 +519,7 @@ private fun PageTitle(title: String, above: String?, back: (() -> Unit)?) {
     if (above != null && back != null) {
         Row(
             Modifier.padding(top = VeloTheme.space.s8).offset(x = -VeloTheme.space.s10).testTag("settings-back")
-                .heightIn(min = VeloTheme.sizes.controlHeight.coerceAtLeast(MinKey)).clip(Capsule)
+                .heightIn(min = VeloTheme.sizes.controlHeight.coerceAtLeast(MinTouch)).clip(Capsule).choiceFocus(Capsule)
                 .clickable(role = Role.Button, onClickLabel = "Back", onClick = back)
                 .padding(start = VeloTheme.space.s2, end = VeloTheme.space.s10),
             verticalAlignment = Alignment.CenterVertically,
@@ -561,12 +544,12 @@ private fun PageTitle(title: String, above: String?, back: (() -> Unit)?) {
 private fun SheetHeader(onClose: () -> Unit) {
     val c = VeloTheme.surface
     Row(
-        Modifier.testTag("settings-header").fillMaxWidth().height(VeloTheme.medium(64.dp) + VeloTheme.sizes.edge).drawBottomLine(c.divider)
+        Modifier.testTag("settings-header").fillMaxWidth().heightIn(min = VeloTheme.medium(64.dp) + VeloTheme.sizes.edge).drawBottomLine(c.divider)
             .padding(start = VeloTheme.space.s20, end = VeloTheme.space.s10, bottom = VeloTheme.sizes.edge),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Settings", Modifier.weight(1f).testTag("settings-sheet-title").semantics { heading() },
-            style = VeloTheme.type.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            style = VeloTheme.type.title, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         CloseButton(onClose, Modifier.testTag("settings-close"), contentDescription = "Close Settings", small = true)
     }
 }
@@ -575,7 +558,7 @@ private fun SheetHeader(onClose: () -> Unit) {
 @Composable
 private fun HomeHeader(onClose: () -> Unit) {
     Row(
-        Modifier.testTag("settings-header").fillMaxWidth().height(VeloTheme.medium(72.dp))
+        Modifier.testTag("settings-header").fillMaxWidth().heightIn(min = VeloTheme.medium(72.dp))
             .padding(start = VeloTheme.space.s20, end = VeloTheme.space.s10, top = VeloTheme.space.s8, bottom = VeloTheme.space.s8),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
@@ -590,92 +573,42 @@ private fun HomeHeader(onClose: () -> Unit) {
 @Composable
 private fun PageHeader(title: String, back: () -> Unit, onClose: () -> Unit) {
     val c = VeloTheme.surface
-    Row(
-        Modifier.testTag("settings-header").fillMaxWidth().height(VeloTheme.medium(64.dp)).drawBottomLine(c.divider)
-            .padding(start = VeloTheme.space.s4, end = VeloTheme.space.s10, top = VeloTheme.space.s8, bottom = VeloTheme.space.s8 + VeloTheme.sizes.edge),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s4),
-    ) {
-        Box(
-            Modifier.testTag("settings-back").size(VeloTheme.sizes.control).clip(Capsule).clickable(role = Role.Button, onClick = back),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Back", Modifier.size(VeloTheme.medium(22.dp)), tint = c.text) }
-        Text(title, Modifier.weight(1f).testTag("settings-page-title").semantics { heading() },
-            style = VeloTheme.type.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        CloseButton(onClose, Modifier.testTag("settings-close"), contentDescription = "Close Settings", small = true)
-    }
-}
-
-/** What the categories show: the [selected] one (beside its page), About's line and its update [dot]. */
-private class NavState(val selected: SettingsCategory?, val about: String, val dot: Boolean, val onSelect: (SettingsCategory) -> Unit)
-
-/**
- * The categories. On the folded screen ([chevrons]) each is a bordered card with what it holds
- * under its name and a chevron; beside the page on the unfolded screen, a one-line row whose pill marks
- * the open one with the selected edge and a bar of the accent at its start: the pill's fill alone is 1.1 against the
- * sidebar, and the bar is 6.4 against the pill's fill, the sheet's selected `#1D1E23` (SC 1.4.11, G3). About has the
- * update dot while a release has not been seen (canvas SetNav block); the folded card's summary says the release, so
- * the dot speaks only beside the page, where no summary shows (#979).
- */
-@Composable
-private fun CategoryList(nav: NavState, chevrons: Boolean, modifier: Modifier) {
-    val c = VeloTheme.surface
-    val sizes = VeloTheme.sizes
-    val type = VeloTheme.type
-    // No description: the rows are the stops, and a container's own words had no place in a screen reader's order (#235).
-    Column(
-        modifier.testTag("settings-nav")
-            .then(if (chevrons) Modifier else Modifier.padding(VeloTheme.space.s8)),
-        verticalArrangement = Arrangement.spacedBy(if (chevrons) VeloTheme.space.s8 else VeloTheme.space.s4),
-    ) {
-        for (category in SettingsCategory.entries) {
-            val id = category.id
-            val selected = category == nav.selected
-            val shape = rounded(if (chevrons) VeloTheme.radii.card else VeloTheme.radii.nav)
-            Row(
-                Modifier.testTag("settings-nav-$id").fillMaxWidth()
-                    .heightIn(min = if (chevrons) sizes.row + sizes.edge * 2 else sizes.row)
-                    .then(if (selected && !chevrons) Modifier.selectedBar(c.accent) else Modifier).clip(shape)
-                    .then(if (chevrons) Modifier.border(sizes.edge, c.divider, shape) else Modifier.background(if (selected) c.selected else Color.Transparent))
-                    .then(if (selected && !chevrons) Modifier.border(hairline(), c.selectedEdge, shape) else Modifier)
-                    .selectable(selected, role = Role.Tab) { nav.onSelect(category) }
-                    .padding(horizontal = VeloTheme.space.s12 + if (chevrons) sizes.edge else 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
-            ) {
-                CategoryIcon(painterResource(category.icon), category.tint, Modifier.testTag("settings-nav-$id-icon"))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.hairline)) {
-                    Text(category.title, Modifier.fillMaxWidth().testTag("settings-nav-$id-label"), style = type.body,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (chevrons) Text(if (category == SettingsCategory.About) nav.about else category.summary,
-                        Modifier.fillMaxWidth().testTag("settings-nav-$id-summary"), style = type.caption, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (category == SettingsCategory.About && nav.dot) Box(
-                    Modifier.testTag("settings-nav-about-update-dot").size(sizes.dot).clip(Capsule).background(c.accent)
-                        // The folded card's summary says the release (#167, #979); beside the page, where no summary
-                        // shows, the dot says it.
-                        .semantics { if (!chevrons) contentDescription = "Update available" },
-                )
-                if (chevrons) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(VeloTheme.space.s16), tint = c.secondary)
-            }
+    val space = VeloTheme.space
+    Layout(
+        modifier = Modifier.testTag("settings-header").fillMaxWidth().heightIn(min = VeloTheme.medium(64.dp)).drawBottomLine(c.divider)
+            .padding(start = space.s4, end = space.s10, top = space.s8, bottom = space.s8 + VeloTheme.sizes.edge),
+        content = {
+            Box(
+                Modifier.testTag("settings-back").size(VeloTheme.sizes.control).clip(Capsule).choiceFocus(Capsule)
+                    .clickable(role = Role.Button, onClick = back),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Back", Modifier.size(VeloTheme.medium(22.dp)), tint = c.text) }
+            Text(title, Modifier.testTag("settings-page-title").semantics { heading() },
+                style = VeloTheme.type.title, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            CloseButton(onClose, Modifier.testTag("settings-close"), contentDescription = "Close Settings", small = true)
+        },
+    ) { children, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val left = children[0].measure(loose)
+        val right = children[2].measure(loose)
+        val gap = space.s4.roundToPx()
+        val room = constraints.maxWidth - left.width - right.width - 2 * gap
+        // Avoid breaking a single word between the buttons at large font scales.
+        val below = room < children[1].minIntrinsicWidth(Constraints.Infinity)
+        val inset = if (below) space.s12.roundToPx() else left.width + gap
+        val width = if (below) constraints.maxWidth - inset else room
+        val heading = children[1].measure(loose.copy(maxWidth = width.coerceAtLeast(0)))
+        val bar = maxOf(left.height, right.height)
+        val content = if (below) bar + gap + heading.height else maxOf(bar, heading.height)
+        val height = constraints.constrainHeight(content)
+        val centre = if (below) bar else height
+        layout(constraints.maxWidth, height) {
+            left.placeRelative(0, (centre - left.height) / 2)
+            right.placeRelative(constraints.maxWidth - right.width, (centre - right.height) / 2)
+            heading.placeRelative(inset, if (below) bar + gap else (height - heading.height) / 2)
         }
     }
 }
-
-/** The width of the bar that marks the open category beside its page, and how far it sits in from the pill's start. */
-internal val SelectedBarWidth = 3.dp
-internal val SelectedBarInset = 6.dp
-
-/** The bar at the start of the open category's pill, half its height, over what the row draws and not clipped by the pill. */
-private fun Modifier.selectedBar(color: Color) = drawWithContent {
-    drawContent()
-    val width = SelectedBarWidth.toPx()
-    val inset = SelectedBarInset.toPx()
-    val height = size.height / 2
-    val x = if (layoutDirection == LayoutDirection.Ltr) inset else size.width - inset - width
-    drawRoundRect(color, Offset(x, (size.height - height) / 2), Size(width, height), CornerRadius(width / 2))
-}
-
 
 /** A switch with its label: the whole row takes the tap, so the switch is found by what it says. */
 @Composable internal fun Toggle(t: String, v: Boolean, on: (Boolean) -> Unit) = Toggle(t, v, true, on)

@@ -78,6 +78,7 @@ class KeyBarEditorInstrumentation : Instrumentation() {
             ui.setOnAccessibilityEventListener { event -> synchronized(events) { events += describe(event) } }
             try {
                 page(KeyBarLayout.OneRow) { check() }
+                page(KeyBarLayout.OneRow, SettingsLevel.KeyFeel) { checkTyping() }
                 runOnMainSync {
                     settings.saveKeyBar(ROW)
                     settings.saveKeyBarGrid(null)
@@ -94,8 +95,8 @@ class KeyBarEditorInstrumentation : Instrumentation() {
         })
     }
 
-    /** The Keyboard page open on [layout], in a debug build's window, while [checks] run. */
-    private fun page(layout: KeyBarLayout, checks: () -> Unit) {
+    /** The Keyboard page open at [level] on [layout], in a debug build's window, while [checks] run. */
+    private fun page(layout: KeyBarLayout, level: SettingsLevel = SettingsLevel.KeyBar, checks: () -> Unit) {
         val activity = startActivitySync(Intent(targetContext, StartPreviewActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             runOnMainSync {
@@ -103,7 +104,7 @@ class KeyBarEditorInstrumentation : Instrumentation() {
                     setContent {
                         CompositionLocalProvider(LocalSettingsOpen provides SettingsOpen(keyBarLayout = layout)) {
                             VeloTheme(UiSize.Medium) {
-                                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) { KeyboardSettings(settings, NoTypingSounds, SettingsLevel.KeyBar) }
+                                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) { KeyboardSettings(settings, NoTypingSounds, level) }
                             }
                         }
                     }
@@ -190,7 +191,9 @@ class KeyBarEditorInstrumentation : Instrumentation() {
         val caption = nodes().filter { it.text?.toString()?.startsWith("This screen uses") == true }
         note("T8 caption: ${caption.map { it.text }}")
         check(caption.size == 1)
+    }
 
+    private fun checkTyping() {
         // T9: Typing's switches say their names, what they do, and whether they are on.
         for ((name, words) in listOf("Haptic feedback" to "Each key clicks as it goes down and comes back up.",
             "Key sounds" to "Only while your phone's sound is on.")) {
@@ -245,6 +248,11 @@ class KeyBarEditorInstrumentation : Instrumentation() {
         val again = nodes().first { it.isClickable && it.said() == listOf("Split one row again") }
         mark = heard()
         check(again.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        settle()
+        check(settings.keyBarGrid != null)
+        val confirm = nodes().singleOrNull { it.isClickable && it.said() == listOf("Split") }
+            ?: error("no Split button in " + describeAll(nodes()))
+        check(confirm.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         settle()
         note("G5 grid after Split one row again: ${settings.keyBarGrid}")
         check(settings.keyBarGrid == null)

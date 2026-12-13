@@ -42,17 +42,18 @@ internal const val ShellHeight = 894
 internal fun SettingsShellFrame(
     host: SettingsHost, fake: FakeSettingsHost, width: Int, session: SettingsSession, layered: Boolean = true,
     onClose: () -> Unit = {}, start: SettingsRoute = SettingsRoute(), generation: Int = 0, inSheet: Boolean = false,
+    height: Int = ShellHeight, uiSize: UiSize = UiSize.Medium,
 ) {
     val base = LocalConfiguration.current
-    val config = remember(width) { Configuration(base).apply { screenWidthDp = width; screenHeightDp = ShellHeight } }
+    val config = remember(width, height) { Configuration(base).apply { screenWidthDp = width; screenHeightDp = height } }
     CompositionLocalProvider(
         LocalConfiguration provides config, LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
         LocalTypingFeelRules provides FakeTypingFeelRules(), LocalKeyLayoutRules provides fake.keyLayoutRules,
         LocalReorderRules provides FakeReorderRules(),
     ) {
-        VeloTheme(UiSize.Medium) {
+        VeloTheme(uiSize) {
             val panel = @Composable {
-                Box(Modifier.requiredSize(width.dp, ShellHeight.dp)) { SettingsPanel(host, onClose, start, generation, session) }
+                Box(Modifier.requiredSize(width.dp, height.dp)) { SettingsPanel(host, onClose, start, generation, session) }
             }
             when {
                 inSheet -> SettingsSheet(host, onClose, start, generation)

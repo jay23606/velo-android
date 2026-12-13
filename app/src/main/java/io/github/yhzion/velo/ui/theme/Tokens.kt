@@ -51,20 +51,8 @@ class SurfaceColors(
     val dangerText: Color,
     /** Text on a [danger] fill (a destructive confirm button). */
     val onDanger: Color,
-    /**
-     * The line that says which one is selected where the fill alone is too faint to see: inside a
-     * segmented control's selected cell and round a selected row's pill (#917). On the sheet, the
-     * sidebar and the overlay it reaches 3:1 against the glass and against the selected fill
-     * (WCAG 2.2 SC 1.4.11); on any other surface it is the glass's own edge.
-     */
+    /** Outline for a selected [ListRow]. Settings use a check or a chevron instead. */
     val selectedEdge: Color = glassEdge,
-    /**
-     * The border of a group of rows, which is the group's boundary and so is held to 3:1 against
-     * the surface on the sheet and the sidebar (WCAG 2.2 SC 1.4.11, #917). On any other surface it
-     * is the [divider], as every group's border was; the hairlines between a group's rows stay the
-     * divider everywhere.
-     */
-    val groupEdge: Color = divider,
 )
 
 /**
@@ -195,7 +183,6 @@ object VeloPalettes {
             dangerText = DangerTextOnDark, // derived: the sheet's
             onDanger = Color(0xFF0B0C11), // derived: the surface
             selectedEdge = Color(0xFF9EA2AA), // derived (#917): the sheet's, as its glass and its selected cell are
-            groupEdge = Color(0xFF61656E), // derived (#917): the sheet's group edge, 3.3 on the surface
         ),
         chrome = SurfaceColors(
             surface = Color(0xFF0F1015), // D12 pane, key bar and rail
@@ -246,7 +233,7 @@ object VeloPalettes {
             onGlass = Color(0xFFF3F4F9), // Controls board: the label of a secondary button and of the selected cell
             glassSelected = Color(0xFF3A3D44), // Tokens board "glassSelected": the selected cell, a switch that is off
             selected = Color(0xFF1D1E23), // Tokens board "selected": the selected row, a disabled button
-            divider = Color(0xFF2B2C30), // Tokens board "divider": the hairlines between rows; a group's own border is groupEdge
+            divider = Color(0xFF2B2C30), // Tokens board "divider": the hairlines between rows
             accent = Color(0xFF63A2F6), // Tokens board "accent": links, a switch that is on, the primary button
             onAccent = Color(0xFF0B0C11), // Tokens board "onAccent"
             ok = OkOnDark, // Tokens board "ok"
@@ -255,7 +242,6 @@ object VeloPalettes {
             dangerText = DangerTextOnDark, // Controls board: the outlined destructive button and a field's error line
             onDanger = Color(0xFF0B0C11), // derived: the Overlays board writes white on the red, 3.4; dark text reaches 5.7
             selectedEdge = Color(0xFF9EA2AA), // derived (#917): 5.9 over glass and 4.2 over the selected cell, whose fill alone is 1.4
-            groupEdge = Color(0xFF61656E), // derived (#917): a step above the divider, 3.3 over the surface, where the divider is 1.4
         ),
         raised = Color(0xFF15171D), // Tokens board "raised", the one value the redesign adds
         textOnRaised = Color(0xFFC2C3C9), // Tokens board "textOnRaised", the overlay's secondary
@@ -299,7 +285,6 @@ internal object ReferencePalettes {
         dangerText = Color(0xFFD70015), // derived: as danger
         onDanger = Color(0xFFFFFFFF), // derived
         selectedEdge = Color(0xFF6E6E70), // derived (#917): on light glass the edge is darker than the cell: 4.7 over glass, 3.4 over the selected cell
-        groupEdge = Color(0xFF888A8E), // derived (#917): 3.3 over the surface, as the dark sheet's
     )
 
     val light = VeloColors(
@@ -324,7 +309,6 @@ internal object ReferencePalettes {
             dangerText = DangerOnDark, // derived: as danger
             onDanger = Color(0xFF000000), // derived
             selectedEdge = Color(0xFF9EA2AA), // derived (#917): Dark's; the light sidebar's glass is dark too
-            groupEdge = Color(0xFF61656E), // derived (#917): Dark's
         ),
         chrome = LightChrome,
         overlay = SurfaceColors(
@@ -361,19 +345,6 @@ internal object ReferencePalettes {
             onActive = Color(0xFFFFFFFF), // #911 design sheet: daylight search.onActive
         ),
     )
-}
-
-/**
- * The tint of each settings category's icon tile, under a white line icon (redesign, Controls
- * board, "분류 아이콘"). The same in both appearances.
- */
-object CategoryTints {
-    val appearance = Color(0xFF5B4FC4)
-    val workspace = Color(0xFF7A5212) // not the board's, but the Workspace category's (#917): a warm bronze, 6.9 under a white icon
-    val keyboard = Color(0xFF3E4A5E)
-    val notifications = Color(0xFF9A3B62)
-    val remotes = Color(0xFF2F6B57)
-    val about = Color(0xFF2F5E9E)
 }
 
 /**

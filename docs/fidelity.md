@@ -3,6 +3,8 @@
 `tools/fidelity` measures how closely the app matches the redesign canvas, per screen and device
 shape, and writes a match rate and a pass or fail verdict for every screen.
 
+The original Settings boards are historical references. [Settings design](settings-design.md) describes the current navigation, grouped surfaces, menus and measured segmented choices. Compare the same Compose scenes before and after changes alongside the board scores. The shared workspace and sidebar scenes can detect unintended changes outside Settings.
+
 ## Running it
 
 You need the canvas project folder (`canvas.json` and the `*.dc.html` boards, downloaded from the

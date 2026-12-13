@@ -4,6 +4,15 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- Settings now follows the sidebar with simple icons, quieter groups and a clear mark on the open page.
+- Short choices show a check. Undo Close lasts and Bold text uses bright colors now open a menu with the current value selected.
+
+### Fixed
+
+- Settings keeps the curves of selected choices aligned at all three sizes. Larger text gets room below labels, and narrow windows switch to one column.
+
 ## 2.41.0 - 2026-12-13
 
 ### Changed

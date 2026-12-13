@@ -48,6 +48,7 @@ import org.robolectric.RuntimeEnvironment
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.ui.BoardKeyRules
@@ -341,8 +342,9 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         }
         fun open(tag: String) {
             val row = compose.onNodeWithTag(tag, true).performScrollTo().assertIsDisplayed().assertHasClickAction()
-            val height = row.getUnclippedBoundsInRoot().height.value
-            assertTrue("$tag is $height dp tall", height >= 48f)
+            val height = row.getUnclippedBoundsInRoot().height
+            // Subtracting two large dp coordinates can turn exactly 126 px into 47.999985 dp.
+            with(compose.density) { assertTrue("$tag is $height tall", height.roundToPx() >= 48.dp.roundToPx()) }
             row.performClick()
         }
         fun page(title: String) = compose.onNodeWithTag("settings-page-title", true).assertTextEquals(title).assertIsDisplayed()

@@ -3,15 +3,9 @@ package io.github.yhzion.velo.ui
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import android.os.Build
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.ui.layout.Layout
+import io.github.yhzion.velo.ui.theme.NavigationRow
 import io.github.yhzion.velo.ui.theme.VeloDialog
 import io.github.yhzion.velo.ui.theme.Feel
 import io.github.yhzion.velo.ui.theme.textAt
@@ -175,32 +169,10 @@ private fun KeyboardOverview(s: Settings, open: (SettingsLevel) -> Unit) {
     }
 }
 
-/** Keep the value on one line. If it cannot fit beside the title, give it the whole line below. */
 @Composable
 private fun KeyboardPage(level: SettingsLevel, tag: String, summary: String, open: (SettingsLevel) -> Unit, said: String? = null) {
-    val space = VeloTheme.space
-    Row(Modifier.semantics { said?.let { contentDescription = it } }.groupBleed().shownSetting(tag).testTag("$tag-row").fillMaxWidth()
-        .heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch)).clickable(role = Role.Button) { open(level) }
-        .groupInset().padding(vertical = VeloTheme.space.s6),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-        Layout(content = {
-            Text(level.title, Modifier.testTag("$tag-label"), style = VeloTheme.type.body, color = VeloTheme.surface.text)
-            Text(summary, Modifier.testTag("$tag-value"), style = VeloTheme.type.value,
-                color = VeloTheme.surface.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }, modifier = Modifier.weight(1f)) { children, constraints ->
-            val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val title = children[0].measure(loose)
-            val value = children[1].measure(loose)
-            val end = constraints.maxWidth - value.width
-            val beside = title.width + space.s12.roundToPx() <= end
-            val height = if (beside) maxOf(title.height, value.height) else title.height + space.s4.roundToPx() + value.height
-            layout(constraints.maxWidth, height) {
-                title.placeRelative(0, if (beside) (height - title.height) / 2 else 0)
-                value.placeRelative(end, if (beside) (height - value.height) / 2 else height - value.height)
-            }
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(space.s16), tint = VeloTheme.surface.secondary)
-    }
+    NavigationRow(level.title, { open(level) }, Modifier.semantics { said?.let { contentDescription = it } },
+        value = summary, tag = tag)
 }
 
 private fun Settings.editorName(key: String) = macros.macroLabel(key) ?: spokenKeyName(key)
@@ -273,7 +245,7 @@ private fun LayoutRow(layout: KeyBarLayout, used: KeyBarLayout, varies: Boolean,
     val c = VeloTheme.surface
     SettingRow("Layout", Modifier.padding(top = VeloTheme.space.s6), tag = "keyboard-layout", labelFills = false) {
         VeloSegmented(KeyBarLayout.entries, layout, { it.label }, Modifier.testTag("keyboard-layout-switch"), optionTag = { "keyboard-layout-${it.id}" },
-            cellPadding = VeloTheme.space.s14, marked = { !varies && it == used }, onPick = onPick)
+            marked = { !varies && it == used }, onPick = onPick)
     }
     Row(Modifier.fillMaxWidth().padding(top = VeloTheme.space.s2, bottom = VeloTheme.space.s12), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SegmentMark)) {

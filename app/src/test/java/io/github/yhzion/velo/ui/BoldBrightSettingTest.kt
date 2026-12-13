@@ -7,12 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.yhzion.velo.Settings
@@ -66,14 +65,22 @@ class BoldBrightSettingTest {
         // Opening the page sends nothing: a remote that connects is given the setting with its other settings
         // (`pushSettings`), so a page opened and left alone moves no state on any core.
         assertEquals(emptyList<Pair<String, String>>(), pushed)
-        fun option(choice: BoldBright) =
-            compose.onNode(isSelectable() and hasAnyDescendant(hasTestTag("appearance-bold-bright-${choice.saved}")), useUnmergedTree = true)
+        fun open(choice: BoldBright) {
+            compose.onNodeWithTag("appearance-bold-bright-menu").performScrollTo()
+                .assertContentDescriptionEquals("Bold text uses bright colors: ${choice.label}").performClick()
+            compose.waitForIdle()
+        }
+        fun option(choice: BoldBright) = compose.onNodeWithTag("appearance-bold-bright-${choice.saved}")
         assertEquals(BoldBright.Off, fake.settings.boldBright)
-        option(BoldBright.Off).performScrollTo().assertIsSelected()
+        open(BoldBright.Off)
+        for (choice in BoldBright.entries) option(choice).assertContentDescriptionEquals(choice.label)
+        option(BoldBright.Off).assertIsSelected()
         option(BoldBright.Always).assertIsNotSelected()
 
         option(BoldBright.Always).performScrollTo().performClick()
         compose.waitForIdle()
+        option(BoldBright.Always).assertDoesNotExist()
+        open(BoldBright.Always)
         option(BoldBright.Always).assertIsSelected()
         assertEquals(listOf("boldBright" to "always"), pushed)
 
@@ -81,6 +88,8 @@ class BoldBrightSettingTest {
         compose.waitForIdle()
         assertEquals("boldBright" to "light", pushed.last())
 
+        open(BoldBright.Light)
+        option(BoldBright.Light).assertIsSelected()
         option(BoldBright.Dark).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals("boldBright" to "dark", pushed.last())
@@ -91,8 +100,11 @@ class BoldBrightSettingTest {
 
         // Off again from the UI, not only as a remote's first value: the choice is handed to the core like the
         // other three, so a person who turns the setting back off moves a connected core's panes too.
+        open(BoldBright.Dark)
+        option(BoldBright.Dark).assertIsSelected()
         option(BoldBright.Off).performScrollTo().performClick()
         compose.waitForIdle()
+        open(BoldBright.Off)
         option(BoldBright.Off).assertIsSelected()
         assertEquals("boldBright" to "off", pushed.last())
         assertEquals(4, pushed.size)

@@ -83,6 +83,7 @@ import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
 import io.github.yhzion.velo.ui.theme.NavigationRow
+import io.github.yhzion.velo.ui.theme.SettingLine
 import io.github.yhzion.velo.ui.theme.SettingRow
 import io.github.yhzion.velo.ui.theme.RaisedCard
 import io.github.yhzion.velo.ui.theme.StateChip
@@ -307,14 +308,13 @@ private fun ConnectionPart(connection: TailnetConnection, hideLockedOutWarning: 
 @Composable
 private fun ConnectionRow(label: String, value: String, tag: String) {
     val c = VeloTheme.surface
-    Row(
+    SettingLine(
         Modifier.groupBleed().testTag(tag).fillMaxWidth().heightIn(min = VeloTheme.sizes.row).groupInset().padding(vertical = VeloTheme.space.s6)
             .clearAndSetSemantics { contentDescription = "$label: $value" },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
-    ) {
-        Text(label, Modifier.weight(1f), style = VeloTheme.type.body, color = c.text)
-        Text(value, style = VeloTheme.type.value, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+        gap = VeloTheme.space.s14,
+        label = { Text(label, style = VeloTheme.type.body, color = c.text) },
+        value = { Text(value, style = VeloTheme.type.value, color = c.secondary) },
+    )
 }
 
 /**

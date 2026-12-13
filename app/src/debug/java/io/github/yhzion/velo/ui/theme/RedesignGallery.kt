@@ -200,11 +200,11 @@ private fun Marks() {
     WarningNote("Enter sends whatever is typed in the terminal right away.", Modifier.testTag("sample-warning"))
     Label("Category icons")
     Row(Modifier.testTag("sample-category-icons"), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12)) {
-        CategoryIcon(rememberVectorPainter(Icons.Outlined.WbSunny), CategoryTints.appearance, Modifier.testTag("sample-category-appearance"))
-        CategoryIcon(rememberVectorPainter(Icons.Outlined.Keyboard), CategoryTints.keyboard, Modifier.testTag("sample-category-keyboard"))
-        CategoryIcon(rememberVectorPainter(Icons.Outlined.Notifications), CategoryTints.notifications, Modifier.testTag("sample-category-notifications"))
-        CategoryIcon(rememberVectorPainter(Icons.Outlined.Computer), CategoryTints.remotes, Modifier.testTag("sample-category-remotes"))
-        CategoryIcon(rememberVectorPainter(Icons.Outlined.Info), CategoryTints.about, Modifier.testTag("sample-category-about"))
+        CategoryIcon(rememberVectorPainter(Icons.Outlined.WbSunny), Modifier.testTag("sample-category-appearance"))
+        CategoryIcon(rememberVectorPainter(Icons.Outlined.Keyboard), Modifier.testTag("sample-category-keyboard"))
+        CategoryIcon(rememberVectorPainter(Icons.Outlined.Notifications), Modifier.testTag("sample-category-notifications"))
+        CategoryIcon(rememberVectorPainter(Icons.Outlined.Computer), Modifier.testTag("sample-category-remotes"))
+        CategoryIcon(rememberVectorPainter(Icons.Outlined.Info), Modifier.testTag("sample-category-about"))
     }
 }
 

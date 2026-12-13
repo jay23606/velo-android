@@ -2,10 +2,12 @@ package io.github.yhzion.velo.ui
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.monoAt
 import androidx.compose.runtime.mutableIntStateOf
 import kotlin.math.ceil
 import androidx.compose.ui.platform.LocalDensity
+import io.github.yhzion.velo.ui.theme.rounded
 import io.github.yhzion.velo.ui.theme.textAt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,24 +36,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.yhzion.velo.LicenseComponent
@@ -62,12 +51,15 @@ import io.github.yhzion.velo.licenseGroups
 import io.github.yhzion.velo.noticeSection
 import io.github.yhzion.velo.reflowLicense
 import io.github.yhzion.velo.ui.theme.GroupCard
+import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.SearchField
 import io.github.yhzion.velo.ui.theme.TagBadge
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.groupBleed
+import io.github.yhzion.velo.ui.theme.groupInset
+import io.github.yhzion.velo.ui.theme.groupSurface
 import io.github.yhzion.velo.ui.theme.paragraph
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -111,7 +103,7 @@ internal fun OpenSourceLicenseList(components: List<LicenseComponent>, open: (St
         Modifier.fillMaxWidth().testTag("licenses-content").padding(top = space.s8, bottom = space.s24),
         verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
-        SearchField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = space.s4).testTag("licenses-search"), placeholder = "Search licenses")
+        SearchField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = space.s4).testTag("licenses-search"), placeholder = "Search licenses", compactHint = "Search")
         if (words.isEmpty()) Text(
             "Velo's own code is MIT licensed. It is built on the projects below, each under its own license. Tap one to read it.",
             Modifier.fillMaxWidth().padding(horizontal = space.s4).testTag("licenses-intro").padding(bottom = space.s4),
@@ -120,9 +112,7 @@ internal fun OpenSourceLicenseList(components: List<LicenseComponent>, open: (St
             style = VeloTheme.type.caption.paragraph(1.5.em), color = VeloTheme.surface.secondary)
         for ((group, members) in licenseGroups(found)) {
             val id = licenseGroupId(group)
-            // A group's heading as a settings group's, closer to its rows (12 above, 4 below).
-            Text(group.title, Modifier.fillMaxWidth().testTag("license-group-$id-header").padding(start = space.s4, end = space.s4, top = space.s12, bottom = space.s4)
-                .semantics { heading() }, style = VeloTheme.type.caption, fontWeight = FontWeight.Medium, color = VeloTheme.surface.secondary)
+            GroupHeader(group.title, Modifier.testTag("license-group-$id-header"), first = true)
             LicenseRows(members, open, Modifier.testTag("license-group-$id"))
         }
     }
@@ -135,17 +125,14 @@ internal fun OpenSourceLicenseList(components: List<LicenseComponent>, open: (St
 @Composable
 private fun LicenseRows(components: List<LicenseComponent>, open: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = VeloTheme.surface
-    val divider = c.divider
-    val edge = VeloTheme.sizes.edge
+    val shape = rounded(VeloTheme.radii.small)
     GroupCard(modifier) {
         components.forEachIndexed { index, component ->
             val id = component.id
+            if (index > 0) GroupDivider()
             Row(
                 Modifier.groupBleed().testTag("license-row-$id").fillMaxWidth().heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(MinTouch))
-                    // The line between two rows is the lower row's top edge, as the board draws it.
-                    .then(if (index > 0) Modifier.drawBehind { drawLine(divider, Offset(0f, edge.toPx() / 2), Offset(size.width, edge.toPx() / 2), edge.toPx()) } else Modifier)
-                    .clickable(role = Role.Button) { open(id) }
-                    .padding(start = VeloTheme.space.s16, end = VeloTheme.space.s10, top = if (index > 0) edge else 0.dp),
+                    .choiceFocus(shape).clickable(role = Role.Button) { open(id) }.groupInset(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
             ) {
@@ -204,11 +191,7 @@ internal fun LicenseDetail(
     val mono = monoAt(12f).paragraph(1.6.em)
     // The board's line of the text, 1.6 of its size: Android sets each line on whole pixels instead.
     val line = with(density) { (mono.fontSize * 1.6f).toPx() }
-    // The inset on whole pixels, rounded up: rounded down, the text would be a fraction wider than
-    // the board's and fit a character more on each line.
-    val inset = with(density) { ceil((VeloTheme.space.s14 + VeloTheme.sizes.edge).toPx()).toDp() }
-    // The frame is a group's border, as a GroupCard's is: the line stands 3:1 out of the surface (#917).
-    val frame = Frame(c.groupEdge, VeloTheme.radii.group, VeloTheme.sizes.edge, inset)
+    val inset = space.s16
     @Composable
     fun About() = DisableSelection {
         Column(verticalArrangement = Arrangement.spacedBy(space.s12)) {
@@ -243,8 +226,8 @@ internal fun LicenseDetail(
         Text(
             text,
             Modifier.fillMaxWidth().then(if (tagged) Modifier.testTag("license-detail-text") else Modifier)
-                .drawBehind { frame.draw(this, first, last) }
-                .padding(start = frame.inset, end = frame.inset, top = if (first) frame.inset else 0.dp, bottom = if (last) frame.inset else 0.dp)
+                .groupSurface(first, last)
+                .padding(start = inset, end = inset, top = if (first) inset else 0.dp, bottom = if (last) inset else 0.dp)
                 .heightIn(min = with(density) { ceil(lines * line).toDp() }),
             style = mono, color = VeloTheme.colors.textOnRaised, onTextLayout = { lines = it.lineCount },
         )
@@ -292,7 +275,7 @@ internal fun LicenseDetail(
                         else item("gap:$index") { Spacer(Modifier.height(space.s12)) }
                         val blocks = notice.blocks
                         if (blocks == null) item("error:$index") { Unread(notice) }
-                        // One frame around a text, drawn a block at a time: its top on the first block, its bottom on the last.
+                        // Round only the outer ends of a long, lazily rendered notice.
                         else items(blocks.size, key = { "text:$index:$it" }) { block ->
                             Block(blocks[block], index == 0 && block == 0, first = block == 0, last = block == blocks.lastIndex)
                         }
@@ -301,24 +284,6 @@ internal fun LicenseDetail(
                 }
             }
         }
-    }
-}
-
-/** The frame of a license text: black inside a line of [line], [radius] at its corners, [inset] to the text. */
-private class Frame(val line: Color, val radius: Dp, val edge: Dp, val inset: Dp) {
-    /** The part of the frame behind one block: its sides, with the top when [first] and the bottom when [last]. */
-    fun draw(scope: DrawScope, first: Boolean, last: Boolean) = scope.clipRect {
-        val r = radius.toPx()
-        val w = edge.toPx()
-        val top = if (first) 0f else -r
-        val bottom = if (last) size.height else size.height + r
-        // The rounded box from the frame's top to its bottom, clipped to this block by the list.
-        val box = Size(size.width, bottom - top)
-        drawRoundRect(Color.Black, Offset(0f, top), box, CornerRadius(r))
-        val path = Path().apply {
-            addRoundRect(androidx.compose.ui.geometry.RoundRect(w / 2, top + w / 2, size.width - w / 2, bottom - w / 2, CornerRadius(r - w / 2)))
-        }
-        drawPath(path, line, style = Stroke(w))
     }
 }
 

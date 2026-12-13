@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import android.content.Context
 import android.net.Uri
@@ -632,15 +631,15 @@ private fun PhoneKeyCard(row: KeyRow, copied: String?, onAction: (KeyRow, KeyAct
             // As wide as its words, at most the rest of the row, as the board sets them.
             Column(Modifier.weight(1f, fill = false).width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
                 Text(keyType(row.key), Modifier.fillMaxWidth().testTag("ssh-phone-key-type"), style = textAt(18f, FontWeight.SemiBold), color = c.text)
-                Text(cardFingerprint(row.key), Modifier.fillMaxWidth().testTag("ssh-phone-key-fingerprint"), style = monoAt(12.5f), color = c.secondary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(cardFingerprint(row.key), Modifier.fillMaxWidth().testTag("ssh-phone-key-fingerprint"),
+                    style = monoAt(12.5f), color = c.secondary)
             }
         }
         // Broken anywhere, as the board breaks a key; a screen reader reads the line itself, and Copy copies it.
         Text(
             breakAnywhere(row.key.publicLine),
             Modifier.fillMaxWidth().testTag("ssh-public-key").clip(rounded(VeloTheme.radii.small)).background(VeloTheme.colors.backdrop.surface)
-                .border(VeloTheme.sizes.edge, c.divider, rounded(VeloTheme.radii.small)).padding(space.s12)
+                .padding(space.s12)
                 .clearAndSetSemantics { text = AnnotatedString(row.key.publicLine) },
             style = monoAt(12f).paragraph(1.5.em), color = VeloTheme.colors.textOnRaised,
         )

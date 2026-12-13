@@ -10,10 +10,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -22,6 +18,7 @@ import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.OverlayLayer
 import io.github.yhzion.velo.ui.theme.OverlayLayerBox
+import io.github.yhzion.velo.ui.theme.ShownText
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import org.junit.Assert.assertEquals
@@ -46,9 +43,13 @@ class UndoCloseLastsSettingTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
 
-    /** A segment of Undo Close lasts: the tag is on a node inside the selectable one, which holds the state. */
-    private fun option(lasts: UndoCloseLasts) =
-        compose.onNode(isSelectable() and hasAnyDescendant(hasTestTag("workspace-undo-close-${lasts.saved}-option")), useUnmergedTree = true)
+    private fun option(lasts: UndoCloseLasts) = compose.onNodeWithTag("workspace-undo-close-${lasts.saved}-option")
+
+    private fun open(lasts: UndoCloseLasts) {
+        compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo()
+            .assertContentDescriptionEquals("Undo Close lasts: ${lasts.label}").performClick()
+        compose.waitForIdle()
+    }
 
     @Test fun theRowFollowsClosingLastTabAndEachPickIsKeptAndHeardByEveryCore() {
         val pushed = mutableListOf<Pair<String, Any>>()
@@ -72,11 +73,13 @@ class UndoCloseLastsSettingTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("workspace-undo-close-row").performScrollTo()
-        compose.onNodeWithTag("workspace-undo-close-label", useUnmergedTree = true).assertTextEquals("Undo Close lasts")
+        val label = compose.onNodeWithTag("workspace-undo-close-label", useUnmergedTree = true)
+        assertEquals("Undo Close lasts", label.fetchSemanticsNode().config[ShownText])
         // Right after Session on last tab closed, and before Balance splits: read with the three rows on the screen together.
         fun top(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
         assertTrue(top("workspace-last-tab-row") < top("workspace-undo-close-row") && top("workspace-undo-close-row") < top("workspace-auto-balance-row"))
         // Rex's range, each said in words, and a minute picked until the person picks another.
+        open(UndoCloseLasts.Minute)
         for (lasts in UndoCloseLasts.entries) option(lasts).performScrollTo().assertContentDescriptionEquals(lasts.label)
         option(UndoCloseLasts.Minute).assertIsSelected()
         option(UndoCloseLasts.Off).assertIsNotSelected()
@@ -84,6 +87,8 @@ class UndoCloseLastsSettingTest {
 
         option(UndoCloseLasts.Minutes5).performScrollTo().performClick()
         compose.waitForIdle()
+        option(UndoCloseLasts.Minutes5).assertDoesNotExist()
+        open(UndoCloseLasts.Minutes5)
         option(UndoCloseLasts.Minutes5).assertIsSelected()
         assertEquals(UndoCloseLasts.Minutes5, fake.settings.undoCloseLasts)
         assertEquals(listOf<Pair<String, Any>>("undoCloseSecs" to 300), pushed)
@@ -91,6 +96,7 @@ class UndoCloseLastsSettingTest {
         // Off is a choice too, and says so to the core as 0: no close is held for an undo.
         option(UndoCloseLasts.Off).performScrollTo().performClick()
         compose.waitForIdle()
+        open(UndoCloseLasts.Off)
         option(UndoCloseLasts.Off).assertIsSelected()
         assertEquals(UndoCloseLasts.Off, fake.settings.undoCloseLasts)
         assertEquals(listOf<Pair<String, Any>>("undoCloseSecs" to 300, "undoCloseSecs" to 0), pushed)

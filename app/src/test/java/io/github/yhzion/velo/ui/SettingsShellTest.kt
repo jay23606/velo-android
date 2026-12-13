@@ -36,6 +36,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -43,11 +45,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import io.github.yhzion.velo.TerminalFont
 import io.github.yhzion.velo.core.Remote
-import androidx.compose.ui.test.onChildAt
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.NavigationRow
+import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -91,7 +95,10 @@ class SettingsShellTest {
         }
     }
 
-    private fun show(at: Int, route: SettingsRoute, remotes: List<Remote> = listOf(lab), fontList: List<TerminalFont>? = null, scale: Float = 1f) {
+    private fun show(
+        at: Int, route: SettingsRoute, remotes: List<Remote> = listOf(lab), fontList: List<TerminalFont>? = null,
+        scale: Float = 1f, height: Int = ShellHeight, size: UiSize = UiSize.Medium,
+    ) {
         width = at
         start = route
         compose.setContent {
@@ -100,7 +107,7 @@ class SettingsShellTest {
             val host = remember { probing(fake) }
             session = rememberSettingsSession(start, generation)
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
-                SettingsShellFrame(host, fake, width, session, start = start, generation = generation)
+                SettingsShellFrame(host, fake, width, session, start = start, generation = generation, height = height, uiSize = size)
             }
         }
         compose.waitForIdle()
@@ -158,9 +165,52 @@ class SettingsShellTest {
         compose.onNodeWithTag("settings-search-hit-proxy@r1").assertIsDisplayed()
     }
 
+    @Test fun largeTextKeepsEachCategoryWholeAndMovesToOneColumnBeforeItSqueezesThePage() {
+        show(821, SettingsRoute(SettingsCategory.Notifications), scale = 2f, size = UiSize.Large)
+        val divider = bounds("settings-nav-column").right
+        for (category in SettingsCategory.entries) {
+            val tag = "settings-nav-${category.id}"
+            compose.onNodeWithTag(tag).performScrollTo().performClick().assertIsSelected()
+            val text = compose.textLayout("$tag-label")
+            assertEquals(category.id, 1, text.lineCount)
+            assertFalse(category.id, text.isLineEllipsized(0))
+            assertEquals(divider, bounds("settings-nav-column").right, .01f)
+        }
+        width = 600
+        compose.waitForIdle()
+        compose.onNodeWithTag("settings-sheet").assertDoesNotExist()
+        title().assertTextEquals("About")
+        compose.onNodeWithTag("about-licenses-row").performScrollTo().performClick()
+        title().assertTextEquals("Open source licenses")
+        width = 320
+        compose.waitForIdle()
+        val text = compose.textLayout("settings-page-title")
+        assertTrue(text.lineCount > 1)
+        assertFalse(text.isLineEllipsized(text.lineCount - 1))
+        assertTrue(bounds("settings-header").bottom >= bounds("settings-page-title").bottom)
+        width = 821
+        compose.waitForIdle()
+        compose.onNodeWithTag("settings-nav-about").assertIsSelected()
+        title().assertTextEquals("Open source licenses")
+    }
+
+    @Test fun narrowLargePrintKeepsTheWholeTitleAndVolumeAboveTheSlider() {
+        show(320, SettingsRoute(SettingsCategory.Notifications), scale = 2f, size = UiSize.Large)
+        title().assertTextEquals("Notifications")
+        val title = compose.textLayout("settings-page-title")
+        assertEquals(1, title.lineCount)
+        assertFalse(title.isLineEllipsized(0))
+        assertTrue(bounds("settings-page-title").top >= bounds("settings-close").bottom)
+        val label = bounds("notifications-volume-label")
+        val value = bounds("notifications-volume-value")
+        assertTrue(value.top >= label.bottom)
+        assertEquals(label.left, value.left, .01f)
+        assertTrue(value.bottom <= bounds("notifications-volume-slider").top)
+    }
+
     @Test fun foldingKeepsWhereThePageIsScrolledAndThePageItShowed() {
-        // At ordinary text size the entire page now fits without scrolling.
-        show(UnfoldedWidth, SettingsRoute(), scale = 2f)
+        // A short window forces a real scroll even when every menu is collapsed.
+        show(UnfoldedWidth, SettingsRoute(), scale = 2f, height = 620)
         pageScroll().performScrollToNode(hasTestTag("appearance-cursor-row"))
         compose.waitForIdle()
         val unfolded = scrolled()
@@ -205,13 +255,17 @@ class SettingsShellTest {
         compose.onNodeWithTag("probe").assertDoesNotExist()
     }
 
-    @Test fun theFoldedCategoriesAreSixSeparateCardsUnderTheSearch() {
+    @Test fun theFoldedCategoriesAreSixRowsUnderTheSearch() {
         show(FoldedWidth, SettingsRoute())
         val ids = SettingsCategory.entries.map { it.id }
         assertEquals(listOf("appearance", "workspace", "keyboard", "notifications", "remotes", "about"), ids)
         val cards = ids.map { bounds("settings-nav-$it") }
         assertTrue(bounds("settings-search").bottom <= cards.first().top)
-        for ((upper, lower) in cards.zipWithNext()) assertEquals(8f, lower.top - upper.bottom, 0.5f)
+        for ((upper, lower) in cards.zipWithNext()) assertEquals(4f, lower.top - upper.bottom, 0.5f)
+        for (id in ids) {
+            assertTrue(bounds("settings-nav-$id").height >= 48f)
+            compose.onNodeWithTag("settings-nav-$id-chevron", useUnmergedTree = true).assertExists()
+        }
         compose.onNodeWithTag("settings-nav-workspace-summary", useUnmergedTree = true).assertTextEquals("Overview, rail, closing tabs, screen on")
     }
 
@@ -232,15 +286,38 @@ class SettingsShellTest {
         assertTrue(bounds("settings-back").bottom <= bounds("settings-page-title").top)
     }
 
-    @Test fun theOpenCategoryBesideItsPageHasTheAccentBarAtItsStart() {
+    @Test fun theOpenCategoryHasTheSidebarFillAndTheOnlyEndChevron() {
         show(UnfoldedWidth, SettingsRoute(SettingsCategory.Workspace))
-        fun barPixel(id: String): Color {
-            val image = compose.onNodeWithTag("settings-nav-$id").captureToImage().toPixelMap()
-            val density = image.width / bounds("settings-nav-$id").width
-            return image[((SelectedBarInset + SelectedBarWidth / 2).value * density).toInt(), image.height / 2]
+        val sidebar = VeloTheme.colors.sidebar
+        for (id in SettingsCategory.entries.map { it.id }) {
+            val row = compose.onNodeWithTag("settings-nav-$id")
+            val current = id == "workspace"
+            val end = compose.onNodeWithTag("settings-nav-$id-chevron", useUnmergedTree = true)
+            if (current) {
+                row.assertIsSelected()
+                end.assertIsDisplayed()
+            } else {
+                row.assertIsNotSelected()
+                end.assertDoesNotExist()
+            }
+            val pixels = row.captureToImage().toPixelMap()
+            val fill = if (current) sidebar.selected else sidebar.surface
+            // A permanent rim or the old accent bar would cross the start of this line.
+            for (x in 0 until (pixels.width * .045f).toInt()) assertEquals("$id at $x", fill, pixels[x, pixels.height / 2])
+            val icon = compose.onNodeWithTag("settings-nav-$id-icon", useUnmergedTree = true).captureToImage().toPixelMap()
+            for (x in 0 until icon.width) for (y in 0 until icon.height) {
+                val color = icon[x, y]
+                val chroma = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
+                assertTrue("$id uses the sidebar's neutral tones", chroma < .08f)
+            }
+            assertEquals("$id leaves the corner clear", fill, icon[0, 0])
+            assertTrue("$id has a visible glyph", (0 until icon.width).any { x ->
+                (0 until icon.height).any { y -> icon[x, y].red > .5f }
+            })
         }
-        assertEquals(Color(0xFF63A2F6), barPixel("workspace"))
-        assertNotEquals(Color(0xFF63A2F6), barPixel("appearance"))
+        compose.onNodeWithTag("settings-nav-keyboard").performClick().assertIsSelected()
+        compose.onNodeWithTag("settings-nav-workspace-chevron", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("settings-nav-keyboard-chevron", useUnmergedTree = true).assertExists()
     }
 
     /** Searches [word] on the folded categories, picks the first find, and proves its row was brought into view and marked. */

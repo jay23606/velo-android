@@ -160,7 +160,7 @@ class MenuSpeechTest(private val width: ScanWidth) {
     private val Covered = setOf("settings-add-remote" to "saved-remote-menu-studio-mac", "settings-add-remote" to "saved-remote-menu-build-server")
 
     /** The menus each width must open: the kinds the issue names, by a tag's start or the kind's name. */
-    private val Required = listOf("workspace-minimized-menu", "workspace-rail-switch-action-menu", "alert-needs-response-sound-menu",
+    private val Required = listOf("appearance-bold-bright-menu", "workspace-undo-close-menu", "workspace-minimized-menu", "workspace-rail-switch-action-menu", "alert-needs-response-sound-menu",
         "updates-channel-menu", "tab-row-", "session-menu-", "remote-menu-", "saved-remote-menu-", "imported key row")
 
     /** The scenes that draw the rail: each opens its popover and the pane menu, and the connected ones the paste prompt (#174, #188). */

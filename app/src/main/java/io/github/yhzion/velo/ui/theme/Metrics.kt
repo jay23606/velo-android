@@ -77,10 +77,8 @@ class VeloRadii(
     val group: Dp = medium(12f),
     /** The settings sheet on the unfolded screen (Tokens board "sheet"). */
     val sheet: Dp = medium(20f),
-    /** A button, a field, a segmented track, a menu (Tokens board "pill"). */
+    /** A large rounded control or menu (Tokens board "pill"). */
     val pill: Dp = medium(24f),
-    /** The category list beside the details on the unfolded screen (Tokens board "nav"). */
-    val nav: Dp = medium(30f),
 )
 
 /**
@@ -523,7 +521,7 @@ fun veloRadii(size: UiSize): VeloRadii {
     return VeloRadii(
         pane = base.pane * f, paneCompact = base.paneCompact * f, overlay = base.overlay * f,
         card = base.card * f, tile = base.tile * f, small = base.small * f, bar = base.bar * f,
-        badge = base.badge * f, group = base.group * f, sheet = base.sheet * f, pill = base.pill * f, nav = base.nav * f,
+        badge = base.badge * f, group = base.group * f, sheet = base.sheet * f, pill = base.pill * f,
     )
 }
 

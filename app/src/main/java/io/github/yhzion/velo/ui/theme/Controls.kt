@@ -5,16 +5,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -26,16 +22,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -43,7 +38,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
@@ -62,7 +56,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -75,9 +68,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -117,10 +107,7 @@ private val GroupStart = 16.dp
 private val SliderFocusGap = 2.dp
 private val SliderFocusRing = 2.dp
 
-/** The line inside a segmented control's selected cell, which says that the cell is chosen (#917). */
-private val SegmentEdge = 1.5.dp
-
-/** The end padding of the group a row is in, which a divider reaches past to the group's border. */
+/** The end padding of the group a row is in. */
 private val LocalGroupEnd = staticCompositionLocalOf { 0.dp }
 
 /** The start padding of the group a row is in, which a row reaches past to the group's border. */
@@ -164,49 +151,37 @@ fun Modifier.groupInset(): Modifier {
 fun GroupHeader(text: String, modifier: Modifier = Modifier, first: Boolean = false) {
     Text(
         text,
-        modifier.fillMaxWidth().padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.medium(if (first) 12.dp else 20.dp), bottom = VeloTheme.space.s8)
-            .lineBox(VeloTheme.type.caption).semantics { heading() },
-        style = VeloTheme.type.caption, fontWeight = FontWeight.Medium, color = VeloTheme.surface.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier.fillMaxWidth().padding(start = VeloTheme.space.s16, end = VeloTheme.space.s12, top = VeloTheme.medium(if (first) 12.dp else 20.dp), bottom = VeloTheme.space.s8)
+            .lineBoxOrTaller(VeloTheme.type.caption).semantics { heading() },
+        style = VeloTheme.type.caption, fontWeight = FontWeight.Medium, color = VeloTheme.colors.textOnRaised,
     )
 }
 
-/**
- * A group of rows on the settings sheet: no fill, a border of the group's edge, the group radius
- * (Controls board). The border is the group's boundary, so it stands 3:1 out of the surface
- * (#917); the hairlines between the group's rows stay the divider. Put a [GroupDivider] between
- * two rows.
- */
+/** Lazy lists use the same surface as a group, rounding only the ends of the first and last chunks. */
+@Composable
+internal fun Modifier.groupSurface(first: Boolean = true, last: Boolean = true): Modifier {
+    val radius = VeloTheme.radii.group
+    val top = if (first) radius else 0.dp
+    val bottom = if (last) radius else 0.dp
+    return clip(RoundedCornerShape(top, top, bottom, bottom)).background(VeloTheme.colors.raised)
+}
+
+/** Headings and space separate settings groups. The inset divider separates the rows inside them. */
 @Composable
 fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val c = VeloTheme.surface
-    val shape = rounded(VeloTheme.radii.group)
     val start = VeloTheme.medium(GroupStart)
     val end = VeloTheme.medium(GroupEnd)
-    // On the sheet the rows sit inside the border, as the boards' do (their border adds to the group).
     CompositionLocalProvider(LocalGroupEnd provides end, LocalGroupStart provides start) {
-        Column(modifier.fillMaxWidth().clip(shape).border(hairline(), c.groupEdge, shape).padding(hairline()).padding(start = start, end = end), content = content)
+        Column(modifier.fillMaxWidth().groupSurface().padding(start = start, end = end), content = content)
     }
 }
 
-/** The hairline between two rows of a [GroupCard]: from the rows' start to the group's border (Controls board). */
+/** The hairline follows the text and control insets. Saved remotes can use the full row. */
 @Composable
-fun GroupDivider(
-    modifier: Modifier = Modifier,
-    /** From border to border, as the line under a saved remote (SetRemotes block). */
-    full: Boolean = false,
-) {
-    val end = LocalGroupEnd.current
+fun GroupDivider(modifier: Modifier = Modifier, full: Boolean = false) {
     Spacer(
-        modifier.then(if (full) Modifier.groupBleed() else Modifier).layout { measurable, constraints ->
-            // Reach past the group's end padding to its border; without a width there is no border to reach.
-            if (!constraints.hasBoundedWidth) {
-                val placeable = measurable.measure(constraints)
-                return@layout layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-            }
-            val wide = constraints.maxWidth + if (full) 0 else end.roundToPx()
-            val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
-            layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
-        }.height(hairline()).background(VeloTheme.surface.divider),
+        modifier.then(if (full) Modifier.groupBleed() else Modifier)
+            .fillMaxWidth().height(hairline()).background(VeloTheme.surface.divider),
     )
 }
 
@@ -280,39 +255,24 @@ internal fun Modifier.shownSetting(tag: String?): Modifier {
 @Composable
 fun SettingRow(
     label: String, modifier: Modifier = Modifier, tag: String? = null, labelFills: Boolean = true, saidByControl: Boolean = false,
-    enabled: Boolean = true,
+    enabled: Boolean = true, caption: String? = null,
     control: @Composable () -> Unit,
 ) {
-    val s = VeloTheme.sizes
-    val gapDp = VeloTheme.space.s14
-    Layout(
-        content = {
+    val space = VeloTheme.space
+    SettingLine(
+        modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth()
+            .heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch)).groupInset()
+            .padding(vertical = if (caption == null) space.s6 else space.s4),
+        gap = if (caption == null) space.s14 else space.s8, labelFills = labelFills,
+        fit = if (caption == null) LabelFit.SingleLine else LabelFit.WithCaption,
+        label = {
             Text(label, tagged(tag, "label").saidElsewhere(label, saidByControl), style = VeloTheme.type.body,
                 color = if (enabled) VeloTheme.surface.text else VeloTheme.surface.disabled)
-            Box { control() }
+            if (caption != null) Text(caption, tagged(tag, "caption").saidElsewhere(caption, saidByControl),
+                style = VeloTheme.type.caption, color = VeloTheme.surface.secondary)
         },
-        modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth().heightIn(min = s.row.coerceAtLeast(MinTouch)).groupInset().padding(vertical = VeloTheme.space.s6),
-    ) { measurables, constraints ->
-        val gap = gapDp.roundToPx()
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val end = measurables[1].measure(loose)
-        val wanted = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
-        val beside = wanted + gap + end.width <= constraints.maxWidth
-        val room = if (beside) max(0, constraints.maxWidth - gap - end.width) else constraints.maxWidth
-        val text = measurables[0].measure(loose.copy(minWidth = if (labelFills) room else 0, maxWidth = room))
-        val content = if (beside) max(text.height, end.height) else text.height + gap / 2 + end.height
-        val height = max(content, constraints.minHeight)
-        layout(constraints.maxWidth, height) {
-            if (beside) {
-                text.placeRelative(0, (height - text.height) / 2)
-                end.placeRelative(constraints.maxWidth - end.width, (height - end.height) / 2)
-            } else {
-                val top = (height - content) / 2
-                text.placeRelative(0, top)
-                end.placeRelative(0, top + text.height + gap / 2)
-            }
-        }
-    }
+        value = control,
+    )
 }
 
 /**
@@ -338,25 +298,23 @@ fun SwitchRow(
         paragraph -> 12.dp
         else -> 10.dp
     }
-    Row(
-        modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth().heightIn(min = (if (subtitle != null && !paragraph) VeloTheme.medium(64.dp) else VeloTheme.sizes.row).coerceAtLeast(MinTouch))
+    val height = if (subtitle != null && !paragraph) VeloTheme.medium(64.dp) else VeloTheme.sizes.row
+    SettingLine(
+        modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth().heightIn(min = height.coerceAtLeast(MinTouch))
+            .choiceFocus(rounded(VeloTheme.radii.small))
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange).groupInset()
-            // A switch keeps 16 from the group's border, 4 more than the group's other rows.
             .padding(vertical = VeloTheme.medium(padding)).padding(end = VeloTheme.space.s4),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
-    ) {
-        // The label and the subtitle are as wide as the wider of them, as the boards set them.
-        Box(Modifier.weight(1f)) {
-            Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(3.dp))) {
-                Text(label, Modifier.fillMaxWidth().then(tagged(tag, "label")), style = type.body, color = if (enabled) c.text else c.disabled)
-                if (subtitle != null) Text(subtitle, Modifier.fillMaxWidth().then(tagged(tag, "caption")),
+        gap = VeloTheme.space.s14, fit = LabelFit.WholeWords, labelFills = false,
+        label = {
+            Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(3.dp))) {
+                Text(label, tagged(tag, "label"), style = type.body, color = if (enabled) c.text else c.disabled)
+                if (subtitle != null) Text(subtitle, tagged(tag, "caption"),
                     style = if (paragraph) type.caption.paragraph(1.4.em) else if (subtitleLine != TextUnit.Unspecified) type.caption.paragraph(subtitleLine) else type.caption,
                     color = if (enabled) c.secondary else c.disabled)
             }
-        }
-        VeloSwitch(checked, tagged(tag, "switch"), enabled = enabled)
-    }
+        },
+        value = { VeloSwitch(checked, tagged(tag, "switch"), enabled = enabled) },
+    )
 }
 
 /**
@@ -380,18 +338,23 @@ fun NavigationRow(
     val c = VeloTheme.surface
     val type = VeloTheme.type
     Row(
-        modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth().heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth().heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch))
+            .choiceFocus(rounded(VeloTheme.radii.small)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
             .groupInset().padding(vertical = VeloTheme.space.s6),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(3.dp))) {
-            Text(title, Modifier.fillMaxWidth().then(tagged(tag, "label")).saidBy(contentDescription), style = type.body, color = if (enabled) c.text else c.disabled, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        SettingLine(Modifier.weight(1f), gap = spacing, label = {
+            Text(title, Modifier.fillMaxWidth().then(tagged(tag, "label")).saidBy(contentDescription),
+                style = type.body, color = if (enabled) c.text else c.disabled)
             if (subtitle != null) Text(subtitle, style = type.caption, color = c.secondary)
-        }
-        if (value != null) Text(value, tagged(tag, "value"), style = type.value, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (trailing != null) trailing()
+        }, value = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                if (value != null) Text(value, tagged(tag, "value"), style = type.value, color = c.secondary)
+                if (trailing != null) trailing()
+            }
+        })
         Icon(icon, null, Modifier.size(VeloTheme.space.s16), tint = c.secondary)
     }
 }
@@ -410,7 +373,8 @@ fun ActionRow(
     val color = if (enabled) c.accent else c.disabled
     Row(
         modifier.groupBleed().shownSetting(tag).then(if (tag != null) Modifier.testTag(tag) else Modifier).fillMaxWidth()
-            .heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(MinTouch)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).groupInset(),
+            .heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(MinTouch))
+            .choiceFocus(rounded(VeloTheme.radii.small)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).groupInset(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
@@ -570,84 +534,8 @@ fun VeloSlider(
 }
 
 
-/**
- * One choice of a few (Controls board, sample-segmented): a glass track with an even rim whose
- * selected cell is the lighter glass, ringed with the selected edge (#917). Whole choices wrap instead of abbreviating their names.
- * The whole height of the track takes a cell's tap; the lighter cell is drawn inside it.
- * [optionTag] gives each cell its test tag, such as `appearance-size-medium`; the control's
- * own is set on [modifier]. A choice that is [marked] has a dot of the accent before its words (the key bar's layout
- * this screen uses); the dot says nothing, so the caller says in words what it marks. A control that is not [enabled]
- * takes no tap and is drawn whole at [DimmedControlAlpha], its choice still shown.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun <T> VeloSegmented(
-    options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, optionTag: ((T) -> String)? = null,
-    /** The room at each side of a cell's words: 12, or more where the words are short (Row, Grid: 14). */
-    cellPadding: Dp = VeloTheme.space.s12,
-    /** When true, the cells share the width the control is given (a filter as wide as its page). */
-    stretch: Boolean = false,
-    marked: (T) -> Boolean = { false },
-    enabled: Boolean = true,
-    onPick: (T) -> Unit,
-) {
-    fun tag(option: T) = if (optionTag != null) Modifier.testTag(optionTag(option)) else Modifier
-    // The pill radius is half the track's height: one line reads as a capsule, two as a rounded box.
-    FlowRow(modifier.then(if (enabled) Modifier else Modifier.alpha(DimmedControlAlpha)).glassControl(rounded(VeloTheme.radii.pill)).selectableGroup()
-        .padding(horizontal = VeloTheme.sizes.cellInset)) {
-        for (option in options) {
-            // A cell whose words wrap to two lines makes its row taller: the cells beside it are as tall, so that the row keeps one height.
-            // Only where the cells stretch, which share the width by weight anyway. A cell that fills its row is given its
-            // place on a row by its longest word, not by its width: two long names then share a row, and the second is broken inside its words.
-            SegmentCell(label(option), option == selected, if (stretch) Modifier.weight(1f).fillMaxRowHeight() else Modifier, tag(option), cellPadding, marked(option), enabled) { onPick(option) }
-        }
-    }
-}
-
 /** How much of a control with a fill of its own is drawn while it cannot be used (the key bar canvas's SetTyping: 40%, as a paused key bar). */
 const val DimmedControlAlpha = 0.4f
-
-/**
- * One cell of a segmented control: the tap takes its whole height, the lighter glass is drawn
- * [VeloSizes.cellInset] inside it, ringed with the selected edge where the lighter glass alone is
- * too faint to say which cell is chosen (#917). [tag] names the drawn cell, inside the track's rim.
- * The radio button carries its name, and its words are hidden: a screen reader skips the words of
- * a child it does not see, so a cell half under the page's header was said with no name (#203).
- * Words too long for one line wrap to a second, and the cell grows to hold them; a third line is cut off with an ellipsis.
- */
-@Composable
-private fun SegmentCell(
-    text: String, current: Boolean, modifier: Modifier, tag: Modifier = Modifier, padding: Dp = VeloTheme.space.s12, marked: Boolean = false,
-    enabled: Boolean = true, onClick: () -> Unit,
-) {
-    val c = VeloTheme.surface
-    val s = VeloTheme.sizes
-    Box(
-        modifier.heightIn(min = s.control).selectable(current, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = text }.padding(vertical = s.cellInset),
-        contentAlignment = Alignment.Center,
-    ) {
-        // A node of its own: a tag on the selectable node would take that node's bounds, the whole height.
-        Box(
-            Modifier.matchParentSize().then(tag).clip(Capsule).background(if (current) c.glassSelected else Color.Transparent)
-                // The lighter glass alone is 1.4 over the track: the edge inside it says the cell is chosen, 5.9 over the track (#917).
-                .then(if (current) Modifier.border(SegmentEdge, c.selectedEdge, Capsule) else Modifier),
-        )
-        Row(Modifier.padding(horizontal = padding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SegmentMark)) {
-            if (marked) Box(Modifier.testTag(SegmentMarkTag).size(SegmentMark).clip(Capsule).background(c.accent))
-            Text(
-                text, Modifier.saidBy(text), style = VeloTheme.type.control, fontWeight = if (current) FontWeight.Medium else FontWeight.Normal,
-                color = if (current) c.onGlass else c.secondary, maxLines = 2, softWrap = true, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-/** The dot of a marked choice of a [VeloSegmented], and its room before the words (the key bar canvas's Layout switch: 6 and 6). */
-internal val SegmentMark = 6.dp
-
-/** The test tag of a marked choice's dot ([VeloSegmented]). */
-internal const val SegmentMarkTag = "segment-mark"
 
 /**
  * Hides visible words from a screen reader when [description], set on the control around them, says
@@ -678,33 +566,47 @@ fun Modifier.saidElsewhere(words: String, hidden: Boolean = true): Modifier =
         this[ShownText] = words
     }
 
+/** A setting whose choices are too many or too long to scan side by side. */
+@Composable
+internal fun <T> SettingMenuRow(
+    title: String, tag: String, options: List<T>, selected: T, label: (T) -> String,
+    optionTag: ((T) -> String)? = null, enabled: Boolean = true, onPick: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    SettingRow(title, tag = tag, saidByControl = true, enabled = enabled) {
+        Box {
+            val value = label(selected)
+            MenuButton(value, { open = true }, enabled = enabled, contentDescription = "$title: $value", tag = "$tag-menu")
+            SelectMenu(open, { open = false }, options, selected, label, onPick,
+                modifier = Modifier.testTag("$tag-options"), optionTag = optionTag, spoken = label)
+        }
+    }
+}
+
 /**
- * A button that opens a menu of choices ([SelectMenu]) and shows the current one: a glass pill
- * with a chevron (Controls board, sample-menu-button: 44 high, kept at the least touch target).
- * [contentDescription] says what the choice is for and the choice, as "Sound: Attention" (#151); a
- * screen reader says it in place of the shown choice.
+ * An inline value and a down chevron open [SelectMenu]. A sideways chevron navigates.
+ * The chevron keeps its place even when a large value needs another line.
  */
 @Composable
 fun MenuButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentDescription: String? = null,
-    /** The test tag of the drawn pill, inside the least touch target. */
-    tag: String? = null,
-    /** The 40 high pill of a row that holds a switch too, such as an alert's sound; Compose still takes a touch 48 high. */
-    small: Boolean = false,
+    tag: String? = null, small: Boolean = false,
 ) {
     val c = VeloTheme.surface
+    val shape = rounded(VeloTheme.radii.small)
     Row(
-        modifier.minimumInteractiveComponentSize().then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .heightIn(min = VeloTheme.medium(if (small) 40.dp else 44.dp)).glassControl(Capsule)
+        modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier)
+            .widthIn(min = MinTouch).heightIn(min = MinTouch).clip(shape).choiceFocus(shape)
             .clickable(enabled = enabled, role = Role.DropdownList, onClick = onClick)
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
-            .padding(start = VeloTheme.medium(if (small) 14.dp else 16.dp), end = VeloTheme.medium(if (small) 10.dp else 12.dp)),
+            .padding(horizontal = VeloTheme.space.s4, vertical = VeloTheme.space.s6),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(if (small) 4.dp else 6.dp)),
+        horizontalArrangement = Arrangement.spacedBy(if (small) VeloTheme.space.s4 else VeloTheme.space.s6, Alignment.End),
     ) {
-        Text(text, Modifier.saidBy(contentDescription), style = if (small) textAt(14f) else VeloTheme.type.value, color = if (enabled) c.onGlass else c.disabled,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(VeloTheme.medium(if (small) 14.dp else 16.dp)), tint = c.secondary)
+        Text(text, Modifier.weight(1f, fill = false).saidBy(contentDescription),
+            style = if (small) textAt(14f) else VeloTheme.type.value, color = if (enabled) c.text else c.disabled)
+        Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(if (small) VeloTheme.space.s14 else VeloTheme.space.s16),
+            tint = if (enabled) c.secondary else c.disabled)
     }
 }
 

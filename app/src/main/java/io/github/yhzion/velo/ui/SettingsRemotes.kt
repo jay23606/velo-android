@@ -59,8 +59,10 @@ import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.VeloDialog
 import io.github.yhzion.velo.ui.theme.VeloMenu
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.groupBleed
 import io.github.yhzion.velo.ui.theme.groupInset
+import io.github.yhzion.velo.ui.theme.rounded
 import io.github.yhzion.velo.ui.theme.statusColor
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -286,15 +288,15 @@ private fun PageRow(
 ) {
     val c = VeloTheme.surface
     Row(
-        Modifier.groupBleed().testTag("$tag-row").fillMaxWidth().heightIn(min = VeloTheme.medium(64.dp)).clickable(role = Role.Button, onClick = onClick)
+        Modifier.groupBleed().testTag("$tag-row").fillMaxWidth().heightIn(min = VeloTheme.medium(64.dp))
+            .choiceFocus(rounded(VeloTheme.radii.small)).clickable(role = Role.Button, onClick = onClick)
             .groupInset().padding(vertical = VeloTheme.space.s8),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         Icon(icon, null, Modifier.testTag("$tag-logo").size(VeloTheme.medium(22.dp)), tint = tint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
             Text(label, Modifier.fillMaxWidth().testTag("$tag-label"), style = VeloTheme.type.body, color = c.text)
-            Text(status, Modifier.fillMaxWidth().testTag("$tag-$line"), style = VeloTheme.type.caption, color = c.secondary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(status, Modifier.fillMaxWidth().testTag("$tag-$line"), style = VeloTheme.type.caption, color = c.secondary)
         }
         trailing()
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(VeloTheme.space.s16), tint = c.secondary)

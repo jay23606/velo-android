@@ -10,14 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -54,8 +50,8 @@ import io.github.yhzion.velo.fidelity.Speech
 import io.github.yhzion.velo.ui.theme.SettingsPanelSurface
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
-import kotlin.math.abs
 import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -244,17 +240,12 @@ class LicenseSearchTest {
         compose.onNodeWithTag("license-detail-project-link").assertHeightIsAtLeast(48.dp)
     }
 
-    @Test fun theFrameOfALicenseTextIsTheGroupsEdge() {
-        var edge by mutableStateOf(Color.Unspecified)
-        var hairline by mutableStateOf(Color.Unspecified)
+    @Test fun licenseTextUsesTheSameQuietFillThroughBothEdges() {
         compose.setContent {
             val context = LocalContext.current
             val fake = remember { FakeSettingsHost(context).apply { notices = mapOf("notices/third-party/native/ghostty-MIT.txt" to NOTICE) } }
-            // On the settings sheet, whose groups have an edge of their own (#917); elsewhere the hairline is it.
             VeloTheme(UiSize.Medium) {
                 SettingsPanelSurface(Modifier.fillMaxSize(), fullScreen = true) {
-                    edge = VeloTheme.surface.groupEdge
-                    hairline = VeloTheme.surface.divider
                     LicenseDetail(findLicense("ghostty")!!, {}, Modifier.fillMaxWidth(), fake)
                 }
             }
@@ -262,13 +253,11 @@ class LicenseSearchTest {
         compose.waitForIdle()
         val first = compose.onAllNodesWithTag("license-detail-text", useUnmergedTree = true)[0]
         val pixels = first.captureToImage().toPixelMap()
-        // Half-way down the block's left side, where the frame's line runs straight.
-        val onTheLine = pixels[0, pixels.height / 2]
-        assertFalse("the sheet's group edge is a colour of its own, $edge and $hairline", near(edge, hairline))
-        assertTrue("the frame's line is $onTheLine, the group's edge $edge", near(edge, onTheLine))
-        assertFalse("the frame is not drawn in the hairline $hairline", near(hairline, onTheLine))
+        val fill = VeloTheme.colors.raised
+        val middle = pixels.height / 2
+        assertEquals(fill, pixels[0, middle])
+        assertEquals(fill, pixels[pixels.width - 1, middle])
+        assertEquals(fill, pixels[pixels.width / 2, 0])
+        assertEquals(VeloTheme.colors.sheet.surface, pixels[0, 0])
     }
-
-    private fun near(one: Color, other: Color) =
-        abs(one.red - other.red) < 0.03f && abs(one.green - other.green) < 0.03f && abs(one.blue - other.blue) < 0.03f
 }

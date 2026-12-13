@@ -31,6 +31,7 @@ import io.github.yhzion.velo.ui.SettingsCategory.Workspace
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.SearchField
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.rounded
 
 // Settings search (#918): the settings of the six categories and of the pages under them, found by their name, by
@@ -354,7 +355,7 @@ private fun score(words: String, title: String, ko: String, others: List<String>
 /** The settings' search field, over the categories: its words are the [session]'s, so folding the screen keeps them. */
 @Composable
 internal fun SettingsSearchField(session: SettingsSession, modifier: Modifier = Modifier) {
-    SearchField(session.query, { session.query = it }, modifier.testTag("settings-search"), placeholder = "Search settings",
+    SearchField(session.query, { session.query = it }, modifier.testTag("settings-search"), placeholder = "Search settings", compactHint = "Search",
         inputModifier = Modifier.testTag("settings-search-input"))
 }
 
@@ -367,6 +368,7 @@ internal fun SettingsSearchResults(hits: List<SettingsHit>, onPick: (SettingsHit
     val c = VeloTheme.surface
     val space = VeloTheme.space
     val type = VeloTheme.type
+    val shape = rounded(VeloTheme.radii.small)
     Column(modifier.testTag("settings-search-results"), verticalArrangement = Arrangement.spacedBy(space.s4)) {
         if (hits.isEmpty()) Text("No settings match", Modifier.fillMaxWidth().testTag("settings-search-empty")
             .padding(horizontal = space.s12, vertical = space.s8).semantics { liveRegion = LiveRegionMode.Polite },
@@ -374,7 +376,7 @@ internal fun SettingsSearchResults(hits: List<SettingsHit>, onPick: (SettingsHit
         for (hit in hits) key(hit.key) {
             Column(
                 Modifier.testTag("settings-search-hit-${hit.key}").fillMaxWidth().heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch))
-                    .clip(rounded(VeloTheme.radii.nav)).clickable(role = Role.Button) { onPick(hit) }
+                    .clip(shape).choiceFocus(shape).clickable(role = Role.Button) { onPick(hit) }
                     .padding(horizontal = space.s12, vertical = space.s8),
                 verticalArrangement = Arrangement.Center,
             ) {

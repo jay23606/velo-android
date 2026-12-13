@@ -67,18 +67,22 @@ import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
+import io.github.yhzion.velo.ui.theme.LabelFit
 import io.github.yhzion.velo.ui.theme.MenuButton
 import io.github.yhzion.velo.ui.theme.SelectMenu
+import io.github.yhzion.velo.ui.theme.SettingLine
+import io.github.yhzion.velo.ui.theme.SettingReadout
 import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.NavigationRow
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloSlider
 import io.github.yhzion.velo.ui.theme.VeloSwitch
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.groupBleed
 import io.github.yhzion.velo.ui.theme.groupInset
+import io.github.yhzion.velo.ui.theme.rounded
 import io.github.yhzion.velo.ui.theme.saidBy
-import io.github.yhzion.velo.ui.theme.saidElsewhere
 import io.github.yhzion.velo.ui.theme.textAt
 import io.github.yhzion.velo.ui.theme.shownSetting
 import io.github.yhzion.velo.ui.theme.MinTouch
@@ -553,21 +557,21 @@ private fun NotificationsPage(
 @Composable
 private fun HeldBackBanner(held: HeldBackAlerts, system: PaneNotifications, askPermission: (String) -> Unit, speech: ScrollFocusSpeech) {
     val context = LocalContext.current
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = VeloTheme.space.s4), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12),
-    ) {
-        WarningNote(held.line, Modifier.weight(1f).testTag("notifications-permission-note").saidAsItComes())
-        // The links take one place of the row's spacing between them: where there are two, the line keeps its one line beside them.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (held.offersAsk) VeloButton("Allow", { askPermission(Manifest.permission.POST_NOTIFICATIONS) },
-                Modifier.heightIn(min = MinTouch).then(speech.stop("notifications-allow", "Allow notifications")),
-                kind = ButtonKind.Text, row = true, tag = "notifications-allow", contentDescription = "Allow notifications")
-            if (held.offersSettings) VeloButton("Settings", { context.startActivity(system.appSettingsIntent()) },
-                Modifier.heightIn(min = MinTouch).then(speech.stop("notifications-android-settings", "Open Android settings")),
-                kind = ButtonKind.Text, row = true, tag = "notifications-android-settings", contentDescription = "Open Android settings")
-        }
-    }
+    SettingLine(
+        Modifier.fillMaxWidth().padding(bottom = VeloTheme.space.s4),
+        gap = VeloTheme.space.s12, fit = LabelFit.WholeWords,
+        label = { WarningNote(held.line, Modifier.testTag("notifications-permission-note").saidAsItComes()) },
+        value = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (held.offersAsk) VeloButton("Allow", { askPermission(Manifest.permission.POST_NOTIFICATIONS) },
+                    Modifier.heightIn(min = MinTouch).then(speech.stop("notifications-allow", "Allow notifications")),
+                    kind = ButtonKind.Text, row = true, tag = "notifications-allow", contentDescription = "Allow notifications")
+                if (held.offersSettings) VeloButton("Settings", { context.startActivity(system.appSettingsIntent()) },
+                    Modifier.heightIn(min = MinTouch).then(speech.stop("notifications-android-settings", "Open Android settings")),
+                    kind = ButtonKind.Text, row = true, tag = "notifications-android-settings", contentDescription = "Open Android settings")
+            }
+        },
+    )
 }
 
 /** Goes back to the Notifications page at the row [tag], as the Alert types page's Change links do. */
@@ -643,14 +647,7 @@ private fun VolumeSetting(volume: Float, onChange: (Float) -> Unit, speech: Modi
     var movedTo by remember { mutableStateOf<Float?>(null) }
     val shown = movedTo ?: volume
     val value = volumeValue(shown)
-    Row(
-        Modifier.groupBleed().shownSetting("notifications-volume").testTag("notifications-volume-row").fillMaxWidth().groupInset().padding(end = space.s4, top = VeloTheme.space.s14),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        val label = "Activity sound volume"
-        Text(label, Modifier.testTag("notifications-volume-label").saidElsewhere(label), style = VeloTheme.type.body, color = VeloTheme.surface.text)
-        Text(value, Modifier.testTag("notifications-volume-value").saidElsewhere(value), style = VeloTheme.type.value, color = VeloTheme.surface.secondary)
-    }
+    SettingReadout(VolumeName, value, "notifications-volume", widest = volumeValue(2f))
     VeloSlider(
         shown, { movedTo = it },
         Modifier.fillMaxWidth().then(speech).padding(end = space.s4, bottom = space.s4).testTag("notifications-volume-slider").semantics {
@@ -730,18 +727,21 @@ private fun AlertSettings(
             // A sound picked to hear this kind does not outlive the switch that turned the kind off.
             if (!on) stopHearing()
         }, soundDescription, speech.stop("alert-$id-sound", soundDescription), enabled = soundOpen) { description ->
-            Text("Activity sound", Modifier.weight(1f).saidBy(description), style = words, color = if (soundOpen) ink else c.disabled)
-            var choosing by remember { mutableStateOf(false) }
-            val sound = settings.soundFor(kind)
-            Box {
-                MenuButton(sound.name, { choosing = true },
-                    Modifier.heightIn(min = MinTouch).then(speech.stop("alert-$id-menu", "Sound: ${sound.name}")).semantics { if (whyNot != null) stateDescription = whyNot },
-                    enabled = canPick, contentDescription = "Sound: ${sound.name}", tag = "alert-$id-sound-menu", small = true)
-                SelectMenu(choosing, { choosing = false }, ActivitySound.entries, sound, { it.name }, onPick = {
-                    settings.saveSound(kind, it)
-                    hear(kind, it, settings.activityVolume)
-                })
-            }
+            SettingLine(Modifier.weight(1f), gap = VeloTheme.space.s10, label = {
+                Text("Activity sound", Modifier.saidBy(description), style = words, color = if (soundOpen) ink else c.disabled)
+            }, value = {
+                var choosing by remember { mutableStateOf(false) }
+                val sound = settings.soundFor(kind)
+                Box {
+                    MenuButton(sound.name, { choosing = true },
+                        Modifier.then(speech.stop("alert-$id-menu", "Sound: ${sound.name}")).semantics { if (whyNot != null) stateDescription = whyNot },
+                        enabled = canPick, contentDescription = "Sound: ${sound.name}", tag = "alert-$id-sound-menu", small = true)
+                    SelectMenu(choosing, { choosing = false }, ActivitySound.entries, sound, { it.name }, onPick = {
+                        settings.saveSound(kind, it)
+                        hear(kind, it, settings.activityVolume)
+                    })
+                }
+            })
             VeloSwitch(settings.plays(kind), Modifier.testTag("alert-$id-sound-switch"), enabled = soundOpen)
         }
     }
@@ -754,16 +754,16 @@ private fun AlertSettings(
  */
 @Composable
 private fun AlertBlockNote(block: AlertBlock, onChange: (() -> Unit)?, speech: ScrollFocusSpeech) {
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = VeloTheme.space.s4), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12),
-    ) {
-        // Said once as it comes and as it changes: Android let the alerts through, or held them back, while the page is open.
-        WarningNote(block.reason, Modifier.weight(1f).testTag("alert-types-${block.axis}-note").saidAsItComes())
-        if (onChange != null) VeloButton("Change", onClick = onChange, kind = ButtonKind.Text, row = true,
-            modifier = Modifier.heightIn(min = MinTouch).then(speech.stop("alert-types-${block.axis}-change", block.change)),
-            tag = "alert-types-${block.axis}-change", contentDescription = block.change)
-    }
+    SettingLine(
+        Modifier.fillMaxWidth().padding(bottom = VeloTheme.space.s4),
+        gap = VeloTheme.space.s12, fit = LabelFit.WholeWords,
+        label = { WarningNote(block.reason, Modifier.testTag("alert-types-${block.axis}-note").saidAsItComes()) },
+        value = {
+            if (onChange != null) VeloButton("Change", onClick = onChange, kind = ButtonKind.Text, row = true,
+                modifier = Modifier.heightIn(min = MinTouch).then(speech.stop("alert-types-${block.axis}-change", block.change)),
+                tag = "alert-types-${block.axis}-change", contentDescription = block.change)
+        },
+    )
 }
 
 /**
@@ -780,6 +780,7 @@ private fun AlertRow(
 ) = Row(
     Modifier.groupBleed().shownSetting("alert-${tag.removeSuffix("-row")}").then(speech).testTag("alert-$tag").fillMaxWidth()
         .heightIn(min = VeloTheme.medium(56.dp).coerceAtLeast(MinTouch))
+        .choiceFocus(rounded(VeloTheme.radii.small))
         .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).semantics { contentDescription = description }
         .groupInset().padding(vertical = VeloTheme.space.s4).padding(end = VeloTheme.space.s4),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),

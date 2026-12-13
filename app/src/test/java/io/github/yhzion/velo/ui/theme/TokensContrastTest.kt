@@ -52,7 +52,7 @@ class TokensContrastTest {
     /** The group's colours on [surface]: a card is drawn with the colours of what it stands on. */
     private fun SurfaceColors.copyOn(surface: Color) = SurfaceColors(
         surface, text, secondary, disabled, glass, glassEdge, onGlass, glassSelected, selected, divider,
-        accent, onAccent, ok, warning, danger, dangerText, onDanger, selectedEdge, groupEdge,
+        accent, onAccent, ok, warning, danger, dangerText, onDanger, selectedEdge,
     )
 
     /** Every place text is drawn: body, secondary and destructive text on a surface, on glass and on a selected row. */
@@ -271,14 +271,8 @@ class TokensContrastTest {
         }
     }
 
-    /**
-     * The Settings restructure's edges (#917). A segmented control's selected cell and a selected
-     * row keep fills that are 1.1 to 1.4 over what they sit on, too faint to say what is chosen
-     * (WCAG 2.2 SC 1.4.11 asks 3:1): the line inside them does, against the glass or the surface
-     * outside and the fill inside. A group's border is the group's boundary, against the surface,
-     * where the divider it replaces was 1.4. The sheet's are the design's own colours and ratios.
-     */
-    @Test fun aSelectedCellAGroupAndASelectedRowAreMarkedByAnEdgeThatReachesThree() {
+    /** Ordinary ListRow still uses a high-contrast edge, independent of Settings choices. */
+    @Test fun listRowEdgesStillReachThree() {
         for ((appearance, colors) in appearances) for ((name, c) in listOf("sheet" to colors.sheet, "sidebar" to colors.sidebar)) {
             val onGlass = contrast(c.selectedEdge, c.glass)
             assertTrue("$appearance $name: selectedEdge on glass is %.2f".format(onGlass), onGlass >= 3.0)
@@ -288,24 +282,14 @@ class TokensContrastTest {
             assertTrue("$appearance $name: selectedEdge on the selected row is %.2f".format(onPill), onPill >= 3.0)
             val onSurface = contrast(c.selectedEdge, c.surface)
             assertTrue("$appearance $name: selectedEdge on the surface is %.2f".format(onSurface), onSurface >= 3.0)
-            val edge = contrast(c.groupEdge, c.surface)
-            assertTrue("$appearance $name: groupEdge on the surface is %.2f".format(edge), edge >= 3.0)
         }
         val sheet = VeloTheme.colors.sheet
         assertEquals(Color(0xFF9EA2AA), sheet.selectedEdge)
         assertEquals(5.91, contrast(sheet.selectedEdge, sheet.glass), 0.01)
-        assertEquals(Color(0xFF61656E), sheet.groupEdge)
-        assertEquals(3.25, contrast(sheet.groupEdge, sheet.surface), 0.01)
     }
 
-    /**
-     * The same line on an overlay (#917). A segmented control is drawn on a popover too
-     * (`SshRouteEditor`, `TabStarts`, in `RemoteDetailsPanel`), and the overlay's own glass edge is
-     * 2.38 over the track and 1.84 over the selected cell, so the overlay takes the sheet's edge. The
-     * line is read against the control's fills, which are opaque; the overlay's own fill is a blur of
-     * what is behind it. Only the dark appearance is held: the app never loads the light reference.
-     */
-    @Test fun aSelectedCellOnAnOverlayIsMarkedByAnEdgeThatReachesThree() {
+    /** The list outline must still work on both opaque fills over a dark overlay. */
+    @Test fun theOverlayOutlineContrastsWithBothFills() {
         val c = VeloTheme.colors.overlay
         for ((on, fill) in listOf("glass" to c.glass, "the selected cell" to c.glassSelected, "the selected row" to c.selected)) {
             val ratio = contrast(c.selectedEdge, fill)
@@ -323,11 +307,18 @@ class TokensContrastTest {
         assertEquals(7.26, ratio, 0.01)
     }
 
-    /** The Workspace category's icon tile (#917): a white line icon on its tint. */
-    @Test fun theWorkspaceTintCarriesAWhiteIcon() {
-        val ratio = contrast(Color.White, CategoryTints.workspace)
-        assertTrue("white on the Workspace tint is %.2f".format(ratio), ratio >= 4.5)
-        assertEquals(6.90, ratio, 0.01)
+    @Test fun settingsUseAReadableCheckAndChevronInsteadOfPermanentRings() {
+        val colors = VeloTheme.colors
+        for (c in listOf(colors.sheet, colors.sidebar, colors.overlay)) {
+            assertTrue("checked label and check on chosen cell", contrast(c.onGlass, c.glassSelected) >= 4.5)
+            assertTrue("unselected labels", contrast(colors.textOnRaised, c.glass) >= 4.5)
+        }
+        val nav = colors.sidebar
+        assertTrue("active category and directional mark", contrast(nav.text, nav.selected) >= 4.5)
+        assertTrue("other categories", contrast(colors.textOnRaised, nav.surface) >= 4.5)
+        assertTrue("group titles", contrast(colors.textOnRaised, colors.sheet.surface) >= 4.5)
+        assertTrue("captions", contrast(colors.sheet.secondary, colors.raised) >= 4.5)
+        assertTrue("menu arrows", contrast(colors.sheet.secondary, colors.raised) >= 3.0)
     }
 
     @Test fun searchHighlightAndActiveTokensMeetContrastOverTerminalCellBackgrounds() {

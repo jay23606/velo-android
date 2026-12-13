@@ -94,7 +94,7 @@ class KeyboardPagesTest {
         }
     }
 
-    @Test fun largeTextKeepsTheTitleAndOnlyEllipsizesAValueWiderThanItsOwnLine() {
+    @Test fun largeTextKeepsTheTitleAndWrapsAValueWiderThanItsOwnLine() {
         show(fontScale = 1.3f)
         val tag = "keyboard-key-feel-nav"
         fun titleFits() {
@@ -106,7 +106,8 @@ class KeyboardPagesTest {
         compose.runOnIdle { width.value = 320 }
         titleFits()
         val value = compose.textLayout("$tag-value")
-        assertTrue(value.multiParagraph.maxIntrinsicWidth > value.size.width && value.isLineEllipsized(0))
+        assertTrue(value.lineCount > 1 && !value.hasVisualOverflow)
+        assertEquals(value.layoutInput.text.length, value.getLineEnd(value.lineCount - 1, visibleEnd = true))
         assertTrue(node("$tag-value").getUnclippedBoundsInRoot().top >= node("$tag-label").getUnclippedBoundsInRoot().bottom)
         compose.runOnIdle { width.value = UnfoldedWidth }
         titleFits()

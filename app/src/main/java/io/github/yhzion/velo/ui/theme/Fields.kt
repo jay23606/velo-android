@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 
 /**
@@ -88,7 +90,9 @@ fun VeloTextField(
     inputModifier: Modifier = Modifier,
     /** Whether [trailing]'s touch target takes a cell inset from the gap and the end padding. */
     trailingUsesInsets: Boolean = false,
-) = FieldFrame(value.isEmpty(), modifier, placeholder, label, error, icon, trailing, help, mono, tagPrefix, minHeight, iconGap, inputModifier, trailingUsesInsets) { style, brush, interaction, semantic, decoration ->
+    /** A shorter visual hint in a narrow field. The full placeholder remains the spoken name. */
+    compactHint: String? = null,
+) = FieldFrame(value.isEmpty(), modifier, placeholder, label, error, icon, trailing, help, mono, tagPrefix, minHeight, iconGap, inputModifier, trailingUsesInsets, compactHint) { style, brush, interaction, semantic, decoration ->
     BasicTextField(
         value, onValueChange, semantic, singleLine = true, textStyle = style, cursorBrush = brush,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, visualTransformation = visualTransformation,
@@ -122,7 +126,7 @@ fun VeloTextField(
 private fun FieldFrame(
     empty: Boolean, modifier: Modifier, placeholder: String, label: String?, error: String?, icon: Painter?, trailing: (@Composable () -> Unit)?,
     help: String?, mono: Boolean, tagPrefix: String?, minHeight: Dp, iconGap: Dp, inputModifier: Modifier,
-    trailingUsesInsets: Boolean = false,
+    trailingUsesInsets: Boolean = false, compactHint: String? = null,
     input: @Composable (TextStyle, Brush, MutableInteractionSource, Modifier, @Composable (@Composable () -> Unit) -> Unit) -> Unit,
 ) {
     val c = VeloTheme.surface
@@ -157,7 +161,15 @@ private fun FieldFrame(
                 }
                 Box(Modifier.weight(1f).then(if (bare) Modifier else Modifier.part("input")).then(inputModifier), contentAlignment = Alignment.CenterStart) {
                     // Without a label the placeholder is the input's name, which the input already says.
-                    if (empty) Text(placeholder, if (!labelNamesField(label)) Modifier.clearAndSetSemantics {} else Modifier, style = textStyle, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (empty) {
+                        val hint = if (!labelNamesField(label)) Modifier.clearAndSetSemantics {} else Modifier
+                        if (compactHint == null) Text(placeholder, hint, style = textStyle, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        else BoxWithConstraints(hint) {
+                            val width = rememberTextMeasurer().measure(placeholder, textStyle, softWrap = false).size.width
+                            Text(if (width <= constraints.maxWidth) placeholder else compactHint,
+                                style = textStyle, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                     field()
                 }
                 if (trailing != null) {
@@ -188,7 +200,7 @@ internal val searchFieldHeight: Dp
 @Composable
 fun SearchField(
     query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "Search",
-    inputModifier: Modifier = Modifier,
+    inputModifier: Modifier = Modifier, compactHint: String? = null,
 ) {
     val c = VeloTheme.surface
     val s = VeloTheme.sizes
@@ -198,7 +210,7 @@ fun SearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         minHeight = searchFieldHeight, iconGap = VeloTheme.space.s12, inputModifier = inputModifier,
         // Give the X its insets as well: the field takes taps outside the button's own box (#940).
-        trailingUsesInsets = true,
+        trailingUsesInsets = true, compactHint = compactHint,
         trailing = if (query.isEmpty()) null else {
             {
                 Box(Modifier.size(s.field).clip(Capsule).clickable(role = Role.Button) { onQueryChange("") }, contentAlignment = Alignment.Center) {

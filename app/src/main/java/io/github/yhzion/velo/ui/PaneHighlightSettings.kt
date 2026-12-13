@@ -1,11 +1,12 @@
 package io.github.yhzion.velo.ui
 
 import androidx.compose.foundation.Canvas
-import io.github.yhzion.velo.ui.theme.groupBleed
-import io.github.yhzion.velo.ui.theme.groupInset
+import io.github.yhzion.velo.ui.theme.MinTouch
+import io.github.yhzion.velo.ui.theme.SettingReadout
+import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.saidBy
-import io.github.yhzion.velo.ui.theme.saidElsewhere
 import io.github.yhzion.velo.ui.theme.Capsule
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
@@ -16,11 +17,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.ui.theme.GroupCard
@@ -109,16 +111,7 @@ internal fun PaneHighlightSettings(settings: Settings) {
     val picker = rememberSaveable(saver = HsvSaver) { mutableStateOf(hsvOf(highlight.custom ?: highlight.rgb)) }
     GroupHeader("Active pane", Modifier.testTag("appearance-active-pane-header"), first = true)
     GroupCard(Modifier.testTag("appearance-active-pane-group")) {
-        Row(
-            Modifier.groupBleed().testTag("appearance-highlight-row").fillMaxWidth().heightIn(min = VeloTheme.sizes.row).groupInset().padding(end = space.s4),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Highlight color", Modifier.testTag("appearance-highlight-label"), style = VeloTheme.type.body, color = VeloTheme.surface.text)
-            // The chosen swatch says the choice, so a screen reader hears it there once (#230).
-            val chosen = highlight.preset?.label ?: "Custom"
-            Text(chosen, Modifier.testTag("appearance-highlight-value").saidElsewhere(chosen), style = VeloTheme.type.value, color = VeloTheme.surface.secondary)
-        }
+        SettingReadout("Highlight color", highlight.preset?.label ?: "Custom", "appearance-highlight", slider = false)
         // The picture and the swatches keep 16 from both sides of the group, its rows 12 at the end.
         Column(Modifier.padding(end = space.s4, bottom = space.s16)) {
             HighlightPreview(opaque(highlight.rgb))
@@ -182,14 +175,29 @@ private fun Swatches(highlight: PaneHighlight, onPick: (PaneHighlight) -> Unit) 
     } + SwatchChoice("Custom", highlight.isCustom, highlight.custom?.let(::opaque), CustomRing) {
         if (!highlight.isCustom) onPick(highlight.toCustom())
     }
-    Column(
+    val measure = rememberTextMeasurer()
+    val caption = VeloTheme.type.caption
+    val gap = VeloTheme.space.s8
+    val width = with(LocalDensity.current) {
+        maxOf(MinTouch, VeloTheme.medium(40.dp) + 10.dp, choices.maxOf { measure.measure(it.label, caption).size.width.toDp() })
+    }
+    BoxWithConstraints(
         Modifier.fillMaxWidth().padding(top = VeloTheme.space.s16).testTag("appearance-highlight-swatches")
-            // In place of selectableGroup, which would count each place over again and drop the one given here.
+            // TalkBack hears each colour's place in the same order in every layout.
             .semantics { collectionInfo = CollectionInfo(rowCount = 1, columnCount = choices.size) },
-        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
-        for (row in choices.withIndex().chunked(4)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
-            for ((place, choice) in row) SwatchCell(choice, Modifier.weight(1f).semantics { collectionItemInfo = CollectionItemInfo(0, 1, place, 1) })
+        val columns = when {
+            width * 4 + gap * 3 <= maxWidth -> 4
+            width * 2 + gap <= maxWidth -> 2
+            else -> 1
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s14)) {
+            for (row in choices.withIndex().chunked(columns)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for ((place, choice) in row) SwatchCell(choice,
+                        Modifier.weight(1f).semantics { collectionItemInfo = CollectionItemInfo(0, 1, place, 1) })
+                }
+            }
         }
     }
 }
@@ -201,13 +209,14 @@ private fun SwatchCell(choice: SwatchChoice, modifier: Modifier) {
     Column(
         // The cell, not only the disc, takes the tap: a quarter of the card wide.
         modifier.shownSetting("appearance-highlight-${choice.label.lowercase()}").testTag("appearance-highlight-${choice.label.lowercase()}")
+            .choiceFocus(rounded(VeloTheme.radii.small))
             .selectable(choice.selected, role = Role.RadioButton, onClick = choice.pick)
             .semantics { contentDescription = choice.label }.padding(vertical = VeloTheme.space.s4),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {
         Swatch(choice.fill, choice.ring, choice.selected, empty = choice.ring != null && choice.fill == null)
-        Text(choice.label, Modifier.saidBy(choice.label), style = VeloTheme.type.caption, color = if (choice.selected) c.text else c.secondary, maxLines = 1)
+        Text(choice.label, Modifier.saidBy(choice.label), style = VeloTheme.type.caption, color = if (choice.selected) c.text else c.secondary)
     }
 }
 

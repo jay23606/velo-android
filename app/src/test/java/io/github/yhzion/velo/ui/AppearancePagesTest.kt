@@ -85,19 +85,14 @@ class AppearancePagesTest {
             println("$name: $label beside $end")
             assertTrue(name, label.right <= end.left && label.top < end.bottom && label.bottom > end.top)
         }
-        for (part in listOf("font-size-row", "line-height-row", "font-sample", "text-contrast-row", "bold-bright-row", "bold-bright-options")) {
+        for (part in listOf("font-size-row", "line-height-row", "font-sample", "text-contrast-row", "bold-bright-row", "bold-bright-menu")) {
             println("$part: ${tag("appearance-$part").getUnclippedBoundsInRoot()}")
         }
         val appearance = tag("appearance-content").getUnclippedBoundsInRoot()
         println("Appearance ${appearance.bottom - appearance.top} $appearance")
         spacing("appearance", "interface", "terminal")
-        val bold = tag("appearance-bold-bright-row").getUnclippedBoundsInRoot()
-        val above = tag("appearance-bold-bright-label").getUnclippedBoundsInRoot().top - bold.top
-        val below = bold.bottom - tag("appearance-bold-bright-options").getUnclippedBoundsInRoot().bottom
-        println("Bold text insets: $above above, $below below")
-        assertEquals("Bold text top inset", 4f, above.value, .5f)
-        assertEquals("Bold text bottom inset", above.value, below.value, .01f)
-        uncut("appearance-bold-bright-options", BoldBright.entries.map { it.label })
+        beside("appearance-bold-bright", "menu")
+        uncut("appearance-bold-bright-menu", listOf(fake.settings.boldBright.label))
         tag("appearance-font-grid").assertExists()
         tag("workspace-overview-row").assertDoesNotExist()
         beside("appearance-size")
@@ -111,7 +106,7 @@ class AppearancePagesTest {
         println("Workspace ${workspace.bottom - workspace.top} $workspace")
         spacing("workspace", "layout", "tabs", "device")
         uncut("workspace-last-tab-options", LastTabClose.entries.map { it.label })
-        uncut("workspace-undo-close-options", UndoCloseLasts.entries.map { it.label })
+        uncut("workspace-undo-close-menu", listOf(fake.settings.undoCloseLasts.label))
         beside("workspace-overview")
         beside("workspace-rail-position")
         beside("workspace-minimized", "menu")
@@ -167,7 +162,7 @@ class AppearancePagesTest {
         }
         for (ui in listOf(UiSize.Medium, UiSize.Large)) {
             compose.runOnIdle { size = ui }
-            uncut("appearance-bold-bright-options", BoldBright.entries.map { it.label })
+            uncut("appearance-bold-bright-menu", listOf(fake.settings.boldBright.label))
             val sample = tag("appearance-font-sample").getUnclippedBoundsInRoot()
             for (part in listOf("font-size", "line-height")) {
                 val slider = tag("appearance-$part-slider").assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
@@ -191,7 +186,7 @@ class AppearancePagesTest {
             }
         }
         uncut("workspace-last-tab-options", LastTabClose.entries.map { it.label })
-        uncut("workspace-undo-close-options", UndoCloseLasts.entries.map { it.label })
+        uncut("workspace-undo-close-menu", listOf(fake.settings.undoCloseLasts.label))
     }
 
     @Test fun theSmallWorkspaceChoicesKeepFullTouchTargets() {
@@ -200,7 +195,8 @@ class AppearancePagesTest {
                 Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) { WorkspaceSettings(fake) }
             }
         }
-        for (group in listOf("overview", "rail-position", "last-tab", "undo-close")) {
+        tag("workspace-undo-close-menu").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        for (group in listOf("overview", "rail-position", "last-tab")) {
             val cells = compose.onAllNodes(isSelectable() and hasAnyAncestor(hasTestTag("workspace-$group-options")), useUnmergedTree = true)
             val count = cells.fetchSemanticsNodes().size
             assertTrue(count >= 2)
