@@ -155,7 +155,7 @@ fun GlassCapsule(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 @Composable
 fun CapsuleIcon(
     icon: Painter, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    enabled: Boolean = true, selected: Boolean = false, accent: Boolean = false, badge: Boolean = false,
+    selected: Boolean = false, accent: Boolean = false, badge: Boolean = false,
     stateDescription: String? = null, badgeModifier: Modifier = Modifier,
 ) {
     val c = VeloTheme.surface
@@ -163,7 +163,7 @@ fun CapsuleIcon(
     val lit = selected && accent
     Box(
         modifier.size(s.control).clip(Capsule)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 if (selected) this.selected = true
                 if (stateDescription != null) this.stateDescription = stateDescription
@@ -173,7 +173,7 @@ fun CapsuleIcon(
         val cell = when { lit -> c.accent; selected -> c.glassSelected; else -> Color.Transparent }
         Box(Modifier.matchParentSize().padding(s.cellInset).clip(Capsule).background(cell),
             contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription, Modifier.size(s.icon), tint = if (!enabled) c.disabled else if (lit) c.onAccent else c.onGlass)
+            Icon(icon, contentDescription, Modifier.size(s.icon), tint = if (lit) c.onAccent else c.onGlass)
         }
         // The dot 9 in from the control's top right (Sidebar board, update-dot). On a lit cell it is the glyph's colour
         // in a ring of the accent, the place it sits on (#660): an accent dot there would vanish into the cell.
