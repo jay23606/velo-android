@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.41.0 - 2026-12-13
+
 ### Changed
 
 - Activity and the eye keep up while an agent retitles its tab several times a second: they read each tab's report, not its name.
