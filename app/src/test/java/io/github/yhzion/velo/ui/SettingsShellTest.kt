@@ -194,6 +194,18 @@ class SettingsShellTest {
         title().assertTextEquals("Open source licenses")
     }
 
+    @Test fun shortWindowLeavesAScrollableRowBelowALongRemoteName() {
+        val remote = Remote("r1", "workstation".repeat(12), "https://lab.example")
+        show(320, SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id),
+            remotes = listOf(remote), scale = 2f, height = 150, size = UiSize.Large)
+        title().assertTextEquals(remote.label)
+        val body = bounds("screen-settings").bottom - bounds("settings-header").bottom
+        assertTrue("body height in dp = $body", body >= 48f - .5f)
+        assertTrue(bounds("settings-page-title").bottom <= bounds("settings-header").bottom)
+        compose.onNodeWithTag("probe").assertIsDisplayed().performClick().assertTextEquals("taps 1")
+        compose.onNodeWithTag("remote-details-advanced-row").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun narrowLargePrintKeepsTheWholeTitleAndVolumeAboveTheSlider() {
         show(320, SettingsRoute(SettingsCategory.Notifications), scale = 2f, size = UiSize.Large)
         title().assertTextEquals("Notifications")

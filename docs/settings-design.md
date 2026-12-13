@@ -4,7 +4,7 @@ Velo's settings have six categories: Appearance, Workspace, Keyboard, Notificati
 
 ## Panel and navigation
 
-Settings opens over the current screen and respects safe areas. With both window dimensions at least 600dp and room for both columns, the category list and the open page scroll separately. Appearance opens first. Tapping outside the sheet closes it. In a smaller window, or when larger text leaves too little space for the page, the list and page take turns. Changing category leaves its subpage. Back goes up one level or closes settings at the top. Close Settings always closes the whole panel.
+Settings opens over the current screen and respects safe areas. With both window dimensions at least 600dp and room for both columns, the category list and the open page scroll separately. Appearance opens first. Tapping outside the sheet closes it. In a smaller window, or when larger text leaves too little space for the page, the list and page take turns. The compact header leaves at least one touch target for scrolling when two targets fit vertically. In very short windows a long page title can end in an ellipsis between the Back and Close buttons. Changing category leaves its subpage. Back goes up one level or closes settings at the top. Close Settings always closes the whole panel.
 
 The sizes below refer to Medium. The original SetNav and Set* boards predate the current controls.
 

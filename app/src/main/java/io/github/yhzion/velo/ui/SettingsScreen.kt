@@ -68,6 +68,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
@@ -554,11 +555,19 @@ private fun SheetHeader(onClose: () -> Unit) {
     }
 }
 
+/** Keep a full touch target in the scrolling area. If even two targets cannot fit, share the height. */
+private fun Modifier.leaveRoomForPage() = layout { header, constraints ->
+    val reserve = minOf(MinTouch.roundToPx(), constraints.maxHeight / 2)
+    val limit = (constraints.maxHeight - reserve).coerceAtLeast(constraints.minHeight)
+    val top = header.measure(constraints.copy(maxHeight = limit))
+    layout(top.width, top.height) { top.placeRelative(0, 0) }
+}
+
 /** The top of the categories on the folded screen: the screen's title and the close button. */
 @Composable
 private fun HomeHeader(onClose: () -> Unit) {
     Row(
-        Modifier.testTag("settings-header").fillMaxWidth().heightIn(min = VeloTheme.medium(72.dp))
+        Modifier.testTag("settings-header").fillMaxWidth().leaveRoomForPage().heightIn(min = VeloTheme.medium(72.dp))
             .padding(start = VeloTheme.space.s20, end = VeloTheme.space.s10, top = VeloTheme.space.s8, bottom = VeloTheme.space.s8),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
@@ -575,7 +584,7 @@ private fun PageHeader(title: String, back: () -> Unit, onClose: () -> Unit) {
     val c = VeloTheme.surface
     val space = VeloTheme.space
     Layout(
-        modifier = Modifier.testTag("settings-header").fillMaxWidth().heightIn(min = VeloTheme.medium(64.dp)).drawBottomLine(c.divider)
+        modifier = Modifier.testTag("settings-header").fillMaxWidth().leaveRoomForPage().heightIn(min = VeloTheme.medium(64.dp)).drawBottomLine(c.divider)
             .padding(start = space.s4, end = space.s10, top = space.s8, bottom = space.s8 + VeloTheme.sizes.edge),
         content = {
             Box(
@@ -593,12 +602,17 @@ private fun PageHeader(title: String, back: () -> Unit, onClose: () -> Unit) {
         val right = children[2].measure(loose)
         val gap = space.s4.roundToPx()
         val room = constraints.maxWidth - left.width - right.width - 2 * gap
-        // Avoid breaking a single word between the buttons at large font scales.
-        val below = room < children[1].minIntrinsicWidth(Constraints.Infinity)
+        val bar = maxOf(left.height, right.height)
+        val underBar = constraints.maxHeight - bar - gap
+        // Keep a long word below the buttons if a full line fits. In a short window let
+        // the title ellipsize between them, retaining the whole name in semantics.
+        val below = room < children[1].minIntrinsicWidth(Constraints.Infinity) &&
+            underBar >= children[1].minIntrinsicHeight(Constraints.Infinity)
         val inset = if (below) space.s12.roundToPx() else left.width + gap
         val width = if (below) constraints.maxWidth - inset else room
-        val heading = children[1].measure(loose.copy(maxWidth = width.coerceAtLeast(0)))
-        val bar = maxOf(left.height, right.height)
+        val heading = children[1].measure(loose.copy(
+            maxWidth = width.coerceAtLeast(0), maxHeight = if (below) underBar else loose.maxHeight,
+        ))
         val content = if (below) bar + gap + heading.height else maxOf(bar, heading.height)
         val height = constraints.constrainHeight(content)
         val centre = if (below) bar else height
