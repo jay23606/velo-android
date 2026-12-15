@@ -522,6 +522,15 @@ class ReadOnceTest {
         assertTrue("Forget said once, among $said", listOf(SshDetail.Password.forgetDescription) in said)
     }
 
+    @Test fun wheelCardsKeepTheCatalogNameWhenRebuiltFromWindows() {
+        scene("workspace-wheel-left")
+        fun description(tab: String): List<String> = compose.onNodeWithTag("card-tile-$tab", useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
+        assertEquals(listOf("Claude Code"), description("refactor-sync-queue"))
+        assertEquals(listOf("Codex, 2 panes: 1 zsh, 1 Codex"), description("port-parser-tests"))
+        assertEquals(listOf("Neovim, 2 panes: 1 zsh, 1 Neovim"), description("nvim"))
+    }
+
     // #150: the sidebar's tab rows, beside it and docked.
 
     @Test fun aTabRowBesideThePanesSaysEachPartOnce() = assertTabRowsSayEachPartOnce("workspace-sidebar")

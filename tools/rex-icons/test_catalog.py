@@ -213,6 +213,10 @@ class TestPlacement(unittest.TestCase):
             }
         }
         text = credits({"git": row}, info)
+        self.assertIn(
+            "Changes  " + row["changes"] + "\nGuidance for redistributors  " + row["conditions"],
+            text,
+        )
         for s in (
             row["author"],
             row["licenseUrl"],

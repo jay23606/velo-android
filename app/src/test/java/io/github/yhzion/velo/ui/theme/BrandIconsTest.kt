@@ -12,60 +12,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The tab tiles' logos and Tailscale's: Simple Icons 16.38.1, one path each on a 24 by 24 grid, and their notice. */
+/** The catalog's offline credits and the separate Tailscale sign-in artwork. */
 class BrandIconsTest {
-    /** The slugs of Simple Icons that the redesign's tiles draw, and Tailscale, which the login card and Settings draw. */
-    private val slugs = listOf("claude", "googlegemini", "opencode", "neovim", "docker", "zsh", "htop", "python", "git", "tailscale",
-        "cursor", "kimi", "vim", "nodedotjs", "github", "bun", "pnpm")
-
-    // Unit tests run in the module's directory.
-    private fun drawable(name: String) = File("src/main/res/drawable/$name.xml")
-
-    @Test fun everyLogoIsOnePathOnATwentyFourGrid() {
-        for (slug in slugs) {
-            val file = drawable("ic_brand_$slug")
-            assertTrue("$file", file.isFile)
-            val xml = file.readText()
-            assertTrue(slug, xml.contains("android:viewportWidth=\"24\"") && xml.contains("android:viewportHeight=\"24\""))
-            assertEquals(slug, 1, Regex("<path\\b").findAll(xml).count())
-            assertTrue(slug, Regex("android:pathData=\"[Mm][^\"]{20,}\"").containsMatchIn(xml))
+    @Test fun onlyTheTailscaleLoginVectorRemainsFromTheOldBrandSet() {
+        val old = File("src/main/res/drawable").listFiles()!!.filter { file ->
+            listOf("ic_brand_", "ic_agent_", "ic_mark_").any { file.name.startsWith(it) }
         }
-    }
-
-    @Test fun onlyTheLogosVeloDrawsAreShipped() {
-        val shipped = File("src/main/res/drawable").listFiles()!!.map { it.nameWithoutExtension }.filter { it.startsWith("ic_brand_") }
-        assertEquals(slugs.map { "ic_brand_$it" }.toSet(), shipped.toSet())
-    }
-
-    @Test fun theNoticeNamesSimpleIconsAndTheMarks() {
-        val notice = File("../NOTICE").readText()
-        assertTrue(notice.contains("Simple Icons 16.38.1"))
-        assertTrue(notice.contains("CC0"))
-        assertTrue(notice.contains("trademarks"))
-    }
-
-    @Test fun theNoticeSaysWhereTheTailscaleLogoIsShown() {
-        val section = notice().substringAfter("Program logos").substringBefore("\n\n\n")
-        for (said in listOf("Tailscale", "login card", "Settings")) assertTrue(said, said in section)
-    }
-
-    @Test fun ompAndPiMarksAreFilledVectorsOnATwentyFourGrid() {
-        for (name in listOf("ic_agent_omp", "ic_mark_pi")) {
-            val file = drawable(name)
-            assertTrue("$file", file.isFile)
-            val xml = file.readText()
-            assertTrue(name, xml.contains("android:viewportWidth=\"24\"") && xml.contains("android:viewportHeight=\"24\""))
-            assertTrue(name, xml.contains("android:fillColor=\"#FFFFFFFF\""))
-            assertFalse(name, xml.contains("android:strokeColor"))
-            assertEquals(name, 1, Regex("<path\\b").findAll(xml).count())
-            assertTrue(name, Regex("android:pathData=\"[Mm][^\"]{20,}\"").containsMatchIn(xml))
+        assertEquals(listOf("ic_brand_tailscale.xml"), old.map { it.name })
+        val xml = old.single().readText()
+        assertTrue("android:viewportWidth=\"24\"" in xml && "android:viewportHeight=\"24\"" in xml)
+        assertEquals(1, Regex("<path\\b").findAll(xml).count())
+        assertTrue(Regex("android:pathData=\"[Mm][^\"]{20,}\"").containsMatchIn(xml))
+        val section = checkNotNull(noticeSection(notice(), "Program logos"))
+        for (s in listOf("login card", "Settings", "Tailscale", "Simple Icons 16.38.1", "CC0 1.0", "trademarks", "no endorsement")) {
+            assertTrue(s, s in section)
         }
+        assertFalse("ic_agent_" in section || "ic_mark_" in section || "ic_brand_*" in section)
     }
 
-    @Test fun theNoticeNamesOmpAndPiDrawings() {
-        val section = notice().substringAfter("Program logos").substringBefore("\n\n\n")
-        val said = listOf("omp", "pi", "Velo's own", "ic_agent_omp.xml", "ic_mark_pi.xml", "pi-coding-agent")
-        for (name in said) assertTrue(name, name in section)
+    @Test fun everyShippedDrawableHasAnAppReference() {
+        val tree = File("src/main")
+        val drawables = File(tree, "res").listFiles()!!.filter { it.name.startsWith("drawable") }
+            .flatMap { it.listFiles()!!.toList() }.filter { it.isFile }.map { it.nameWithoutExtension.removeSuffix(".9") }.toSet()
+        val ref = Regex("""(?:R\.drawable\.|@drawable/)([a-z0-9_]+)""")
+        val used = tree.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "java", "xml") }
+            .flatMap { file -> ref.findAll(file.readText()).map { it.groupValues[1] } }.toSet()
+        assertTrue(drawables.isNotEmpty())
+        assertEquals(emptySet<String>(), drawables - used)
     }
 
     @Test fun allPublisherEditionsAppearInTheOfflineCreditForThatProduct() {
@@ -79,6 +52,9 @@ class BrandIconsTest {
         assertEquals(published.keys, parts.map { it.id.substringAfter(':') }.toSet())
         for ((key, item) in published) {
             val section = checkNotNull(noticeSection(all, "Program logos/$key")) { key }
+            val terms = item.getValue("conditions").jsonPrimitive.content
+            assertEquals(key, terms, noticeSection(all, "Program logos/$key/guidance"))
+            assertFalse(key, terms in section)
             for (field in listOf("title", "author", "license", "changes", "programUrl", "artworkUrl", "licenseUrl", "termsUrl")) {
                 item[field]?.let { assertTrue("$key $field", it.jsonPrimitive.content in section) }
             }

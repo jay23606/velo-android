@@ -311,7 +311,7 @@ What the redesign's boards draw that is not a token, and why:
 - The state chip's green words, `#7EE29A`, belong to `StateChip`; other states lighten their colour as much.
 - Tints made from a token with an alpha (the state chip at 12 %, the warning note at 10 %, the
   destructive rim at 50 %) are drawn by their component.
-- Brand colours of the tab tiles are in `TileBrand` (Tile board).
+- Program card colours come from the catalog, the shape map and the current [tile configuration](#tab-tile-uithemetilekt).
 - The original Keyboard board predates the shared [Settings controls](settings-design.md#shared-controls).
   Its selected option now has a check. Unselected options use `textOnRaised` on `glass`.
 
@@ -327,7 +327,7 @@ A value given at Medium is the redesign's; the Large value is it divided by 0.85
 | `card` | 16 | A card: the raised card on the sheet, a glass card inside a dialog (Tokens board "card"). |
 | key bar strip | `pane`, or `paneCompact` in Compact style | The key bar strip rounds as the pane card above it does (#218). derived: no token of its own. |
 | key cap | 6, its face 4 (`KeyCapShape`) | A Velo keycap's skirt and face (#381, Caps board); the caps no longer round with the strip. |
-| `tile` | 8 | A tab tile of 30 (Tokens board "tile": the tile's size times 0.27; `TabTile` computes it from its size). |
+| `tile` | 8 | The Tokens board's original 30 dp example. Program cards use the configured short-side ratio in `cardGeometry`. |
 | `badge` | 11 | A small badge, such as a license's name (Tokens board "badge"). |
 | `group` | 12 | A group of setting rows (Tokens board "group"). |
 | `sheet` | 20 | The settings sheet on the unfolded screen (Tokens board "sheet"). |
@@ -856,42 +856,49 @@ On [About](settings-design.md#about), Updates pairs a `body` download line in `t
 
 ### Tab tile (`ui/theme/Tile.kt`)
 
-`TabTile(brand: TileBrand, modifier, panes = 1, behind: List<TileBrand> = emptyList(), size = sizes.tabTile, dot: TileDot? = null,
-ring = surface.surface, tag: String? = null, contentDescription = tileLabel(brand, panes), stateDescription = null)`
-draws the redesign's tab tile (Tile and TabTiles boards). The rules are pure functions of the
-face's size at Medium and are unit-tested (`TabTileTest`):
+`TabTile(icon, configuration, …)` draws a `ProgramIconInfo` using the `TabTileConfiguration`
+for the place that requested it. The 30 dp sidebar and 18 dp pane caption share the same
+catalog with Activity, overview cards, the window wheel, stashed panes and minimized panes.
+These sizes are at Medium. The card is centered in the reserved square face.
 
-| rule | function |
+#### Identity and artwork
+
+The core resolves a command to a glyph ID before sending a row to Android. Each pane keeps
+its own ID, including when a command is an alias. The app looks up the ID in
+`ProgramIconDefinitions.catalog`. A missing process identity uses Terminal. An unrecognized
+direct catalog ID uses the Block placeholder. The pane title cannot select a logo.
+
+[The catalog snapshot](../tools/rex-icons/snapshot/catalog.json) supplies the program
+definitions, colours, gradients and commands. [The shape map](../tools/rex-icons/shapes.json)
+assigns each ID a publisher edition or an original Velo drawing. The map records the source,
+treatment, minimum sizes and optical fit. Credits for the actual source files, available
+editions and conversions are under [Open source licenses](settings-design.md#open-source-licenses).
+The Tailscale sign-in vector is separate from the catalog tile.
+
+#### Drawing a card
+
+| Part | Rule at Medium |
 |---|---|
-| One layer per pane, at most four (`MaxTileLayers`) | `tileLayers(panes)` |
-| The pane count shows from five panes, at the front tile's lower right | `tilePaneCountShown(panes)`, `tileCountRect(size, digits)` |
-| The state dot (`TileDot.Unread` accent, `Waiting` warning, `Failed` danger) keeps the upper right; the two never overlap | `tileDotRect(size)` |
-| Each layer behind stands `max(2.5, size × 0.115)` above the one in front of it, straight behind the face and centred on it, 12 % narrower, 12 % fainter and 10 % darker, so only its top edge shows (Rex for Mac, #217); it is laid out where it draws, rim and all dimmed | `tileStep`, `tileBackLayers(panes, size)`, `tileLayerRect(layer, size)` |
-| Each layer takes the brand of another pane of the tab, in layout order, the first nearest; from five panes one per kind other than the face's, the most panes first, and the kind with the most panes fills the rest; a pane not known is the tool look | `tileBehind(face, others, panes)` |
-| The box is the face and three steps above it, so a row's words never move | `tileBox(size)` |
-| Laid out by its face (`byFace`): the face alone | `tileFaceBounds(size)` |
-| Corner `size × 0.27`, logo `size × 0.6`, letter `size × 0.56` (`>_` 0.4) | `tileCorner`, `tileGlyph`, `tileLetter` |
-| What a screen reader says: "Claude Code, 3 panes"; with more than one program, the make-up: "bash, 8 panes: 4 Claude Code, 2 OpenCode, 1 Codex, 1 bash" | `tileLabel(brand, panes)`, `tabTileDescription` |
-| A program's brand from its name | `tileBrand(program)` |
+| Reserved space | `tileBox(size)` includes the face and three steps above it. `byFace` aligns a caption by the face alone. Adding a pane keeps the row's text in place. |
+| Card | `cardGeometry` uses a 1.30 aspect ratio for the inner area and a 1 dp inset on each side. For width `w`, the short side is `(w − 2) / 1.30 + 2`. The radius is the rounded product of the short side and the configured ratio, bounded to half the shortest side. |
+| Surface | `tileConfiguration(place)` selects the appearance for the surface, the placement overrides and the two [Appearance menus](settings-design.md#program-icons). The backing, shading, highlight, shadow and rim are layered under the mark. A fitted plain backing keeps its specified colour. |
+| Mark | `IconPlacement.kt` fits the full viewport and preserves its aspect ratio. It interpolates between caption and sidebar sizes. The visible geometry must satisfy the source's dp and pixel limits and the drawing must clear its detail threshold. A permitted single-ink edition or a neutral initial keeps the whole tile neutral in monochrome mode. |
+| Stack | `tileBackLayers` draws up to three centered backs. Each step is `max(2.5, size × 0.115)` dp. Each back loses 12 percentage points of width and opacity per step. `tileBehind` uses pane order through four panes, then groups by ID and ranks by frequency with layout order breaking ties. |
+| Count and state | From five panes the count uses the upper left of the stack, above the mark. The upper-right dot indicates an unread result, waiting or a failure. A working progress report can replace the mark with a pie. The count, ring, dot and pie follow the colour mode. |
 
-`TileBrand` holds each brand's label, logo and colours. Claude and Codex fill their tile (the
-orange gradient; white to `#E3E3E3` with a black C in Roboto Bold, as the Tile board sets it);
-omp and pi, which the board does not show, keep their fills (omp's gradient, pi's `#30556B`)
-with Velo's own drawings of their marks (`ic_agent_omp`, `ic_mark_pi`, NOTICE). The tools draw a Simple Icons 16.38.1 logo
-(`ic_brand_<slug>`, NOTICE) in its brand colour on dark glass, except OpenCode's, whose black would vanish
-there and which takes the text colour; Azure and Heroku are letter tiles;
-any other program is `>_`. A tool's layer is its glass tinted with its logo's colour (OpenCode's and the letter tiles' with the text colour), since its logo does not show; `>_` keeps the bare glass. A login shell (`-zsh`) has its shell's brand. The parts carry the
-canvas's test tags under `tag`: `-face`, `-logo`, `-letter`, `-layer-2` to `-layer-4`, `-badge`,
-`-pane-count`.
+`tabTile` in `ui/TabTiles.kt` can move a reporting pane to the front. A pane can lead the
+stack without taking focus or changing the spoken order. The row describes the lead program,
+pane count and composition. A decorative tile inside a speaking row has no separate focus
+stop. The movement follows Android's animation scale. The debug gallery shows mixed stacks,
+status dots, a progress pie and the full catalog at both sizes in colour and mono.
 
-The sidebar's tab rows (`TabListRow`, `ui/theme/TabRow.kt`: Controls board sample-tab-row, Sidebar
-board tab-row) draw it, and so do the caption under the panes (`PaneCaption`, 18, laid out by its
-face), the names under the overview's cards (`CardName`) and the rail's wheel. What a tab's tile
-shows is a pure function of its report (`ui/TabTiles.kt`, `TabTilesTest`): the brand of the agent
-the report names, else of the program (`tabTile`); the brands of its layers, from the other panes' programs
-(`TabRow.others`, known in the selected session, whose panes the core follows); the dot of a report not yet seen (`tileDot`:
-a finish blue, a failure red, a program waiting for the user orange); and, at the row's end, what
-the program does now (`rowMark`: three dots while it works, an orange dot while it waits).
+#### Updating the catalog
+
+Follow the [icon sync skill](../.agents/skills/rex-icon-sync/SKILL.md) to refresh the source
+pair and review the shape map, publication terms and commands. The [generator guide](../tools/rex-icons/README.md)
+covers the offline check, compiled-resource comparison and Android renders. Run those checks
+before replacing a reference. Compare the same density, size, surface and state, including
+the marks beneath badges. Keep the credit in `NOTICE` in step with the selected file.
 
 ### Fields (`ui/theme/Fields.kt`)
 
@@ -972,7 +979,7 @@ These notes compare Velo's layout and surfaces with the visual references above.
 | Icons and sounds | Velo uses its own Android glyphs for settings, alerts, connection status, pane actions, and agent indicators. Activity sounds use Velo's own presets. |
 | Round glass button | The fill and rim match. The Duo's disc has a soft highlight inside its upper rim and a faint shadow under it (PK, M01); here the rim is one line and there is no inner highlight |
 | Capsule of icons | In D12 the sidebar toggle is a separate disc to the right of the capsule; that is layout, which the sidebar screen decides. The capsule itself matches in height and radius. The capsule's order is Activity, command palette, Settings |
-| Row with a tile | The sidebar draws the redesign's brand tile (`TabTile`) in every tab row. |
+| Row with a tile | The sidebar draws the catalog program icon (`TabTile`) in every tab row. |
 | Row with an icon (a remote, This Device) | Matches in size and position. The Duo's remote row has no state dot; the app's has one (it shows the connection) |
 | Selected pill | Matches in height, radius and inset. In Light the Duo's pill reads `#131313` on black, a ratio of 1.13; here it is the same value |
 | Section header | The Duo's "+" is a circled plus and its chevron is thinner; the text matches in size, weight and colour |

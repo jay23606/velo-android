@@ -21,6 +21,13 @@ The source export and release APK include stock JetBrains Mono 2.304 and D2Codin
 
 Velo uses ZXing Core for [on-device QR scanning](connect.md#qr-scanning-and-privacy). Before publishing, compare the exact signed candidate and its resolved release runtime with [NOTICE](../NOTICE) and the [Android runtime inventory](../licenses/android/RELEASE-RUNTIME.md). Verify the packaged ZXing license and copyright notices and confirm that the APK contains no Barhopper library or barcode models, and that the resolved runtime contains no ML Kit, Play services, or scanner metrics dependencies.
 
+For program artwork, check the [offline catalog and source inventory](../tools/rex-icons/README.md#credits-and-recovery).
+The release APK includes the credits in `assets/notices/NOTICE`, the terms in
+`assets/notices/third-party/artwork/` and the corresponding sources under `sources/`.
+The [APK verifier](../.github/scripts/verify-apk-notices.py) compares those bytes with the
+tagged tree. Follow the [bundled instructions](../licenses/artwork/sources/README.txt)
+to reproduce the rendered files from the archive.
+
 ## Write the changelog
 
 [CHANGELOG.md](../CHANGELOG.md) lists what changes for users, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style: `## Unreleased` on top, then one `## X.Y.Z - YYYY-MM-DD` section per release, newest first. Under each section, group items under `### Added`, `### Changed`, `### Removed`, `### Fixed` or `### Security`, in this order; no other headings are accepted. Write each item as one `- ` line: a short, plain sentence a user understands, without internal names, links or HTML, at most 200 characters after `- `. Velo shows at most 12 items per release and cuts an item at 200 characters.

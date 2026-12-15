@@ -167,6 +167,20 @@ screen counts as 0. The report also gives the mean over implemented screens.
 SSIM alone is weak on these dark screens: two unrelated settings pages score about 0.75 to 0.91,
 because large flat areas agree. Read it together with geometry, which carries most of the verdict.
 
+## Program tiles
+
+Use the workspace captures to check the reserved face, layers, count, progress pie and
+adjacent labels. A card can be shorter than the square face that reserves its place. The
+`-logo` or `-letter` tag identifies its mark. A reporting pane can take the front of a
+stack while the spoken order stays fixed. Include every layer in the comparison, even
+when only a narrow strip of a back card is visible.
+
+The original boards show the earlier program artwork. Compare the same window,
+sidebar and wheel scenes before and after an update. Keep text and layout differences
+visible. Use the [Android tile export](../tools/rex-icons/README.md#check-the-tiles-in-android)
+for a same-density comparison of each card, its neutral treatment and the shape map's
+approved editions. The debug gallery has 18 dp and 30 dp selectors for this check.
+
 ## Platform exceptions
 
 The report lists these apart from the scores:

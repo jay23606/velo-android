@@ -156,6 +156,11 @@ for contrast, surviving details, source fidelity and the disposition of each opt
 
 ## Credits and recovery
 
+Keep each credit together as one paragraph in the generated block. The last line,
+`Guidance for redistributors`, carries the conditions separately from the changes.
+Settings selects both parts by ID and displays them under their own headings. Keep
+the separate Tailscale sign-in credit outside that block.
+
 To preview another build use `generate.py credits --pair DIR` before installing it. Confirm the
 changes and license texts against [the review](SOURCE_AUDIT.md). `notices.py` binds the text
 inventory to the selected license IDs, pins the bundled bytes and checks the actual SVG digests

@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.ui.icon.TabIconColorMode
 import io.github.yhzion.velo.ui.icon.programIcon
 import io.github.yhzion.velo.ui.icon.tileConfiguration
 import io.github.yhzion.velo.ui.icon.TabTilePlace
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +75,7 @@ internal fun RedesignSample() {
                 Column(Modifier.width(ColumnWidth), verticalArrangement = Arrangement.spacedBy(space.s24)) { Confirm(); Toast() }
                 Column(verticalArrangement = Arrangement.spacedBy(space.s24)) { Menus() }
             }
-            Heading("Redesign: tab tiles")
+            Heading("Program icons")
             AllTiles()
         }
     }
@@ -215,7 +217,7 @@ private fun Marks() {
 @Composable
 private fun Tiles() {
     val size = VeloTheme.medium(36.dp)
-    Label("Tab tiles: kinds, then 2, 3, 4 and 6 panes and an unread dot")
+    Label("Program icons, then 2, 3, 4 and 6 panes and an unread dot")
     Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(18.dp)), verticalAlignment = Alignment.Bottom) {
         TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), size = size, tag = "sample-tile-claude")
         TabTile(programIcon("codex"), tileConfiguration(TabTilePlace.Gallery), size = size, tag = "sample-tile-codex")
@@ -310,26 +312,46 @@ private fun AllTiles() {
             Modifier.fillMaxWidth().clip(rounded(VeloTheme.radii.card)).background(VeloTheme.surface.surface).padding(VeloTheme.space.s24),
             verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s16),
         ) {
-            for (brand in listOf(programIcon("claude"), programIcon("codex"), programIcon("gemini"), programIcon("neovim"), programIcon("terminal"))) {
-                Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s24), verticalAlignment = Alignment.CenterVertically) {
+            val gallery = tileConfiguration(TabTilePlace.Gallery)
+            val icons = remember { ProgramIconDefinitions.catalog.glyphIDs.sorted().map(::programIcon) }
+            Label("Stacks with 1, 2, 3, 4 and 6 panes")
+            for (key in listOf("claude", "codex", "gemini", "neovim", "terminal")) {
+                val face = programIcon(key)
+                val others = listOf("zsh", "docker", "git", "zsh", "git").map(::programIcon)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s16), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
                     for (panes in listOf(1, 2, 3, 4, 6)) {
-                        TabTile(brand, tileConfiguration(TabTilePlace.Gallery), panes = panes, size = VeloTheme.medium(44.dp), tag = "tab-tile-${brand.glyphID}-$panes")
+                        TabTile(face, gallery, panes = panes, behind = tileBehind(face, others, panes),
+                            size = VeloTheme.medium(36.dp), tag = "tab-tile-$key-$panes")
                     }
                 }
             }
+            Label("Unread, waiting, failed, count and progress")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s16), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
+                TabTile(programIcon("gemini"), gallery, dot = TileDot.Unread, tag = "state-tile-unread")
+                TabTile(programIcon("claude"), gallery, panes = 3, dot = TileDot.Waiting, tag = "state-tile-attention")
+                TabTile(programIcon("codex"), gallery, panes = 2, dot = TileDot.Failed, tag = "state-tile-failed")
+                TabTile(programIcon("claude"), gallery, panes = 12, dot = TileDot.Unread, tag = "state-tile-many")
+                TabTile(programIcon("browser"), gallery, progress = 45, tag = "state-tile-progress")
+            }
+
+            // Exercise the same slots and neutral fallbacks as the workspace. Gallery controls
+            // stay local to this debug activity and never write the user's Appearance settings.
+            var width by rememberSaveable { mutableStateOf(30) }
+            var mono by rememberSaveable { mutableStateOf(false) }
+            Label("All ${icons.size} icons at the caption and sidebar sizes")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s16), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
+                VeloSegmented(listOf(18, 30), width, { "$it dp" }, optionTag = { "catalog-size-$it" }) { width = it }
+                VeloSegmented(listOf(false, true), mono, { if (it) "Mono" else "Color" }, optionTag = { "catalog-mono-$it" }) { mono = it }
+            }
+            val config = tileConfiguration(if (width == 18) TabTilePlace.Caption else TabTilePlace.Sidebar)
+                .copy(tabIconColorMode = if (mono) TabIconColorMode.Never else TabIconColorMode.Always)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s16), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s16)) {
-                for (brand in ProgramIconDefinitions.catalog.glyphIDs.map(::programIcon)) {
-                    Row(Modifier.width(VeloTheme.medium(150.dp)), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
-                        TabTile(brand, tileConfiguration(TabTilePlace.Gallery), size = VeloTheme.medium(36.dp), tag = "brand-tile-${brand.glyphID}", contentDescription = null)
-                        Text(brand.label, style = VeloTheme.type.value, color = VeloTheme.surface.text)
+                for (icon in icons) {
+                    Row(Modifier.width(VeloTheme.medium(180.dp)), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
+                        TabTile(icon, config, size = VeloTheme.medium(width.dp), tag = "brand-tile-${icon.glyphID}", contentDescription = null)
+                        Text(icon.label, style = VeloTheme.type.value, color = VeloTheme.surface.text)
                     }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s24), verticalAlignment = Alignment.CenterVertically) {
-                TabTile(programIcon("gemini"), tileConfiguration(TabTilePlace.Gallery), dot = TileDot.Unread, tag = "state-tile-unread")
-                TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 3, dot = TileDot.Waiting, tag = "state-tile-attention")
-                TabTile(programIcon("codex"), tileConfiguration(TabTilePlace.Gallery), panes = 2, dot = TileDot.Failed, tag = "state-tile-failed")
-                TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 12, dot = TileDot.Unread, tag = "state-tile-many")
             }
         }
     }

@@ -214,6 +214,11 @@ class OpenSourceLicensesTest {
                     assertTrue(key, shown.contains(checkNotNull(credit.url)))
                     assertTrue(key, shown.contains("Changes  "))
                     assertEquals(key, 1, shown.lineSequence().count { it.startsWith("By ") })
+                    assertTrue(key, "Guidance for redistributors" !in shown)
+                } else if (index == 1) {
+                    assertEquals("Guidance for redistributors", text.title)
+                    assertTrue(key, "Changes  " !in shown)
+                    assertEquals("Program logos/$key/guidance", text.section)
                 } else if ("/sources/" in text.asset) assertEquals(contents, shown)
             }
         }
@@ -221,7 +226,12 @@ class OpenSourceLicensesTest {
             val files = checkNotNull(findLicense("artwork:$key")).texts.map { it.asset }
             assertTrue(key, files.any { it.endsWith("/sources/$key.svg.txt") })
         }
-        assertNull(noticeSection(File(root, "NOTICE").readText(), "Program logos/unknown"))
+        val notice = File(root, "NOTICE").readText()
+        assertNull(noticeSection(notice, "Program logos/unknown"))
+        assertNull(noticeSection(notice, "Program logos/unknown/guidance"))
+        val missing = LicenseText("Credit", "notices/NOTICE", "Program logos/unknown")
+        // Never present the entire NOTICE under a single artwork's name.
+        assertTrue(runCatching { missing.displayText(notice) }.exceptionOrNull() is java.io.IOException)
     }
 
     @Test fun theProgramLogosEntryShowsTheLogoSectionOfTheNotice() {
@@ -232,7 +242,7 @@ class OpenSourceLicensesTest {
         assertEquals("notices/NOTICE", text.asset)
         val section = noticeSection(File(root, "NOTICE").readText(), text.section!!)
         assertNotNull("NOTICE has no section ${text.section}", section)
-        for (said in listOf("Simple Icons 16.38.1", "CC0 1.0", "CC BY 3.0", "CC BY-SA 3.0", "Tailscale")) assertTrue(said, said in section!!)
+        for (said in listOf("Simple Icons 16.38.1", "CC0 1.0", "CC-BY-3.0", "CC-BY-SA-4.0", "Tailscale")) assertTrue(said, said in section!!)
         assertTrue("Bundled fonts" !in section!!)
     }
 }

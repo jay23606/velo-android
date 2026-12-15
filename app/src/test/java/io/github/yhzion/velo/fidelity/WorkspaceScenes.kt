@@ -418,7 +418,9 @@ private const val DownFix = "ssh-add ~/.ssh/id_ed25519"
 private fun withPanes(state: UiState, count: Int): UiState {
     val shown = checkNotNull(state.window)
     val blocks = blocksOf(shown, count)
-    return state.copy(windows = listOf(WindowInfo(shown, label = tabOf(state, Agents, shown)?.name.orEmpty(), layout = layoutOf(blocks))), focused = blocks.first())
+    val row = tabOf(state, Agents, shown)
+    val window = WindowInfo(shown, label = row?.name.orEmpty(), layout = layoutOf(blocks), glyph = row?.glyph)
+    return state.copy(windows = listOf(window), focused = blocks.first())
 }
 
 /** The blocks of a tab of [count] panes: the first is the tab's own block. */

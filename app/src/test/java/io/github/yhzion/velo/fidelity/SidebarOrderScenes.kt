@@ -58,13 +58,13 @@ private val nas = Remote("remote:home-nas", "home-nas", "https://home-nas.exampl
 
 /** The agents session's four tabs, as the Sidebar board lists them. */
 private fun agentTabs(now: Long) = listOf(
-    TabInfo("refactor-sync-queue", label = "Refactor the sync queue", program = "claude", cwd = "~/src/api", activity = "working",
+    TabInfo("refactor-sync-queue", label = "Refactor the sync queue", program = "claude", glyph = "claude", cwd = "~/src/api", activity = "working",
         since = now - 2_000, block = "block:refactor-sync-queue"),
-    TabInfo("review-release-notes", label = "Review the release notes", panes = 3, program = "claude", cwd = "~/src/web", activity = "blocked",
+    TabInfo("review-release-notes", label = "Review the release notes", panes = 3, program = "claude", glyph = "claude", cwd = "~/src/web", activity = "blocked",
         since = now - 40_000, kind = "question", block = "block:review-release-notes"),
-    TabInfo("port-parser-tests", label = "Port the parser tests", panes = 2, program = "codex", cwd = "~/src/cli", activity = "working",
+    TabInfo("port-parser-tests", label = "Port the parser tests", panes = 2, program = "codex", glyph = "codex", cwd = "~/src/cli", activity = "working",
         since = now - 12_000, block = "block:port-parser-tests", active = true),
-    TabInfo("draft-migration-plan", label = "Draft the migration plan", program = "gemini", cwd = "~/notes", activity = "done",
+    TabInfo("draft-migration-plan", label = "Draft the migration plan", program = "gemini", glyph = "gemini", cwd = "~/notes", activity = "done",
         since = now - 26_000, block = "block:draft-migration-plan"),
 )
 
@@ -78,8 +78,8 @@ private fun seen(now: Long) = ActivityReadState().apply {
 }
 
 private val devTabs = listOf(
-    TabInfo("nvim", label = "nvim", panes = 2, program = "nvim", cwd = "~/src/api"),
-    TabInfo("zsh", label = "zsh", panes = 4, program = "zsh", cwd = "~/src/web"),
+    TabInfo("nvim", label = "nvim", panes = 2, program = "nvim", glyph = "neovim", cwd = "~/src/api"),
+    TabInfo("zsh", label = "zsh", panes = 4, program = "zsh", glyph = "zsh", cwd = "~/src/web"),
 )
 
 /** The board's four remotes: studio-mac (active) with [sessions], build-server and fold8-rex folded, home-nas failed. */

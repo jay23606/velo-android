@@ -1,6 +1,7 @@
 package io.github.yhzion.velo
 
 import io.github.yhzion.velo.ui.icon.programLogoCredits
+import java.io.IOException
 import java.io.InputStream
 
 // The third-party software Velo ships, as Settings > About > Open source licenses lists it. The
@@ -52,16 +53,18 @@ internal fun programLogo(
 ) = LicenseComponent(
     "artwork:$key", if (title.contains(key, ignoreCase = true)) title else "$title ($key)", "",
     license.removePrefix("LicenseRef-").replace("-Brand", " brand terms"), LicenseGroup.Artwork, url,
-    listOf(LicenseText("Credit and source", "notices/NOTICE", "Program logos/$key")) +
-        files.map { file ->
-            val name = when {
-                file == "sources/README.txt" -> "Obtaining the sources"
-                file.endsWith(".svg.txt") -> "Original SVG"
-                file.endsWith(".py.txt") -> "Conversion script"
-                else -> file.substringAfterLast('/').removeSuffix(".txt")
-            }
-            third("artwork/$file", name)
-        },
+    listOf(
+        LicenseText("Credit and source", "notices/NOTICE", "Program logos/$key"),
+        LicenseText("Guidance for redistributors", "notices/NOTICE", "Program logos/$key/guidance"),
+    ) + files.map { file ->
+        val name = when {
+            file == "sources/README.txt" -> "Obtaining the sources"
+            file.endsWith(".svg.txt") -> "Original SVG"
+            file.endsWith(".py.txt") -> "Conversion script"
+            else -> file.substringAfterLast('/').removeSuffix(".txt")
+        }
+        third("artwork/$file", name)
+    },
 )
 
 /** A Go module linked into libtailscale.so, with its license and, where the module has one, its patent grant. */
@@ -263,11 +266,17 @@ fun licenseSubtitle(c: LicenseComponent): String = listOf(c.version, c.license).
  */
 fun noticeSection(text: String, heading: String): String? {
     if (heading.startsWith("Program logos/")) {
-        val key = heading.substringAfter('/')
+        val part = heading.substringAfter('/')
+        val key = part.removeSuffix("/guidance")
         val section = noticeSection(text, "Program logos") ?: return null
-        return section.split("\n\n").singleOrNull { entry ->
+        val credit = section.split("\n\n").singleOrNull { entry ->
             entry.substringBefore('\n').endsWith(" ($key)") && entry.substringAfter('\n').startsWith("By ")
-        }
+        } ?: return null
+        // The generated notice keeps conditions with the work. Give them their own heading
+        // in Settings so a redistributor's instructions are separate from the attribution.
+        val divider = "\nGuidance for redistributors  "
+        return if (part == key) credit.substringBefore(divider)
+        else credit.substringAfter(divider, "").takeIf { it.isNotBlank() }
     }
     val lines = text.replace("\r\n", "\n").split('\n')
     val underline = Regex("-{3,}")
@@ -279,7 +288,8 @@ fun noticeSection(text: String, heading: String): String? {
 
 /** Do not join a URL to the next credit or change line breaks in selectable source code. */
 internal fun LicenseText.displayText(body: String): String {
-    val selected = section?.let { noticeSection(body, it) } ?: body
+    val selected = if (section == null) body else noticeSection(body, section)
+        ?: throw IOException("Missing section $section in $asset")
     return if (section?.startsWith("Program logos") == true || "/artwork/sources/" in asset) selected
     else reflowLicense(selected)
 }

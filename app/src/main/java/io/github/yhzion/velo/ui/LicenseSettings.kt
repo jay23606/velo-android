@@ -173,10 +173,12 @@ internal fun LicenseDetail(
     val c = VeloTheme.surface
     val notices by produceState<List<LoadedNotice>?>(null, component.id) {
         value = withContext(host.io) {
+            // A logo's credit and redistribution guidance share the bundled NOTICE.
+            val notice = lazy { host.readNotice("notices/NOTICE") }
             component.texts.map { text ->
                 val blocks = try {
-                    val notice = host.readNotice(text.asset)
-                    licenseBlocks(text.displayText(notice))
+                    val body = if (text.asset == "notices/NOTICE") notice.value else host.readNotice(text.asset)
+                    licenseBlocks(text.displayText(body))
                 } catch (_: IOException) { null }
                 LoadedNotice(text, blocks)
             }

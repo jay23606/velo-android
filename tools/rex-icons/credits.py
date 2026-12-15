@@ -53,7 +53,8 @@ def credits(shapes, resources):
             }[role]
             lines.extend([f"{label}  {edition(entries[role]['method'])}", source])
         lines.extend(row["notices"])
-        lines.extend([row["conditions"], "Changes  " + row["changes"]])
+        lines.append("Changes  " + row["changes"])
+        lines.append("Guidance for redistributors  " + row["conditions"])
     return "\n".join(lines + ["", CLOSING]) + "\n"
 
 

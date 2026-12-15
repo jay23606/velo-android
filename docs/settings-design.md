@@ -248,7 +248,13 @@ About opens with Velo's card: its mark, name, version, and what it is. The app n
 
 ### Open source licenses
 
-**Open source licenses**, beside Updates, lists Velo's own MIT license, the full NOTICE, and the third-party software the APK ships, grouped as Velo, Terminal core, Networking, Android, Fonts, and Artwork (the program logos and the Tailscale logo from Simple Icons, whose page shows the NOTICE's section on them). Each row shows the version under the name and the license as a badge. A row opens a page with its badges, a **Project home** link, and the bundled license and notice texts as selectable JetBrains Mono text on the same raised surface as a group. The texts are the files `copyNotices` packages under `assets/notices/`, so the page works offline. Long notices such as the NDK's load a block at a time. **Go modules** lists each linked module; a module opens its own page, and Back returns to the module list. The list is the manifest in `OpenSourceLicenses.kt`; its unit test checks that every listed text exists under `licenses/` and that every file there is listed or is a byte-identical copy of a listed one.
+**Open source licenses**, beside Updates, lists Velo's own MIT license, the full NOTICE, and the third-party software the APK ships, grouped as Velo, Terminal core, Networking, Android, Fonts, and Artwork (program logos and the separate Tailscale sign-in vector). Each row shows the version under the name and the license as a badge. A row opens a page with its badges, a **Project home** link, and the bundled license and notice texts as selectable JetBrains Mono text on the same raised surface as a group. The texts are the files `copyNotices` packages under `assets/notices/`, so the page works offline. Long notices such as the NDK's load a block at a time. **Go modules** lists each linked module; a module opens its own page, and Back returns to the module list. The list is the manifest in `OpenSourceLicenses.kt`; its unit test checks that every listed text exists under `licenses/` and that every file there is listed or is a byte-identical copy of a listed one.
+
+Under **Artwork**, open **Program and Tailscale logos** and search for a program or a
+license. Each published edition lists the title, creator, license and source links, required
+notices and changes. **Guidance for redistributors** keeps conditions with the artwork.
+The bundled license texts and corresponding sources follow. The Tailscale logo on the
+login card and in Settings has a separate credit in the collection's notice.
 
 **Search licenses** filters the grouped list. **Search Go modules** filters the nested module list independently. Every word must match the name, version or license, ignoring case. A missing license ID returns to the list.
 
@@ -259,6 +265,7 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 | Area | Keys |
 | --- | --- |
 | Display and Highlight color | `uiSize`, `paneStyle`, `paneHighlight`, `paneHighlightCustom` |
+| Program icons | `tabIconColorMode`, `shellIconTheme` |
 | Terminal and Terminal font | `font`, `fontBoldFace`, `fontItalicFace`, `fontBoldItalicFace`, `fontSize`, `lineHeightScale`, `textContrast`, `boldBright` |
 | Cursor | `cursorStyle`, `forceCursorStyle`, `cursorThickness`, `cursorRounded`, `cursorSmooth` |
 | Workspace | `overviewLayout`, `railPosition`, `railSwitchAction`, `railOnLeft`, `capsuleCorner`, `lastTabClose`, `undoCloseLasts`, `autoBalanceSplits`, `keepScreenOn` |

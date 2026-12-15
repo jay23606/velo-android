@@ -299,7 +299,7 @@ private fun withFloating(state: UiState, count: Int): UiState {
     val block = "block:$shown-floating"
     val over = if (count >= 3) FloatingLayer(block, 0f, 0f, 0.5f, 1f) else FloatingLayer(block, 0f, 0f, 1f, 0.5f)
     return state.copy(windows = state.windows.map { if (it.id == shown) it.copy(floating = listOf(over)) else it },
-        blocks = state.blocks + (block to BlockInfo(program = "zsh", cwd = "~")))
+        blocks = state.blocks + (block to BlockInfo(program = "zsh", glyph = "zsh", cwd = "~")))
 }
 
 /**
@@ -315,7 +315,8 @@ private fun withTitle(state: UiState): UiState {
 /**
  * [state] as the core publishes it with every tab of the agents session a window: the shown tab has [count] panes, the
  * others as many as their rows say (three at most). Each tab's first pane runs its program and has its report; the
- * others run zsh, and the shown tab's second has finished a run 26 s ago that no one has seen, so its minimap marks it.
+ * both the tab and its focused block carry the core glyph. The remaining panes run zsh. The shown tab's second
+ * pane finished a run 26 s ago that no one has seen, so its minimap marks it.
  */
 private fun withTabs(state: UiState, count: Int, now: Long): UiState {
     val shown = checkNotNull(state.window)
@@ -323,11 +324,11 @@ private fun withTabs(state: UiState, count: Int, now: Long): UiState {
     val windows = state.sessions.single { it.id == Agents }.tabs.orEmpty().map { tab ->
         val ids = blocksOf(tab.id, if (tab.id == shown) count else tab.panes.coerceAtMost(3))
         for ((i, block) in ids.withIndex()) blocks[block] = when {
-            i == 0 -> BlockInfo(program = tab.program, cwd = tab.cwd, activity = tab.activity, since = tab.since, kind = tab.kind)
-            i == 1 && tab.id == shown -> BlockInfo(program = "zsh", cwd = tab.cwd, activity = "done", since = now - 26_000)
-            else -> BlockInfo(program = "zsh", cwd = tab.cwd)
+            i == 0 -> BlockInfo(program = tab.program, glyph = tab.glyph, cwd = tab.cwd, activity = tab.activity, since = tab.since, kind = tab.kind)
+            i == 1 && tab.id == shown -> BlockInfo(program = "zsh", glyph = "zsh", cwd = tab.cwd, activity = "done", since = now - 26_000)
+            else -> BlockInfo(program = "zsh", glyph = "zsh", cwd = tab.cwd)
         }
-        WindowInfo(tab.id, label = tab.label, layout = layoutOf(ids))
+        WindowInfo(tab.id, label = tab.label, layout = layoutOf(ids), glyph = tab.glyph)
     }
     return state.copy(windows = windows, blocks = blocks, focused = "block:$shown")
 }
@@ -440,7 +441,7 @@ private fun ZoomCaption(state: UiState, readState: ActivityReadState, modifier: 
 private fun rememberSceneStrip(state: UiState): StripSource = remember(state) {
     val readState = ActivityReadState()
     val build = UiState(status = "connected", server = "build-server", sessions = listOf(SessionInfo("session:main", "main",
-        listOf(TabInfo("make", label = "make release", panes = 1, program = "make", cwd = "~/src/velo", block = "block:make", active = true)))),
+        listOf(TabInfo("make", label = "make release", panes = 1, program = "make", glyph = "gnu", cwd = "~/src/velo", block = "block:make", active = true)))),
         session = "session:main", window = "make")
     val remotes = listOf(
         StripRemote("remote:studio", Host, active = true, connected = true, chips = sessionChips(state) { wantsAttention(readState.activity(it, true)) }, icon = ""),
