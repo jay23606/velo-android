@@ -46,7 +46,7 @@ private fun loggingRequired(health: JsonArray?): Boolean = health?.any {
     it is JsonPrimitive && it.isString && "tailnet requires logging to be enabled" in it.content
 } == true
 
-/** What tailscale.com v1.104.4 writes to `Status.Health` when Tailnet Lock blocks this node (`health/healthmsg.LockedOut`). */
+/** What tailscale.com v1.106.6 writes to `Status.Health` when Tailnet Lock blocks this node (`health/healthmsg.LockedOut`). */
 internal const val TailnetLockedOutHealth =
     "this node is locked out; it will not have connectivity until it is signed. For more info, see https://tailscale.com/s/locked-out"
 

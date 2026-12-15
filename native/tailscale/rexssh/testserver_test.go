@@ -33,6 +33,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -313,6 +314,10 @@ func (s *testServer) closeLogins() {
 	}
 }
 
+// refusedKeyMark marks the Permissions of a key the host does not take: see handle's
+// PublicKeyCallback.
+const refusedKeyMark = "velo-test-refused-key"
+
 func (s *testServer) handle(nc net.Conn) {
 	s.mu.Lock()
 	s.raw = append(s.raw, nc)
@@ -408,7 +413,11 @@ func (s *testServer) handle(nc net.Conn) {
 					return nil, nil
 				}
 			}
-			return nil, errors.New("unknown key")
+			// OpenSSH counts a refused key towards MaxAuthTries; x/crypto since v0.59.0 lets
+			// as many refused key queries go free, so a host with MaxAuthTries 3 would let a
+			// phone with five keys reach the password. To count it as sshd does, the query is
+			// accepted here and the signed attempt refused, which x/crypto counts.
+			return &ssh.Permissions{Extensions: map[string]string{refusedKeyMark: ""}}, nil
 		}
 	}
 	if len(kbd) > 0 {
@@ -516,8 +525,22 @@ func (s *testServer) handle(nc net.Conn) {
 	if password == "" && len(keys) == 0 && len(kbd) == 0 {
 		cfg.NoClientAuth = true
 	}
+	ownKeys := cfg.PublicKeyCallback
 	if configureAuth != nil {
 		configureAuth(cfg)
+	}
+	// Only behind the fixture's own key check: a test's PublicKeyCallback may return a partial
+	// success, which x/crypto refuses next to a VerifiedPublicKeyCallback.
+	if ownKeys != nil && cfg.PublicKeyCallback != nil &&
+		reflect.ValueOf(cfg.PublicKeyCallback).Pointer() == reflect.ValueOf(ownKeys).Pointer() {
+		cfg.VerifiedPublicKeyCallback = func(_ ssh.ConnMetadata, _ ssh.PublicKey, perms *ssh.Permissions, _ string) (*ssh.Permissions, error) {
+			if perms != nil {
+				if _, refused := perms.Extensions[refusedKeyMark]; refused {
+					return nil, errors.New("unknown key")
+				}
+			}
+			return perms, nil
+		}
 	}
 	cfg.AddHostKey(hostKey)
 	s.mu.Lock()

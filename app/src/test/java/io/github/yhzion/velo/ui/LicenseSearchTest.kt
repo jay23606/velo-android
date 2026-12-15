@@ -145,7 +145,7 @@ class LicenseSearchTest {
         assertEquals(modules.parts.filter { it.license.contains("Apache-2.0") }.map { it.id }.toSet(), rows())
         assertTrue("go:gvisor.dev/gvisor" in rows())
 
-        search("license-parts-search").performTextReplacement("v0.58.0")
+        search("license-parts-search").performTextReplacement("v0.59.0")
         assertEquals(setOf("go:golang.org/x/crypto"), rows())
 
         search("license-parts-search").performTextReplacement("nothing here")
