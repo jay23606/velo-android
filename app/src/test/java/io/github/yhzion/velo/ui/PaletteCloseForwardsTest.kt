@@ -176,4 +176,31 @@ class PaletteCloseForwardsTest {
             closed,
         )
     }
+
+    @Test
+    fun typedWordsFindAForwardInAnyOrder() {
+        val remotes = listOf(
+            PaletteRemote(workstation, connectedState(forward("tunnel:w1", port = 5173, localPort = 41000)), active = true),
+            PaletteRemote(mac, connectedState(forward("tunnel:m1", port = 8000, localPort = 41001))),
+        )
+
+        assertEquals(listOf("Close Port Forward: localhost:8000 · mac"), closeForwardCommands(remotes, "mac 8000").map { it.label })
+        assertEquals(listOf("Close All Port Forwards"), closeForwardCommands(remotes, "all close").map { it.label })
+    }
+
+    @Test
+    fun aForwardNamedAsTypedIsNotPushedOutOfTheCapByRowsThatHoldTheWordsInAnotherOrder() {
+        val wordOnly = (1..3).map { i -> forward("tunnel:n$i", host = "node$i.localhost", port = 8000, localPort = 41000 + i) }
+        val asTyped = forward("tunnel:l", port = 8000, localPort = 41010)
+        val remotes = listOf(PaletteRemote(mac, connectedState(*(wordOnly + asTyped).toTypedArray()), active = true))
+
+        val rows = closeForwardCommands(remotes, "Forward: localhost:8000", limit = 2)
+        assertEquals(
+            listOf(
+                "Close Port Forward: localhost:8000 · mac",
+                "Close Port Forward: node1.localhost:8000 · mac",
+            ),
+            rows.map { it.label },
+        )
+    }
 }

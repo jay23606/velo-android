@@ -52,8 +52,8 @@ internal fun PaletteAction.isAcrossRemotes(): Boolean =
  *
  * Returns an empty list while [query] is blank (leaving an empty palette unchanged) and ignores
  * remotes that are not connected. Connected remotes are walked in sidebar order with the active
- * remote first, matching [query] with the palette's case-insensitive substring rule on each label
- * and capping the result at [limit]. On the active remote, sessions and tabs already listed by the
+ * remote first, matching [query] with the palette's rule ([PaletteQuery]) on each label
+ * and capping the result at [limit], labels that hold the query as typed first. On the active remote, sessions and tabs already listed by the
  * active remote's own commands are skipped so no target appears twice, while tabs in the active
  * remote's other sessions remain searchable.
  */
@@ -62,17 +62,12 @@ fun acrossRemoteCommands(
     query: String,
     limit: Int = ACROSS_REMOTE_PALETTE_LIMIT,
 ): List<MenuItem<PaletteAction>> {
-    val needle = query.trim()
-    if (needle.isEmpty() || limit <= 0) return emptyList()
+    val search = PaletteQuery(query)
+    if (search.isBlank || limit <= 0) return emptyList()
 
-    val result = ArrayList<MenuItem<PaletteAction>>(minOf(limit, 16))
-    fun addIfMatches(action: PaletteAction, label: String): Boolean {
-        if (label.contains(needle, ignoreCase = true)) {
-            result.add(MenuItem(action, label))
-            if (result.size >= limit) return true
-        }
-        return false
-    }
+    val matches = PaletteCappedMatches<MenuItem<PaletteAction>>(search, limit)
+    fun result(): List<MenuItem<PaletteAction>> = matches.toList()
+    fun addIfMatches(action: PaletteAction, label: String): Boolean = matches.add(MenuItem(action, label), label)
 
     for (entry in orderedConnectedRemotes(remotes)) {
         val remoteLabel = paletteRemoteLabel(entry.remote)
@@ -85,7 +80,7 @@ fun acrossRemoteCommands(
             if (!entry.active) {
                 val sessionLabel = paletteSessionLabel(session)
                 if (addIfMatches(PaletteAction.GoToSession(entry.remote, session.id), goToSessionLabel(sessionLabel, remoteLabel))) {
-                    return result
+                    return result()
                 }
             }
             val tabs = session.tabs
@@ -96,7 +91,7 @@ fun acrossRemoteCommands(
                     }
                     val tabLabel = tabName(state, session.id, tab)
                     if (addIfMatches(PaletteAction.GoToTab(entry.remote, session.id, tab.id), goToTabLabel(tabLabel, remoteLabel))) {
-                        return result
+                        return result()
                     }
                 }
             } else if (session.id == state.session) {
@@ -106,36 +101,33 @@ fun acrossRemoteCommands(
                     }
                     val tabLabel = tabTitle(state, window)
                     if (addIfMatches(PaletteAction.GoToTab(entry.remote, session.id, window.id), goToTabLabel(tabLabel, remoteLabel))) {
-                        return result
+                        return result()
                     }
                 }
             }
         }
 
         if (addIfMatches(PaletteAction.NewSessionOn(entry.remote), newSessionOnLabel(remoteLabel))) {
-            return result
+            return result()
         }
     }
-    return result
+    return result()
 }
 
 /**
  * Connected remotes for the second step of [NewSessionOnCommand], ordered with the active remote
- * first and filtered by [query] on each remote's display label (#645).
+ * first and filtered by [query] on each remote's display label (#645), labels that hold the query as
+ * typed listed first.
  */
 fun newSessionOnRemotes(
     remotes: List<PaletteRemote>,
     query: String = "",
 ): List<MenuItem<PaletteAction.NewSessionOn>> {
-    val needle = query.trim()
-    return orderedConnectedRemotes(remotes).mapNotNull { entry ->
-        val label = paletteRemoteLabel(entry.remote)
-        if (needle.isEmpty() || label.contains(needle, ignoreCase = true)) {
-            MenuItem(PaletteAction.NewSessionOn(entry.remote), label)
-        } else {
-            null
-        }
+    val search = PaletteQuery(query)
+    val items = orderedConnectedRemotes(remotes).map { entry ->
+        MenuItem(PaletteAction.NewSessionOn(entry.remote), paletteRemoteLabel(entry.remote))
     }
+    return search.filterRanked(items) { it.label }
 }
 
 /**
