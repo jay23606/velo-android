@@ -17,10 +17,10 @@ at `0x1015be8e0` when the first lookup returns nil. Both paths feed the image
 loader at `0x1015c128c`. This accounts for the 173rd name.
 
 Keep all 13 fields of each record in source order. Put
-`{"glyphID":"placeholder","reason":"asset-only"}` in `assetOnly`. Do not assign
-it a Rex title, commands, availability or colours. Fail on any other difference
-between the asset inventory and the definitions. A later build that defines
-`placeholder` no longer needs that exception.
+`{"glyphID":"placeholder","reason":"asset-only"}` in `assetOnly`. Keep the
+separate display fallback below out of the definition array. Fail on any
+other difference between the asset inventory and the definitions. A later
+build that defines `placeholder` no longer needs that exception.
 
 | Observation | Build 2412, installed | Build 2417, snapshot |
 | --- | --- | --- |
@@ -31,6 +31,9 @@ between the asset inventory and the definitions. A later build that defines
 | Defaults getter | `0x1015820f4` | `0x1015820e8` |
 | Defaults once initializer | `0x101581d54` | `0x101581d48` |
 | Configuration storage | `0x10226b518` | `0x10226b4f8` |
+| Fallback getter | `0x1015bf42c` | `0x1015bf420` |
+| Fallback once initializer | `0x1015bf23c` | `0x1015bf230` |
+| Fallback storage | `0x10226b910` | `0x10226b8f0` |
 
 The two `Assets.car` files have SHA-256
 `b37785a526e0c397b0343c0cfa277d0a7fdb62a15c950504a2e8c526902dbea5`.
@@ -244,6 +247,26 @@ new unsupported representation as an extraction error.
   Display P3 value to the stored sRGB solid colour. Preserve both results
   without converting that solid colour again.
 
+### The resolved fallback
+
+A separate 344-byte `BlockIconInfo` supplies the display fallback. Run the
+getter in the address table with a result buffer in `x8`. Compare the typed
+fields to storage, skipping alignment padding after single-byte tags.
+Both builds yielded `glyphID = "placeholder"`, `label = "Block"`,
+`isPlaceholder = true` and `cardFillOpacity = 1`. The background is opaque
+sRGB `#6B7280` and the foreground is white. Neither gradient nor the glyph
+backing is present. These resolved values do not supply a definition title,
+availability flag or command list.
+
+For the direct ID lookup at `0x1015a9e40` in 2412, pass two Swift strings in
+`x0…x3` and the result buffer in `x8`. The first string is the ID. The second
+was empty for this test. On exhaustion the code at `0x1015aa0c4…0x1015aa0e4`
+copies the fallback. With ASCII string equality emulated, the empty ID,
+`placeholder`, `unknown-example` and `CLAUDE` all returned those fallback
+fields on both builds. The IDs `claude`, `tart` and even the unavailable
+`bash` resolved directly to their own records. This exact-ID lookup and
+the availability-filtered command index serve distinct purposes.
+
 ## Checking the card renderer
 
 A second Unicorn run exercised the drawing code with the original binary as
@@ -356,6 +379,9 @@ All 40 additional Apple replays, ten controls in two appearances at each
 width, used the same 64 × 64 viewport and 4× transform. Each had an opaque
 centre and a transparent corner. The two-build comparison above used the
 original size-24 traces. The centred sizing experiments used build 2412.
+The separate fallback also passed the same layout check on both builds.
+All four of its centred paint traces agreed across builds, with the same
+face dimensions, radii and glyph sizes as the two rows above.
 
 Screen capture of the installed Rex window was unavailable in this session.
 These checks establish the paint arguments and offscreen replay results.
