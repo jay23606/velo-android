@@ -40,9 +40,10 @@ private sealed interface PaletteEntry {
 }
 
 /**
- * The command palette: type to filter, tap or press Enter to run the first match. With text typed it also lists the
- * sessions and tabs of every connected remote, and [NewSessionOnCommand] opens a second step listing the remotes
- * (#645). One [VeloPalette] surface serves both steps, so the focus and the keyboard stay steady.
+ * The command palette: type to filter, tap or press Enter to run the first match; typed words match in any order
+ * ([PaletteQuery]). With text typed it also lists the sessions and tabs of every connected remote, and
+ * [NewSessionOnCommand] opens a second step listing the remotes (#645). One [VeloPalette] surface serves both steps,
+ * so the focus and the keyboard stay steady.
  */
 @Composable
 internal fun CommandPalette(
@@ -56,12 +57,11 @@ internal fun CommandPalette(
     var choosingRemote by remember { mutableStateOf(false) }
     var remoteQuery by remember { mutableStateOf("") }
     val orderedRemotes = orderedConnectedRemotes(connectedRemotes)
-    val needle = query.trim()
+    val search = PaletteQuery(query)
 
-    val mainMatches: List<PaletteEntry> = if (choosingRemote) emptyList() else buildList {
-        val base = commands.filter { needle.isEmpty() || it.title.contains(needle, ignoreCase = true) }
-        val showPicker = needle.isNotEmpty() && orderedRemotes.isNotEmpty() &&
-            NewSessionOnCommand.contains(needle, ignoreCase = true)
+    val mainMatches: List<PaletteEntry> = if (choosingRemote) emptyList() else search.filterRanked(buildList {
+        val base = commands.filter { search.matches(it.title) }
+        val showPicker = !search.isBlank && orderedRemotes.isNotEmpty() && search.matches(NewSessionOnCommand)
         val firstDirect = if (showPicker) base.indexOfFirst { it.title.startsWith(NewSessionOnPrefix) } else -1
         if (showPicker && firstDirect >= 0) {
             base.take(firstDirect).forEach { add(PaletteEntry.Command(it)) }
@@ -71,7 +71,7 @@ internal fun CommandPalette(
             base.forEach { add(PaletteEntry.Command(it)) }
             if (showPicker) add(PaletteEntry.PickNewSessionRemote)
         }
-    }
+    }) { it.title }
     val remoteMatches = if (choosingRemote) newSessionOnRemotes(orderedRemotes, remoteQuery) else emptyList()
 
     fun runEntry(entry: PaletteEntry) {

@@ -177,6 +177,40 @@ class PaletteAcrossRemotesTest {
     }
 
     @Test
+    fun typedWordsMatchInAnyOrderAndRowsHoldingTheQueryAsTypedComeFirst() {
+        val remotes = listOf(
+            PaletteRemote(
+                mac,
+                connectedState(
+                    listOf(
+                        SessionInfo(
+                            "session:m1", "api",
+                            listOf(TabInfo("window:m1", label = "prod-deploy"), TabInfo("window:m2", label = "deploy prod"), TabInfo("window:m3", label = "deploy")),
+                        ),
+                    ),
+                ),
+            ),
+            PaletteRemote(
+                pi,
+                connectedState(listOf(SessionInfo("session:p1", "home", listOf(TabInfo("window:p1", label = "deploy-prod"))))),
+            ),
+        )
+
+        // "prod-deploy" on mac comes before the as-typed rows in the sidebar walk, but ranks after them.
+        assertEquals(
+            listOf("Go to Tab: deploy prod · mac", "Go to Tab: prod-deploy · mac", "Go to Tab: deploy-prod · pi"),
+            acrossRemoteCommands(remotes, "deploy prod").map { it.label },
+        )
+        // A word can name the remote too.
+        assertEquals(listOf("Go to Tab: deploy-prod · pi"), acrossRemoteCommands(remotes, "pi deploy").map { it.label })
+        // With the cap full of as-typed rows, a row that only holds the words in another order is left out.
+        assertEquals(
+            listOf("Go to Tab: deploy prod · mac"),
+            acrossRemoteCommands(remotes, "deploy prod", limit = 1).map { it.label },
+        )
+    }
+
+    @Test
     fun activeRemoteComesFirstThenOtherConnectedRemotesInSidebarOrder() {
         // Sidebar order is mac, workstation (active), pi.
         val remotes = listOf(
@@ -466,6 +500,42 @@ class PaletteAcrossRemotesTest {
         compose.runOnIdle {
             assertTrue(dismissed)
             assertEquals(listOf(mac), createdOn)
+        }
+    }
+
+    @Test
+    fun enterRunsTheRowThatHoldsTheTypedWordsAsTypedBeforeOneInAnotherOrder() {
+        val ran = mutableListOf<String>()
+        var dismissed = false
+        compose.setContent {
+            val layer = remember { OverlayLayer() }
+            var query by remember { mutableStateOf("") }
+            val commands = listOf(
+                PaletteCommand("Go to Tab: tab new · mac") { ran += "tab-new" },
+                PaletteCommand("New Tab") { ran += "new-tab" },
+                PaletteCommand("Close Tab") { ran += "close-tab" },
+            )
+            VeloTheme {
+                OverlayLayerBox(layer, Modifier.fillMaxSize()) {
+                    CommandPalette(
+                        query = query, onQueryChange = { query = it }, commands = commands, connectedRemotes = emptyList(),
+                        onNewSessionOn = {}, onDismiss = { dismissed = true },
+                    )
+                }
+            }
+        }
+
+        val field = compose.onNode(hasSetTextAction() and hasContentDescription("Command Palette"))
+        field.performTextInput("new tab")
+        // Both rows hold the two words; "Close Tab" does not.
+        compose.onNodeWithText("Go to Tab: tab new · mac").assertIsDisplayed()
+        compose.onNodeWithText("New Tab").assertIsDisplayed()
+        compose.onNodeWithText("Close Tab").assertDoesNotExist()
+        field.performImeAction()
+
+        compose.runOnIdle {
+            assertTrue(dismissed)
+            assertEquals(listOf("new-tab"), ran)
         }
     }
 }
