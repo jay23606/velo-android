@@ -27,7 +27,7 @@ build that defines `placeholder` no longer needs that exception.
 | Binary SHA-256 | `d4ecbda99e118a959cbf0bd4f7162c749f5853f609898ad5ac1caa958c6319b2` | `63aca2a73767ebabd5e386e7472edaf47a5a2b0cc552584dc25bff7c4f87e86e` |
 | Definition initializer, exclusive end | `0x1015ae660..0x1015b7780` | `0x1015ae654..0x1015b7774` |
 | Definition array pointer slot | `0x10226b908` | `0x10226b8e8` |
-| Array count and capacity word | `0x101a7eef0` | `0x101a7ed90` |
+| Array count and `_capacityAndFlags` constant | `0x101a7eef0` | `0x101a7ed90` |
 | Defaults getter | `0x1015820f4` | `0x1015820e8` |
 | Defaults once initializer | `0x101581d54` | `0x101581d48` |
 | Configuration storage | `0x10226b518` | `0x10226b4f8` |
@@ -50,7 +50,8 @@ revision in provenance and keep build information out of the catalog.
 | `isAvailable == false` | 5 kinds, `nushell`, `bash`, `zsh`, `fish`, `shell-curl` |
 | Explicit commands | 75 nonempty arrays, 138 strings, 97 empty arrays |
 | Gradients | 37 kinds, 29 background and 10 foreground gradients, including two kinds with both |
-| Gradient styles | 28 linear, 1 radial, 10 mesh (6 backgrounds and 4 foregrounds on 10 kinds). All 39 have nine mesh points. |
+| Gradient styles | 28 linear, 1 radial, 10 mesh (6 backgrounds and 4 foregrounds on 10 kinds) |
+| Stored `meshPoints` | Nine per record for all 28 linear, 1 radial and 10 mesh gradients. Only `style == "mesh"` selects mesh rendering. |
 | Any Display P3 flag set | 148 kinds including nested gradients, 147 considering only top-level flags |
 | Glyph backing | 4 kinds, `modal`, `moon`, `podman`, `porter`, each with opacity 1 |
 | Group defaults | All 66 fields, including two populated 32-field appearances and the four-field reorder configuration |
@@ -93,10 +94,12 @@ llvm-objdump-21 --disassemble --no-show-raw-insn \
   --start-address=0x1015ae660 --stop-address=0x1015b7780 "$bin" > definitions.s
 ```
 
-The independent check below reads the count and Swift layout directly from
-either measured file. These **file offsets** are specific to the two hashes
-above. The production tool must locate descriptors and map virtual addresses
-through the Mach-O segments.
+The independent check below reads the header constant, the allocation size
+loaded into `w1` before `swift_allocObject` and the Swift layouts directly from
+either measured file. It also checks a gradient, whose size differs from its
+stride. These **file offsets** are specific to the two hashes above. The
+production tool must locate descriptors and map virtual addresses through
+the Mach-O segments.
 
 ```sh
 python3 - "$bin" <<'PY'
@@ -104,22 +107,43 @@ from pathlib import Path
 from struct import unpack_from
 import hashlib, sys
 data = Path(sys.argv[1]).read_bytes()
-header = {
-    "d4ecbda99e118a959cbf0bd4f7162c749f5853f609898ad5ac1caa958c6319b2": 0x1a7eef0,
-    "63aca2a73767ebabd5e386e7472edaf47a5a2b0cc552584dc25bff7c4f87e86e": 0x1a7ed90,
+header, allocation, text_end = {
+    "d4ecbda99e118a959cbf0bd4f7162c749f5853f609898ad5ac1caa958c6319b2":
+        (0x1a7eef0, 0x15ae6f0, 0x197f50c),
+    "63aca2a73767ebabd5e386e7472edaf47a5a2b0cc552584dc25bff7c4f87e86e":
+        (0x1a7ed90, 0x15ae6e4, 0x197f3a4),
 }[hashlib.sha256(data).hexdigest()]
-assert unpack_from("<QQ", data, header) == (172, 344)
-for metadata, count, stride in [(0x200f9e0, 13, 280), (0x200e8a8, 66, 1008)]:
-    def rebase(offset):
-        word, = unpack_from("<Q", data, offset)
-        assert word >> 63 == 0
-        return word & ((1 << 36) - 1)
+
+def rebase(offset):
+    word, = unpack_from("<Q", data, offset)
+    assert word >> 63 == 0
+    return word & ((1 << 36) - 1)
+
+def layout(metadata, expected_fields, expected_size, expected_stride):
     table = rebase(metadata - 8)
     descriptor = rebase(metadata + 8)
-    assert unpack_from("<Q", data, table + 72)[0] == stride
+    last_function = rebase(table + 56)
+    assert 0x2828 <= last_function < text_end and last_function % 4 == 0
+    size, stride = unpack_from("<QQ", data, table + 64)
+    assert (size, stride) == (expected_size, expected_stride)
     fields, vector = unpack_from("<II", data, descriptor + 20)
-    assert fields == count
-    print(fields, stride, unpack_from(f"<{fields}I", data, metadata + 8 * vector))
+    assert fields == expected_fields
+    offsets = unpack_from(f"<{fields}I", data, metadata + 8 * vector)
+    print(hex(last_function), size, stride, fields, offsets)
+    return stride
+
+definition_stride = layout(0x200f9e0, 13, 280, 280)
+layout(0x200e8a8, 66, 1008, 1008)
+layout(0x2012148, 11, 89, 96)
+
+count, capacity_and_flags = unpack_from("<QQ", data, header)
+capacity, flag = capacity_and_flags >> 1, capacity_and_flags & 1
+assert (count, capacity_and_flags, capacity, flag) == (172, 344, 172, 0)
+instruction, = unpack_from("<I", data, allocation)
+assert instruction & 0xffe0001f == 0x52800001  # MOVZ W1, #imm16
+requested_bytes = (instruction >> 5) & 0xffff
+assert requested_bytes == 32 + capacity * definition_stride == 48192
+print(count, capacity_and_flags, capacity, flag, requested_bytes)
 PY
 ```
 
@@ -142,9 +166,12 @@ for these builds. Use independent anchors when locating the next one.
    access, unrecognized calls, an instruction limit or a missing return.
 3. Run each struct metadata accessor. Check the descriptor pointer at
    `metadata + 8`. The field offsets are 32-bit entries beginning at
-   `metadata + 8 * vector`. The value witness table pointer at `metadata - 8`
-   supplies size and stride at +64 and +72. Check names, types and layouts
-   before decoding a changed build.
+   `metadata + 8 * vector`. Follow the value witness table pointer at
+   `metadata - 8`. The [Swift value witness layout](https://github.com/swiftlang/swift/blob/main/include/swift/ABI/ValueWitness.def#L89-L184)
+   starts with eight function pointers. On these arm64 builds the pointer
+   at +56 is `storeEnumTagSinglePayload`, followed by size at +64 and
+   stride at +72. Check names, types and layouts before decoding a changed
+   build.
 4. Find the definition initializer immediately after the `BlockIconDefinition`
    metadata accessor. Independently search function boundaries for repeated
    `mov w2, #0x118` at copies of the struct. Exactly one candidate in each build
@@ -158,7 +185,12 @@ for these builds. Use independent anchors when locating the next one.
    `reorderAnimation` by their own metadata. Enum tags index the case names
    in the corresponding no-payload enum descriptor. Reject unknown cases.
 6. Decode the definition array after the initializer returns. The header
-   stores the count at +16 and the capacity word at +24. Elements start at
+   stores the count at +16 and Swift's [`_capacityAndFlags`](https://github.com/swiftlang/swift/blob/main/stdlib/public/core/ArrayBody.swift#L57-L80)
+   at +24. In both builds, the raw value 344 encodes capacity
+   `344 >> 1 = 172` with the low bit clear. The low bit records whether
+   elements bridge verbatim to Objective-C. The emulator read these words
+   from the array returned by `swift_allocObject` and checked its requested
+   size against `32 + capacity * stride = 48,192` bytes. Elements start at
    +32. Read array pointers from each definition, including empty arrays.
    Validate the [catalog schema](schema/catalog.schema.json), the provenance
    subschema and the asset-name set before exposing a result.
@@ -242,7 +274,9 @@ new unsupported representation as an extraction error.
   `tart` is the only verbatim collision between IDs and explicit command
   strings in the catalog.
 - `BlockIconGradientStyle` includes `mesh`. `BlockGroupGradientStyle` only
-  includes `linear` and `radial`. Use the style field to count mesh gradients.
+  includes `linear` and `radial`. The common `BlockIconGradient` struct stores
+  the point array at +48 for every style. Preserve that array even for
+  linear and radial gradients. Read the style tag at +16 to select a renderer.
   For 36 gradients with a primary stop, the initializer converts the stop's
   Display P3 value to the stored sRGB solid colour. Preserve both results
   without converting that solid colour again.
