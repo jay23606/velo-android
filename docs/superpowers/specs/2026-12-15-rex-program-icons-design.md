@@ -67,8 +67,9 @@ Use the publisher's original brand SVG for the same program whenever its terms a
 identification and redistribution in Velo and its repository, including use with attribution.
 When no eligible official SVG is available, consider a permitted publisher PNG or Simple Icons
 match and record why the SVG was unavailable in `conditions`. Next check for a suitable existing
-Velo drawing. Otherwise plan an original drawing subject to owner approval. Never source artwork
-from Rex.
+Velo drawing. Otherwise plan an original drawing subject to owner approval. A converter limitation
+does not make a permitted publisher SVG unavailable. Keep that source through conversion. Never
+source artwork from Rex.
 
 | Source | Review and evidence | Resource |
 | --- | --- | --- |
@@ -162,6 +163,12 @@ and non-endorsement notice. Bundle additional required texts under `licenses/art
 Keep the section heading discoverable by `noticeSection`. Label the artwork entry accurately
 when it includes more than Simple Icons.
 
+Describe technical conversions, including rasterization, in `changes` and the shipped credit.
+Where the licence requires corresponding source, provide the precise source revision, any changes
+and required build materials by an allowed distribution method. Test source availability for the
+released version and include any required offer or instructions. A credit alone cannot discharge
+a source obligation. Leave the mark inactive if a required term cannot be met.
+
 Test the shipped source list and credit fields against the map, including Git, Neovim, applicable
 modifications and required notices. Extend `BrandIconsTest` and `OpenSourceLicensesTest`. Exercise
 the offline path to the artwork text, including any additional licence files. Verify the packaged
@@ -190,6 +197,10 @@ a new documented baseline. This is a controller check. Only original drawings ne
    Record raw extent `sqrt(w × h / A)` and mass `sqrt(sum(a) / A)`. Multiply each statistic by
    `sqrt(max(w,h) / min(w,h))` before comparison. Adjusted extent is the longest ink axis
    divided by the slot side. Use the same-size median of all controls for adjusted extent.
+   Record the unadjusted aspect `max(w,h) / min(w,h)` and fitted short side in dp. Flag an
+   aspect outside the frozen controls' range at that size or a short side below `4 / 8.75` of
+   the slot. A centred 10:1 mark with median density can pass adjusted extent and mass but
+   must flag at 18 dp because its short side is only 0.875 dp against the 4 dp floor.
 3. **Compare like densities.** On the first primary mark at 4× sidebar size, assign each ID to
    a density cohort by `sum(a) / (w × h)`, open below 0.35 and dense at or above 0.35.
    Require at least two controls per cohort. Freeze assignments across sizes, variants and
@@ -198,17 +209,30 @@ a new documented baseline. This is a controller check. Only original drawings ne
    Flag an adjusted extent ratio outside 0.80–1.20, an adjusted mass ratio outside 0.70–1.30
    or an alpha-weighted centroid `sum(a × pixelCentre) / sum(a)` more than 6% of the slot side
    from centre on either axis. Never distort a logo to meet a number.
-4. **Check local contrast.** For each solid-interior pixel, compare its final colour with that
-   pixel rendered without the tested layer, retaining every layer underneath. Exclude edge
-   antialiasing. Test an opaque artwork plate against the card or backing, then the identifying
-   foreground against that plate. A whole multicolour mark against the bare card is diagnostic
+4. **Check local contrast.** Test each supported display density and a 1× baseline.
+   A supersampled reference alone cannot establish runtime contrast. For each solid-interior
+   pixel compare the final colour with the same pixel rendered without the tested layer, retaining
+   every layer underneath. Exclude antialiased fringes. For a stroke with only partial coverage,
+   test the actual composited colour at peak coverage. Require at least 50% coverage and 3:1
+   contrast there. A one-unit black stroke in a 24-unit viewport fits to about 0.365 dp in the
+   caption. It must fail at 1× on white even if it passes at 4×.
+   Test an opaque artwork plate against the card or backing, then the identifying foreground
+   against that plate. A whole multicolour mark against the bare card is diagnostic
    only. For inseparable artwork require local samples across identifying edges and an explicit
    disposition. With a white card, white on a blue (`#0000FF`) plate must pass and black on a
    black plate must fail even when the plate stands out. Using linearized sRGB luminance, compute
-   `(lighter + 0.05) / (darker + 0.05)`. Report the minimum and fraction below 3:1 per ID, state
-   and layer. Flag any miss or empty sample. Try permitted variants or backings and document
+   `(lighter + 0.05) / (darker + 0.05)`. Report the minimum and fraction below 3:1 per ID,
+   state, density and layer. Flag any miss or empty sample. Try permitted variants or backings and document
    exceptions. Keep the snapshot intact.
-5. **Stress every ID.** Check the states each caller can show. Minimized rows and zoomed
+5. **Check identifying details.** Name the distinguishing dots, strokes, counters and gaps per
+   ID on a reference rendered at 4× target resolution or higher from the original vector or
+   native source. Compare undecorated renders at each target size and density against that
+   coverage, including the subpixel alignments used by the layout. Each named feature must
+   retain at least one matching pixel with ≥50% feature coverage, or ≥50% exposed underlying
+   layer for a hole or gap. Require local contrast of at least 3:1 against its neighbour,
+   open gaps and distinct components. A 0.5 dp hole at 1× must fail even with no badge.
+   Use a monogram while a distinguishing detail is lost.
+6. **Stress every ID.** Check the states each caller can show. Minimized rows and zoomed
    captions force one pane. Unzoomed captions pass through the tab's pane count. Exercise
    `TabTile` with five panes, the unread dot and stacked layers at both sizes, including 18 dp.
    Compare actual masks before and after compositing, including rings and strokes. Require
@@ -216,7 +240,7 @@ a new documented baseline. This is a controller check. Only original drawings ne
    survive at runtime pixel size. A fixture that hides a distinguishing dot must fail even if
    the lost area is small. Adjust decoration placement to preserve the mark, reserved space,
    readable count, state and semantics. Check the progress pie separately when it replaces the logo.
-6. **Inspect at 1×.** Read the mixed grid first without labels, then with IDs and titles.
+7. **Inspect at 1×.** Read the mixed grid first without labels, then with IDs and titles.
    Check the visual family of the generic drawings and the full set, confusing pairs, lost
    counters, fused gaps, clipping and overlap with decorations. Use enlarged views for diagnosis
    only. Record each affected ID, state, measurements, reason and correction or justified
@@ -233,13 +257,17 @@ SVG separately from the Rex card comparisons and tolerances in #1025.
 
 Draw the program's name, an initial or a symbol for what it does. Design it from the meaning
 of the kind. Never trace, copy or closely imitate its logo or Rex's glyph. This includes `rex`.
-Keep Rex captures out of the drawing process.
+Never use any Rex artwork as a design source or comparison reference.
 
 - Use a 24 × 24 viewport and one or two closed, filled paths with `nonZero` or `evenOdd` fill.
   Use the same Android-compatible path data in SVG and VectorDrawable. Use a single tintable
   mask, no stroke-only paths, transforms, fonts, images, filters, scripts or external resources.
 - Check each original in the mixed grid above. Enlarge the same path for inspection.
   Do not make a separate simplified version off the sheet.
+- After designing each original, compare it privately with a lawful public brand reference for
+  that program when available. Record the reference or “no known comparison”, the decision and
+  one concrete reason per ID. Reject a close imitation, including a lightly altered silhouette.
+  Keep comparison materials out of the app and repository.
 
 Each drawing leaf sends **one standalone HTML sheet** through the workstation Telegram bot's
 default profile with `sendDocument`. Include every original on the sheet with kind ID and title,
@@ -304,32 +332,65 @@ or copying it. Keep downloads and caches outside the repository. The generator w
 | `native/src/rex/ProgramGlyphs.zig` | Command and path index with one resolved ID per normalized key. No artwork or UI colours. |
 | `app/src/main/res/drawable/ic_glyph_<id>.xml` | Permitted vector conversions, including the unchanged path on a 24 × 24 viewport for Simple Icons. Keep the official proportions, groups and colours. |
 | `app/src/main/res/drawable-nodpi/ic_glyph_<id>.png` | Byte-for-byte copies of verified publisher PNGs. Pin binary provenance in the map. |
+| `app/src/main/res/drawable-<density>/ic_glyph_<id>.png` | Lossless renders of the pinned SVG when a vector cannot reproduce it. Keep these distinct from publisher PNGs. |
 
 Visit the primary artwork first, then `onDark`, `mono`, `monoOnLight` and `monoOnDark`.
 Use resource suffixes `_on_dark`, `_mono`, `_mono_on_light` and `_mono_on_dark` respectively.
-For each ID share one drawable across modes for identical verified file hashes. A primary and
-`monoOnLight` may be byte-identical. Retain each role and source link in the map and credits.
+Within an ID share a drawable across modes only for identical verified bytes **and** equivalent
+resolved rendering. A primary and `monoOnLight` can share a resource. Retain all roles and
+source links in the map and credits. Never merge different paint states from one source hash.
 
-Convert only static SVG. Disable network access, external resolution and evaluation throughout
-parsing and rendering. Reject scripts, event handlers, entities, DTDs, external references,
-embeds and ambiguous content. Never load raw active SVG into a preview.
+#### Static SVG input
 
-For a separately audited, hash-pinned Illustrator file such as Bash, allow a narrow preprocessing
-step **before XML parsing**. Match and discard the exact inert header bytes, including the static
-public doctype and known namespace aliases, without loading a DTD or expanding any entity.
-Validate the entire `switch` and remove only the non-rendering PGF editor branch and its matching
-metadata payload. Never interpret the payload. Revalidate the static SVG fallback with no
-`foreignObject`, embedded resources or entity references. Fail closed on any unexpected header,
-branch, condition, reference or payload. Test rejection of altered fixtures and compare the
-rendered fallback with a separately pinned publisher PNG.
+Disable network access, external resolution and code execution throughout parsing, conversion
+and rendering. Accept only validated static SVG and CSS with bounded resource use and local
+fragment references. Reject scripts, event handlers, custom entities, DTDs, external or embedded
+content, unresolved styles and ambiguous structures. Treat predefined XML text escapes inside
+inert metadata only as text. Never load raw active SVG into a preview.
 
-Check the publisher's SVG and the Android conversion side by side at tile size and enlarged
-on the same transparent viewport. Compare aspect ratio, bounds, alpha mask, counters, gradients
-and permitted colours. Require the same geometry and proportions.
-Allow only edge antialiasing differences. Reject a conversion that drops a transform, recolours
-a fixed mark, stretches the viewBox or loses a detail. Fix the conversion from the pinned SVG
-before accepting the resource. Velo and approved original files are checked and indexed only.
-Binary copies retain their original bytes without a comment.
+Allow exactly two audited preprocessing cases **before XML parsing**. Verify the whole original
+file against its map pin and a separate, fixed list of audited SHA-256 values. Reject changed
+pins and test altered headers and payloads. Never fetch a DTD or resolve a declared entity.
+
+- Only for `pnpm` (primary, `onDark`) and `rclone` (primary, `monoOnLight`, `monoOnDark`),
+  remove exactly one literal prolog line
+  `<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">`.
+  Accept no internal subset, identifiers other than this literal, or second declaration.
+- For the pinned Bash Illustrator exports discard the exact inert header bytes, including the
+  known namespace aliases. Validate the entire `switch` and remove only the non-rendering PGF
+  editor branch and its matching metadata payload. Never interpret the payload. Check the
+  rendered fallback against a separately pinned publisher PNG.
+
+Apply the same static checks after preprocessing. No `foreignObject`, DTD or custom entity
+reference may reach a parser or renderer.
+
+#### Conversion and equivalence
+
+Preserve the intrinsic viewport, `viewBox` origin, aspect ratio, alignment and intentional
+padding. Without a `viewBox` derive the viewport from unambiguous absolute dimensions, respecting
+the declared units. Reject unresolved dimensions. Do not crop to ink bounds or force a square.
+Resolve inherited styles, variables and paint in each permitted local background context.
+For embedded `prefers-color-scheme` generate both static variants from the same pinned SVG.
+Select by local background just as for `onDark`. Preserve all seven Netlify paths, its
+`#05BDBA` lines and the centre dot (`#014847` on light, white on dark). A converter returned
+only the centre path without diagnostics in the #1028 preflight. Test both variants.
+
+Prefer a faithful VectorDrawable. When filters, masks, patterns or other features cannot be
+represented, render the **same pinned SVG** offline with a pinned static renderer to deterministic
+lossless RGBA PNGs. Preserve transparency. Size each output for the largest fitted viewport
+at its target densities. Verify density selection and avoid upscaling on supported devices.
+Record input and output SHA-256, source role, resolved paint state, conversion method, viewport,
+pixel dimensions, density, tool versions and executable or environment digests with the generation
+report. Verify repeatable bytes. Keep downloaded inputs and temporary files out of the repository.
+
+Check every compiled output, including conversions with no warnings. Compare an independent
+reference render of the validated publisher source with the actual Android resource at tile sizes
+and enlarged, in each paint state on the same transparent viewport. Check aspect ratio, bounds,
+alpha-mask overlap, interior colour and opacity, gradients, masks, counters and named details.
+Allow only edge antialiasing differences. Missing paths, effects, transforms or styles fail even
+if aggregate overlap is high. A compiler preview is diagnostic only. Do not accept a failed
+conversion or substitute another source. Velo and approved original files are checked and
+indexed only. Keep binary outputs free of generated text headers.
 
 Begin each generated text file with a language-appropriate comment such as
 `Generated by tools/rex-icons/generate.py from Rex build 2412 and Simple Icons 16.38.1. DO NOT EDIT.`
@@ -340,8 +401,8 @@ Refuse to overwrite a hand-edited file in its namespace.
 
 `tools/rex-icons/verify.py` checks both schemas, provenance, set and reference invariants, normalized
 command collisions, identity evidence, source and approval rules, credits, treatment and the
-expected conversion or byte copy from each pinned source. Rebuild into a temporary tree and
-compare the file set and every byte, including stale and untracked outputs. Accept only resources
+expected vector, rendered PNG or byte copy from each pinned source. Rebuild into a temporary
+tree and compare the file set and every byte, including stale and untracked outputs. Accept only resources
 linked to verified logos, existing Velo drawings or approved new drawings.
 Reject unexpected asset files under `tools/rex-icons/`. Test each failure with a broken fixture.
 Run the verifier and its self-tests in pull request CI when its inputs, code or outputs change.
@@ -428,11 +489,14 @@ Centre the horizontal Rex card inside it, allowing the rim and shadow to extend 
 Keep `tileBox`, touch bounds and semantics. Pass `s = (W − 2) / 1.30` to the layout.
 Width is `round(1.30 × s) + 2`, height is `s + 2` and the square glyph slot is
 `round(0.56 × s) × glyphScale` (default 1.25).
-Clamp `cornerRadiusRatio` to [0, 0.5], multiply by the height and round for the draw-time
-radius. Round ties away from zero. At Medium, the 18 dp caption fits an 18 × 14.3077 dp face
-with radius 4 dp and glyph slot 8.75 dp. The 30 dp sidebar fits a 30 × 23.5385 dp face with
-radius 7 dp and glyph slot 15 dp. These are the #1017 centred layout checks. Fit artwork
-uniformly inside the glyph slot, respecting its required clear space.
+Clamp `cornerRadiusRatio` to [0, 0.5], multiply by the height and round for the Rex radius.
+Round ties away from zero. Draw with `min(roundedRadius, width / 2, height / 2)`. Test that
+`W = 30` and ratio 0.5 yield a rounded radius of 12 but an effective radius of about 11.7692.
+
+At Medium and the measured ratio of 0.3, the 18 dp caption fits an 18 × 14.3077 dp face with
+radius 4 dp and glyph slot 8.75 dp. The 30 dp sidebar fits a 30 × 23.5385 dp face with radius
+7 dp and glyph slot 15 dp. These are the #1017 centred layout checks. Fit artwork uniformly
+inside the glyph slot, respecting its required clear space.
 
 Offer two searchable preferences under Appearance. `tabIconColorMode` defaults to `always`.
 `activePanes` colours the focused pane of the shown tab, `activeTabs` all panes of the shown tab,
