@@ -131,6 +131,21 @@ def layout(metadata, expected_fields, expected_size, expected_stride):
     fields, vector = unpack_from("<II", data, descriptor + 20)
     assert fields == expected_fields
     offsets = unpack_from(f"<{fields}I", data, metadata + 8 * vector)
+    if metadata == 0x2012148:
+        def relative(p):
+            return p + unpack_from("<i", data, p)[0]
+
+        field_descriptor = relative(descriptor + 16)
+        width, count = unpack_from("<HI", data, field_descriptor + 10)
+        assert (width, count) == (12, fields)
+
+        def named_offset(i):
+            p = relative(field_descriptor + 16 + i * width + 8)
+            return data[p:data.index(0, p)].decode(), offsets[i]
+
+        assert named_offset(2) == ("style", 16)
+        assert named_offset(3) == ("centerX", 24)
+        assert named_offset(9) == ("meshBackgroundIsDisplayP3", 73)
     print(hex(last_function), size, stride, fields, offsets)
     return stride
 
@@ -279,8 +294,16 @@ new unsupported representation as an extraction error.
 - `BlockIconGradientStyle` includes `mesh`. `BlockGroupGradientStyle` only
   includes `linear` and `radial`. The common `BlockIconGradient` struct stores
   the point array at +48 for every style. Preserve that array even for
-  linear and radial gradients. Read the style tag at +16 to select a renderer.
-  For 36 gradients with a primary stop, the initializer converts the stop's
+  linear and radial gradients. Join the 11 field names to the offset vector
+  in declaration order. Field 2 (zero based) is the one-byte style tag at +16.
+  Seven bytes of padding precede `centerX` at +24. Field 9 at +73 is
+  `meshBackgroundIsDisplayP3`. Reading that Boolean as a style would misclassify
+  11 of 39 gradients and lose all ten meshes in either build.
+- In an isolated emulator copy of `crush`, the style and background gamut
+  bytes were 2 and 1. Changing only the gamut to 0 kept the 5 × 5 mesh
+  and selected sRGB. Changing only the style to 1 selected a radial gradient.
+  Restoring the two bytes reproduced the original paint calls.
+- For 36 gradients with a primary stop, the initializer converts the stop's
   Display P3 value to the stored sRGB solid colour. Preserve both results
   without converting that solid colour again.
 
