@@ -160,7 +160,7 @@ object OpenSourceLicenses {
         LicenseComponent("go-modules", "Go modules", "${goModules.size} modules", "BSD-3-Clause, MIT, Apache-2.0 and others",
             LicenseGroup.Networking, null, emptyList(), parts = goModules),
 
-        LicenseComponent("androidx", "AndroidX and Jetpack Compose", "Compose 1.13.0 and others", "Apache-2.0", LicenseGroup.Android,
+        LicenseComponent("androidx", "AndroidX and Jetpack Compose", "Compose 1.13.1 and others", "Apache-2.0", LicenseGroup.Android,
             "https://developer.android.com/jetpack/androidx",
             listOf(third("android/androidx-LICENSE.txt", "License"), third("android/RELEASE-RUNTIME.md", "Release runtime inventory"))),
         LicenseComponent("material-icons", "Compose Material Icons", "1.7.8", "Apache-2.0", LicenseGroup.Android,
