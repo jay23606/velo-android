@@ -269,7 +269,7 @@ move down by 12 bytes on 2417. Resolve each again for a new build.
    0 through 0.5 at `0x101599038`, multiplies by height at `0x1015990fc`
    and rounds to nearest with ties away from zero at `0x10159919c`.
    At size 24 the card is 33 × 26, glyph size 16.25 and radius 8.
-   The separate value 7 at composition result offset 40 is not that radius.
+   Use that draw-time radius even though composition result offset 40 holds 7.
 4. Call `0x10159c1ec` with `x20` pointing to the view, `x0` to the icon info,
    `w1 = 0` to omit the glyph, and `x2` to a stand-in drawing context.
    Pass the rectangle, radius, glyph size and two glyph offsets in `d0…d7`.
@@ -285,20 +285,19 @@ move down by 12 bytes on 2417. Resolve each again for a new build.
    at `0x1015c128c` and `0x10156bcdc` with opaque tokens of a known size.
    Record requests and drawing operations without loading or drawing assets.
 
+On each build the separate `BlockIconInfo` pass matched all 172 IDs and titles,
+172 background colours, 172 foreground colours and four backing colours
+against the serialized catalog. The comparison included colour space, RGB
+components and opacity. The solid-colour accessors at `0x1015be7b8` and
+`0x1015beaa8` agreed, including all 36 primary-stop conversions.
+
 Both builds produced identical card operations for ten controls in both
 appearances at icon size 24, a 64 × 64 viewport and 4× device scale.
 The five below test the solid colour inputs. The other face controls were
-`rex` (radial), `crush` (mesh), `gemini`, `moon` and `podman`. The `omp` face paints
-a Display P3 linear gradient over its base colour. Its three source stops
-become 65 samples, followed by a separate 50-sample radial shading layer.
-
-| ID | Background argument | Foreground argument |
-| --- | --- | --- |
-| `claude` | sRGB `#E6683D` | sRGB `#FFFFFF` |
-| `codex` | sRGB `#F8F8F8` | sRGB `#000000` |
-| `omp` | sRGB `#FF35C4` | Display P3 `#FFFFFF` |
-| `terminal` | sRGB `#2B2D31` | sRGB `#7EE787` |
-| `docker` | Display P3 `#6172FF` | Display P3 `#101010` |
+`rex` (radial), `crush` (mesh), `gemini`, `moon` and `podman`. The `omp`
+face paints a Display P3 linear gradient over its base colour. Its three
+source stops become 65 samples, followed by a separate 50-sample radial
+shading layer.
 
 The separate foreground probe covered all 172 definitions on both builds.
 Exactly `modal`, `moon`, `podman` and `porter` requested the second mask.
@@ -309,9 +308,55 @@ and fills it with the backing colour at `0x10159cef0`. It then draws the
 foreground mask at `0x10159cfac` in the same rectangle. These four assets
 supply the area behind the foreground. They do not add program kinds.
 
-The traces are independent of the serialized catalog. They model external
-framework calls and measure the program's paint arguments. A Cairo replay
-of the nine non-mesh faces in both appearances uses circular corners and
-approximates shadow blur. Screen capture of the installed Rex window was
-unavailable in this session. These checks do not establish pixel parity
-with a running Rex window.
+### Offscreen colour checks
+
+On macOS 27.2.1, a Swift 6.4.2 replay mapped the recorded calls to Core
+Graphics and SwiftUI. It used a transparent 8-bit sRGB bitmap, 256 × 256
+pixels, with a 4× transform and an upward-pointing y-axis. Each trace
+contained 66 or 70 operations, including two shadow passes, continuous
+contours and transparency layers. The spike's local
+`Paint.swift` had SHA-256
+`50df17aa5d0c6702c5d1761bbaf5ce26f4733aecc26b8fc77526c298529ca331`.
+No trace, screenshot or replay image belongs in the catalog.
+
+The first two colour columns are constructor inputs. The last two are
+sRGB pixels sampled at (128, 128) of the glyph-free Apple replay. This
+distinction matters for gradients, colour conversion and shading.
+
+| ID | Background | Foreground | Light centre | Dark centre |
+| --- | --- | --- | --- | --- |
+| `claude` | sRGB `#E6683D` | sRGB `#FFFFFF` | `#E76F45` | `#E66A40` |
+| `codex` | sRGB `#F8F8F8` | sRGB `#000000` | `#F8F8F8` | `#F8F8F8` |
+| `omp` | sRGB `#FF35C4` | Display P3 `#FFFFFF` | `#C64AFB` | `#C444FA` |
+| `terminal` | sRGB `#2B2D31` | sRGB `#7EE787` | `#34363A` | `#2E3034` |
+| `docker` | Display P3 `#6172FF` | Display P3 `#101010` | `#6479FF` | `#6075FF` |
+
+All 20 Apple replays had opaque interiors. A separate Cairo replay covered
+the 18 cases without a mesh face, approximating the continuous corners and
+shadow blur. For each pixel at least two logical points inside the rounded
+rectangle, take the largest absolute difference among its three 8-bit RGB
+channels. The median for each image was at most 1 level and the 95th
+percentile at most 3. At (128, 128) the maximum was 1 across the 18 images.
+Both renderers used the same captured paint arguments.
+
+### Fitting the Velo face
+
+For a preflight comparison, treat the existing square face width `W` as the
+available width. Pass `(W - 2) / 1.30` to the Rex layout routine and centre
+the returned rectangle within that square. Allow the rim and shadow to extend
+outside the face. This is a Velo sizing choice. Using `W` directly as Rex's
+icon size would give widths of 25 and 41 respectively.
+
+| Square width | Rex icon size | Face dimensions | Radius | Glyph size |
+| --- | --- | --- | --- | --- |
+| 18 | 12.3077 | 18 × 14.3077 | 4 | 8.75 |
+| 30 | 21.5385 | 30 × 23.5385 | 7 | 15 |
+
+All 40 additional Apple replays, ten controls in two appearances at each
+width, used the same 64 × 64 viewport and 4× transform. Each had an opaque
+centre and a transparent corner. The two-build comparison above used the
+original size-24 traces. The centred sizing experiments used build 2412.
+
+Screen capture of the installed Rex window was unavailable in this session.
+These checks establish the paint arguments and offscreen replay results.
+Live-window and Android pixel comparisons remain unverified.
