@@ -45,7 +45,7 @@ tasks.named("preBuild") { dependsOn(copyNotices) }
 
 android {
     namespace = "io.github.yhzion.velo"
-    // Compose 1.13 (BOM 2026.11.01) needs android-37.1 to compile against; targetSdk stays 37.
+    // Compose 1.13 (BOM 2026.12.00) needs android-37.1 to compile against; targetSdk stays 37.
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "io.github.yhzion.velo"
@@ -91,7 +91,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.13.0")
@@ -99,7 +99,7 @@ dependencies {
     // APK installed outside Play, which is how Velo is installed. Other libraries bring it in only
     // by the way.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.window:window:1.5.1")
     implementation("androidx.camera:camera-camera2:1.6.2")
     implementation("androidx.camera:camera-lifecycle:1.6.2")
@@ -109,11 +109,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
     // Fidelity measurement (docs/fidelity.md): test classpath only, never in a release build.
-    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.82.0")
 }
 
 // The Android framework jar Robolectric runs the tests on, for the SDK every test names with
