@@ -39,8 +39,14 @@
     },
     "aside": {
       "source": "drawn:ic_drawn_aside",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "2218e0c0e668016909cc04a4dff47f4eefbc5eb6ec76b93fbaa9c81c24b2bf6f"
+      }
     },
     "azure": {
       "source": "drawn:ic_drawn_azure",
@@ -119,8 +125,14 @@
     },
     "browser": {
       "source": "drawn:ic_drawn_browser",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "081924b35a52019bdcf9184acd79e015d244fd3ac7170c120917b138429f6750"
+      }
     },
     "btop": {
       "source": "upstream:btop",
@@ -200,8 +212,14 @@
     },
     "caffeinate": {
       "source": "drawn:ic_drawn_caffeinate",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "b509e0681797e3b61f1975a1ef98fec51f30762740d30a2bbe62c6b8209ad16e"
+      }
     },
     "charm": {
       "source": "drawn:ic_drawn_charm",
@@ -703,8 +721,14 @@
     },
     "gitchanges": {
       "source": "drawn:ic_drawn_gitchanges",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "088e51db276b81a1cba8ed97e5911e595ab69657ca9fec41ab3a010ace2e5b30"
+      }
     },
     "github": {
       "source": "drawn:ic_drawn_github",
@@ -908,8 +932,14 @@
     },
     "inspector": {
       "source": "drawn:ic_drawn_inspector",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "501901d3af5c22cdeba49e2e05d54515143d03c2f6d45aba82043ee10fb2b6b6"
+      }
     },
     "jj": {
       "source": "upstream:jj",
@@ -1192,8 +1222,14 @@
     },
     "log": {
       "source": "drawn:ic_drawn_log",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "c6e6088b0986b4150933b83e2717a4bff5474b5240b0dcae5170b0d1861d4edc"
+      }
     },
     "maki": {
       "source": "drawn:ic_drawn_maki",
@@ -1243,8 +1279,14 @@
     },
     "minimal": {
       "source": "drawn:ic_drawn_minimal",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "8ba12c607747791dcc96f2bd8b04e0db7fe84a1a5c46dbc2871bcac8c5a10b87"
+      }
     },
     "mise": {
       "source": "upstream:mise",
@@ -1619,8 +1661,14 @@
     },
     "pack": {
       "source": "drawn:ic_drawn_pack",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "dc84587e0aec1f343b93a2259e2a6ad740221520464ffda402a5919d2f2b4e83"
+      }
     },
     "packer": {
       "source": "drawn:ic_drawn_packer",
@@ -1687,8 +1735,14 @@
     },
     "placeholder": {
       "source": "drawn:ic_drawn_placeholder",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "c39fd0c83d4b71553858a70ae94266b8c249cab153ebaeff94aa4c3c302412ec"
+      }
     },
     "planetscale": {
       "source": "upstream:planetscale",
@@ -1973,18 +2027,36 @@
     },
     "shell-container": {
       "source": "drawn:ic_drawn_shell_container",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "99174df7a98ece5ffe89eaae5a11bbca2e04285ecfd371243cf1cfd3f55f663c"
+      }
     },
     "shell-curl": {
       "source": "drawn:ic_drawn_shell_curl",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "e9425c1d43b7c19017ba0eea25cfea49f35612562405c03b9e7c842a0e4c6f34"
+      }
     },
     "shell-manual": {
       "source": "drawn:ic_drawn_shell_manual",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "a1eee749fc77492538e5e0812091bb5e49920f9be136a80672d822b3e7b9a933"
+      }
     },
     "shopify": {
       "source": "drawn:ic_drawn_shopify",
@@ -1993,8 +2065,14 @@
     },
     "sleep": {
       "source": "drawn:ic_drawn_sleep",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "49f77d1e1db9844f157c3c5eeaab42b62ff1b22a4bf964f37b6342501aa01ebb"
+      }
     },
     "snowflake": {
       "source": "upstream:snowflake",
@@ -2128,8 +2206,14 @@
     },
     "terminal": {
       "source": "drawn:ic_drawn_terminal",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "817448ad800b67fbeea0abba2233a6b191e6ca61479118f897d36ef4fee90c30"
+      }
     },
     "terraform": {
       "source": "drawn:ic_drawn_terraform",
@@ -2164,8 +2248,14 @@
     },
     "top": {
       "source": "drawn:ic_drawn_top",
-      "review": "planned",
-      "extraCommands": []
+      "review": "approved",
+      "extraCommands": [],
+      "approval": {
+        "issue": 1029,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
+        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
+        "pathSha256": "9ea891bc21700ab6cc3192a32fa2ebcd33db13baf5f1d397bb908f7121499cc7"
+      }
     },
     "turborepo": {
       "source": "upstream:turborepo",
