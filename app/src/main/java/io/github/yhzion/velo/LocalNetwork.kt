@@ -3,6 +3,7 @@ package io.github.yhzion.velo
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -55,12 +56,24 @@ fun interface LocalNetworkGate {
 
 /** What the gate reads of the phone, off the main thread: binder calls and a name's lookup. */
 internal interface PhoneNetworks {
-    /** The addresses of the phone's networks, `address/length` each, as Android gates each one's own subnets. */
+    /** The addresses of the phone's networks but its VPNs, `address/length` each, as Android gates each one's own subnets. */
     fun subnets(): List<String>
 
     /** The addresses [name] resolves to; none when nothing answered in time. */
     fun resolve(name: String): List<String>
 }
+
+/** One of the phone's networks as the gate reads it: whether it is a VPN, and its addresses, `address/length` each. */
+internal class PhoneNetwork(val vpn: Boolean, val addresses: List<String>)
+
+/**
+ * The subnets Android gates among the phone's [networks]: those of every network but a VPN. Android's local network is
+ * the phone's broadcast links, Wi-Fi or Ethernet, and leaves VPN connections out (the developer page "Local network
+ * definition"). So a VPN's own address stands on no local subnet, however wide its prefix and in whichever private
+ * range: NetBird's 100.x/16, WireGuard's 10.8.0.2/24 and an address in Tailscale's 100.64/10 alike, and a peer in it
+ * is dialed without the leave (#995).
+ */
+internal fun localSubnets(networks: List<PhoneNetwork>): List<String> = networks.filterNot { it.vpn }.flatMap { it.addresses }
 
 /** [PhoneNetworks] as the system tells them. */
 internal class SystemNetworks(context: Context) : PhoneNetworks {
@@ -72,11 +85,16 @@ internal class SystemNetworks(context: Context) : PhoneNetworks {
     override fun subnets(): List<String> {
         // Without the system's answer no subnet is known, and no address is held back: the dial goes out as before #716.
         val manager = cm ?: return emptyList()
-        return manager.allNetworks.flatMap { network ->
-            manager.getLinkProperties(network)?.linkAddresses.orEmpty().mapNotNull { link ->
-                link.address.hostAddress?.let { "$it/${link.prefixLength}" }
-            }
-        }
+        return localSubnets(
+            manager.allNetworks.map { network ->
+                PhoneNetwork(
+                    vpn = manager.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true,
+                    addresses = manager.getLinkProperties(network)?.linkAddresses.orEmpty().mapNotNull { link ->
+                        link.address.hostAddress?.let { "$it/${link.prefixLength}" }
+                    },
+                )
+            },
+        )
     }
 
     override fun resolve(name: String): List<String> {
@@ -107,8 +125,8 @@ internal class SystemNetworks(context: Context) : PhoneNetworks {
  * `ACCESS_LOCAL_NETWORK`). It is read each time a remote is dialed, so a leave given or taken
  * back in the settings is known at once. Before Android 17, and with the leave, no remote waits.
  *
- * Android gates only the subnets of the phone's own networks (#995): a private address behind another VPN's route,
- * and a `.local` name that network's DNS answers for, are reached without it. So the phone's subnets are read, and a
+ * Android gates only the subnets of the phone's own networks, a VPN's left out (#995): a private address behind another
+ * VPN's route or on the VPN's own subnet, and a `.local` name that network's DNS answers for, are reached without it. So the phone's subnets are read, and a
  * `.local` name is looked up, each time, on [work]; the core judges.
  */
 internal class LocalNetworkAccess(
