@@ -81,11 +81,13 @@ PY
 ```
 
 The spike used CPython 3.12.12, LIEF 1.0.0, Unicorn 2.1.4, jsonschema 4.26.0
-and LLVM 21.1.8 on Linux. Copy only the executable and metadata needed for
-offline analysis. The following commands inspect the copied executable.
-`bin` now names that copy. The disassembly range below is for 2412.
+and LLVM 21.1.8 on Linux. In a fresh Linux scratch directory, put the copied
+executable at `./Rex` alongside the metadata needed for offline analysis.
+Check its hash against the table above. The disassembly range is for 2412.
 
 ```sh
+bin="$PWD/Rex"
+sha256sum "$bin"
 llvm-objdump-21 --macho --section-headers "$bin"
 llvm-objdump-21 --macho --function-starts "$bin" > starts
 llvm-objdump-21 --macho --indirect-symbols "$bin" > imports
@@ -192,8 +194,9 @@ for these builds. Use independent anchors when locating the next one.
    from the array returned by `swift_allocObject` and checked its requested
    size against `32 + capacity * stride = 48,192` bytes. Elements start at
    +32. Read array pointers from each definition, including empty arrays.
-   Validate the [catalog schema](schema/catalog.schema.json), the provenance
-   subschema and the asset-name set before exposing a result.
+   Validate the catalog and provenance against the v1 schema in
+   `tools/rex-icons/schema/catalog.schema.json` from [PR #1032](https://github.com/yhzion/velo-android/pull/1032).
+   Verify the asset-name set before exposing a result.
 
 ### Runtime calls used by the spike
 
