@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- In Settings > About > Open source licenses, open Program and Tailscale logos to search the artwork credits, read the licenses and see the included source files offline.
+
 ### Fixed
 
 - The minimap beside "Full Screen" is drawn on dark glass, so its panes and the full screen one stand out instead of fading into grey.

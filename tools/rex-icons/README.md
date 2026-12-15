@@ -31,24 +31,24 @@ check the resolved Block values printed by the extractor. The asset-only ID does
 
 Review URLs, rights and expected bytes first. Only the explicit fetch command needs a network.
 The default cache lives at `~/.cache/velo/rex-icons/v1`. Pass `--cache DIR` before the action
-to use a different private directory. No Mac binary, asset archive, image dump or unknown
+to use a different private directory. No Mac binary, Rex asset archive, image dump or unknown
 download belongs in the cache. A failed pin needs investigation, never a new hash inferred
 from a failed fetch. For an archive, check both its bytes and its exact member.
 
 ```sh
 "$python" generate.py fetch
-"$python" generate.py generate --report "$scratch/generation.json"
-"$python" generate.py credits > "$scratch/credits.txt"
+"$python" generate.py credits --pair "$scratch/incoming" > "$scratch/credits.txt"
 ```
 
-After publishing the reviewed pair and reconciling the map, use these commands on the proposed
-tree. Integrate the printed block into the Program logos section of the root NOTICE, including
-any licence texts, corresponding sources and change disclosures in the same change.
+Reconcile the map and integrate the printed block into the Program logos section of the root
+NOTICE before installing the candidate. Include the licence texts, corresponding sources and
+change disclosures in the same change.
 `generated.sha256` lists only the files the generator owns. A missing, stale or edited output
 blocks replacement. Publication checks the prior set, installs only changed files, and restores
 the old bytes on a write error. Keep the previous pair and generation together until verification.
 
 ```sh
+"$python" generate.py generate --pair "$scratch/incoming" --report "$scratch/generation.json"
 "$python" verify.py --self-test --report "$scratch/verification.json"
 "$python" generate.py generate
 ```
@@ -84,3 +84,44 @@ its verification run. The application build itself uses none of these tools or c
   Check masking, alpha, holes, transforms, gradient direction, colour and density choice.
   Diagnose every difference beyond edge antialiasing. Keep the original source and use the
   pinned lossless renderer if a vector cannot reproduce it. Keep publisher PNGs byte-identical.
+
+## Compiled resource comparison
+
+After importing the candidate, run this optional probe from the repository root for every
+sync. The normal unit suite inflates every edition at tile size. The opt-in run below saves
+each Android result under `app/build/icon-artwork`. It uses Robolectric native graphics on
+API 34. The independent check uses Chromium on the validated publisher edition, with network
+requests blocked. It never reads a Rex image. Use only the publisher pins already reviewed.
+
+```sh
+uv pip install --python "$python" --no-build numpy==2.5.5 playwright==1.66.0
+"$python" -m playwright install chromium
+VELO_ICON_PROBE=1 gradle --no-scan :app:testDebugUnitTest \
+  --tests '*ProgramIconResourceTest' -x zigCore -x tailscale --rerun
+"$python" tools/rex-icons/render_check.py --report "$scratch/comparison.json" \
+  --images "$scratch/masters"
+```
+
+A preinstalled Chromium can replace the browser installation step. Pass its full path with
+`--chromium`. Record the engine version from the report. Keep the render order fixed. Chromium
+can reuse scaled rasters when the same source appears at several sizes. Compare identical
+filenames under the Android output and `$scratch/masters`. Check every requested density and
+each flagged state, including the cases with no fully covered pixel. Record any issue and its
+resolution per mark. The comparison reports measured differences. Its exit code alone cannot
+establish visual equivalence or approve a particular use of the artwork.
+
+## Credits and recovery
+
+To preview another build use `generate.py credits --pair DIR` before installing it. Confirm the
+changes and license texts against [the review](SOURCE_AUDIT.md). `notices.py` binds the text
+inventory to the selected license IDs, pins the bundled bytes and checks the actual SVG digests
+for corresponding source. The original license material comes from the exact `licenseUrl` in
+each shape record. For CC BY-SA 2.0 and 2.5, use the publisher's English legal code, retaining
+its list numbering. The other Creative Commons texts use the publisher's plain-text legal code.
+Keep the full Apache 2.0 text alongside any additional project notices. The two GPL renders
+can also be reproduced offline from the material in `licenses/artwork/sources`.
+
+`generate.py generate --pair DIR` validates that pair, the complete planned output and bundled
+credits before publishing. On an output write failure it restores the previous complete pair.
+The default invocation uses the existing pair. Neither invocation updates any source decision.
+Use the [project skill](../../.agents/skills/rex-icon-sync/SKILL.md) for the full sync.

@@ -197,10 +197,37 @@ class OpenSourceLicensesTest {
         assertNull(noticeSection(text, "Fourth"))
     }
 
+    @Test fun programCreditsAndTheirAssociatedSourcesOpenOffline() {
+        val credits = checkNotNull(findLicense("simple-icons")).parts
+        assertEquals(87, credits.size)
+        for (credit in credits) {
+            assertEquals(LicenseGroup.Artwork, credit.group)
+            assertEquals("simple-icons", licenseParent(credit.id)?.id)
+            val key = credit.id.substringAfter(':')
+            for ((index, text) in credit.texts.withIndex()) {
+                val contents = readNotice(text.asset) { path -> File(root, noticeSource(path)).inputStream() }
+                val shown = text.displayText(contents)
+                assertTrue(credit.id, shown.isNotBlank())
+                if (index == 0) {
+                    assertTrue(key, shown.lineSequence().first().endsWith(" ($key)"))
+                    assertTrue(key, shown.lines()[1].startsWith("By "))
+                    assertTrue(key, shown.contains(checkNotNull(credit.url)))
+                    assertTrue(key, shown.contains("Changes  "))
+                    assertEquals(key, 1, shown.lineSequence().count { it.startsWith("By ") })
+                } else if ("/sources/" in text.asset) assertEquals(contents, shown)
+            }
+        }
+        for (key in listOf("htop", "emacs", "php", "vim", "hx")) {
+            val files = checkNotNull(findLicense("artwork:$key")).texts.map { it.asset }
+            assertTrue(key, files.any { it.endsWith("/sources/$key.svg.txt") })
+        }
+        assertNull(noticeSection(File(root, "NOTICE").readText(), "Program logos/unknown"))
+    }
+
     @Test fun theProgramLogosEntryShowsTheLogoSectionOfTheNotice() {
         val logos = findLicense("simple-icons")
         assertNotNull(logos)
-        assertEquals("Program and Tailscale logos (Simple Icons)", logos!!.name)
+        assertEquals("Program and Tailscale logos", logos!!.name)
         val text = logos.texts.single()
         assertEquals("notices/NOTICE", text.asset)
         val section = noticeSection(File(root, "NOTICE").readText(), text.section!!)

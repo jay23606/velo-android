@@ -1,0 +1,34 @@
+"""Reproduce Velo's two GPL-licensed icon conversions without a network connection.
+
+Velo contributors, 2026. Released under the MIT license bundled with Velo.
+Requires CPython 3.13, lxml 6.2.1 and resvg-py 0.5.0 (resvg 0.48.1).
+The adjacent SVGs are original publisher files with an extra .txt extension.
+"""
+import hashlib
+from pathlib import Path
+
+from lxml import etree
+import resvg_py
+
+HERE = Path(__file__).resolve().parent
+DENSITIES = {"mdpi": 64, "hdpi": 96, "xhdpi": 128, "xxhdpi": 192, "xxxhdpi": 256}
+
+for name, sha256 in {
+    "emacs": "25bc89b4b42b04a7ed92c1f100fa7d6b3f4d8839a92127b7a43a8d3f8cb767d3",
+    "htop": "91bd25b2d2717993f6989e49bbedcadd0c9583f9b5b58a28f6d2d5e5c5e28703",
+}.items():
+    original = (HERE / f"{name}.svg.txt").read_bytes()
+    if hashlib.sha256(original).hexdigest() != sha256:
+        raise ValueError(f"Expected the original {name} file.")
+    doc = etree.fromstring(original, etree.XMLParser(load_dtd=False, resolve_entities=False, no_network=True))
+    width, height = map(float, doc.get("viewBox").split()[2:])
+    for density, size in DENSITIES.items():
+        doc.set("width", f"{size * width / max(width, height):.12g}")
+        doc.set("height", f"{size * height / max(width, height):.12g}")
+        data = resvg_py.svg_to_bytes(
+            svg_string=etree.tostring(doc, encoding="unicode"), skip_system_fonts=True, dpi=96
+        )
+        folder = Path("res") / f"drawable-{density}"
+        folder.mkdir(exist_ok=True, parents=True)
+        with (folder / f"ic_glyph_{name}.png").open("xb") as dest:
+            dest.write(data)

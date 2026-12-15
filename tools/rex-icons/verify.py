@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from catalog import PROJECT, RES, ROOT, TOOLS, load_map, local_shapes, need
+from catalog import PROJECT, RES, ROOT, TOOLS, load_map, need
 from credits import verify_credits
 from extract.snapshot import load_pair
-from generate import build, report_file, summary, validate_sources
-from placement import reviewed
+from generate import build, report_file, summary
+from notices import verify_notices
 from publication import compare, inventory, publish
 from sources import CACHE
 
@@ -57,6 +57,7 @@ def verify(project, cache):
     pair = load_pair(project / TOOLS / "snapshot")
     outputs, report = build(project, pair, mapping, cache)
     verify_credits(project, mapping["shapes"], report["logos"])
+    verify_notices(project, mapping["shapes"], report["logos"])
     with tempfile.TemporaryDirectory(prefix="velo-verify-") as tmp:
         # Check the published file set as well as the in-memory expectations.
         scratch = Path(tmp).resolve()
@@ -81,19 +82,6 @@ def main():
         tests = unittest.defaultTestLoader.discover(str(ROOT), pattern="test_*.py")
         if not unittest.TextTestRunner(verbosity=2).run(tests).wasSuccessful():
             sys.exit(1)
-        if not (ROOT / "snapshot").exists():
-            # Only the tools PR predates the initial skill run. Missing committed output
-            # or half a snapshot must never turn into a successful verification.
-            need(not inventory(PROJECT), "missing snapshot for generated files")
-            hygiene(PROJECT)
-            mapping = load_map(ROOT / "shapes.json")
-            validate_sources(mapping)
-            local_shapes(PROJECT, mapping["shapes"])
-            for key, row in mapping["shapes"].items():
-                if row["review"] == "verified":
-                    reviewed(key, row)
-            print("Before first import. Source decisions and local drawing hashes verified.")
-            return
     report = verify(PROJECT, args.cache)
     summary(report)
     report_file(args.report, report)

@@ -106,3 +106,1080 @@ curved A for Antigravity (ic_agent_antigravity.xml). The omp and pi tiles
 (ic_agent_omp.xml and ic_mark_pi.xml) are Velo's own drawings after oh-my-pi's
 and pi-coding-agent's marks. Velo also draws its own tiles for GitHub Copilot,
 Kiro, Amp (the coding agent), Bash and fish.
+
+Program icons in the synchronized catalog
+
+These works are used to identify the programs they represent. Their own
+terms apply independently of Velo's MIT license. All trademarks belong to
+their respective owners. Use implies no endorsement or affiliation.
+Velo is noncommercial. Review the individual terms before redistribution.
+Each work retains its terms, including any share-alike requirements.
+Find the full credits, license texts and available source files offline
+under Settings > About > Open source licenses > Artwork > Program and
+Tailscale logos. Search that list for the name of the artwork.
+
+Android™ robot head (android)
+By Google
+https://developer.android.com/tools
+CC-BY-3.0  https://creativecommons.org/licenses/by/3.0/
+https://developer.android.com/distribute/marketing-tools/brand-guidelines
+Original  Android vector conversion
+https://developer.android.com/static/images/brand/android-head_flat.svg
+The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.
+Android is a trademark of Google LLC.
+Google permits reproduction of the Android robot. Retain both supplied credits, link the license and name any changes. Use the green head as provided.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Official GNU Bash icon (bash)
+By ProspectOne, art direction by Justin Dorfman
+https://www.gnu.org/software/bash/
+LicenseRef-Free-Art-1.3  https://github.com/odb/official-bash-logo/blob/e44dab9f89aadd410ff04825b2692eab16711211/assets/LICENSE
+https://github.com/odb/official-bash-logo/blob/e44dab9f89aadd410ff04825b2692eab16711211/README.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/odb/official-bash-logo/e44dab9f89aadd410ff04825b2692eab16711211/assets/Logos/Icons/SVG/128x128.svg
+Single ink  Android vector conversion
+https://raw.githubusercontent.com/odb/official-bash-logo/e44dab9f89aadd410ff04825b2692eab16711211/assets/Logos/Icons/SVG/BASH_logo-transparent-bg-bw-02.svg
+Copyright 2016 Free Software Foundation.
+For the colour SVG, retain the official fallback group and discard only the pinned Illustrator PGF metadata without evaluating its DTD. In either mode use the #1B1B1F single-ink icon only on a contrasting light surface. If the colour version lacks contrast and the local background is dark, use a permitted light backing for the dark icon or show the monogram. Include the Free Art License 1.3, creator, original source and credit. Keep the work separable and any adaptation under the same terms. Keep the supplied colours.
+Changes  Illustrator editing metadata omitted from the colour version for rendering. Both publisher variants retain their original shapes and colours. Velo converted the SVG artwork to Android vector format.
+
+bat header logo (bat)
+By bat developers
+https://github.com/sharkdp/bat
+MIT  https://github.com/sharkdp/bat/blob/4d905b1606e07d9aa1870655c8c7b40a45689708/LICENSE-MIT
+Original  Android vector conversion
+https://raw.githubusercontent.com/sharkdp/bat/4d905b1606e07d9aa1870655c8c7b40a45689708/doc/logo-header.svg
+Copyright (c) 2018-2023 bat-developers (https://github.com/sharkdp/bat).
+Copyright (c) 2018-2021 bat-developers (https://github.com/sharkdp/bat).
+The project publishes its own documentation header as the bat logo. Preserve the complete artwork. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Homebrew logo (brew)
+By Homebrew contributors
+https://brew.sh/
+BSD-2-Clause  https://github.com/Homebrew/brew.sh/blob/8ecd3ba93fa613dc84a018c0c2b60f6b63d0e94b/LICENSE.txt
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/Homebrew/brew.sh/8ecd3ba93fa613dc84a018c0c2b60f6b63d0e94b/assets/img/homebrew.svg
+Copyright (c) 2009-present, Homebrew contributors. All rights reserved.
+The Homebrew website distributes this logo in its image assets. Retain the copyright, both conditions and disclaimer in source and binary distributions. Preserve the complete mug.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+btop icon (btop)
+By Aristocratos and btop contributors
+https://github.com/aristocratos/btop
+Apache-2.0  https://github.com/aristocratos/btop/blob/56c14a4f9c39a667cdfaaa76707a098e3569f885/LICENSE
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/aristocratos/btop/56c14a4f9c39a667cdfaaa76707a098e3569f885/Img/icon.svg
+The project ships this application icon with its image assets. Keep its pattern, palette and proportions. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Buck2 logo (buck)
+By Meta Platforms, Inc. and affiliates
+https://buck2.build/
+MIT  https://github.com/facebook/buck2/blob/74ab1ccea10d636144a8b17b3fb1317ad0b7e2a5/LICENSE-MIT
+Original  Android vector conversion
+https://raw.githubusercontent.com/facebook/buck2/74ab1ccea10d636144a8b17b3fb1317ad0b7e2a5/website/static/img/logo.svg
+Copyright (c) Meta Platforms, Inc. and affiliates.
+Use the Buck2 documentation site’s logo for buck2. Keep it intact. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Buildkite mark (buildkite)
+By Buildkite
+https://buildkite.com/docs/platform/cli
+LicenseRef-Buildkite-Brand  https://buildkite.com/about/brand-assets/
+Original  Android vector conversion
+https://buildkite.com/_astro/buildkite-mark.D56ywXpU.svg
+The publisher permits the secondary mark for icons and small spaces in any context. Keep the official greens and proportions intact.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Bun small icon (bun)
+By Bun
+https://bun.sh/
+LicenseRef-Bun-Press-Kit  https://bun.sh/press-kit
+Original  Android vector conversion
+https://bun.sh/icon.svg
+The press kit supplies this icon specifically for small sizes. Keep the original shape and colours. Do not stretch or decorate it.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+LLVM Wyvern as used by Clang (clang)
+By LLVM Project
+https://clang.llvm.org/docs/
+LicenseRef-Apache-2.0-LLVM-Exception  https://github.com/llvm/llvm-www/blob/96089a081a91d9b6ae30dc3456ce6508e729284c/LICENSE.txt
+https://llvm.org/Logo.html
+Original  unmodified publisher PNG
+https://raw.githubusercontent.com/llvm/llvm-www/96089a081a91d9b6ae30dc3456ce6508e729284c/img/LLVMWyvernSmall.png
+Clang’s own documentation serves this exact LLVM website image. LLVM supplies the current Wyvern in PNG, with no standalone SVG on its logo page. Distribute the intact PNG with the LLVM license and notices. The separate Apple terms concern the older Dragon.
+Changes  Velo bundles the original PNG without changes.
+
+Coder shorthand logo (coder)
+By Coder Technologies, Inc.
+https://coder.com/docs/reference/cli
+LicenseRef-Coder-Brand  https://coder.com/brand
+Original  Android vector conversion
+https://coder.com/brand/downloads/logo/downloadFile.zip  (01_Logo/01_Coder_Logo_RGB/01_SVG/03_Coder_Shorthand_Logo_RGB_Black.svg)
+Dark background  Android vector conversion
+https://coder.com/brand/downloads/logo/downloadFile.zip  (01_Logo/01_Coder_Logo_RGB/01_SVG/04_Coder_Shorthand_Logo_RGB_White.svg)
+Single ink on light  Android vector conversion
+https://coder.com/brand/downloads/logo/downloadFile.zip  (01_Logo/01_Coder_Logo_RGB/01_SVG/03_Coder_Shorthand_Logo_RGB_Black.svg)
+Single ink on dark  Android vector conversion
+https://coder.com/brand/downloads/logo/downloadFile.zip  (01_Logo/01_Coder_Logo_RGB/01_SVG/04_Coder_Shorthand_Logo_RGB_White.svg)
+The Coder brand guide supplies a shorthand logo for product use. Use black on white or white on black. Leave at least half the mark height clear on every side. Preserve proportions and contrast.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+OpenAI Blossom for Codex (codex)
+By OpenAI
+https://developers.openai.com/codex/cli/
+LicenseRef-OpenAI-Brand  https://openai.com/brand/
+https://chatgpt.com/codex/
+Original  Android vector conversion
+https://cdn.openai.com/brand/openai-logos.zip  (OpenAI-logos/SVGs/OAI_OpenAI-Blossom_Black.svg)
+Dark background  Android vector conversion
+https://cdn.openai.com/brand/openai-logos.zip  (OpenAI-logos/SVGs/OAI_OpenAI-Blossom_White.svg)
+Single ink on light  Android vector conversion
+https://cdn.openai.com/brand/openai-logos.zip  (OpenAI-logos/SVGs/OAI_OpenAI-Blossom_Black.svg)
+Single ink on dark  Android vector conversion
+https://cdn.openai.com/brand/openai-logos.zip  (OpenAI-logos/SVGs/OAI_OpenAI-Blossom_White.svg)
+The OpenAI name and logo belong to OpenAI.
+Use the official Blossom only to identify OpenAI’s Codex service. Keep the supplied colours and all built-in spacing. Do not add effects or imply endorsement. The publisher may withdraw permission.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Cua logomark (cua)
+By Cua AI, Inc.
+https://cua.ai/docs/lume/reference/cli
+MIT  https://github.com/trycua/cua/blob/65c84a97cd518173aab66e9f4b4189cd1a353f92/LICENSE.md
+https://github.com/trycua/cua/blob/65c84a97cd518173aab66e9f4b4189cd1a353f92/legal/TRADEMARKS.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_black.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_white.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_black.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_white.svg
+Copyright (c) 2025 Cua AI, Inc.
+Cua and the Cua logo are trademarks of Cua AI, Inc.
+The project’s trademark policy permits accurate identification of the Cua projects. No endorsement, product naming or branding. Keep the supplied marks intact. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Cursor 2D cube (cursor)
+By Cursor
+https://cursor.com/cli
+LicenseRef-Cursor-Brand  https://cursor.com/brand
+Original  Android vector conversion
+https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip  (General Logos/Cube/SVG/CUBE_2D_LIGHT.svg)
+Dark background  Android vector conversion
+https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip  (General Logos/Cube/SVG/CUBE_2D_DARK.svg)
+Single ink on light  Android vector conversion
+https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip  (General Logos/Cube/SVG/CUBE_2D_LIGHT.svg)
+Single ink on dark  Android vector conversion
+https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip  (General Logos/Cube/SVG/CUBE_2D_DARK.svg)
+The official assets provide the individual 2D cube for accurate identification of Cursor. Preserve the original proportions and light or dark artwork. Use the name Cursor.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+D2 symbol (d2)
+By Terrastruct, Inc.
+https://d2lang.com/
+BSD-3-Clause  https://github.com/d2lang/d2-docs/blob/ee1b6e283b69b80b83642ed9330f830eac09097e/LICENSE.txt
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/d2lang/d2-docs/ee1b6e283b69b80b83642ed9330f830eac09097e/static/img/d2_graphic.svg
+Copyright 2022 Terrastruct, Inc.
+This standalone D2 symbol comes from Terrastruct’s separately licensed documentation assets. Retain the copyright, conditions and disclaimer. The D2 engine license does not cover this source. Do not imply endorsement.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Daytona glyph (daytona)
+By Daytona
+https://www.daytona.io/
+LicenseRef-Daytona-Brand  https://www.daytona.io/brand
+Original  Android vector conversion
+https://framerusercontent.com/images/k2z1jCEWqymEd7reVoRseEVMFHU.svg
+Dark background  Android vector conversion
+https://framerusercontent.com/images/JjrFl7J2k84ANwYg3pD9Hwilc.svg
+Single ink on light  Android vector conversion
+https://framerusercontent.com/images/k2z1jCEWqymEd7reVoRseEVMFHU.svg
+Single ink on dark  Android vector conversion
+https://framerusercontent.com/images/JjrFl7J2k84ANwYg3pD9Hwilc.svg
+The brand kit invites references to Daytona and specifies the glyph for UI with limited space. Preserve the original light or dark artwork and proportions.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Depot symbol (depot)
+By Depot
+https://depot.dev/
+LicenseRef-Depot-Brand  https://depot.dev/about/brand-assets
+Original  Android vector conversion
+https://depot.dev/assets/brand/symbol/symbol-light.svg
+Dark background  Android vector conversion
+https://depot.dev/assets/brand/symbol/symbol-dark.svg
+Single ink on light  Android vector conversion
+https://depot.dev/assets/brand/symbol/symbol-light.svg
+Single ink on dark  Android vector conversion
+https://depot.dev/assets/brand/symbol/symbol-dark.svg
+Use the standalone symbol for identification. Keep the official shape and contrast. Write Depot in prose and depot for the CLI. Do not imply a co-branding relationship.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+.NET logo (dotnet)
+By .NET authors
+https://learn.microsoft.com/en-us/dotnet/core/tools/
+LicenseRef-dotnet-Brand  https://github.com/dotnet/brand/blob/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/README.md
+https://github.com/dotnet/brand/blob/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/dotnet-styleGuide-2024.pdf
+Original  Android vector conversion
+https://raw.githubusercontent.com/dotnet/brand/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/logo/dotnet-logo.svg
+The .NET brand guidelines and .NET logo are copyright of the .NET authors.
+The .NET authors permit representing .NET in related content. Preserve the purple square at a minimum of 50 × 50 actual on-screen pixels, excluding clear space. Leave the height of the N clear on each side. Use the monogram when the logo cannot fit.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+E2B small symbol (e2b)
+By E2B
+https://e2b.dev/
+LicenseRef-E2B-Brand  https://e2b.dev/brand
+Original  Android vector conversion
+https://e2b.dev/brand/e2b-symbol-black-s.svg
+Dark background  Android vector conversion
+https://e2b.dev/brand/e2b-symbol-white-s.svg
+Single ink on light  Android vector conversion
+https://e2b.dev/brand/e2b-symbol-black-s.svg
+Single ink on dark  Android vector conversion
+https://e2b.dev/brand/e2b-symbol-white-s.svg
+Use the small symbol for compact UI, with half its height clear on all sides. Use the black version on light backgrounds and white on dark. Do not recolour, warp, rotate or add shadows.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Elixir logo (elixir)
+By Elixir Team
+https://elixir-lang.org/
+LicenseRef-Elixir-Trademark  https://elixir-lang.org/trademarks/
+Original  Android vector conversion
+https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/ea482115ac1cfef283f64d96591e9d170855d495/public/downloads/logos/elixir-dark.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/ea482115ac1cfef283f64d96591e9d170855d495/public/downloads/logos/elixir-light.svg
+Elixir and the Elixir logo are registered trademarks of the Elixir Team.
+The policy permits nominative use and identifying supported technology. Display the supplied logo intact, in isolation with no recolouring, combined artwork or endorsement. Link https://elixir-lang.org/ in the credits.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+GNU Emacs Icon (emacs)
+By Nicolas Petton
+https://www.gnu.org/software/emacs/
+GPL-3.0-or-later  https://github.com/emacs-mirror/emacs/blob/b10750703e8b18e00972468f99ff5cf247539d25/COPYING
+https://github.com/emacs-mirror/emacs/blob/b10750703e8b18e00972468f99ff5cf247539d25/etc/images/icons/hicolor/scalable/apps/emacs.svg
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/emacs-mirror/emacs/b10750703e8b18e00972468f99ff5cf247539d25/etc/images/icons/hicolor/scalable/apps/emacs.svg
+Copyright (C) 2008-2026 Free Software Foundation, Inc.
+The SVG header specifies GPL version 3 or later. Provide the original SVG, corresponding conversion sources, license and notices with the separately licensed icon. Preserve freedom to copy or modify that work.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+fish 4 CRT terminal logo (fish)
+By fish-shell project
+https://fishshell.com/
+LicenseRef-fish-Logo  https://github.com/fish-shell/fish-site/blob/d4839d9edf055c4fcedcaf46b0a88b84e0da83d2/TRADEMARKS.md
+https://github.com/fish-shell/fish-shell/issues/11876
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/fish-shell/fish-site/d4839d9edf055c4fcedcaf46b0a88b84e0da83d2/site/assets/img/Terminal_Logo_CRT_4.svg
+“fish-shell” and the fish logo are trademarks of the fish-shell project.
+The maintainers permit accurate references to fish. Keep the complete official CRT SVG, including both original static PNGs, filters and masks. Identify fish only and avoid endorsement.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Git logomark (git)
+By Jason Long
+https://git-scm.com/community/logos
+CC-BY-3.0  https://creativecommons.org/licenses/by/3.0/
+https://git-scm.com/about/trademark
+Original  Android vector conversion
+https://git-scm.com/images/logos/downloads/Git-Icon-1788C.svg
+Single ink on light  Android vector conversion
+https://git-scm.com/images/logos/downloads/Git-Icon-Black.svg
+Single ink on dark  Android vector conversion
+https://git-scm.com/images/logos/downloads/Git-Icon-White.svg
+Git is a trademark of Software Freedom Conservancy.
+Use the publisher’s unaltered icons only for Git. Section 2.2 allows references to substantially unmodified Git. Credit Jason Long, link the source and license, and state any changes.
+Changes  The monochrome display neutralizes the warm cast of the supplied black ink. The SVG files and their paths are unchanged. Velo converted the SVG artwork to Android vector format.
+
+A Bold GNU Head (gnu)
+By Aurélio A. Heckert
+https://www.gnu.org/graphics/heckert_gnu.html
+CC-BY-SA-2.0  https://creativecommons.org/licenses/by-sa/2.0/
+Original  Android vector conversion
+https://www.gnu.org/graphics/heckert_gnu.svg
+Copyright © 2003 Free Software Foundation, Inc.
+The GNU head is a trademark for the GNU Project.
+The GNU artwork page offers a choice of licenses and allows accurate, supportive references to GNU. Credit the artist and copyright holder, link the original and license, and share adaptations under the same terms. In both modes keep the black artwork unchanged and use it only on a contrasting light surface. On a dark local background use a permitted light backing or show the monogram. Do not recolour.
+Changes  The displayed viewport follows the SVG’s published width and height. The black artwork is unchanged. Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-2.0.
+
+Go Gopher site icon (go)
+By Renee French, SVG by Egon Elbre
+https://pkg.go.dev/cmd/go
+CC-BY-4.0  https://creativecommons.org/licenses/by/4.0/
+https://go.dev/brand
+Original  Android vector conversion
+https://raw.githubusercontent.com/golang/website/f59b596c900ea65cf6cf6637ed29b4094044398f/_content/images/favicon-gopher.svg
+The Go Gopher was designed by Renee French. Egon Elbre drew the official SVG favicon (https://go-review.googlesource.com/26850).
+The Go project separately licenses its Gopher mascot under CC BY 4.0. Use the official compact Gopher, keep the original palette and credit both creators with the source, license and any changes. Do not substitute the restricted Go wordmark.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Goose desktop application icon (goose)
+By Goose contributors
+https://github.com/aaif-goose/goose
+Apache-2.0  https://github.com/aaif-goose/goose/blob/15cda932133cdb79b3f2212f840b58e6d17bae11/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/aaif-goose/goose/15cda932133cdb79b3f2212f840b58e6d17bae11/ui/desktop/src/images/icon.svg
+Copyright 2024 Block, Inc.
+The current Goose project supplies the desktop application icon. Preserve the complete mark. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Gradle Build Tool icon (gradle)
+By Gradle, Inc.
+https://docs.gradle.org/current/userguide/command_line_interface.html
+LicenseRef-Gradle-Trademark  https://develocity.ai/legal/gradle-technologies-trademark-usage-guidelines/
+https://gradle.com/brand?brand=gradle-build-tool#icons
+Original  Android vector conversion
+https://gradle.com/assets/brand/gradle-build-tool/icons/icon-color.svg
+Single ink on light  Android vector conversion
+https://gradle.com/assets/brand/gradle-build-tool/icons/icon-mono-dark.svg
+Single ink on dark  Android vector conversion
+https://gradle.com/assets/brand/gradle-build-tool/icons/icon-mono-light.svg
+Gradle® and the Gradlephant logo are registered trademarks of Gradle, Inc.
+Use the Gradle Build Tool icon for a truthful product reference in limited space. Preserve the supplied colours, proportions and clear space. No overlay, misleading association or endorsement.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Hermes Agent registry icon (hermes)
+By Nous Research
+https://hermesagent.com/docs/reference/cli-commands
+MIT  https://github.com/hermes-agent-org/hermes/blob/036cbdfa0a3158454a0a2a7a7388cf70353326b4/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/hermes-agent-org/hermes/036cbdfa0a3158454a0a2a7a7388cf70353326b4/acp_registry/icon.svg
+Copyright (c) 2025 Nous Research
+This is the agent registry icon supplied by the Hermes Agent project. Preserve the complete design. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+htop scalable application icon (htop)
+By Daniel Lange and htop contributors
+https://htop.dev/
+GPL-2.0-or-later  https://github.com/htop-dev/htop/blob/4cc5576f0b1942e2fbded60901457f45242a4b32/COPYING
+https://github.com/htop-dev/htop/blob/4cc5576f0b1942e2fbded60901457f45242a4b32/README.md
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/htop-dev/htop/4cc5576f0b1942e2fbded60901457f45242a4b32/htop.svg
+The project installs this SVG as its scalable application icon under GPL version 2 or later. Preserve the original gradients, filter and proportions. Include the license, applicable notices and corresponding source for this separately licensed icon, including any conversion or modifications.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Hunk logomark (hunk)
+By Modem Labs Inc.
+https://www.hunk.dev/
+MIT  https://github.com/modem-dev/hunk/blob/5547a0cf1f58da1cd053e2f8b461287ae07229a9/LICENSE
+https://www.hunk.dev/brand
+Original  Android vector conversion
+https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/logo-mark.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/downloads/logo-mark-paper.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/logo-mark.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/downloads/logo-mark-paper.svg
+Copyright (c) Modem Labs Inc.
+The Hunk brand site and repository supply the complete ink and paper logomarks. Keep them intact. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Helix editor symbol (hx)
+By Jake Langford (@jakenvac)
+https://docs.helix-editor.com/usage.html
+MPL-2.0  https://github.com/helix-editor/helix/blob/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/LICENSE
+https://github.com/helix-editor/helix/discussions/10958
+Original  Android vector conversion
+https://raw.githubusercontent.com/helix-editor/helix/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/logo.svg
+The Helix project’s logo-specific answer confirms MPL 2.0. Cite the designer, include the license and make the exact corresponding source available. Keep any changes to the covered file under MPL 2.0. Use solely to identify the editor, with no endorsement or transfer of branding rights.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Jujutsu logo (jj)
+By J. Jennings, SVG adaptation by Lucas Garron
+https://www.jj-vcs.dev/latest/
+CC-BY-4.0  https://creativecommons.org/licenses/by/4.0/
+https://github.com/jj-vcs/jj/blob/0ffe8b92b8f78913f73bda000b7a4745b87cfd54/docs/images/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/jj-vcs/jj/0ffe8b92b8f78913f73bda000b7a4745b87cfd54/docs/images/jj-logo.svg
+Copyright © 2025 J. Jennings. SVG adaptation by Lucas Garron.
+The image directory names this file specifically. Credit the designer and SVG adapter, include the source and license and indicate any changes.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Julia dots logo (julia)
+By Stefan Karpinski
+https://julialang.org/
+CC-BY-NC-SA-4.0  https://creativecommons.org/licenses/by-nc-sa/4.0/
+https://github.com/JuliaLang/julia-logo-graphics/blob/13d22895e5cc62d12750760f853efa5f29e33baa/LICENSE.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/JuliaLang/julia-logo-graphics/13d22895e5cc62d12750760f853efa5f29e33baa/images/julia-dots.svg
+Copyright (c) 2012-2022 Stefan Karpinski <stefan@karpinski.org>.
+Keep all three circles and their original colours. Credit Stefan Karpinski, link the original and license, and disclose changes. Use only for noncommercial purposes and license adaptations on the same terms. Commercial distributors need separate permission or must omit these marks.
+Changes  Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-NC-SA-4.0.
+
+Junie product icon (junie)
+By JetBrains s.r.o.
+https://junie.jetbrains.com/
+LicenseRef-JetBrains-Brand  https://www.jetbrains.com/company/brand/
+Original  Android vector conversion
+https://resources.jetbrains.com/storage/logos/web/junie/junie.svg
+Copyright © 2026 JetBrains s.r.o. Junie and the Junie logo are trademarks of JetBrains s.r.o.
+Use the official product icon for Junie references only. Keep the original colours, proportions and spacing. Link to https://www.jetbrains.com/ in the credits and keep the icon secondary to Velo.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Jupyter® logomark (jupyter)
+By Project Jupyter
+https://jupyter.org/
+BSD-3-Clause  https://github.com/jupyter/design/blob/969b623cd3b7428822a758952b8a7d6646fff658/LICENSE
+https://jupyter.org/governance/trademarks/#uses-that-never-require-approval
+Original  Android vector conversion
+https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-orangebody-greyplanets/logomark-orangebody-greyplanets.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-orangebody-whitemoons/logomark-orangebody-whitemoons.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-notext-blackbody-blackmoons/logomark-notext-blackbody-blackmoons.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-whitebody-whitemoons/logomark-whitebody-whitemoons.svg
+Copyright (c) 2014, Project Jupyter. All rights reserved.
+“Jupyter” and the Jupyter logos are trademarks or registered trademarks of LF Charities, used by Velo with permission.
+Here, “with permission” refers to the public nominative-use policy for identifying Jupyter® software. Velo claims no individual approval, sponsorship or endorsement.
+Use the unchanged official mark only to identify Jupyter software under the public nominative-use policy. Show ® in the credit heading and any adjacent logo label. Keep the copyright, BSD conditions and disclaimer. Preserve the attribution and its clarification together. On a dark colour card use the unmodified orange and white mark. In monochrome use the official black or white edition.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+K9s logo (k9s)
+By Imhotep Software LLC and contributors
+https://k9scli.io/
+Apache-2.0  https://github.com/derailed/k9s/blob/abdf5a755d45b99df4eaca10cd8257bbea3c0fce/LICENSE
+Original  unmodified publisher PNG
+https://raw.githubusercontent.com/derailed/k9s/abdf5a755d45b99df4eaca10cd8257bbea3c0fce/assets/logo.png
+Copyright © 2019, Imhotep Software LLC <fernand@imhotep.io> and other contributors.
+The project publishes its standalone logo as a PNG in its assets, with no equivalent official SVG in that distribution. Use the complete PNG unchanged. Its ASCII strokes can disappear at tile size. Verify readability at each density and fall back to the monogram if the strokes disappear. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.
+Changes  Velo bundles the original PNG without changes.
+
+Kakoune logo (kakoune)
+By Kakoune contributors
+https://kakoune.org/
+Unlicense  https://github.com/mawww/kakoune/blob/45992271e91a4ba7b1b1826953259327c782ff6c/UNLICENSE
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/mawww/kakoune/45992271e91a4ba7b1b1826953259327c782ff6c/doc/kakoune_logo.svg
+Use the Kakoune documentation logo distributed with the project under the Unlicense. Preserve its native appearance and include the public domain dedication.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Kimi K symbol (kimi)
+By Moonshot AI
+https://www.kimi.com/code/docs/en/kimi-code-cli/reference/kimi-command.html
+LicenseRef-Kimi-Brand  https://moonshotai.github.io/Branding-Guide/#k-only
+https://github.com/MoonshotAI/Branding-Guide/blob/67b20b1315f96d05f3192b24050635745abd3d90/index.html#L543-L588
+Original  Android vector conversion
+https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/67b20b1315f96d05f3192b24050635745abd3d90/scenarios/04-k-only/k-only-light.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/67b20b1315f96d05f3192b24050635745abd3d90/scenarios/04-k-only/k-only-dark.svg
+Single ink  Android vector conversion
+https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/67b20b1315f96d05f3192b24050635745abd3d90/scenarios/04-k-only/k-only-color.svg
+The K-only scenario supplies this compact mark for Kimi. Use the supplied all-white variant only on a contrasting coloured surface. On neutral light and dark local backgrounds keep the corresponding black or white K with its original blue accent in colour mode. In monochrome show the neutral monogram. If contrast fails, try a permitted neutral backing with the corresponding accented icon or show the monogram. Keep proportions and clear space. Do not redraw or recolour.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Kotlin language icon (kotlin)
+By Kotlin Foundation
+https://kotlinlang.org/docs/command-line.html
+LicenseRef-Kotlin-Brand  https://kotlinfoundation.org/guidelines/
+https://kotlinlang.org/docs/kotlin-brand-assets.html
+Original  Android vector conversion
+https://resources.jetbrains.com/storage/products/kotlin/docs/kotlin_logos.zip  (Kotlin Ecosystem Logos/Kotlin/Primary/Kotlin icon.svg)
+Single ink on light  Android vector conversion
+https://resources.jetbrains.com/storage/products/kotlin/docs/kotlin_logos.zip  (Kotlin Ecosystem Logos/Kotlin/Secondary/Dark/Kotlin icon.svg)
+Single ink on dark  Android vector conversion
+https://resources.jetbrains.com/storage/products/kotlin/docs/kotlin_logos.zip  (Kotlin Ecosystem Logos/Kotlin/Secondary/Light/Kotlin icon.svg)
+Kotlin and the Kotlin logo are trademarks of the Kotlin Foundation. Velo is independent of the Kotlin Foundation.
+The foundation permits the K icon among language icons to identify Kotlin. Use the original mark and supplied monochrome variant without decoration or implied affiliation. Never use it as the Velo app icon.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Kubernetes icon (kube)
+By Kubernetes contributors
+https://kubernetes.io/docs/reference/kubectl/
+CC-BY-4.0  https://github.com/kubernetes/kubernetes/blob/b63bb470f728d1215ebf2aa9c11c91ca3cdcd210/logo/LICENSE
+https://www.linuxfoundation.org/legal/trademark-usage/
+Original  Android vector conversion
+https://raw.githubusercontent.com/cncf/artwork/acef155dbb7da76edabeedfd290e98f186104100/projects/kubernetes/icon/color/kubernetes-icon-color.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/cncf/artwork/acef155dbb7da76edabeedfd290e98f186104100/projects/kubernetes/icon/black/kubernetes-icon-black.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/cncf/artwork/acef155dbb7da76edabeedfd290e98f186104100/projects/kubernetes/icon/white/kubernetes-icon-white.svg
+Kubernetes® is a registered trademark of The Linux Foundation.
+Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
+Brand guide: https://github.com/kubernetes/kubernetes/blob/b63bb470f728d1215ebf2aa9c11c91ca3cdcd210/logo/usage_guidelines.md
+The Kubernetes artwork license offers CC BY 4.0. Its branding guide points to CNCF’s icon files. Preserve the official variants unaltered and separate from other marks. Credit the project and source, include the license and identify any changes.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Ladybird browser logomark (ladybird)
+By Ladybird developers
+https://ladybird.org/
+BSD-2-Clause  https://github.com/LadybirdBrowser/ladybird/blob/2d359e75eeaa648793935d93ae7556ca068956fa/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-bright.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-dark.svg
+Copyright (c) 2018-present, the Ladybird developers. All rights reserved.
+The browser distributes this logomark as an application resource for its about pages. Retain the copyright, both conditions and full disclaimer. Preserve all gradients and proportions.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+llama.cpp icon (llama-cpp)
+By ggml-org
+https://github.com/ggml-org/llama.cpp
+CC-BY-NC-4.0  https://github.com/ggml-org/llama-brand/blob/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/LICENSE
+https://github.com/ggml-org/llama-brand/blob/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/BRAND-USAGE.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-light.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-dark.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-light.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-dark.svg
+Logo source: ggml-org/llama-brand (https://github.com/ggml-org/llama-brand).
+CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/) with supplemental brand permission.
+The supplemental grant permits software distribution, including commercial use, for llama.cpp identification. It allows rescaling, format conversion and single-colour rendering. Use the standalone icon at tile size. The 12 px minimum applies to the icon with wordmark. Keep the supplied #111111 or #FAFAFA ink on a contrasting neutral surface. Credit ggml-org/llama-brand, link the license and disclose changes. Do not redraw, combine marks or imply endorsement.
+Changes  Velo displays a single-colour publisher variant for each background. The icon’s shape and supplied colours are unchanged. Velo converted the SVG artwork to Android vector format.
+
+Mastra Code mark (mastra)
+By Kepler Software, Inc.
+https://github.com/mastra-ai/mastra
+Apache-2.0  https://github.com/mastra-ai/mastra/blob/0f39af2e4640fb86a03e05b9eae733a85d79e127/LICENSE.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/mastra-ai/mastra/0f39af2e4640fb86a03e05b9eae733a85d79e127/mastracode/factory-ui/src/ui/public/mastra.svg
+Copyright (c) 2025 Kepler Software, Inc.
+Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. The publisher’s own factory UI mark is outside ee/.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+micro logo mark (micro)
+By Zachary Yedidia and contributors
+https://github.com/micro-editor/micro
+MIT  https://github.com/micro-editor/micro/blob/8ceb2874bc76c906977a4ad418cad8a061c018dd/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/micro-editor/micro/8ceb2874bc76c906977a4ad418cad8a061c018dd/assets/micro-logo-mark.svg
+Copyright (c) 2016-2020: Zachary Yedidia, et al.
+Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+mise logo (mise)
+By jdx
+https://mise.jdx.dev/
+MIT  https://github.com/jdx/mise/blob/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/jdx/mise/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/public/logo-light.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/jdx/mise/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/public/logo-dark.svg
+Copyright (c) 2024 jdx
+Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the official dark asset on dark surfaces.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Mistral pixel cat (mistral)
+By Mistral AI
+https://docs.mistral.ai/vibe/code/cli
+LicenseRef-Mistral-Brand  https://mistral.ai/brand/
+Original  Android vector conversion
+https://mistral.ai/favicon.svg
+The Mistral marks belong to Mistral AI.
+Use the official gradient icon solely to identify the Mistral Vibe CLI. Keep its clear space, proportions and colours on a neutral background. Do not recolour, deform, rotate, frame or combine with other elements.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+moon vector icon (moon)
+By moonrepo, Inc.
+https://moonrepo.dev/moon
+MIT  https://github.com/moonrepo/moon/blob/94f57cfcd934ba5635ab246527e8611a854fb61c/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/moonrepo/moon/94f57cfcd934ba5635ab246527e8611a854fb61c/website/static/brand/moon/icon-vector.svg
+Copyright (c) 2021 moonrepo, Inc.
+Bundle the MIT terms and copyright notice. Use the supplied vector path as a tintable mask only to identify moon.
+Changes  Velo applies the foreground tint without changing the outline. Velo converted the SVG artwork to Android vector format.
+
+Neovim logo (neovim)
+By Jason Long
+https://neovim.io/
+CC-BY-3.0  https://creativecommons.org/licenses/by/3.0/
+Original  Android vector conversion
+https://neovim.io/logos/neovim-mark-flat.svg
+Credit Jason Long and link the source and CC BY 3.0 license. Use the original flat mark on a contrasting surface in colour. In monochrome display the same three paths in a single neutral ink. Disclose that change.
+Changes  Velo displays the three paths of the flat mark in one neutral ink in monochrome. Colour mode uses the original palette. Velo converted the SVG artwork to Android vector format.
+
+Netlify CLI site icon (netlify)
+By Netlify
+https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/
+MIT  https://github.com/netlify/cli/blob/02cecf0c58ed0866db15af89d5b28902afedec7b/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/netlify/cli/02cecf0c58ed0866db15af89d5b28902afedec7b/site/public/favicon.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/netlify/cli/02cecf0c58ed0866db15af89d5b28902afedec7b/site/public/favicon.svg
+Copyright (c) 2016 Netlify <team@netlify.com>
+The publisher supplies both colour schemes in one SVG. Resolve its CSS for the effective background before conversion. The centre uses #014847 on light and #FFFFFF on dark. All six surrounding paths inherit #05BDBA in both schemes. Render the variants separately even though their source hashes match. Include the MIT license and copyright notice with copies.
+Changes  The two colour schemes in the original SVG are rendered separately. Shapes and colours are unchanged. Velo converted the SVG artwork to Android vector format.
+
+Nextflow icon (nextflow)
+By Seqera Labs, S.L.
+https://www.nextflow.io/
+LicenseRef-Nextflow-Trademark  https://github.com/nextflow-io/trademark/blob/d23659daca6162680544f84d20d56b708ead047a/README.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/nextflow-io/trademark/d23659daca6162680544f84d20d56b708ead047a/nextflow-icon.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/nextflow-io/trademark/d23659daca6162680544f84d20d56b708ead047a/nextflow-icon-dark.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/nextflow-io/trademark/d23659daca6162680544f84d20d56b708ead047a/nextflow-icon-white.svg
+Nextflow® is a registered trademark of Seqera Labs, S.L.
+Use the complete compact green icon or the supplied dark and white alternatives for descriptive references. Use them solely to identify Nextflow as the running tool, separate from Velo branding. Preserve the complete mark without claiming endorsement.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+NixOS Logo (nix)
+By Simon Frankau, Tim Cuthbertson and Daniel Baker
+https://nixos.org/
+CC-BY-4.0  https://creativecommons.org/licenses/by/4.0/
+https://nixos.org/branding/
+Original  Android vector conversion
+https://brand.nixos.org/logos/nixos-logomark-default-gradient-minimal.svg
+Single ink on light  Android vector conversion
+https://brand.nixos.org/logos/nixos-logomark-black-flat-minimal.svg
+Single ink on dark  Android vector conversion
+https://brand.nixos.org/logos/nixos-logomark-white-flat-minimal.svg
+Maintained by the NixOS Marketing Team. Credit the NixOS Project and contributors.
+https://github.com/NixOS/branding
+https://brand.nixos.org/documents/nixos-branding-guide.pdf
+Record title, authors, source, license and changes. Use the publisher’s minimal-clearance logomark for compact placements. Preserve its entire viewport. Use the original snowflake or its official flat variants. Digital logomark height must be at least 24 px, excluding its clear space. Preserve clear space of at least one quarter of the mark height on all sides. Check the rendered mark at actual density. Use a monogram below 24 px of visible height.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Node.js hexagonal JS icon (node)
+By Node.js Website WG contributors
+https://nodejs.org/en
+MIT  https://github.com/nodejs/nodejs.org/blob/e00da3d8ece58e1681dba6e0ddb69ce466cf0f2e/LICENSE
+https://trademark-policy.openjsf.org/
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/nodejs/nodejs.org/e00da3d8ece58e1681dba6e0ddb69ce466cf0f2e/apps/site/public/static/logos/jsIconGreen.svg
+Single ink  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/nodejs/nodejs.org/e00da3d8ece58e1681dba6e0ddb69ce466cf0f2e/apps/site/public/static/logos/jsIconWhite.svg
+Copyright Node.js Website WG contributors. All rights reserved.
+Node.js® is a registered trademark of the OpenJS Foundation.
+The project provides these official website icon variants. Use only as a truthful reference to Node.js and retain the OpenJS Foundation notice. In either mode use the white JS icon only on a contrasting dark surface. On a light local background try the supplied green icon in colour mode, a permitted dark backing for the white icon or the monogram. Do not overlay, recolour or imply endorsement. Include the MIT license and copyright notice with copies.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Nushell icon (nushell)
+By Nushell Project Developers
+https://www.nushell.sh/
+MIT  https://github.com/nushell/nushell/blob/fb26f5595f6033f57d9eb33292fe264b860d701b/LICENSE
+Original  unmodified publisher PNG
+https://raw.githubusercontent.com/nushell/nushell/fb26f5595f6033f57d9eb33292fe264b860d701b/assets/icons/nushell-original.png
+Copyright (c) 2019 - 2025 The Nushell Project Developers
+The project ships this icon as a PNG in its application assets. No equivalent standalone SVG was found there. Preserve the original PNG bytes. Include the MIT license and copyright notice with copies.
+Changes  Velo bundles the original PNG without changes.
+
+Ollama logo (ollama)
+By Ollama
+https://ollama.com/
+MIT  https://github.com/ollama/ollama/blob/d39d880cf1b3223993fb83033cff4f31885e9bb9/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/ollama-logo.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/favicon.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/ollama-logo.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/favicon.svg
+Copyright (c) Ollama
+Use the official documentation marks only to identify Ollama. In both modes use the black logo on a light local background and the white favicon on a dark one. Preserve each original viewport, proportions and ink without cropping or recolouring. If neither has adequate contrast, try a permitted contrasting backing or show the monogram. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Omnigent logo (omnigent)
+By Databricks, Inc.
+https://github.com/omnigent-ai/omnigent
+Apache-2.0  https://github.com/omnigent-ai/omnigent/blob/b3909afe864e75dbbe7446f29961b63fa37d59ce/LICENSE
+https://github.com/omnigent-ai/omnigent/blob/b3909afe864e75dbbe7446f29961b63fa37d59ce/NOTICE
+Original  Android vector conversion
+https://raw.githubusercontent.com/omnigent-ai/omnigent/b3909afe864e75dbbe7446f29961b63fa37d59ce/docs/images/omnigent-logo.svg
+Copyright (2026) Databricks, Inc.
+This Software includes software developed at Databricks (https://www.databricks.com/) and its use is subject to the included LICENSE file.
+Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+omp application icon (omp)
+By Oh My Pi contributors
+https://github.com/can1357/oh-my-pi
+MIT  https://github.com/can1357/oh-my-pi/blob/fe49390e2db80d4c9f0faa8c704086b13b155439/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/can1357/oh-my-pi/fe49390e2db80d4c9f0faa8c704086b13b155439/packages/collab-web/public/favicon.svg
+Copyright (c) 2025 Mario Zechner
+Copyright (c) 2025-2026 Can Bölük
+Copyright (c) 2026 Stencil Labs, Inc.
+The project distributes this application icon in its web client. It matches the icon served by omp.sh byte for byte. Keep the original gradient and backing. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+OpenClaw mascot (openclaw)
+By OpenClaw
+https://github.com/openclaw/openclaw
+MIT  https://github.com/openclaw/carapace/blob/c4f71a0e17309111384fad995485319b90570e41/LICENSE
+https://github.com/openclaw/carapace/blob/c4f71a0e17309111384fad995485319b90570e41/brand-kit/README.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/openclaw/carapace/c4f71a0e17309111384fad995485319b90570e41/brand-kit/openclaw/mascot/openclaw-mascot.svg
+Copyright (c) 2026 openclaw
+Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the transparent standalone master from the official brand kit.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+OpenCode logo (opencode)
+By Anomaly
+https://opencode.ai/
+LicenseRef-OpenCode-Brand  https://opencode.ai/brand
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/anomalyco/opencode/e2d0f93a181a2bb066779611000860821a4f0d1d/services/site/public/brand/files/opencode-logo-light.svg
+Dark background  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/anomalyco/opencode/e2d0f93a181a2bb066779611000860821a4f0d1d/services/site/public/brand/files/opencode-logo-dark.svg
+OpenCode and the OpenCode logo are trademarks of Anomaly.
+Use the standard light-background file on light neutral surfaces and the dark-background file on dark neutral surfaces. Retain both tones and strong contrast. Use the logo alone. Do not put other words next to the logo. Preserve the 4:5 ratio. Scale in 4 × 5 px steps so every edge and stroke lands on a whole pixel. One stroke is a quarter of the width. Keep at least two strokes clear on every side. The minimum is 16 × 20 px with a 4 px stroke. The guide says px and renders its actual-size example in CSS pixels. Velo conservatively maps this minimum to 16 × 20 dp for the visible logo. Use the monogram if any constraint fails. No gradients, shadows, glows, added outlines or implied endorsement.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Oxide icon (oxide)
+By Oxide Computer Company
+https://github.com/oxidecomputer/oxide.rs
+LicenseRef-Oxide-Brand  https://oxide.computer/press
+Original  Android vector conversion
+https://oxide.computer/favicon.svg
+Oxide is a mark of Oxide Computer Company.
+Identify the Oxide CLI with the publisher’s original compact website icon, shown at adequate contrast. Retain the green plate and dark mark. Do not imply endorsement or affiliation.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Official PHP Logo (php)
+By Colin Viebrock
+https://www.php.net/
+CC-BY-SA-4.0  https://creativecommons.org/licenses/by-sa/4.0/
+https://www.php.net/download-logos.php
+Original  Android vector conversion
+https://raw.githubusercontent.com/php/web-php/53b9373d4e90bc394b4bacb547e8e4f7da330485/public/images/logos/new-php-logo.svg
+Copyright Colin Viebrock 1997 - All rights reserved.
+Credit the author, link the original and license, disclose changes, and share adaptations of the artwork under CC BY-SA 4.0. Keep the full original SVG as source. For small tiles use only its original three letter shapes in a single contrasting ink.
+Changes  Velo hides the oval and white outlines and displays the original letter paths in a single ink. This adaptation is licensed under CC BY-SA 4.0. Velo converted the SVG artwork to Android vector format.
+
+Pi application logo (pi)
+By Earendil Inc.
+https://pi.dev/
+MIT  https://github.com/earendil-works/pi/blob/530afbb455942dfe908b52d71e36b28f44ad3aa5/LICENSE
+https://pi.dev/press-kit
+Original  Android vector conversion
+https://raw.githubusercontent.com/earendil-works/pi/530afbb455942dfe908b52d71e36b28f44ad3aa5/apps/p4-mac/App/AppIcon.icon/Assets/pi-logo.svg
+Copyright (c) 2026 Earendil Inc.
+The Pi app distributes this three-colour logo in its application icon assets. Preserve its original palette and proportions. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Pixi logo (pixi)
+By prefix.dev GmbH
+https://pixi.prefix.dev/latest/
+BSD-3-Clause  https://github.com/prefix-dev/pixi/blob/4ecf1b7484d8a9ceb6953d29c82f2e16e3560c67/LICENSE
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/prefix-dev/pixi/4ecf1b7484d8a9ceb6953d29c82f2e16e3560c67/docs/assets/pixi-logo.svg
+Copyright (c) 2023, prefix.dev GmbH
+Reproduce the copyright, conditions and disclaimer, with no implied endorsement. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+PlanetScale logomark (planetscale)
+By PlanetScale
+https://planetscale.com/docs/cli
+LicenseRef-PlanetScale-Brand  https://planetscale.com/brand
+Original  Android vector conversion
+https://planetscale.com/brand/planetscale-logo-mark-black.svg
+Dark background  Android vector conversion
+https://planetscale.com/brand/planetscale-logo-mark-white.svg
+Single ink on light  Android vector conversion
+https://planetscale.com/brand/planetscale-logo-mark-black.svg
+Single ink on dark  Android vector conversion
+https://planetscale.com/brand/planetscale-logo-mark-white.svg
+Use the supplied standalone mark in constrained spaces to identify PlanetScale. Preserve contrast and leave clear space around the unaltered mark.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+pnpm standard logo without text (pnpm)
+By Zoltan Kochan and pnpm contributors
+https://pnpm.io/
+MIT  https://github.com/pnpm/pnpm.io/blob/27a5c5cf4697005459240ea80c4908f09d706c60/LICENSE
+https://pnpm.io/logos
+Original  Android vector conversion
+https://raw.githubusercontent.com/pnpm/pnpm.io/27a5c5cf4697005459240ea80c4908f09d706c60/static/docs-assets/12.x/img/logos/pnpm-standard-no-text.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/pnpm/pnpm.io/27a5c5cf4697005459240ea80c4908f09d706c60/static/docs-assets/12.x/img/logos/pnpm-light-no-text.svg
+Copyright (c) 2016-2022 Zoltan Kochan and other contributors
+This is the complete no-text SVG supplied by the pnpm documentation project and the official logo page. Keep the original colours. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Podman logo (podman)
+By Podman contributors
+https://podman.io/
+Apache-2.0  https://github.com/containers/podman/blob/743e50d1c0f5cb26d451a7010e25633738b30d65/LICENSE
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/containers/podman/743e50d1c0f5cb26d451a7010e25633738b30d65/logo/podman-logo-source.svg
+Use the project’s complete logo source, including the wordmark. Do not substitute the separate Podman Desktop product icon. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+proto vector icon (proto)
+By moonrepo, Inc.
+https://moonrepo.dev/proto
+MIT  https://github.com/moonrepo/moon/blob/94f57cfcd934ba5635ab246527e8611a854fb61c/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/moonrepo/moon/94f57cfcd934ba5635ab246527e8611a854fb61c/website/static/brand/proto/icon-vector.svg
+Copyright (c) 2021 moonrepo, Inc.
+Bundle the MIT terms and copyright notice. Use the supplied vector path as a tintable mask only to identify proto.
+Changes  Velo applies the foreground tint without changing the outline. Velo converted the SVG artwork to Android vector format.
+
+Proton Drive badge (proton-drive)
+By Proton AG
+https://developer.proton.me/drive-cli
+LicenseRef-Proton-Media-Kit  https://proton.me/media/kit
+Original  lossless PNG renders of the original SVG
+https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/drive/drive-badge.svg
+Proton Drive by Proton AG (https://proton.me/).
+The media kit permits use with a reference back to proton.me. Keep the official Drive glyph and colours intact. Include a link to https://proton.me/ in the credits.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Proton Pass badge (proton-pass)
+By Proton AG
+https://proton.me/pass
+LicenseRef-Proton-Media-Kit  https://proton.me/media/kit
+Original  lossless PNG renders of the original SVG
+https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/pass/pass-badge.svg
+Proton Pass by Proton AG — https://proton.me/
+Provide a link back to https://proton.me/ alongside the credit. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Python® logo™ (python)
+By Python Software Foundation
+https://www.python.org/
+LicenseRef-PSF-Trademark  https://www.python.org/psf/trademarks/#uses-that-never-require-approval
+https://www.python.org/community/logos/
+Original  lossless PNG renders of the original SVG
+https://s3.dualstack.us-east-2.amazonaws.com/pythondotorg-assets/media/files/python-logo-only.svg
+“Python” and the Python logos are trademarks or registered trademarks of the Python Software Foundation, used by Velo with permission from the Foundation.
+Here, “with permission” refers to the Foundation’s public nominative-use policy. The Python® name is registered and the logo carries ™. Velo claims no individual approval, sponsorship or endorsement.
+Use the unaltered PSF logo solely to identify the Python interpreter under the public nominative-use policy. Show Python® at the first prominent mention and ™ with the logo label. Keep the attribution and its clarification together.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Rclone logo symbol (rclone)
+By Nick Craig-Wood and Rclone contributors
+https://rclone.org/
+MIT  https://github.com/rclone/rclone/blob/ef60470c51e7256375de14f0cf7276f2b32e230a/COPYING
+Original  Android vector conversion
+https://raw.githubusercontent.com/rclone/rclone/ef60470c51e7256375de14f0cf7276f2b32e230a/graphics/logo/svg/logo_symbol_color.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/rclone/rclone/ef60470c51e7256375de14f0cf7276f2b32e230a/graphics/logo/svg/logo_symbol_on_light_mono.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/rclone/rclone/ef60470c51e7256375de14f0cf7276f2b32e230a/graphics/logo/svg/logo_symbol_on_dark_mono.svg
+Copyright (C) 2012 by Nick Craig-Wood http://www.craig-wood.com/nick/
+The project publishes the coloured and monochrome symbols in its graphics directory. Keep both variants intact. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+The Ruby Logo (ruby)
+By Yukihiro Matsumoto
+https://www.ruby-lang.org/
+CC-BY-SA-2.5  https://creativecommons.org/licenses/by-sa/2.5/
+https://www.ruby-lang.org/en/about/logo/
+Original  Android vector conversion
+https://raw.githubusercontent.com/ruby/www.ruby-lang.org/d2f38496387203bd39918d3387146524e5370358/images/header-ruby-logo.svg
+Copyright © 2006, Yukihiro Matsumoto.
+Credit the creator, link the source and license and indicate changes. Use CC BY-SA 2.5 for adaptations of this artwork. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.
+Changes  Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-2.5.
+
+Rust Logo (rust)
+By Rust Foundation
+https://rust-lang.org/
+CC-BY-4.0  https://creativecommons.org/licenses/by/4.0/
+https://rustfoundation.org/policy/rust-trademark-policy/
+Original  Android vector conversion
+https://raw.githubusercontent.com/rust-lang/rust-artwork/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/rust-logo-single-path.svg
+Dark background  Android vector conversion
+https://raw.githubusercontent.com/rust-lang/rust-artwork/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/rust-logo-white-outline.svg
+The Rust logo is a registered trademark of the Rust Foundation.
+https://github.com/rust-lang/rust-artwork/blob/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/README.md
+Identify the Rust language only. Use the unchanged official single-path version. No endorsement, affiliation or certification. Link the source and CC BY 4.0 and state changes.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Sanity Studio icon (sanity)
+By Sanity.io
+https://www.sanity.io/
+MIT  https://github.com/sanity-io/sanity/blob/a6cd0d4d7da3eb91a1170de384ac70cca9ddc53e/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/sanity-io/sanity/a6cd0d4d7da3eb91a1170de384ac70cca9ddc53e/packages/sanity/static/favicons/favicon.svg
+Copyright (c) 2016 - 2026 Sanity.io
+Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the publisher’s Studio favicon, including the original plate and monogram.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Snowflake registered symbol (snowflake)
+By Snowflake Inc.
+https://docs.snowflake.com/en/developer-guide/snowflake-cli/index
+LicenseRef-Snowflake-Brand  https://www.snowflake.com/brand-guidelines/
+Original  Android vector conversion
+https://www.snowflake.com/wp-content/uploads/2021/04/Snowflake-Logo-Package.zip  (Snowflake Logo/Digital/SVG/snowflake-bug-color-rgb.svg)
+Dark background  Android vector conversion
+https://www.snowflake.com/wp-content/uploads/2021/04/Snowflake-Logo-Package.zip  (Snowflake Logo/Digital/SVG/snowflake-bug-reverse-rgb.svg)
+Snowflake® is a registered trademark of Snowflake Inc.
+Keep the registration mark on the supplied symbol. Leave the indicated clear space and show the symbol at no less than 20 × 20 actual on-screen pixels, measured without clear space. Use a monogram for smaller renderings. Use the blue or reverse version against a contrasting background.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Stripe icon (stripe)
+By Stripe, Inc.
+https://docs.stripe.com/stripe-cli
+LicenseRef-Stripe-Marks  https://stripe.com/legal/marks
+https://stripe.com/newsroom/information
+Original  Android vector conversion
+https://images.stripeassets.com/fzn2n1nzq965/1hgcBNd12BfT9VLgbId7By/01d91920114b124fb4cf6d448f9f06eb/favicon.svg
+Stripe and its marks belong to Stripe, Inc.
+Limit use to the part of the app identifying the Stripe CLI. Keep the official icon unchanged and secondary to Velo. Do not suggest endorsement, alter the colours or transfer rights. Remove on withdrawal.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Tailscale nine-dot icon (tailscale)
+By Tailscale Inc.
+https://tailscale.com/docs/reference/tailscale-cli
+LicenseRef-Tailscale-Brand  https://tailscale.com/press
+Original  Android vector conversion
+https://cdn.sanity.io/files/w77i7m8x/production/a426ba5f63316745e108a18a6dbbfed6970752fd.zip  (Tailscale Logo/svg/Blk/Tailscale_icon_blk_rgb.svg)
+Dark background  Android vector conversion
+https://cdn.sanity.io/files/w77i7m8x/production/a426ba5f63316745e108a18a6dbbfed6970752fd.zip  (Tailscale Logo/svg/Wht/Tailscale_icon_wht_rgb.svg)
+Tailscale and its logo are trademarks of Tailscale Inc.
+Use the supplied light or dark nine-dot icon to identify Tailscale. Keep its proportions, clear space and original opacities on a simple, contrasting surface. Do not flatten to one colour. The toolkit generally recommends 48 × 48 pixels or larger. Velo adopts this as a minimum of 48 × 48 device pixels for the visible icon, including all five dots at 40% opacity. Use the monogram below that size.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Task logo (task)
+By Andrey Nering and Task contributors
+https://taskfile.dev/docs/installation
+MIT  https://github.com/go-task/task/blob/84fa80987d1aaf9a3f60d0f628ac954c92fcd1d4/LICENSE
+Original  Android vector conversion
+https://raw.githubusercontent.com/go-task/task/84fa80987d1aaf9a3f60d0f628ac954c92fcd1d4/website/src/public/img/logo.svg
+Single ink  Android vector conversion
+https://raw.githubusercontent.com/go-task/task/84fa80987d1aaf9a3f60d0f628ac954c92fcd1d4/website/src/public/img/logo_mono.svg
+Copyright (c) 2016 Andrey Nering
+The Task README points to this exact website logo. Use it only for the Go Task runner. In either mode use the black single-ink logo only on a contrasting light surface. On a dark local background try the supplied colour logo in colour mode, a permitted light backing for the black logo or the monogram. Preserve both variants without recolouring. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Tilt image mark (tilt)
+By Docker, Inc.
+https://tilt.dev/
+Apache-2.0  https://github.com/tilt-dev/tilt.build/blob/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/LICENSE
+https://github.com/tilt-dev/tilt.build/blob/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/NOTICE
+Original  Android vector conversion
+https://raw.githubusercontent.com/tilt-dev/tilt.build/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/src/assets/svg/logo-imagemark-green.svg
+Tilt landing page, docs page, and blog page
+Copyright 2022 Docker, Inc.
+This product includes software developed at Docker, Inc. (https://www.docker.com).
+Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Turborepo icon (turborepo)
+By Vercel, Inc.
+https://turborepo.dev/docs/reference
+LicenseRef-Vercel-Brand  https://vercel.com/geist/brands
+Original  Android vector conversion
+https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/turbo-assets.zip  (TURBO/turborepo/icon/light-background/turborepo-icon-light-background.svg)
+Dark background  Android vector conversion
+https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/turbo-assets.zip  (TURBO/turborepo/icon/dark-background/turborepo-icon-dark-background.svg)
+Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries.
+Noncommercial references to this Vercel technology only. Commercial distributors need permission or must remove the logo. Preserve the supplied colours, clear space and proportions. Keep the mark separate and secondary to Velo. Include Vercel’s attribution statement.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Typst compiler symbol (typst)
+By Typst GmbH
+https://typst.app/
+LicenseRef-Typst-Brand  https://typst.app/legal/brand
+Original  Android vector conversion
+https://typst.app/assets/safari-pinned-tab.svg
+The Typst logo is used for a noncommercial reference to the Typst compiler.
+Use the official mask icon solely to refer to the Typst compiler. Preserve the #239DAD mask colour specified by the publisher. Do not use it as Velo branding. Commercial distributors must obtain separate permission or remove the icon.
+Changes  Rendered the unaltered mask in the publisher’s specified #239DAD colour. Velo converted the SVG artwork to Android vector format.
+
+uv documentation logo (uv)
+By Astral Software Inc. and contributors
+https://docs.astral.sh/uv/guides/tools/
+MIT  https://github.com/astral-sh/uv/blob/613a645fe4c1b7734e50f303db10898b9fefa823/LICENSE-MIT
+Original  Android vector conversion
+https://raw.githubusercontent.com/astral-sh/uv/613a645fe4c1b7734e50f303db10898b9fefa823/docs/assets/logo-letter.svg
+Copyright (c) 2025-2026 Astral Software Inc.
+Copyright (c) 2026 OpenAI
+The uv project supplies this lettermark in its documentation assets. Keep its official purple. Include the MIT license and copyright notice with copies.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Vercel icon (vercel)
+By Vercel, Inc.
+https://vercel.com/docs/cli
+LicenseRef-Vercel-Brand  https://vercel.com/geist/brands
+Original  Android vector conversion
+https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/vercel-assets.zip  (Vercel/icon/light/vercel-icon-light.svg)
+Dark background  Android vector conversion
+https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/vercel-assets.zip  (Vercel/icon/dark/vercel-icon-dark.svg)
+Single ink on light  Android vector conversion
+https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/vercel-assets.zip  (Vercel/icon/light/vercel-icon-light.svg)
+Single ink on dark  Android vector conversion
+https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/vercel-assets.zip  (Vercel/icon/dark/vercel-icon-dark.svg)
+Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries.
+Noncommercial references to this Vercel technology only. Commercial distributors need permission or must remove the logo. Preserve the supplied colours, clear space and proportions. Keep the mark separate and secondary to Velo. Include Vercel’s attribution statement.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+vimlogo 1.3.0 (vim)
+By Shay Hill
+https://www.vim.org/
+Vim  https://github.com/vim/vim/blob/70af076f9522ecfad79393aae91e6074f391d395/LICENSE
+https://github.com/vim/vim/blob/70af076f9522ecfad79393aae91e6074f391d395/runtime/vimlogo.svg
+Original  Android vector conversion
+https://raw.githubusercontent.com/vim/vim/70af076f9522ecfad79393aae91e6074f391d395/runtime/vimlogo.svg
+The SVG metadata identifies its creator and the Vim license. Section I permits distribution of unmodified parts with the entire license text. Include the unmodified SVG, preserve all details and provide the source of any technical conversion.
+Changes  Velo converted the SVG artwork to Android vector format.
+
+Vite icon (vite)
+By VoidZero Inc.
+https://vite.dev/
+LicenseRef-VoidZero-Community-Brand  https://github.com/voidzero-dev/community-design-resources/blob/6395a5db8e726625f36483d1cd64f6dcd210d3c5/README.md
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-color-dark.svg
+Dark background  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-color-light.svg
+Single ink on light  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-mono-dark.svg
+Single ink on dark  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-mono-light.svg
+VoidZero reserves its logo trademarks separately from the design kit’s Creative Commons license.
+Use only for noncommercial community identification. Retain the original masks, gradients, colours and proportions. Avoid promotional or misleading use. Commercial distributors need separate permission or must omit these marks.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Vite+ icon (vite-plus)
+By VoidZero Inc.
+https://viteplus.dev/
+LicenseRef-VoidZero-Community-Brand  https://github.com/voidzero-dev/community-design-resources/blob/6395a5db8e726625f36483d1cd64f6dcd210d3c5/README.md
+Original  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-color-dark.svg
+Dark background  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-color-light.svg
+Single ink on light  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-mono-dark.svg
+Single ink on dark  lossless PNG renders of the original SVG
+https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-mono-light.svg
+Vite+ is a trademark of VoidZero Inc. The logo is excluded from the design kit’s CC license.
+Noncommercial community identification only. No commercial, promotional or misleading use. Preserve the masks and gradients. Downstream commercial distributions must replace the asset or obtain permission.
+Changes  Velo rendered the original SVG artwork as lossless PNGs at five display densities.
+
+Yazi logo (yazi)
+By sxyazi
+https://yazi-rs.github.io/
+MIT  https://github.com/sxyazi/yazi/blob/0899718b86c1923d37d16544c70f897a130c8d95/LICENSE
+Original  unmodified publisher PNG
+https://raw.githubusercontent.com/sxyazi/yazi/0899718b86c1923d37d16544c70f897a130c8d95/assets/logo.png
+Copyright (c) 2023 - sxyazi
+Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Keep the original PNG bytes. Both the project and documentation publish raster logos.
+Changes  Velo bundles the original PNG without changes.
+
+Zig logomark (zig)
+By Zig Software Foundation and contributors
+https://ziglang.org/
+CC-BY-SA-4.0  https://creativecommons.org/licenses/by-sa/4.0/
+https://github.com/ziglang/logo/blob/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/README.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/ziglang/logo/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/zig-mark.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/ziglang/logo/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/zig-mark-neg-black.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/ziglang/logo/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/zig-mark-neg-white.svg
+Credit the official Zig project, link the source and license, disclose changes and share adaptations under CC BY-SA 4.0. The publisher supplies negative marks for low visibility or single-colour use.
+Changes  Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-4.0.
+
+Official Zsh logomark (zsh)
+By Guist, art direction by Justin Dorfman
+https://zsh.sourceforge.io/
+CC-BY-SA-4.0  https://creativecommons.org/licenses/by-sa/4.0/
+https://github.com/Zsh-art/logo/blob/17617f2f6c70c65943a48745c91d997e7561f19d/README.md
+Original  Android vector conversion
+https://raw.githubusercontent.com/Zsh-art/logo/17617f2f6c70c65943a48745c91d997e7561f19d/svg/color_logomark.svg
+Single ink on light  Android vector conversion
+https://raw.githubusercontent.com/Zsh-art/logo/17617f2f6c70c65943a48745c91d997e7561f19d/svg/black_logomark.svg
+Single ink on dark  Android vector conversion
+https://raw.githubusercontent.com/Zsh-art/logo/17617f2f6c70c65943a48745c91d997e7561f19d/svg/white_logomark.svg
+Copyright Justin Dorfman and contributors (https://github.com/Zsh-art/logo).
+Credit the authors and source. Keep the supplied colours and shapes, include the license and identify changes. Share adaptations under the same terms. Do not use as Velo branding.
+Changes  Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-4.0.
+
+End of program icon credits.

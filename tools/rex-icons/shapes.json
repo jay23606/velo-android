@@ -25,7 +25,7 @@
       "license": "CC-BY-3.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
       "termsUrl": "https://developer.android.com/distribute/marketing-tools/brand-guidelines",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.",
         "Android is a trademark of Google LLC."
@@ -89,7 +89,7 @@
       "license": "LicenseRef-Free-Art-1.3",
       "licenseUrl": "https://github.com/odb/official-bash-logo/blob/e44dab9f89aadd410ff04825b2692eab16711211/assets/LICENSE",
       "termsUrl": "https://github.com/odb/official-bash-logo/blob/e44dab9f89aadd410ff04825b2692eab16711211/README.md",
-      "changes": "Illustrator editing metadata omitted from the colour version for rendering. Both publisher variants retain their original shapes and colours.",
+      "changes": "Illustrator editing metadata omitted from the colour version for rendering. Both publisher variants retain their original shapes and colours. Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright 2016 Free Software Foundation."
       ],
@@ -111,7 +111,7 @@
       "author": "bat developers",
       "license": "MIT",
       "licenseUrl": "https://github.com/sharkdp/bat/blob/4d905b1606e07d9aa1870655c8c7b40a45689708/LICENSE-MIT",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2018-2023 bat-developers (https://github.com/sharkdp/bat).",
         "Copyright (c) 2018-2021 bat-developers (https://github.com/sharkdp/bat)."
@@ -152,7 +152,7 @@
       "author": "Homebrew contributors",
       "license": "BSD-2-Clause",
       "licenseUrl": "https://github.com/Homebrew/brew.sh/blob/8ecd3ba93fa613dc84a018c0c2b60f6b63d0e94b/LICENSE.txt",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "Copyright (c) 2009-present, Homebrew contributors. All rights reserved."
       ],
@@ -181,7 +181,7 @@
       "author": "Aristocratos and btop contributors",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/aristocratos/btop/blob/56c14a4f9c39a667cdfaaa76707a098e3569f885/LICENSE",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [],
       "conditions": "The project ships this application icon with its image assets. Keep its pattern, palette and proportions. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
       "treatment": "original"
@@ -197,7 +197,7 @@
       "author": "Meta Platforms, Inc. and affiliates",
       "license": "MIT",
       "licenseUrl": "https://github.com/facebook/buck2/blob/74ab1ccea10d636144a8b17b3fb1317ad0b7e2a5/LICENSE-MIT",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) Meta Platforms, Inc. and affiliates."
       ],
@@ -215,7 +215,7 @@
       "author": "Buildkite",
       "license": "LicenseRef-Buildkite-Brand",
       "licenseUrl": "https://buildkite.com/about/brand-assets/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "The publisher permits the secondary mark for icons and small spaces in any context. Keep the official greens and proportions intact.",
       "treatment": "original"
@@ -231,7 +231,7 @@
       "author": "Bun",
       "license": "LicenseRef-Bun-Press-Kit",
       "licenseUrl": "https://bun.sh/press-kit",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "The press kit supplies this icon specifically for small sizes. Keep the original shape and colours. Do not stretch or decorate it.",
       "treatment": "original"
@@ -292,7 +292,7 @@
       "license": "LicenseRef-Apache-2.0-LLVM-Exception",
       "licenseUrl": "https://github.com/llvm/llvm-www/blob/96089a081a91d9b6ae30dc3456ce6508e729284c/LICENSE.txt",
       "termsUrl": "https://llvm.org/Logo.html",
-      "changes": "None",
+      "changes": "Velo bundles the original PNG without changes.",
       "notices": [],
       "conditions": "Clang’s own documentation serves this exact LLVM website image. LLVM supplies the current Wyvern in PNG, with no standalone SVG on its logo page. Distribute the intact PNG with the LLVM license and notices. The separate Apple terms concern the older Dragon.",
       "treatment": "original"
@@ -334,7 +334,7 @@
       "author": "Coder Technologies, Inc.",
       "license": "LicenseRef-Coder-Brand",
       "licenseUrl": "https://coder.com/brand",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "The Coder brand guide supplies a shorthand logo for product use. Use black on white or white on black. Leave at least half the mark height clear on every side. Preserve proportions and contrast.",
       "treatment": "original",
@@ -382,7 +382,7 @@
       "license": "LicenseRef-OpenAI-Brand",
       "licenseUrl": "https://openai.com/brand/",
       "termsUrl": "https://chatgpt.com/codex/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "The OpenAI name and logo belong to OpenAI."
       ],
@@ -471,7 +471,7 @@
       "license": "MIT",
       "licenseUrl": "https://github.com/trycua/cua/blob/65c84a97cd518173aab66e9f4b4189cd1a353f92/LICENSE.md",
       "termsUrl": "https://github.com/trycua/cua/blob/65c84a97cd518173aab66e9f4b4189cd1a353f92/legal/TRADEMARKS.md",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2025 Cua AI, Inc.",
         "Cua and the Cua logo are trademarks of Cua AI, Inc."
@@ -506,7 +506,7 @@
       "author": "Cursor",
       "license": "LicenseRef-Cursor-Brand",
       "licenseUrl": "https://cursor.com/brand",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "The official assets provide the individual 2D cube for accurate identification of Cursor. Preserve the original proportions and light or dark artwork. Use the name Cursor.",
       "treatment": "original",
@@ -546,7 +546,7 @@
       "author": "Terrastruct, Inc.",
       "license": "BSD-3-Clause",
       "licenseUrl": "https://github.com/d2lang/d2-docs/blob/ee1b6e283b69b80b83642ed9330f830eac09097e/LICENSE.txt",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "Copyright 2022 Terrastruct, Inc."
       ],
@@ -586,7 +586,7 @@
       "author": "Daytona",
       "license": "LicenseRef-Daytona-Brand",
       "licenseUrl": "https://www.daytona.io/brand",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "The brand kit invites references to Daytona and specifies the glyph for UI with limited space. Preserve the original light or dark artwork and proportions.",
       "treatment": "original",
@@ -625,7 +625,7 @@
       "author": "Depot",
       "license": "LicenseRef-Depot-Brand",
       "licenseUrl": "https://depot.dev/about/brand-assets",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "Use the standalone symbol for identification. Keep the official shape and contrast. Write Depot in prose and depot for the CLI. Do not imply a co-branding relationship.",
       "treatment": "original",
@@ -678,7 +678,7 @@
       "license": "LicenseRef-dotnet-Brand",
       "licenseUrl": "https://github.com/dotnet/brand/blob/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/README.md",
       "termsUrl": "https://github.com/dotnet/brand/blob/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/dotnet-styleGuide-2024.pdf",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "The .NET brand guidelines and .NET logo are copyright of the .NET authors."
       ],
@@ -720,7 +720,7 @@
       "author": "E2B",
       "license": "LicenseRef-E2B-Brand",
       "licenseUrl": "https://e2b.dev/brand",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "Use the small symbol for compact UI, with half its height clear on all sides. Use the black version on light backgrounds and white on dark. Do not recolour, warp, rotate or add shadows.",
       "treatment": "original",
@@ -748,7 +748,7 @@
       "author": "Elixir Team",
       "license": "LicenseRef-Elixir-Trademark",
       "licenseUrl": "https://elixir-lang.org/trademarks/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Elixir and the Elixir logo are registered trademarks of the Elixir Team."
       ],
@@ -771,7 +771,7 @@
       "license": "GPL-3.0-or-later",
       "licenseUrl": "https://github.com/emacs-mirror/emacs/blob/b10750703e8b18e00972468f99ff5cf247539d25/COPYING",
       "termsUrl": "https://github.com/emacs-mirror/emacs/blob/b10750703e8b18e00972468f99ff5cf247539d25/etc/images/icons/hicolor/scalable/apps/emacs.svg",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "Copyright (C) 2008-2026 Free Software Foundation, Inc."
       ],
@@ -801,7 +801,7 @@
       "license": "LicenseRef-fish-Logo",
       "licenseUrl": "https://github.com/fish-shell/fish-site/blob/d4839d9edf055c4fcedcaf46b0a88b84e0da83d2/TRADEMARKS.md",
       "termsUrl": "https://github.com/fish-shell/fish-shell/issues/11876",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "“fish-shell” and the fish logo are trademarks of the fish-shell project."
       ],
@@ -866,7 +866,7 @@
       "license": "CC-BY-3.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
       "termsUrl": "https://git-scm.com/about/trademark",
-      "changes": "The monochrome display neutralizes the warm cast of the supplied black ink. The SVG files and their paths are unchanged.",
+      "changes": "The monochrome display neutralizes the warm cast of the supplied black ink. The SVG files and their paths are unchanged. Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Git is a trademark of Software Freedom Conservancy."
       ],
@@ -926,7 +926,7 @@
       "license": "CC-BY-SA-2.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
       "termsUrl": "https://www.gnu.org/graphics/heckert_gnu.html",
-      "changes": "The displayed viewport follows the SVG’s published width and height. The black artwork is unchanged.",
+      "changes": "The displayed viewport follows the SVG’s published width and height. The black artwork is unchanged. Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-2.0.",
       "notices": [
         "Copyright © 2003 Free Software Foundation, Inc.",
         "The GNU head is a trademark for the GNU Project."
@@ -946,7 +946,7 @@
       "license": "CC-BY-4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "termsUrl": "https://go.dev/brand",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "The Go Gopher was designed by Renee French. Egon Elbre drew the official SVG favicon (https://go-review.googlesource.com/26850)."
       ],
@@ -964,8 +964,10 @@
       "author": "Goose contributors",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/aaif-goose/goose/blob/15cda932133cdb79b3f2212f840b58e6d17bae11/LICENSE",
-      "changes": "None",
-      "notices": [],
+      "changes": "Velo converted the SVG artwork to Android vector format.",
+      "notices": [
+        "Copyright 2024 Block, Inc."
+      ],
       "conditions": "The current Goose project supplies the desktop application icon. Preserve the complete mark. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
       "treatment": "original"
     },
@@ -981,7 +983,7 @@
       "license": "LicenseRef-Gradle-Trademark",
       "licenseUrl": "https://develocity.ai/legal/gradle-technologies-trademark-usage-guidelines/",
       "termsUrl": "https://gradle.com/brand?brand=gradle-build-tool#icons",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Gradle® and the Gradlephant logo are registered trademarks of Gradle, Inc."
       ],
@@ -1018,7 +1020,7 @@
       "author": "Nous Research",
       "license": "MIT",
       "licenseUrl": "https://github.com/hermes-agent-org/hermes/blob/036cbdfa0a3158454a0a2a7a7388cf70353326b4/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2025 Nous Research"
       ],
@@ -1059,7 +1061,7 @@
       "license": "GPL-2.0-or-later",
       "licenseUrl": "https://github.com/htop-dev/htop/blob/4cc5576f0b1942e2fbded60901457f45242a4b32/COPYING",
       "termsUrl": "https://github.com/htop-dev/htop/blob/4cc5576f0b1942e2fbded60901457f45242a4b32/README.md",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [],
       "conditions": "The project installs this SVG as its scalable application icon under GPL version 2 or later. Preserve the original gradients, filter and proportions. Include the license, applicable notices and corresponding source for this separately licensed icon, including any conversion or modifications.",
       "treatment": "original"
@@ -1087,7 +1089,7 @@
       "license": "MIT",
       "licenseUrl": "https://github.com/modem-dev/hunk/blob/5547a0cf1f58da1cd053e2f8b461287ae07229a9/LICENSE",
       "termsUrl": "https://www.hunk.dev/brand",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) Modem Labs Inc."
       ],
@@ -1118,7 +1120,7 @@
       "license": "MPL-2.0",
       "licenseUrl": "https://github.com/helix-editor/helix/blob/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/LICENSE",
       "termsUrl": "https://github.com/helix-editor/helix/discussions/10958",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "The Helix project’s logo-specific answer confirms MPL 2.0. Cite the designer, include the license and make the exact corresponding source available. Keep any changes to the covered file under MPL 2.0. Use solely to identify the editor, with no endorsement or transfer of branding rights.",
       "treatment": "original"
@@ -1157,7 +1159,7 @@
       "license": "CC-BY-4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "termsUrl": "https://github.com/jj-vcs/jj/blob/0ffe8b92b8f78913f73bda000b7a4745b87cfd54/docs/images/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright © 2025 J. Jennings. SVG adaptation by Lucas Garron."
       ],
@@ -1176,7 +1178,7 @@
       "license": "CC-BY-NC-SA-4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
       "termsUrl": "https://github.com/JuliaLang/julia-logo-graphics/blob/13d22895e5cc62d12750760f853efa5f29e33baa/LICENSE.md",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-NC-SA-4.0.",
       "notices": [
         "Copyright (c) 2012-2022 Stefan Karpinski <stefan@karpinski.org>."
       ],
@@ -1194,7 +1196,7 @@
       "author": "JetBrains s.r.o.",
       "license": "LicenseRef-JetBrains-Brand",
       "licenseUrl": "https://www.jetbrains.com/company/brand/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright © 2026 JetBrains s.r.o. Junie and the Junie logo are trademarks of JetBrains s.r.o."
       ],
@@ -1213,7 +1215,7 @@
       "license": "BSD-3-Clause",
       "licenseUrl": "https://github.com/jupyter/design/blob/969b623cd3b7428822a758952b8a7d6646fff658/LICENSE",
       "termsUrl": "https://jupyter.org/governance/trademarks/#uses-that-never-require-approval",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2014, Project Jupyter. All rights reserved.",
         "“Jupyter” and the Jupyter logos are trademarks or registered trademarks of LF Charities, used by Velo with permission.",
@@ -1245,7 +1247,7 @@
       "author": "Imhotep Software LLC and contributors",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/derailed/k9s/blob/abdf5a755d45b99df4eaca10cd8257bbea3c0fce/LICENSE",
-      "changes": "None",
+      "changes": "Velo bundles the original PNG without changes.",
       "notices": [
         "Copyright © 2019, Imhotep Software LLC <fernand@imhotep.io> and other contributors."
       ],
@@ -1263,7 +1265,7 @@
       "author": "Kakoune contributors",
       "license": "Unlicense",
       "licenseUrl": "https://github.com/mawww/kakoune/blob/45992271e91a4ba7b1b1826953259327c782ff6c/UNLICENSE",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [],
       "conditions": "Use the Kakoune documentation logo distributed with the project under the Unlicense. Preserve its native appearance and include the public domain dedication.",
       "treatment": "original"
@@ -1282,7 +1284,7 @@
       "license": "LicenseRef-Kimi-Brand",
       "licenseUrl": "https://moonshotai.github.io/Branding-Guide/#k-only",
       "termsUrl": "https://github.com/MoonshotAI/Branding-Guide/blob/67b20b1315f96d05f3192b24050635745abd3d90/index.html#L543-L588",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "The K-only scenario supplies this compact mark for Kimi. Use the supplied all-white variant only on a contrasting coloured surface. On neutral light and dark local backgrounds keep the corresponding black or white K with its original blue accent in colour mode. In monochrome show the neutral monogram. If contrast fails, try a permitted neutral backing with the corresponding accented icon or show the monogram. Keep proportions and clear space. Do not redraw or recolour.",
       "treatment": "original",
@@ -1324,7 +1326,7 @@
       "license": "LicenseRef-Kotlin-Brand",
       "licenseUrl": "https://kotlinfoundation.org/guidelines/",
       "termsUrl": "https://kotlinlang.org/docs/kotlin-brand-assets.html",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Kotlin and the Kotlin logo are trademarks of the Kotlin Foundation. Velo is independent of the Kotlin Foundation."
       ],
@@ -1359,7 +1361,7 @@
       "license": "CC-BY-4.0",
       "licenseUrl": "https://github.com/kubernetes/kubernetes/blob/b63bb470f728d1215ebf2aa9c11c91ca3cdcd210/logo/LICENSE",
       "termsUrl": "https://www.linuxfoundation.org/legal/trademark-usage/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Kubernetes® is a registered trademark of The Linux Foundation.",
         "Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).",
@@ -1387,7 +1389,7 @@
       "author": "Ladybird developers",
       "license": "BSD-2-Clause",
       "licenseUrl": "https://github.com/LadybirdBrowser/ladybird/blob/2d359e75eeaa648793935d93ae7556ca068956fa/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2018-present, the Ladybird developers. All rights reserved."
       ],
@@ -1410,7 +1412,7 @@
       "license": "CC-BY-NC-4.0",
       "licenseUrl": "https://github.com/ggml-org/llama-brand/blob/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/LICENSE",
       "termsUrl": "https://github.com/ggml-org/llama-brand/blob/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/BRAND-USAGE.md",
-      "changes": "Converted for Android and scaled to the tile. Velo displays a single-colour publisher variant for each background. The icon’s shape and supplied colours are unchanged.",
+      "changes": "Velo displays a single-colour publisher variant for each background. The icon’s shape and supplied colours are unchanged. Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Logo source: ggml-org/llama-brand (https://github.com/ggml-org/llama-brand).",
         "CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/) with supplemental brand permission."
@@ -1463,7 +1465,7 @@
       "author": "Kepler Software, Inc.",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/mastra-ai/mastra/blob/0f39af2e4640fb86a03e05b9eae733a85d79e127/LICENSE.md",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2025 Kepler Software, Inc."
       ],
@@ -1492,7 +1494,7 @@
       "author": "Zachary Yedidia and contributors",
       "license": "MIT",
       "licenseUrl": "https://github.com/micro-editor/micro/blob/8ceb2874bc76c906977a4ad418cad8a061c018dd/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2016-2020: Zachary Yedidia, et al."
       ],
@@ -1521,7 +1523,7 @@
       "author": "jdx",
       "license": "MIT",
       "licenseUrl": "https://github.com/jdx/mise/blob/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2024 jdx"
       ],
@@ -1543,7 +1545,7 @@
       "author": "Mistral AI",
       "license": "LicenseRef-Mistral-Brand",
       "licenseUrl": "https://mistral.ai/brand/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "The Mistral marks belong to Mistral AI."
       ],
@@ -1583,7 +1585,7 @@
       "author": "moonrepo, Inc.",
       "license": "MIT",
       "licenseUrl": "https://github.com/moonrepo/moon/blob/94f57cfcd934ba5635ab246527e8611a854fb61c/LICENSE",
-      "changes": "Converted and scaled to the tile. Velo applies the foreground tint without changing the outline.",
+      "changes": "Velo applies the foreground tint without changing the outline. Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2021 moonrepo, Inc."
       ],
@@ -1624,7 +1626,7 @@
       "license": "CC-BY-3.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
       "termsUrl": "https://neovim.io/",
-      "changes": "Velo displays the three paths of the flat mark in one neutral ink in monochrome. Colour mode uses the original palette.",
+      "changes": "Velo displays the three paths of the flat mark in one neutral ink in monochrome. Colour mode uses the original palette. Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "Credit Jason Long and link the source and CC BY 3.0 license. Use the original flat mark on a contrasting surface in colour. In monochrome display the same three paths in a single neutral ink. Disclose that change.",
       "treatment": "original"
@@ -1640,7 +1642,7 @@
       "author": "Netlify",
       "license": "MIT",
       "licenseUrl": "https://github.com/netlify/cli/blob/02cecf0c58ed0866db15af89d5b28902afedec7b/LICENSE",
-      "changes": "The two colour schemes in the original SVG are rendered separately. Shapes and colours are unchanged.",
+      "changes": "The two colour schemes in the original SVG are rendered separately. Shapes and colours are unchanged. Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2016 Netlify <team@netlify.com>"
       ],
@@ -1662,7 +1664,7 @@
       "author": "Seqera Labs, S.L.",
       "license": "LicenseRef-Nextflow-Trademark",
       "licenseUrl": "https://github.com/nextflow-io/trademark/blob/d23659daca6162680544f84d20d56b708ead047a/README.md",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Nextflow® is a registered trademark of Seqera Labs, S.L."
       ],
@@ -1689,7 +1691,7 @@
       "license": "CC-BY-4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "termsUrl": "https://nixos.org/branding/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Maintained by the NixOS Marketing Team. Credit the NixOS Project and contributors.",
         "https://github.com/NixOS/branding",
@@ -1721,7 +1723,7 @@
       "license": "MIT",
       "licenseUrl": "https://github.com/nodejs/nodejs.org/blob/e00da3d8ece58e1681dba6e0ddb69ce466cf0f2e/LICENSE",
       "termsUrl": "https://trademark-policy.openjsf.org/",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "Copyright Node.js Website WG contributors. All rights reserved.",
         "Node.js® is a registered trademark of the OpenJS Foundation."
@@ -1766,7 +1768,7 @@
       "author": "Nushell Project Developers",
       "license": "MIT",
       "licenseUrl": "https://github.com/nushell/nushell/blob/fb26f5595f6033f57d9eb33292fe264b860d701b/LICENSE",
-      "changes": "None",
+      "changes": "Velo bundles the original PNG without changes.",
       "notices": [
         "Copyright (c) 2019 - 2025 The Nushell Project Developers"
       ],
@@ -1784,7 +1786,7 @@
       "author": "Ollama",
       "license": "MIT",
       "licenseUrl": "https://github.com/ollama/ollama/blob/d39d880cf1b3223993fb83033cff4f31885e9bb9/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) Ollama"
       ],
@@ -1815,7 +1817,7 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/omnigent-ai/omnigent/blob/b3909afe864e75dbbe7446f29961b63fa37d59ce/LICENSE",
       "termsUrl": "https://github.com/omnigent-ai/omnigent/blob/b3909afe864e75dbbe7446f29961b63fa37d59ce/NOTICE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (2026) Databricks, Inc.",
         "This Software includes software developed at Databricks (https://www.databricks.com/) and its use is subject to the included LICENSE file."
@@ -1836,7 +1838,7 @@
       "author": "Oh My Pi contributors",
       "license": "MIT",
       "licenseUrl": "https://github.com/can1357/oh-my-pi/blob/fe49390e2db80d4c9f0faa8c704086b13b155439/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2025 Mario Zechner",
         "Copyright (c) 2025-2026 Can Bölük",
@@ -1857,7 +1859,7 @@
       "license": "MIT",
       "licenseUrl": "https://github.com/openclaw/carapace/blob/c4f71a0e17309111384fad995485319b90570e41/LICENSE",
       "termsUrl": "https://github.com/openclaw/carapace/blob/c4f71a0e17309111384fad995485319b90570e41/brand-kit/README.md",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2026 openclaw"
       ],
@@ -1875,7 +1877,7 @@
       "author": "Anomaly",
       "license": "LicenseRef-OpenCode-Brand",
       "licenseUrl": "https://opencode.ai/brand",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "OpenCode and the OpenCode logo are trademarks of Anomaly."
       ],
@@ -1922,7 +1924,7 @@
       "license": "LicenseRef-Oxide-Brand",
       "licenseUrl": "https://oxide.computer/press",
       "termsUrl": "https://oxide.computer/press",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Oxide is a mark of Oxide Computer Company."
       ],
@@ -1963,7 +1965,7 @@
       "license": "CC-BY-SA-4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "termsUrl": "https://www.php.net/download-logos.php",
-      "changes": "Velo hides the oval and white outlines and displays the original letter paths in a single ink. This adaptation is licensed under CC BY-SA 4.0.",
+      "changes": "Velo hides the oval and white outlines and displays the original letter paths in a single ink. This adaptation is licensed under CC BY-SA 4.0. Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright Colin Viebrock 1997 - All rights reserved."
       ],
@@ -1984,7 +1986,7 @@
       "license": "MIT",
       "licenseUrl": "https://github.com/earendil-works/pi/blob/530afbb455942dfe908b52d71e36b28f44ad3aa5/LICENSE",
       "termsUrl": "https://pi.dev/press-kit",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2026 Earendil Inc."
       ],
@@ -2002,7 +2004,7 @@
       "author": "prefix.dev GmbH",
       "license": "BSD-3-Clause",
       "licenseUrl": "https://github.com/prefix-dev/pixi/blob/4ecf1b7484d8a9ceb6953d29c82f2e16e3560c67/LICENSE",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "Copyright (c) 2023, prefix.dev GmbH"
       ],
@@ -2031,7 +2033,7 @@
       "author": "PlanetScale",
       "license": "LicenseRef-PlanetScale-Brand",
       "licenseUrl": "https://planetscale.com/brand",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "Use the supplied standalone mark in constrained spaces to identify PlanetScale. Preserve contrast and leave clear space around the unaltered mark.",
       "treatment": "original",
@@ -2060,7 +2062,7 @@
       "license": "MIT",
       "licenseUrl": "https://github.com/pnpm/pnpm.io/blob/27a5c5cf4697005459240ea80c4908f09d706c60/LICENSE",
       "termsUrl": "https://pnpm.io/logos",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2016-2022 Zoltan Kochan and other contributors"
       ],
@@ -2082,7 +2084,7 @@
       "author": "Podman contributors",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/containers/podman/blob/743e50d1c0f5cb26d451a7010e25633738b30d65/LICENSE",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [],
       "conditions": "Use the project’s complete logo source, including the wordmark. Do not substitute the separate Podman Desktop product icon. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
       "treatment": "original"
@@ -2142,7 +2144,7 @@
       "author": "moonrepo, Inc.",
       "license": "MIT",
       "licenseUrl": "https://github.com/moonrepo/moon/blob/94f57cfcd934ba5635ab246527e8611a854fb61c/LICENSE",
-      "changes": "Converted and scaled to the tile. Velo applies the foreground tint without changing the outline.",
+      "changes": "Velo applies the foreground tint without changing the outline. Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2021 moonrepo, Inc."
       ],
@@ -2160,7 +2162,7 @@
       "author": "Proton AG",
       "license": "LicenseRef-Proton-Media-Kit",
       "licenseUrl": "https://proton.me/media/kit",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "Proton Drive by Proton AG (https://proton.me/)."
       ],
@@ -2179,7 +2181,7 @@
       "license": "LicenseRef-Proton-Media-Kit",
       "licenseUrl": "https://proton.me/media/kit",
       "termsUrl": "https://proton.me/media/kit",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "Proton Pass by Proton AG — https://proton.me/"
       ],
@@ -2211,7 +2213,7 @@
       "license": "LicenseRef-PSF-Trademark",
       "licenseUrl": "https://www.python.org/psf/trademarks/#uses-that-never-require-approval",
       "termsUrl": "https://www.python.org/community/logos/",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "“Python” and the Python logos are trademarks or registered trademarks of the Python Software Foundation, used by Velo with permission from the Foundation.",
         "Here, “with permission” refers to the Foundation’s public nominative-use policy. The Python® name is registered and the logo carries ™. Velo claims no individual approval, sponsorship or endorsement."
@@ -2241,7 +2243,7 @@
       "author": "Nick Craig-Wood and Rclone contributors",
       "license": "MIT",
       "licenseUrl": "https://github.com/rclone/rclone/blob/ef60470c51e7256375de14f0cf7276f2b32e230a/COPYING",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (C) 2012 by Nick Craig-Wood http://www.craig-wood.com/nick/"
       ],
@@ -2301,7 +2303,7 @@
       "license": "CC-BY-SA-2.5",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5/",
       "termsUrl": "https://www.ruby-lang.org/en/about/logo/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-2.5.",
       "notices": [
         "Copyright © 2006, Yukihiro Matsumoto."
       ],
@@ -2320,7 +2322,7 @@
       "license": "CC-BY-4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "termsUrl": "https://rustfoundation.org/policy/rust-trademark-policy/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "The Rust logo is a registered trademark of the Rust Foundation.",
         "https://github.com/rust-lang/rust-artwork/blob/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/README.md"
@@ -2354,7 +2356,7 @@
       "author": "Sanity.io",
       "license": "MIT",
       "licenseUrl": "https://github.com/sanity-io/sanity/blob/a6cd0d4d7da3eb91a1170de384ac70cca9ddc53e/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2016 - 2026 Sanity.io"
       ],
@@ -2431,7 +2433,7 @@
       "author": "Snowflake Inc.",
       "license": "LicenseRef-Snowflake-Brand",
       "licenseUrl": "https://www.snowflake.com/brand-guidelines/",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Snowflake® is a registered trademark of Snowflake Inc."
       ],
@@ -2482,7 +2484,7 @@
       "license": "LicenseRef-Stripe-Marks",
       "licenseUrl": "https://stripe.com/legal/marks",
       "termsUrl": "https://stripe.com/newsroom/information",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Stripe and its marks belong to Stripe, Inc."
       ],
@@ -2526,7 +2528,7 @@
       "author": "Tailscale Inc.",
       "license": "LicenseRef-Tailscale-Brand",
       "licenseUrl": "https://tailscale.com/press",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Tailscale and its logo are trademarks of Tailscale Inc."
       ],
@@ -2565,7 +2567,7 @@
       "author": "Andrey Nering and Task contributors",
       "license": "MIT",
       "licenseUrl": "https://github.com/go-task/task/blob/84fa80987d1aaf9a3f60d0f628ac954c92fcd1d4/LICENSE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2016 Andrey Nering"
       ],
@@ -2621,7 +2623,7 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/tilt-dev/tilt.build/blob/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/LICENSE",
       "termsUrl": "https://github.com/tilt-dev/tilt.build/blob/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/NOTICE",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Tilt landing page, docs page, and blog page",
         "Copyright 2022 Docker, Inc.",
@@ -2656,7 +2658,7 @@
       "author": "Vercel, Inc.",
       "license": "LicenseRef-Vercel-Brand",
       "licenseUrl": "https://vercel.com/geist/brands",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries."
       ],
@@ -2683,7 +2685,7 @@
       "license": "LicenseRef-Typst-Brand",
       "licenseUrl": "https://typst.app/legal/brand",
       "termsUrl": "https://typst.app/",
-      "changes": "Rendered the unaltered mask in the publisher’s specified #239DAD colour.",
+      "changes": "Rendered the unaltered mask in the publisher’s specified #239DAD colour. Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "The Typst logo is used for a noncommercial reference to the Typst compiler."
       ],
@@ -2713,7 +2715,7 @@
       "author": "Astral Software Inc. and contributors",
       "license": "MIT",
       "licenseUrl": "https://github.com/astral-sh/uv/blob/613a645fe4c1b7734e50f303db10898b9fefa823/LICENSE-MIT",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Copyright (c) 2025-2026 Astral Software Inc.",
         "Copyright (c) 2026 OpenAI"
@@ -2769,7 +2771,7 @@
       "author": "Vercel, Inc.",
       "license": "LicenseRef-Vercel-Brand",
       "licenseUrl": "https://vercel.com/geist/brands",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [
         "Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries."
       ],
@@ -2812,7 +2814,7 @@
       "license": "Vim",
       "licenseUrl": "https://github.com/vim/vim/blob/70af076f9522ecfad79393aae91e6074f391d395/LICENSE",
       "termsUrl": "https://github.com/vim/vim/blob/70af076f9522ecfad79393aae91e6074f391d395/runtime/vimlogo.svg",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format.",
       "notices": [],
       "conditions": "The SVG metadata identifies its creator and the Vim license. Section I permits distribution of unmodified parts with the entire license text. Include the unmodified SVG, preserve all details and provide the source of any technical conversion.",
       "treatment": "original"
@@ -2828,7 +2830,7 @@
       "author": "VoidZero Inc.",
       "license": "LicenseRef-VoidZero-Community-Brand",
       "licenseUrl": "https://github.com/voidzero-dev/community-design-resources/blob/6395a5db8e726625f36483d1cd64f6dcd210d3c5/README.md",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "VoidZero reserves its logo trademarks separately from the design kit’s Creative Commons license."
       ],
@@ -2859,7 +2861,7 @@
       "license": "LicenseRef-VoidZero-Community-Brand",
       "licenseUrl": "https://github.com/voidzero-dev/community-design-resources/blob/6395a5db8e726625f36483d1cd64f6dcd210d3c5/README.md",
       "termsUrl": "https://github.com/voidzero-dev/community-design-resources/blob/6395a5db8e726625f36483d1cd64f6dcd210d3c5/README.md",
-      "changes": "None",
+      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
       "notices": [
         "Vite+ is a trademark of VoidZero Inc. The logo is excluded from the design kit’s CC license."
       ],
@@ -2911,7 +2913,7 @@
       "author": "sxyazi",
       "license": "MIT",
       "licenseUrl": "https://github.com/sxyazi/yazi/blob/0899718b86c1923d37d16544c70f897a130c8d95/LICENSE",
-      "changes": "None",
+      "changes": "Velo bundles the original PNG without changes.",
       "notices": [
         "Copyright (c) 2023 - sxyazi"
       ],
@@ -2941,7 +2943,7 @@
       "license": "CC-BY-SA-4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "termsUrl": "https://github.com/ziglang/logo/blob/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/README.md",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-4.0.",
       "notices": [],
       "conditions": "Credit the official Zig project, link the source and license, disclose changes and share adaptations under CC BY-SA 4.0. The publisher supplies negative marks for low visibility or single-colour use.",
       "treatment": "original",
@@ -2966,7 +2968,7 @@
       "license": "CC-BY-SA-4.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "termsUrl": "https://github.com/Zsh-art/logo/blob/17617f2f6c70c65943a48745c91d997e7561f19d/README.md",
-      "changes": "None",
+      "changes": "Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-4.0.",
       "notices": [
         "Copyright Justin Dorfman and contributors (https://github.com/Zsh-art/logo)."
       ],

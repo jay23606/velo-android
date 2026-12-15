@@ -1,5 +1,6 @@
 package io.github.yhzion.velo
 
+import io.github.yhzion.velo.ui.icon.programLogoCredits
 import java.io.InputStream
 
 // The third-party software Velo ships, as Settings > About > Open source licenses lists it. The
@@ -40,6 +41,28 @@ data class LicenseComponent(
 
 /** A text from the licenses/ tree, by its path there. */
 private fun third(path: String, title: String = path.substringAfterLast('/')) = LicenseText(title, "notices/third-party/$path")
+
+/** A searchable credit from the generated catalog, followed by its offline terms and source. */
+internal fun programLogo(
+    key: String,
+    title: String,
+    license: String,
+    url: String,
+    vararg files: String,
+) = LicenseComponent(
+    "artwork:$key", if (title.contains(key, ignoreCase = true)) title else "$title ($key)", "",
+    license.removePrefix("LicenseRef-").replace("-Brand", " brand terms"), LicenseGroup.Artwork, url,
+    listOf(LicenseText("Credit and source", "notices/NOTICE", "Program logos/$key")) +
+        files.map { file ->
+            val name = when {
+                file == "sources/README.txt" -> "Obtaining the sources"
+                file.endsWith(".svg.txt") -> "Original SVG"
+                file.endsWith(".py.txt") -> "Conversion script"
+                else -> file.substringAfterLast('/').removeSuffix(".txt")
+            }
+            third("artwork/$file", name)
+        },
+)
 
 /** A Go module linked into libtailscale.so, with its license and, where the module has one, its patent grant. */
 private fun goModule(path: String, version: String, license: String, patents: Boolean = false) = LicenseComponent(
@@ -212,9 +235,10 @@ object OpenSourceLicenses {
         LicenseComponent("iosevka", "Iosevka", "34.9.2", OFL, LicenseGroup.Fonts, "https://github.com/be5invis/Iosevka",
             listOf(third("fonts/Iosevka-OFL.txt"))),
 
-        // The tab tiles' logos and the Tailscale logo: their licenses and the trademark note are the NOTICE's section on them.
-        LicenseComponent("simple-icons", "Program and Tailscale logos (Simple Icons)", "16.38.1", "CC0-1.0, CC-BY-3.0, CC-BY-SA-3.0", LicenseGroup.Artwork,
-            "https://simpleicons.org", listOf(LicenseText("Program and Tailscale logos", "notices/NOTICE", section = "Program logos"))),
+        // Preserve the existing navigation ID across an update. The list includes publisher originals.
+        LicenseComponent("simple-icons", "Program and Tailscale logos", "", "Various licenses", LicenseGroup.Artwork,
+            null, listOf(LicenseText("Program and Tailscale logos", "notices/NOTICE", section = "Program logos")),
+            parts = programLogoCredits().sortedBy { it.name.lowercase() }),
     )
 }
 
@@ -238,11 +262,26 @@ fun licenseSubtitle(c: LicenseComponent): String = listOf(c.version, c.license).
  * Null when the notice has no such heading.
  */
 fun noticeSection(text: String, heading: String): String? {
+    if (heading.startsWith("Program logos/")) {
+        val key = heading.substringAfter('/')
+        val section = noticeSection(text, "Program logos") ?: return null
+        return section.split("\n\n").singleOrNull { entry ->
+            entry.substringBefore('\n').endsWith(" ($key)") && entry.substringAfter('\n').startsWith("By ")
+        }
+    }
     val lines = text.replace("\r\n", "\n").split('\n')
-    fun headingAt(i: Int) = i + 1 < lines.size && lines[i].isNotBlank() && lines[i + 1].matches(Regex("-{3,}"))
+    val underline = Regex("-{3,}")
+    fun headingAt(i: Int) = i + 1 < lines.size && lines[i].isNotBlank() && lines[i + 1].matches(underline)
     val start = lines.indices.firstOrNull { headingAt(it) && lines[it].startsWith(heading) } ?: return null
     val end = (start + 2 until lines.size).firstOrNull { headingAt(it) } ?: lines.size
     return lines.subList(start, end).dropLastWhile { it.isBlank() }.joinToString("\n")
+}
+
+/** Do not join a URL to the next credit or change line breaks in selectable source code. */
+internal fun LicenseText.displayText(body: String): String {
+    val selected = section?.let { noticeSection(body, it) } ?: body
+    return if (section?.startsWith("Program logos") == true || "/artwork/sources/" in asset) selected
+    else reflowLicense(selected)
 }
 
 /** Where the build takes the asset at [asset] from, relative to the repository root. */

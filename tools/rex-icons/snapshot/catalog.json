@@ -1,0 +1,6034 @@
+{
+  "schemaVersion": 1,
+  "definitions": [
+    {
+      "glyphID": "terminal",
+      "backgroundHex": 2829617,
+      "foregroundHex": 8316807,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Shell",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "inspector",
+      "backgroundHex": 3567615,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Inspector",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "codex",
+      "backgroundHex": 16316664,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Codex",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "gitchanges",
+      "backgroundHex": 6600541,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Git Changes",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "lazygit",
+        "gitui",
+        "tuicr"
+      ]
+    },
+    {
+      "glyphID": "claude",
+      "backgroundHex": 15099965,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Claude Code",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "claude-code"
+      ]
+    },
+    {
+      "glyphID": "btop",
+      "backgroundHex": 2295042,
+      "foregroundHex": 15490640,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "btop",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "poolside-icon",
+      "backgroundHex": 4274175,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Poolside",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "pool"
+      ]
+    },
+    {
+      "glyphID": "neovim",
+      "backgroundHex": 41943,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Neovim",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "nvim"
+      ]
+    },
+    {
+      "glyphID": "opencode",
+      "backgroundHex": 3355443,
+      "foregroundHex": 16382457,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "OpenCode",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "gemini",
+      "backgroundHex": 16382457,
+      "foregroundHex": 5211894,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Gemini",
+      "backgroundGradient": null,
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 5211894,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 16730666,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 4883958,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 15969853,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 4883958,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 4883958,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 13820671,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 5551974,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 4883958,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": false
+          },
+          {
+            "x": 0.35105613425925924,
+            "y": 0.35567370756172834,
+            "isActive": true
+          },
+          {
+            "x": 0.8529369212962964,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.26605902777777773,
+            "y": 0.5005425347222223,
+            "isActive": true
+          },
+          {
+            "x": 0.478563850308642,
+            "y": 0.5057870370370371,
+            "isActive": true
+          },
+          {
+            "x": 0.7434172453703705,
+            "y": 0.50121768904321,
+            "isActive": true
+          },
+          {
+            "x": 0.16666666666666666,
+            "y": 0.8333333333333334,
+            "isActive": false
+          },
+          {
+            "x": 0.5102358217592592,
+            "y": 0.8047839506172839,
+            "isActive": true
+          },
+          {
+            "x": 0.9655791859567902,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": null
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "grok",
+      "backgroundHex": 0,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Grok",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "grok-build"
+      ]
+    },
+    {
+      "glyphID": "vercel",
+      "backgroundHex": 1118481,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Vercel",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "vc"
+      ]
+    },
+    {
+      "glyphID": "amp",
+      "backgroundHex": 14671812,
+      "foregroundHex": 924702,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Amp",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "emacs",
+      "backgroundHex": 7886766,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Emacs",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "emacsclient"
+      ]
+    },
+    {
+      "glyphID": "kakoune",
+      "backgroundHex": 14776413,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Kakoune",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "kak"
+      ]
+    },
+    {
+      "glyphID": "vim",
+      "backgroundHex": 1676607,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Vim",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "hunk",
+      "backgroundHex": 16052714,
+      "foregroundHex": 2062901,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Hunk",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "fx",
+      "backgroundHex": 1118481,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "fx",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "hx",
+      "backgroundHex": 2888566,
+      "foregroundHex": 13951998,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Helix",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "bun",
+      "backgroundHex": 16380129,
+      "foregroundHex": 1316122,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Bun",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "bunx"
+      ]
+    },
+    {
+      "glyphID": "cloudflare",
+      "backgroundHex": 15173691,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Cloudflare",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "wrangler",
+        "cloudflared"
+      ]
+    },
+    {
+      "glyphID": "rust",
+      "backgroundHex": 15461355,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Rust",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "rustc",
+        "cargo"
+      ]
+    },
+    {
+      "glyphID": "zig",
+      "backgroundHex": 15444034,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Zig",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "maker"
+      ]
+    },
+    {
+      "glyphID": "uv",
+      "backgroundHex": 14573545,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "uv",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "uvx"
+      ]
+    },
+    {
+      "glyphID": "python",
+      "backgroundHex": 4490165,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Python",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "python2",
+        "python2.7",
+        "python3",
+        "python3.10",
+        "python3.11",
+        "python3.12",
+        "python3.13",
+        "python3.14",
+        "python3.15"
+      ]
+    },
+    {
+      "glyphID": "jupyter",
+      "backgroundHex": 15955494,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Jupyter",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "jupyter-notebook",
+        "jupyter-lab",
+        "jupyter-console",
+        "jupyter-qtconsole"
+      ]
+    },
+    {
+      "glyphID": "rex",
+      "backgroundHex": 12479999,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Rex",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 16777057,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 15562824,
+            "isDisplayP3": true,
+            "location": 0.32
+          },
+          {
+            "colorHex": 11760119,
+            "isDisplayP3": true,
+            "location": 0.57
+          },
+          {
+            "colorHex": 8708603,
+            "isDisplayP3": true,
+            "location": 0.76
+          }
+        ],
+        "angleDegrees": 153.0,
+        "style": "radial",
+        "centerX": 0.85,
+        "centerY": -0.18,
+        "scale": 3.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 2
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "node",
+      "backgroundHex": 5408071,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Node",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "terraform",
+      "backgroundHex": 10512346,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Terraform",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "packer",
+      "backgroundHex": 174319,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Packer",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "nomad",
+      "backgroundHex": 51854,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Nomad",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "vagrant",
+      "backgroundHex": 3303145,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Vagrant",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "boundary",
+      "backgroundHex": 15879251,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Boundary",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "vault",
+      "backgroundHex": 16764709,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Vault",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "waypoint",
+      "backgroundHex": 1361611,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Waypoint",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "consul",
+      "backgroundHex": 14694517,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Consul",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "render",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Render",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "docker",
+      "backgroundHex": 6386431,
+      "foregroundHex": 1052688,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Docker",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "sbx"
+      ]
+    },
+    {
+      "glyphID": "brew",
+      "backgroundHex": 16494656,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Homebrew",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "ollama",
+      "backgroundHex": 16382457,
+      "foregroundHex": 1118481,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Ollama",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "ruby",
+      "backgroundHex": 14031894,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Ruby",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "jj",
+      "backgroundHex": 3121119,
+      "foregroundHex": 927055,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "JJ",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "jjui"
+      ]
+    },
+    {
+      "glyphID": "htop",
+      "backgroundHex": 2961709,
+      "foregroundHex": 6406728,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "htop",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "top",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Shell - top",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "btm",
+        "gtop",
+        "gotop"
+      ]
+    },
+    {
+      "glyphID": "copilot",
+      "backgroundHex": 16448250,
+      "foregroundHex": 3495413,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Copilot",
+      "backgroundGradient": null,
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 13939455,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 1984253,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 45.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": null
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "copilot/npm-loader.js"
+      ]
+    },
+    {
+      "glyphID": "pi",
+      "backgroundHex": 15460324,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Pi",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "pi-coding-agent/dist/cli.js",
+        "pi-coding-agent/dist/bundle/cli.js"
+      ]
+    },
+    {
+      "glyphID": "sleep",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Shell - sleep",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "log",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Shell - log",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "tail",
+        "head",
+        "pv"
+      ]
+    },
+    {
+      "glyphID": "caffeinate",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Shell - caffeinate",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "go",
+      "backgroundHex": 44247,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Go",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "swift",
+      "backgroundHex": 15618352,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Swift",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "heroku",
+      "backgroundHex": 7091887,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Heroku",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "shopify",
+      "backgroundHex": 9813831,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Shopify",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "sqlite",
+      "backgroundHex": 1016012,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "SQLite",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "sqlite3"
+      ]
+    },
+    {
+      "glyphID": "postgres",
+      "backgroundHex": 3368849,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Postgres",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "psql"
+      ]
+    },
+    {
+      "glyphID": "clang",
+      "backgroundHex": 13823997,
+      "foregroundHex": 207671,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Clang",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "clang++",
+        "clang-cpp",
+        "clang-cl"
+      ]
+    },
+    {
+      "glyphID": "gnu",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Gnu",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "make",
+        "gmake",
+        "configure",
+        "libtool",
+        "gcc",
+        "g++",
+        "cpp"
+      ]
+    },
+    {
+      "glyphID": "git",
+      "backgroundHex": 15790055,
+      "foregroundHex": 14834232,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Git",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "github",
+      "backgroundHex": 16382457,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "GitHub",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "gh"
+      ]
+    },
+    {
+      "glyphID": "railway",
+      "backgroundHex": 1249564,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Railway",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "modal",
+      "backgroundHex": 1579032,
+      "foregroundHex": 11202443,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Modal",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": 955175,
+      "glyphBackgroundIsDisplayP3": true,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "tailscale",
+      "backgroundHex": 2039326,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Tailscale",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "prime-agent",
+      "backgroundHex": 1381653,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Prime Agent",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "devin",
+      "backgroundHex": 16579836,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Devin",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "dart",
+      "backgroundHex": 2930678,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Dart",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "pub"
+      ]
+    },
+    {
+      "glyphID": "flutter",
+      "backgroundHex": 8111860,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Flutter",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "fvm"
+      ]
+    },
+    {
+      "glyphID": "kube",
+      "backgroundHex": 4287453,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Kubernetes",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "kubectl",
+        "kubectx",
+        "kubens"
+      ]
+    },
+    {
+      "glyphID": "mastra",
+      "backgroundHex": 1513239,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Mastra",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "mastracode"
+      ]
+    },
+    {
+      "glyphID": "azure",
+      "backgroundHex": 52985,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Azure",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 3984372,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 2659039,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 86.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "az"
+      ]
+    },
+    {
+      "glyphID": "stripe",
+      "backgroundHex": 5454589,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Stripe",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "d2",
+      "backgroundHex": 15988223,
+      "foregroundHex": 3431660,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "D2",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "nix",
+      "backgroundHex": 4354237,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Nix",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 5074871,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 7845601,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 190.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "nh",
+        "nom",
+        "nix-build",
+        "nix-env",
+        "nix-shell",
+        "nix-store"
+      ]
+    },
+    {
+      "glyphID": "cursor",
+      "backgroundHex": 16250868,
+      "foregroundHex": 2499870,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Cursor",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "agent",
+        "cursor-agent"
+      ]
+    },
+    {
+      "glyphID": "crush",
+      "backgroundHex": 11229946,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Crush",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 10510066,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 12670435,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 10510066,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 8148713,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 7294966,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 6379494,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 14725623,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 5883127,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 7307766,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5030984760802469,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.007257908950617287,
+            "y": 0.5033637152777778,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.49675684799382713,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5012418016975309,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 8346346,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "vite",
+      "backgroundHex": 9124607,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Vite",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 8470519,
+            "isDisplayP3": true,
+            "location": 0.4
+          },
+          {
+            "colorHex": 7501300,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 45.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "pnpm",
+      "backgroundHex": 16362752,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "pnpm",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "meta",
+      "backgroundHex": 16777215,
+      "foregroundHex": 28918,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Meta",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "muse"
+      ]
+    },
+    {
+      "glyphID": "mistral",
+      "backgroundHex": 16742656,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Mistral",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 16766976,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 16764437,
+            "isDisplayP3": true,
+            "location": 0.14
+          },
+          {
+            "colorHex": 16744965,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 16404495,
+            "isDisplayP3": true,
+            "location": 0.72
+          },
+          {
+            "colorHex": 14746880,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 2
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "vibe",
+        "Vibe CLI",
+        "vibe-rs",
+        "vibe/_bin/vibe-rs"
+      ]
+    },
+    {
+      "glyphID": "hugging-face",
+      "backgroundHex": 16765470,
+      "foregroundHex": 5253642,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Hugging Face",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "hf"
+      ]
+    },
+    {
+      "glyphID": "homey",
+      "backgroundHex": 37118,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Homey",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 15902011,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 16377677,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 9630545,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 15420221,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 16113476,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 7203572,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 15421412,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 8088820,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 4165366,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.25,
+        "meshPoints": [
+          {
+            "x": 0.0913990162037037,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.011718749999999993,
+            "isActive": true
+          },
+          {
+            "x": 0.10578221450617284,
+            "y": 0.48210841049382713,
+            "isActive": true
+          },
+          {
+            "x": 0.386670524691358,
+            "y": 0.4056833526234568,
+            "isActive": true
+          },
+          {
+            "x": 0.8338396990740741,
+            "y": 0.5340832368827161,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.9331476658950617,
+            "isActive": true
+          },
+          {
+            "x": 0.37596450617283955,
+            "y": 0.9435643325617284,
+            "isActive": true
+          },
+          {
+            "x": 0.7995515046296297,
+            "y": 0.9046465084876543,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 14043693,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": 8
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "butler",
+      "backgroundHex": 12838887,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Git Butler",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "but"
+      ]
+    },
+    {
+      "glyphID": "kiro",
+      "backgroundHex": 10043381,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Kiro",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "kiro-cli"
+      ]
+    },
+    {
+      "glyphID": "proton-pass",
+      "backgroundHex": 15711389,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Proton Pass",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 15187617,
+            "isDisplayP3": true,
+            "location": 0.29
+          },
+          {
+            "colorHex": 7032310,
+            "isDisplayP3": true,
+            "location": 0.71
+          }
+        ],
+        "angleDegrees": 135.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 2.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "pass-cli"
+      ]
+    },
+    {
+      "glyphID": "proton-drive",
+      "backgroundHex": 15421388,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Proton Drive",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 14244551,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 6769652,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 135.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "./proton-drive"
+      ]
+    },
+    {
+      "glyphID": "llama-cpp",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Llama",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "llama"
+      ]
+    },
+    {
+      "glyphID": "apple-container",
+      "backgroundHex": 7830415,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Apple Container",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "container"
+      ]
+    },
+    {
+      "glyphID": "oxide",
+      "backgroundHex": 2903100,
+      "foregroundHex": 4773271,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Oxide",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "podman",
+      "backgroundHex": 13418203,
+      "foregroundHex": 5062501,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Podman",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": 16777215,
+      "glyphBackgroundIsDisplayP3": true,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "moon",
+      "backgroundHex": 927815,
+      "foregroundHex": 6869992,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Moon",
+      "backgroundGradient": null,
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 8704485,
+            "isDisplayP3": true,
+            "location": 0.28
+          },
+          {
+            "colorHex": 15365363,
+            "isDisplayP3": true,
+            "location": 0.78
+          }
+        ],
+        "angleDegrees": 131.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.33,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "glyphBackgroundHex": 2046153,
+      "glyphBackgroundIsDisplayP3": true,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "proto",
+      "backgroundHex": 266011,
+      "foregroundHex": 10121983,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Proto",
+      "backgroundGradient": null,
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 9729271,
+            "isDisplayP3": true,
+            "location": 0.19
+          },
+          {
+            "colorHex": 15563256,
+            "isDisplayP3": true,
+            "location": 0.63
+          }
+        ],
+        "angleDegrees": 315.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "nushell",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": false,
+      "title": "Shell - nushell",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "nu"
+      ]
+    },
+    {
+      "glyphID": "buck",
+      "backgroundHex": 12404529,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Buck",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 11489081,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 16160309,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "buck2"
+      ]
+    },
+    {
+      "glyphID": "bash",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": false,
+      "title": "Shell - bash",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "zsh",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": false,
+      "title": "Shell - zsh",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "fish",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": false,
+      "title": "Shell - fish",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "antigravity",
+      "backgroundHex": 16382457,
+      "foregroundHex": 3246078,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Antigravity",
+      "backgroundGradient": null,
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 16764160,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 16738816,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 16730666,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 5551974,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 4883958,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 9201380,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 4883958,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 4883958,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 4883958,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.28641010802469136,
+            "y": 0.07212094907407407,
+            "isActive": true
+          },
+          {
+            "x": 0.6235050154320988,
+            "y": 0.0019290123456790105,
+            "isActive": true
+          },
+          {
+            "x": 0.8159722222222222,
+            "y": 0.2042341820987654,
+            "isActive": true
+          },
+          {
+            "x": 0.16373697916666663,
+            "y": 0.4244429976851853,
+            "isActive": true
+          },
+          {
+            "x": 0.41969280478395066,
+            "y": 0.517674575617284,
+            "isActive": true
+          },
+          {
+            "x": 0.9357036072530865,
+            "y": 0.49051167052469147,
+            "isActive": true
+          },
+          {
+            "x": 0.12515673225308643,
+            "y": 0.6354046103395061,
+            "isActive": true
+          },
+          {
+            "x": 0.5159384645061728,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.9694613233024691,
+            "y": 0.7006172839506173,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 4883958,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": 6
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "agy"
+      ]
+    },
+    {
+      "glyphID": "browser",
+      "backgroundHex": 50429,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Browser",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 5816823,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 3042294,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "droid",
+      "backgroundHex": 0,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Droid",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "coder",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Coder",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "bat",
+      "backgroundHex": 3225246,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Bat",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "mole",
+      "backgroundHex": 4281920,
+      "foregroundHex": 16381159,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Mole",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "mo"
+      ]
+    },
+    {
+      "glyphID": "k9s",
+      "backgroundHex": 2774516,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "K9s",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "yazi",
+      "backgroundHex": 15175754,
+      "foregroundHex": 16775081,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Yazi",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "buildkite",
+      "backgroundHex": 1363072,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Buildkite",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "bk",
+        "buildkite-agent"
+      ]
+    },
+    {
+      "glyphID": "bazel",
+      "backgroundHex": 7787125,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Bazel",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "sanity",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Sanity",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "minimal",
+      "backgroundHex": 15529975,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Minimal",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 15661047,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 16185592,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 15527148,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 14873587,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 16181215,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 15983828,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 14674926,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 15396849,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 15921105,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.026560088734567888,
+            "y": 0.019856770833333315,
+            "isActive": true
+          },
+          {
+            "x": 0.5087770061728395,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.8333333333333334,
+            "y": 0.16666666666666666,
+            "isActive": true
+          },
+          {
+            "x": 0.02323254243827161,
+            "y": 0.4925250771604938,
+            "isActive": true
+          },
+          {
+            "x": 0.4585624035493827,
+            "y": 0.5152994791666666,
+            "isActive": true
+          },
+          {
+            "x": 0.942599826388889,
+            "y": 0.44177999614197533,
+            "isActive": true
+          },
+          {
+            "x": 0.03457754629629628,
+            "y": 0.9138575424382717,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.8333333333333334,
+            "isActive": true
+          },
+          {
+            "x": 0.9560908564814815,
+            "y": 0.8864414544753086,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 15921906,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "min",
+        "mip"
+      ]
+    },
+    {
+      "glyphID": "dotnet",
+      "backgroundHex": 4862173,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": ".Net",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 7217380,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 4600276,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 1
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "openclaw",
+      "backgroundHex": 13242145,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "OpenClaw",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 12135211,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 14970708,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 222.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "vite-plus",
+      "backgroundHex": 6572799,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Vite+",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 6310902,
+            "isDisplayP3": true,
+            "location": 0.29
+          },
+          {
+            "colorHex": 7188193,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 45.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "vp"
+      ]
+    },
+    {
+      "glyphID": "elixir",
+      "backgroundHex": 8931257,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Elixir",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "iex",
+        "elixirc"
+      ]
+    },
+    {
+      "glyphID": "php",
+      "backgroundHex": 5331855,
+      "foregroundHex": 14475772,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "PHP",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "nextflow",
+      "backgroundHex": 901277,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Nextflow",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "expo",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Expo",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "vakna",
+      "backgroundHex": 15420723,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Vakna",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "datadog",
+      "backgroundHex": 8388863,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Datadog",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "pup"
+      ]
+    },
+    {
+      "glyphID": "gitlab",
+      "backgroundHex": 16133392,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "GitLab",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 14828329,
+            "isDisplayP3": true,
+            "location": 0.18
+          },
+          {
+            "colorHex": 16543014,
+            "isDisplayP3": true,
+            "location": 0.59
+          },
+          {
+            "colorHex": 16556838,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "glab",
+        "duo",
+        "glab-tui"
+      ]
+    },
+    {
+      "glyphID": "task",
+      "backgroundHex": 2735792,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Task",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "rclone",
+      "backgroundHex": 7391986,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Rclone",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "dbcli",
+      "backgroundHex": 2037781,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "DBCLI",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "pgcli",
+        "mycli",
+        "litecli",
+        "mssql-cli",
+        "iredis",
+        "athenacli",
+        "vcli"
+      ]
+    },
+    {
+      "glyphID": "depot",
+      "backgroundHex": 15461616,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Depot",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "turborepo",
+      "backgroundHex": 33023,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Turborepo",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 15605089,
+            "isDisplayP3": true,
+            "location": 0.11
+          },
+          {
+            "colorHex": 1605375,
+            "isDisplayP3": true,
+            "location": 0.8
+          }
+        ],
+        "angleDegrees": 145.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 1
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "turbo"
+      ]
+    },
+    {
+      "glyphID": "zed-delta",
+      "backgroundHex": 16315888,
+      "foregroundHex": 12930871,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Delta",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "Delta.app/Contents/MacOS/delta",
+        "Delta Trunk.app/Contents/MacOS/delta",
+        "delta.app/bin/delta",
+        "delta-trunk.app/bin/delta-trunk"
+      ]
+    },
+    {
+      "glyphID": "pixi",
+      "backgroundHex": 16239689,
+      "foregroundHex": 465974,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Pixi",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "sail",
+      "backgroundHex": 1982639,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Sail",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "hermes",
+      "backgroundHex": 15921906,
+      "foregroundHex": 591080,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Hermes",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "omp",
+      "backgroundHex": 16725444,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "omp",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 15551167,
+            "isDisplayP3": true,
+            "location": 0.33
+          },
+          {
+            "colorHex": 10178047,
+            "isDisplayP3": true,
+            "location": 0.57
+          },
+          {
+            "colorHex": 5953766,
+            "isDisplayP3": true,
+            "location": 0.84
+          }
+        ],
+        "angleDegrees": 36.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 2.35,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "sofka",
+      "backgroundHex": 1118490,
+      "foregroundHex": 11976441,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Sofka",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "fm",
+      "backgroundHex": 10219347,
+      "foregroundHex": 16056308,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Foundation Models",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 11464043,
+            "isDisplayP3": true,
+            "location": 0.16
+          },
+          {
+            "colorHex": 4297173,
+            "isDisplayP3": true,
+            "location": 0.8
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.51,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "unreal-engine",
+      "backgroundHex": 0,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Unreal Engine",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "UnrealEditor",
+        "UnrealBuildTool",
+        "ue4",
+        "UE4Editor"
+      ]
+    },
+    {
+      "glyphID": "xcode",
+      "backgroundHex": 108543,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Xcode",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 4891903,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 4027126,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "xcbuild"
+      ]
+    },
+    {
+      "glyphID": "e2b",
+      "backgroundHex": 0,
+      "foregroundHex": 16723969,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "E2B",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "orbstack",
+      "backgroundHex": 12509951,
+      "foregroundHex": 10305993,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "OrbStack",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 12968444,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 11451129,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 13146850,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 11568604,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 7955414,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 10844122,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 7359678,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 10325218,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 6963892,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 10831567,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 8013488,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.14,
+        "meshPoints": [
+          {
+            "x": 0.16666666666666666,
+            "y": 0.16666666666666666,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.16666666666666666,
+            "isActive": true
+          },
+          {
+            "x": 0.8333333333333334,
+            "y": 0.16666666666666666,
+            "isActive": true
+          },
+          {
+            "x": 0.16666666666666666,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.8333333333333334,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.16666666666666666,
+            "y": 0.8333333333333334,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.8333333333333334,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.6792173032407408,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 10305993,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": null
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "orb"
+      ]
+    },
+    {
+      "glyphID": "goose",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Goose",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "snowflake",
+      "backgroundHex": 5151959,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Snowflake",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "snow"
+      ]
+    },
+    {
+      "glyphID": "charm",
+      "backgroundHex": 11229946,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Charm",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 10510066,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 12670435,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 10510066,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 8148713,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 7294966,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 6379494,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 14725623,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 5883127,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 7307766,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.32,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5030984760802469,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.007257908950617287,
+            "y": 0.5033637152777778,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.49675684799382713,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5012418016975309,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 8346346,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "glow",
+        "vhs",
+        "gum"
+      ]
+    },
+    {
+      "glyphID": "caddy",
+      "backgroundHex": 1586760,
+      "foregroundHex": 63575,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Caddy",
+      "backgroundGradient": null,
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 4650093,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 4769498,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "julia",
+      "backgroundHex": 3577894,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Julia",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 5477945,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 5477945,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 5477945,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 12339259,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 12434877,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 10967239,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 12339259,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 12402746,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 10967239,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.82,
+        "meshPoints": [
+          {
+            "x": 0.023678626543209874,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5046899112654321,
+            "y": 0.2685185185185185,
+            "isActive": true
+          },
+          {
+            "x": 0.973729263117284,
+            "y": 0.0011935763888888673,
+            "isActive": true
+          },
+          {
+            "x": 0.19274450231481477,
+            "y": 0.5786434220679013,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": false
+          },
+          {
+            "x": 0.6926842206790125,
+            "y": 0.6844497492283951,
+            "isActive": true
+          },
+          {
+            "x": 0.27506510416666663,
+            "y": 0.9443359375000001,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.8333333333333334,
+            "isActive": true
+          },
+          {
+            "x": 0.7024136766975309,
+            "y": 0.9545355902777779,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 10966982,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "shell-container",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Shell - container",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "lazydocker",
+        "tart"
+      ]
+    },
+    {
+      "glyphID": "nano",
+      "backgroundHex": 3999346,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Nano",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "micro",
+      "backgroundHex": 3027346,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Micro",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "redis",
+      "backgroundHex": 16729144,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Redis",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "redis-cli",
+        "redis-server"
+      ]
+    },
+    {
+      "glyphID": "mise",
+      "backgroundHex": 16776441,
+      "foregroundHex": 8399697,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Mise",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "maki",
+      "backgroundHex": 14476799,
+      "foregroundHex": 2957362,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Maki",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 14607870,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 15457781,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 16176861,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "gradle",
+      "backgroundHex": 52417,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Gradle",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 5097920,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 2137028,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 280.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "./gradlew"
+      ]
+    },
+    {
+      "glyphID": "android",
+      "backgroundHex": 3450963,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Android",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "ibm-bob",
+      "backgroundHex": 942590,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "IBM Bob",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 2908405,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 8406003,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 53.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "bob"
+      ]
+    },
+    {
+      "glyphID": "opscope",
+      "backgroundHex": 15263976,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Opscope",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "junie",
+      "backgroundHex": 0,
+      "foregroundHex": 4776020,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Junie",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "duckdb",
+      "backgroundHex": 16773376,
+      "foregroundHex": 1907995,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "DuckDB",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "cua",
+      "backgroundHex": 12083741,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Cua",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "lume"
+      ]
+    },
+    {
+      "glyphID": "porter",
+      "backgroundHex": 16575337,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Porter",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": 16777215,
+      "glyphBackgroundIsDisplayP3": true,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "pack",
+      "backgroundHex": 4477602,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Pack",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 4674205,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 4674205,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 4674205,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 2435424,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 4674205,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 14554476,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 2435424,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 14554476,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 14554476,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.83,
+        "meshPoints": [
+          {
+            "x": 0.19772376543209874,
+            "y": 0.2671079282407407,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.16666666666666666,
+            "isActive": true
+          },
+          {
+            "x": 0.8333333333333334,
+            "y": 0.16666666666666666,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.7994550540123457,
+            "isActive": true
+          },
+          {
+            "x": 0.3707441165123457,
+            "y": 0.6292558834876544,
+            "isActive": true
+          },
+          {
+            "x": 0.8333333333333334,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.33332127700617287,
+            "y": 0.9130497685185186,
+            "isActive": true
+          },
+          {
+            "x": 0.5941358024691358,
+            "y": 0.9225139853395062,
+            "isActive": true
+          },
+          {
+            "x": 0.8333333333333334,
+            "y": 0.8333333333333334,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 4674205,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": 1
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "tart",
+      "backgroundHex": 16763906,
+      "foregroundHex": 12267551,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Tart",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 16240198,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 15903804,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 11287594,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 13727028,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "tessl",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Tessl",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "notion",
+      "backgroundHex": 16777215,
+      "foregroundHex": 0,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Notion",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "ntn"
+      ]
+    },
+    {
+      "glyphID": "kimi",
+      "backgroundHex": 0,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Kimi",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "tilt",
+      "backgroundHex": 2144817,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Tilt",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "nanoc",
+      "backgroundHex": 13946569,
+      "foregroundHex": 5788495,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Nanoc",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "sublime",
+      "backgroundHex": 4934475,
+      "foregroundHex": 15834424,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Sublime",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "subl"
+      ]
+    },
+    {
+      "glyphID": "shell-manual",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Shell - manual",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "man"
+      ]
+    },
+    {
+      "glyphID": "netlify",
+      "backgroundHex": 120037,
+      "foregroundHex": 1250841,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Netlify",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "netlify-cli"
+      ]
+    },
+    {
+      "glyphID": "planetscale",
+      "backgroundHex": 1118481,
+      "foregroundHex": 14803425,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Planetscale",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "pscale"
+      ]
+    },
+    {
+      "glyphID": "daytona",
+      "backgroundHex": 0,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Daytona",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "daytona-v0"
+      ]
+    },
+    {
+      "glyphID": "ladybird",
+      "backgroundHex": 0,
+      "foregroundHex": 11441389,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Ladybird",
+      "backgroundGradient": null,
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 10266098,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 10532601,
+            "isDisplayP3": true,
+            "location": 0.125
+          },
+          {
+            "colorHex": 9940472,
+            "isDisplayP3": true,
+            "location": 0.25
+          },
+          {
+            "colorHex": 10396144,
+            "isDisplayP3": true,
+            "location": 0.375
+          },
+          {
+            "colorHex": 9940472,
+            "isDisplayP3": true,
+            "location": 0.5
+          },
+          {
+            "colorHex": 11179495,
+            "isDisplayP3": true,
+            "location": 0.625
+          },
+          {
+            "colorHex": 12110075,
+            "isDisplayP3": true,
+            "location": 0.75
+          },
+          {
+            "colorHex": 16777215,
+            "isDisplayP3": true,
+            "location": 0.875
+          },
+          {
+            "colorHex": 10851304,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 0.0,
+        "style": "mesh",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0038700810185185175,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.16666666666666666,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.16666666666666666,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.8909264081790123,
+            "y": 0.8707561728395061,
+            "isActive": true
+          },
+          {
+            "x": 0.387839988425926,
+            "y": 0.5064019097222222,
+            "isActive": true
+          },
+          {
+            "x": 0.13990162037037035,
+            "y": 0.8665726273148149,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.8333333333333334,
+            "isActive": false
+          },
+          {
+            "x": 0.9429012345679012,
+            "y": 0.9388020833333333,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": 10913023,
+        "meshBackgroundIsDisplayP3": true,
+        "primaryStopIndex": 5
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "ladybird.py"
+      ]
+    },
+    {
+      "glyphID": "typst",
+      "backgroundHex": 2986683,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": false,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Typst",
+      "backgroundGradient": {
+        "stops": [
+          {
+            "colorHex": 5017783,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 5547426,
+            "isDisplayP3": true,
+            "location": 0.72
+          },
+          {
+            "colorHex": 5615795,
+            "isDisplayP3": true,
+            "location": 1.0
+          }
+        ],
+        "angleDegrees": 148.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 0.5,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "crystal",
+      "backgroundHex": 0,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Crystal",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "shards"
+      ]
+    },
+    {
+      "glyphID": "omnigent",
+      "backgroundHex": 16071581,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Omnigent",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "aside",
+      "backgroundHex": 16382971,
+      "foregroundHex": 592652,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Aside",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "pulumi",
+      "backgroundHex": 1973025,
+      "foregroundHex": 16777215,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": true,
+      "title": "Pulumi",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": []
+    },
+    {
+      "glyphID": "shell-curl",
+      "backgroundHex": 2829617,
+      "foregroundHex": 10019985,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": true,
+      "isAvailable": false,
+      "title": "Shell - curl",
+      "backgroundGradient": null,
+      "foregroundGradient": null,
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "curl"
+      ]
+    },
+    {
+      "glyphID": "kotlin",
+      "backgroundHex": 0,
+      "foregroundHex": 16725860,
+      "backgroundIsDisplayP3": true,
+      "foregroundIsDisplayP3": false,
+      "isAvailable": true,
+      "title": "Kotlin",
+      "backgroundGradient": null,
+      "foregroundGradient": {
+        "stops": [
+          {
+            "colorHex": 16272744,
+            "isDisplayP3": true,
+            "location": 0.0
+          },
+          {
+            "colorHex": 12327910,
+            "isDisplayP3": true,
+            "location": 0.31
+          },
+          {
+            "colorHex": 8344319,
+            "isDisplayP3": true,
+            "location": 0.67
+          }
+        ],
+        "angleDegrees": 324.0,
+        "style": "linear",
+        "centerX": 0.5,
+        "centerY": 0.5,
+        "scale": 1.0,
+        "meshPoints": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 0.5,
+            "isActive": true
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 0.5,
+            "y": 1.0,
+            "isActive": true
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "isActive": true
+          }
+        ],
+        "meshBackgroundIsWhite": true,
+        "meshBackgroundHex": null,
+        "meshBackgroundIsDisplayP3": false,
+        "primaryStopIndex": 0
+      },
+      "glyphBackgroundHex": null,
+      "glyphBackgroundIsDisplayP3": false,
+      "glyphBackgroundOpacity": 1.0,
+      "commands": [
+        "kotlinc",
+        "kotlinc-jvm",
+        "kotlinc-native",
+        "kotlin-lsp"
+      ]
+    }
+  ],
+  "assetOnly": [
+    {
+      "glyphID": "placeholder",
+      "reason": "asset-only"
+    }
+  ],
+  "configuration": {
+    "orientation": "horizontal",
+    "glyphScale": 1.25,
+    "glyphOffsetAmount": 0.3,
+    "cardScaleAmount": 0.15,
+    "cardRotationAmountDegrees": 5.0,
+    "cardYOffsetStep": 0.0,
+    "cardXOffsetStep": 0.0,
+    "maxIcons": 10,
+    "reserve": 0,
+    "gap": null,
+    "animatesTransitions": true,
+    "animationDuration": 0.15000000000000002,
+    "springAmount": 0.12,
+    "dampingAmount": 0.72,
+    "scaleAmount": 0.08,
+    "animatesRotation": true,
+    "swapAnimation": "fade",
+    "reorderAnimation": {
+      "isEnabled": true,
+      "duration": 0.32,
+      "jumpAmount": 0.29,
+      "scaleAmount": 0.18
+    },
+    "attentionAnimation": "bounce",
+    "showsAttentionBadge": true,
+    "attentionScope": "single",
+    "attentionDuration": 0.7,
+    "attentionSpringAmount": 0.12,
+    "attentionDampingAmount": 0.72,
+    "attentionJumpAmount": 0.5,
+    "attentionScaleAmount": 0.05,
+    "gradientStrength": 1.0,
+    "gradientStyle": "radial",
+    "gradientBlendMode": "normal",
+    "gradientAngleDegrees": 0.0,
+    "gradientOffsetX": 0.0,
+    "gradientOffsetY": -0.5,
+    "gradientSizeX": 3.0,
+    "gradientSizeY": 2.5,
+    "highlightColorHex": 16777215,
+    "highlightOpacity": 1.0,
+    "highlightBlendMode": "softLight",
+    "highlightOffsetY": 1.0,
+    "highlightSize": 2.0,
+    "borderColorHex": 16777215,
+    "borderOpacity": 1.0,
+    "borderBlendMode": "normal",
+    "borderSize": 0.05,
+    "innerShadowColorHex": 0,
+    "innerShadowOpacity": 0.1,
+    "innerShadowBlendMode": "normal",
+    "innerShadowSize": 1.0,
+    "innerBorderWidth": 0.0,
+    "innerBorderWidthMode": "absolute",
+    "innerStrokeColorHex": null,
+    "innerStrokeOpacity": 0.2,
+    "innerStrokeBlendMode": "normal",
+    "outerShadowStrength": 1.0,
+    "isOuterShadowEnabled": true,
+    "outerShadowColorHex": 0,
+    "outerShadowOpacity": 0.05,
+    "outerShadowRadius": 2.0,
+    "outerShadowOffsetY": 1.0,
+    "outerShadowContactRadiusScale": 0.75,
+    "outerShadowContactOpacityScale": 0.1,
+    "outerRimColorHex": 0,
+    "outerRimOpacity": 0.15,
+    "outerRimWidth": 0.75,
+    "cornerRadiusRatio": 0.3,
+    "lightAppearance": {
+      "gradientStrength": 1.0,
+      "gradientStyle": "radial",
+      "gradientBlendMode": "normal",
+      "gradientAngleDegrees": 0.0,
+      "gradientOffsetX": 0.0,
+      "gradientOffsetY": -0.5,
+      "gradientSizeX": 3.0,
+      "gradientSizeY": 2.5,
+      "highlightColorHex": 16777215,
+      "highlightOpacity": 1.0,
+      "highlightBlendMode": "softLight",
+      "highlightOffsetY": 1.0,
+      "highlightSize": 2.0,
+      "borderColorHex": 16777215,
+      "borderOpacity": 1.0,
+      "borderBlendMode": "normal",
+      "borderSize": 0.05,
+      "innerShadowColorHex": 0,
+      "innerShadowOpacity": 0.1,
+      "innerShadowBlendMode": "normal",
+      "innerShadowSize": 1.0,
+      "outerShadowStrength": 1.0,
+      "isOuterShadowEnabled": true,
+      "outerShadowColorHex": 0,
+      "outerShadowOpacity": 0.05,
+      "outerShadowRadius": 2.0,
+      "outerShadowOffsetY": 1.0,
+      "outerShadowContactRadiusScale": 0.75,
+      "outerShadowContactOpacityScale": 0.1,
+      "outerRimColorHex": 0,
+      "outerRimOpacity": 0.15,
+      "outerRimWidth": 0.75
+    },
+    "darkAppearance": {
+      "gradientStrength": 0.9,
+      "gradientStyle": "radial",
+      "gradientBlendMode": "normal",
+      "gradientAngleDegrees": 0.0,
+      "gradientOffsetX": 0.0,
+      "gradientOffsetY": -0.5,
+      "gradientSizeX": 2.8000000000000003,
+      "gradientSizeY": 2.2,
+      "highlightColorHex": 16777215,
+      "highlightOpacity": 0.2,
+      "highlightBlendMode": "normal",
+      "highlightOffsetY": 0.0,
+      "highlightSize": 2.0,
+      "borderColorHex": 0,
+      "borderOpacity": 1.0,
+      "borderBlendMode": "normal",
+      "borderSize": 0.005,
+      "innerShadowColorHex": 16777215,
+      "innerShadowOpacity": 0.1,
+      "innerShadowBlendMode": "normal",
+      "innerShadowSize": 1.0,
+      "outerShadowStrength": 1.0,
+      "isOuterShadowEnabled": true,
+      "outerShadowColorHex": 0,
+      "outerShadowOpacity": 0.16,
+      "outerShadowRadius": 2.0,
+      "outerShadowOffsetY": 1.0,
+      "outerShadowContactRadiusScale": 0.35000000000000003,
+      "outerShadowContactOpacityScale": 0.75,
+      "outerRimColorHex": 0,
+      "outerRimOpacity": 0.4,
+      "outerRimWidth": 0.5
+    }
+  }
+}

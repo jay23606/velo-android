@@ -136,6 +136,22 @@ class LicenseSearchTest {
         compose.onNodeWithTag("licenses-none").assertTextEquals("No license matches \"nothing here\".")
     }
 
+    @Test fun artworkSearchOpensOnlyTheChosenProgramsBundledCredit() {
+        show(SettingsRoute(SettingsCategory.About, SettingsLevel.Licenses))
+        search("licenses-search").performTextInput("Program logos")
+        compose.onNodeWithTag("license-row-simple-icons").performClick()
+        search("license-parts-search").performTextInput("neovim")
+        assertEquals(setOf("artwork:neovim"), rows())
+        compose.onNodeWithTag("license-row-artwork:neovim").performClick()
+        compose.waitForIdle()
+        val content = compose.onNodeWithTag("license-detail-text", useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+        for (expected in listOf("Neovim logo", "Jason Long", "CC-BY-3.0", "neovim-mark-flat.svg", "Changes")) {
+            assertTrue(expected, expected in content)
+        }
+        assertFalse("Git logomark" in content)
+    }
+
     @Test fun theGoModulesPageHasItsOwnSearch() {
         val modules = findLicense("go-modules")!!
         show(SettingsRoute(SettingsCategory.About, SettingsLevel.License, license = "go-modules"))

@@ -22,9 +22,10 @@ from catalog import (
     need,
 )
 from codegen import kotlin, zig
-from credits import credits
+from credits import credits, verify_credits
 from extract.snapshot import load_pair
-from publication import MANIFEST, manifest, publish
+from notices import verify_notices
+from publication import MANIFEST, install, manifest
 from sources import CACHE, fetch, files, public
 
 
@@ -109,9 +110,13 @@ def main():
     parser.add_argument("--cache", type=Path, default=CACHE)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("fetch", help="Fetch missing verified files and validate the cache.")
-    sub.add_parser("credits", help="Print the Program logos credits for review.")
+    preview = sub.add_parser("credits", help="Print the Program logos credits for review.")
     generate = sub.add_parser("generate", help="Write only the owned outputs.")
     generate.add_argument("--report", type=Path)
+    for command in (preview, generate):
+        command.add_argument(
+            "--pair", type=Path, help="A validated extractor directory outside this checkout."
+        )
     diff = sub.add_parser("diff", help="Compare two extractor output directories.")
     diff.add_argument("old", type=Path)
     diff.add_argument("new", type=Path)
@@ -124,12 +129,17 @@ def main():
         validate_sources(mapping)
         fetch(args.cache, mapping["shapes"])
     else:
-        output, report = build(PROJECT, load_pair(ROOT / "snapshot"), mapping, args.cache)
+        if args.pair:
+            need(not args.pair.resolve().is_relative_to(PROJECT), "use an external scratch pair")
+        pair = load_pair(args.pair or ROOT / "snapshot")
+        output, report = build(PROJECT, pair, mapping, args.cache)
         if args.action == "credits":
             print(credits(mapping["shapes"], report["logos"]), end="")
         else:
             report_file(args.report, report)
-            changed = publish(PROJECT, output)
+            verify_credits(PROJECT, mapping["shapes"], report["logos"])
+            verify_notices(PROJECT, mapping["shapes"], report["logos"])
+            changed = install(PROJECT, pair, output)
             summary(report)
             print(f"{len(changed)} changed files")
 

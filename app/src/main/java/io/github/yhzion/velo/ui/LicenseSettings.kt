@@ -47,8 +47,7 @@ import io.github.yhzion.velo.LicenseGroup
 import io.github.yhzion.velo.LicenseText
 import io.github.yhzion.velo.licenseBlocks
 import io.github.yhzion.velo.licenseGroups
-import io.github.yhzion.velo.noticeSection
-import io.github.yhzion.velo.reflowLicense
+import io.github.yhzion.velo.displayText
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
@@ -177,7 +176,7 @@ internal fun LicenseDetail(
             component.texts.map { text ->
                 val blocks = try {
                     val notice = host.readNotice(text.asset)
-                    licenseBlocks(reflowLicense(text.section?.let { noticeSection(notice, it) } ?: notice))
+                    licenseBlocks(text.displayText(notice))
                 } catch (_: IOException) { null }
                 LoadedNotice(text, blocks)
             }

@@ -148,7 +148,7 @@ val readOutsideApp = listOf(
     "native/src/net/QrCode.zig",
     "native/src/rex/FloatMove.zig", "native/src/rex/FloatResize.zig", "native/src/rex/PaneOpen.zig", "native/src/rex/Shortcut.zig", "native/src/rex/ServerVersion.zig", "native/src/rex/SshQuestionPoll.zig",
     "native/src/audio/KeyGate.zig", "native/src/audio/KeyMixer.zig", "native/src/audio/KeyStream.zig", "native/src/audio/KeySynth.zig",
-    "VERSION", "LICENSE", "NOTICE", "licenses/**",
+    "VERSION", "LICENSE", "NOTICE", "licenses/**", "tools/rex-icons/shapes.json",
 )
 tasks.withType<Test>().configureEach {
     inputs.files(robolectricSdkDir)

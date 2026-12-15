@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "rexVersion": "1.0.1",
+  "build": "2412",
+  "channel": "installed",
+  "binarySha256": "d4ecbda99e118a959cbf0bd4f7162c749f5853f609898ad5ac1caa958c6319b2",
+  "assetsCarSha256": "b37785a526e0c397b0343c0cfa277d0a7fdb62a15c950504a2e8c526902dbea5",
+  "extractorRevision": "89a7eef825a6987fe5e252401ecae9515e5a5604"
+}

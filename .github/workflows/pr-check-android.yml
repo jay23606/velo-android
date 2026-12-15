@@ -44,6 +44,7 @@ on:
       - 'LICENSE'
       - 'NOTICE'
       - 'licenses/**'
+      - 'tools/rex-icons/shapes.json'
       - '.github/scripts/gradle-retry.sh'
       - '.github/scripts/stall-retry.sh'
       - '.github/workflows/pr-check-android.yml'

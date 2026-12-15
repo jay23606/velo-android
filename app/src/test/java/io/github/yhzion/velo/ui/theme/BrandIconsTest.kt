@@ -1,5 +1,11 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.findLicense
+import io.github.yhzion.velo.noticeSection
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,6 +66,35 @@ class BrandIconsTest {
         val section = notice().substringAfter("Program logos").substringBefore("\n\n\n")
         val said = listOf("omp", "pi", "Velo's own", "ic_agent_omp.xml", "ic_mark_pi.xml", "pi-coding-agent")
         for (name in said) assertTrue(name, name in section)
+    }
+
+    @Test fun allPublisherEditionsAppearInTheOfflineCreditForThatProduct() {
+        val file = File("../tools/rex-icons/shapes.json")
+        val shapes = Json.parseToJsonElement(file.readText()).jsonObject.getValue("shapes").jsonObject
+        val published = shapes.mapValues { it.value.jsonObject }.filterValues {
+            it["review"]?.jsonPrimitive?.content == "verified" && "artworkUrl" in it
+        }
+        val all = notice()
+        val parts = checkNotNull(findLicense("simple-icons")).parts
+        assertEquals(published.keys, parts.map { it.id.substringAfter(':') }.toSet())
+        for ((key, item) in published) {
+            val section = checkNotNull(noticeSection(all, "Program logos/$key")) { key }
+            for (field in listOf("title", "author", "license", "changes", "programUrl", "artworkUrl", "licenseUrl", "termsUrl")) {
+                item[field]?.let { assertTrue("$key $field", it.jsonPrimitive.content in section) }
+            }
+            for (field in listOf("onDark", "mono", "monoOnLight", "monoOnDark")) {
+                val variant = item[field]?.jsonObject ?: continue
+                assertTrue("$key $field", variant.getValue("artworkUrl").jsonPrimitive.content in section)
+            }
+            for (line in item.getValue("notices").jsonArray) {
+                assertTrue("$key notice", line.jsonPrimitive.content in section)
+            }
+        }
+        for (key in listOf("git", "neovim")) {
+            val credit = checkNotNull(noticeSection(all, "Program logos/$key"))
+            assertTrue("By Jason Long" in credit && "CC-BY-3.0" in credit)
+            assertTrue("Android vector" in credit)
+        }
     }
 
     private fun notice() = File("../NOTICE").readText()

@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from catalog import KOTLIN, RES, TOOLS, ZIG, digest, need
+from extract import snapshot
 
 MANIFEST = TOOLS / "generated.sha256"
 OWNED = re.compile(
@@ -102,6 +103,26 @@ def publish(project, outputs):
             replace(project / path, old.get(path))
         raise
     return changed
+
+
+def install(project, pair, outputs):
+    """Keep the previously validated pair if any generated file cannot be installed."""
+    folder = project / TOOLS / "snapshot"
+    old = snapshot.load_pair(folder) if folder.exists() else None
+    if old == pair:
+        return publish(project, outputs)
+    snapshot.publish(folder, *pair)
+    try:
+        return publish(project, outputs)
+    except BaseException:
+        if old is not None:
+            snapshot.publish(folder, *old)
+        else:
+            need(snapshot.load_pair(folder) == pair, "concurrent snapshot update")
+            for name in (snapshot.PROVENANCE, snapshot.CATALOG):
+                (folder / name).unlink()
+            folder.rmdir()
+        raise
 
 
 def compare(project, outputs):

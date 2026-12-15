@@ -4,6 +4,7 @@ import json
 from textwrap import indent
 
 from catalog import need
+from notices import bundled
 from placement import visible
 
 
@@ -176,7 +177,9 @@ def kotlin(title, catalog, shapes, resources, art):
     body = f"""// {title}
 package io.github.yhzion.velo.ui.icon
 
+import io.github.yhzion.velo.LicenseComponent
 import io.github.yhzion.velo.R
+import io.github.yhzion.velo.programLogo
 
 internal object ProgramIconDefinitions {{
     val catalog = ProgramIconCatalog(
@@ -193,4 +196,19 @@ internal object ProgramIconDefinitions {{
         + geometry(art)
         + indent("val configuration = " + config + "\n\n" + "\n".join(functions), "    ")
         + "}\n"
+        + parts(shapes, art)
     ).encode()
+
+
+def parts(shapes, art):
+    """The credits index is a separate function. Resolving an icon never reads its notices."""
+    rows = []
+    for key in sorted(art):
+        row = shapes[key]
+        fields = [key, row["title"], row["license"], row["programUrl"], *bundled(key, row)]
+        rows.append("    programLogo(" + ", ".join(quoted(s) for s in fields) + "),")
+    return (
+        "\ninternal fun programLogoCredits(): List<LicenseComponent> = listOf(\n"
+        + "\n".join(rows)
+        + "\n)\n"
+    )
