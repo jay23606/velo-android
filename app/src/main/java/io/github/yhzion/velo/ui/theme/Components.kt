@@ -707,7 +707,7 @@ fun VeloButton(
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null && !iconAtEnd) Icon(icon, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = label)
+        if (icon != null && !iconAtEnd) Icon(icon, null, Modifier.size(VeloTheme.sizes.iconInline), tint = label)
         // Large text wraps to a second line instead of losing its end; the button grows to hold it.
         Text(text, Modifier.saidBy(contentDescription), style = style, color = label, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
         if (icon != null && iconAtEnd) Icon(icon, null, Modifier.size(VeloTheme.space.s16), tint = label)

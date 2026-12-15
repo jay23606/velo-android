@@ -149,8 +149,11 @@ class VeloSizes(
     val keyBar: Dp = medium(56f),
     /** The least width of a key's cap (#218: 36); narrower, and the bar takes two rows or scrolls ([io.github.yhzion.velo.ui.keyCaps]). */
     val key: Dp = medium(36f),
-    /** A key's icon on its cap and on the Keyboard settings' chips (Caps board: 18, its lines 2 on a grid of 24). */
-    val keyIcon: Dp = medium(18f),
+    /**
+     * An icon set in a line of text or in place of a word: a key's icon on its cap and on the Keyboard settings' chips (Caps board:
+     * 18, its lines 2 on a grid of 24), and a button's, a menu item's, a toast's or a warning's icon and a small close button (#972).
+     */
+    val iconInline: Dp = medium(18f),
     /** A key's cap: the least key, [MinKey] (#218: 44). */
     val keyCap: Dp = medium(44f),
     /** Between two caps on the key bar, and between the caps and the strip's edge (#218: 6). */
@@ -199,6 +202,8 @@ class VeloSizes(
     val switchInset: Dp = medium(2f),
     /** A slider's track (Controls board: 4). */
     val sliderTrack: Dp = medium(4f),
+    /** A progress bar's height: as thick as a slider's track, 4 at Medium (#972). */
+    val progressTrack: Dp = medium(4f),
     /** A slider's knob (Controls board: 28). */
     val sliderKnob: Dp = medium(28f),
     /** The widest the settings sheet grows on the unfolded screen, at Medium. derived: the mockup the owner chose (A), 820 of 1088; the canvas fills the unfolded Fold8's 805. */
@@ -322,7 +327,7 @@ fun veloSizes(size: UiSize): VeloSizes {
         // The strip is a cap and a gap above and below it, whatever the size.
         keyBar = keyCap + keyGap * 2,
         key = base.key.s(),
-        keyIcon = base.keyIcon.s(),
+        iconInline = base.iconInline.s(),
         keyCap = keyCap,
         keyGap = keyGap,
         gap = gap,
@@ -348,6 +353,7 @@ fun veloSizes(size: UiSize): VeloSizes {
         switchHeight = base.switchHeight.s(),
         switchInset = base.switchInset.s(),
         sliderTrack = base.sliderTrack.s(),
+        progressTrack = base.progressTrack.s(),
         sliderKnob = base.sliderKnob.s(),
         sheetWidth = base.sheetWidth.s(),
         sheetList = base.sheetList.s(),
@@ -527,11 +533,14 @@ fun veloRadii(size: UiSize): VeloRadii {
 
 /** The spacing steps at [size]. */
 fun veloSpace(size: UiSize): VeloSpace {
-    val base = VeloSpace()
-    val f = size.factor
+    // A step is its Medium length times the size's share of Medium, as [VeloSizes.unit] is: exactly n dp at Medium. Its Large
+    // length times 0.85 is a millionth over (s14 is 14.00000095), and a length rounded up to whole pixels then takes one
+    // pixel more at 3x and above (#972).
+    val k = size.factor / UiSize.Medium.factor
+    fun step(n: Int): Dp = n.dp * k
     return VeloSpace(
-        s2 = base.s2 * f, s4 = base.s4 * f, s6 = base.s6 * f, s8 = base.s8 * f, s10 = base.s10 * f,
-        s12 = base.s12 * f, s14 = base.s14 * f, s16 = base.s16 * f, s18 = base.s18 * f,
-        s20 = base.s20 * f, s24 = base.s24 * f,
+        s2 = step(2), s4 = step(4), s6 = step(6), s8 = step(8), s10 = step(10),
+        s12 = step(12), s14 = step(14), s16 = step(16), s18 = step(18),
+        s20 = step(20), s24 = step(24),
     )
 }

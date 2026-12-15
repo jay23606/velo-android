@@ -926,7 +926,7 @@ internal fun RemoveZone(modifier: Modifier = Modifier) {
         // Under the zone's middle, where the canvas has it under the key: a key held in the middle does not cover the words.
         Row(Modifier.testTag("keyboard-remove-zone-label").padding(top = VeloTheme.medium(RemoveLabelDrop) * 2),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
-            Icon(BinIcon, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = c.dangerText)
+            Icon(BinIcon, null, Modifier.size(VeloTheme.sizes.iconInline), tint = c.dangerText)
             Text(RemoveZoneLabel, style = textAt(15f, FontWeight.SemiBold), color = c.dangerText, maxLines = 1)
         }
     }

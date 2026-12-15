@@ -176,7 +176,7 @@ internal fun AddRemoteDialog(
                             } else permission.launch(Manifest.permission.CAMERA)
                         },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Default.QrCodeScanner, "Scan QR code", Modifier.size(VeloTheme.sizes.keyIcon), tint = glass.text) }
+                ) { Icon(Icons.Default.QrCodeScanner, "Scan QR code", Modifier.size(VeloTheme.sizes.iconInline), tint = glass.text) }
             })
         if (cameraUnavailable) Text(CameraUnavailableMessage, color = VeloTheme.surface.secondary)
         if (cameraDenied) CameraDeniedNotice { cameraDenied = false }

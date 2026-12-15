@@ -1047,7 +1047,7 @@ private fun OpeningCard(name: String, progress: Float, cancel: () -> Unit) {
             Icon(painterResource(R.drawable.ic_start_computer), null, Modifier.size(VeloTheme.medium(24.dp)), tint = c.accent)
         }
         // The bar shows time, not a measure ([openingProgress]): TalkBack hears that something is under way.
-        Box(Modifier.fillMaxWidth().testTag("connecting-progress").progressSemantics().height(VeloTheme.sizes.sliderTrack).clip(bar).background(c.divider)) {
+        Box(Modifier.fillMaxWidth().testTag("connecting-progress").progressSemantics().height(VeloTheme.sizes.progressTrack).clip(bar).background(c.divider)) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(bar).background(c.accent))
         }
         Text("Sessions and tabs as on the computer. Your tabs appear here as soon as they load.",

@@ -72,7 +72,7 @@ class KeyCapTokensTest {
         assertEquals(11f, key.fontSize.value, 0.01f)
         assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, key.fontWeight)
         assertEquals(0.02f, key.letterSpacing.value, 0.0001f)
-        assertEquals(18f, veloSizes(UiSize.Medium).keyIcon.value, 0.01f)
+        assertEquals(18f, veloSizes(UiSize.Medium).iconInline.value, 0.01f)
         assertEquals(44f, veloSizes(UiSize.Medium).keyCap.value, 0.01f)
         assertEquals(36f, veloSizes(UiSize.Medium).key.value, 0.01f)
     }

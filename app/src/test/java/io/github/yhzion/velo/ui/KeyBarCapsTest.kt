@@ -326,7 +326,7 @@ class KeyBarCapsTest {
         val drawn = listOf("Tab", "Enter", "Shift", "Space")
         for (key in drawn) assertNotNull(key, keyIcon(key))
         // Drawn at 18 at Medium, as the Caps board draws them on a key. ALT stays a word: its ink is wider than an icon's box.
-        val icon = veloSizes(UiSize.Medium).keyIcon.value
+        val icon = veloSizes(UiSize.Medium).iconInline.value
         assertEquals(18f, icon, 0.01f)
         show(560.dp, keys = drawn + "Alt")
         for (key in drawn) key(key).assertContentDescriptionEquals(key)

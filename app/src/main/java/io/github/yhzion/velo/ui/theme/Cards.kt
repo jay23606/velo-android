@@ -56,7 +56,7 @@ fun WarningNote(text: String, modifier: Modifier = Modifier) {
             .padding(horizontal = VeloTheme.space.s12, vertical = VeloTheme.space.s10),
         horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
     ) {
-        Icon(Icons.Outlined.WarningAmber, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = c.warning)
+        Icon(Icons.Outlined.WarningAmber, null, Modifier.size(VeloTheme.sizes.iconInline), tint = c.warning)
         Text(text, style = VeloTheme.type.body.copy(fontSize = size).paragraph(1.45.em), color = c.text)
     }
 }
