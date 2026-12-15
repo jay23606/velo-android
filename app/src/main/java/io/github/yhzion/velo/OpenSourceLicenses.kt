@@ -147,7 +147,7 @@ object OpenSourceLicenses {
             listOf(third("go/tailscale.com/v1.104.4-LICENSE.txt", "License"), third("go/tailscale.com/v1.104.4-PATENTS.txt", "Patents"))),
         LicenseComponent("libtailscale", "libtailscale", "dacde75057ff", "BSD-3-Clause", LicenseGroup.Networking, "https://github.com/tailscale/libtailscale",
             listOf(third("go/github.com/tailscale/libtailscale/v0.0.0-20261105200826-dacde75057ff-LICENSE.txt", "License"))),
-        LicenseComponent("go", "Go runtime and standard library", "1.27.3", "BSD-3-Clause", LicenseGroup.Networking, "https://go.dev",
+        LicenseComponent("go", "Go runtime and standard library", "1.27.5", "BSD-3-Clause", LicenseGroup.Networking, "https://go.dev",
             listOf(
                 third("go/LICENSE", "License"), third("go/PATENTS", "Patents"),
                 third("go/std-vendor/golang.org/x/crypto/LICENSE", "Vendored golang.org/x/crypto: license"),
