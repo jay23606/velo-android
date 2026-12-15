@@ -101,14 +101,16 @@ class HostConnectionLocalNetworkTest {
         assertEquals("connecting", conn.state.status)
     }
 
-    /** An answer that comes after the connection is gone dials nothing. */
-    @Test fun anAnswerAfterTheConnectionIsGoneDialsNothing() {
+    /** An answer that comes after the connection is gone changes nothing: no status, no dial. */
+    @Test fun anAnswerAfterTheConnectionIsGoneChangesNothing() {
         shadowOf(Looper.getMainLooper()).idle()
         deferred = true
         conn.reconnect()
         conn.destroy()
-        pending.single()(false)
+        val status = conn.state.status
+        pending.single()(true)
         shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(status, conn.state.status)
         assertEquals(0L, conn.dials)
     }
 
