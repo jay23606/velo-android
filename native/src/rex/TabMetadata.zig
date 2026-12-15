@@ -58,6 +58,44 @@ pub fn program(proc: std.json.Value) []const u8 {
     return name;
 }
 
+/// Resolve while the process response still holds its paths. Keep only a static ID.
+/// A Node executable is the last resort when a loader or entry script names the tool.
+/// The existing program() handles pnpm.cjs and the name published to the app.
+pub fn processGlyph(proc: std.json.Value, program_name: []const u8) ?[]const u8 {
+    var interpreter: ?[]const u8 = null;
+    for ([_][]const u8{ string(proc, "invoked_path"), string(proc, "argv0"), program_name, string(proc, "path"), string(proc, "script") }) |path| {
+        const glyph = @import("ProgramGlyph.zig").command(path) orelse continue;
+        if (!std.mem.eql(u8, glyph, "node")) return glyph;
+        interpreter = glyph;
+    }
+    return interpreter;
+}
+
+test "glyph: process-only fields, entry scripts and display matches cannot confer agent identity" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    for ([_][2][]const u8{
+        .{ "{\"name\":\"node\",\"script\":\"/tools/pnpm/bin/pnpm.cjs\"}", "pnpm" },
+        .{ "{\"name\":\"NODE.EXE\",\"argv0\":\"node\",\"script\":\"C:\\\\apps\\\\copilot\\\\npm-loader.js\"}", "copilot" },
+        .{ "{\"name\":\"nodejs\",\"script\":\"/srv/pi-coding-agent/dist/cli.js\"}", "pi" },
+        .{ "{\"invoked_path\":\"/usr/bin/node\",\"script\":\"/home/pi-coding-agent/dist/bundle/cli.js\"}", "pi" },
+        .{ "{\"name\":\"node\",\"script\":\"/work/notcopilot/npm-loader.js\"}", "node" },
+        .{ "{\"name\":\"node\",\"script\":\"/work/server.js\",\"argv\":[\"codex\"]}", "node" },
+        .{ "{\"path\":\"/apps/Delta.app/Contents/MacOS/delta\",\"name\":\"delta\"}", "zed-delta" },
+        .{ "{\"argv0\":\"-zsh\"}", "zsh" },
+        .{ "{\"invoked_path\":\"C:\\\\apps\\\\nvim.exe\",\"name\":\"wrapper\"}", "neovim" },
+        .{ "{\"name\":\"agent\"}", "cursor" },
+    }) |case| {
+        const p = try std.json.parseFromSliceLeaky(std.json.Value, arena.allocator(), case[0], .{});
+        try std.testing.expectEqualStrings(case[1], processGlyph(p, program(p)).?);
+        try std.testing.expect(processAgent(p) == null);
+    }
+    const other = try std.json.parseFromSliceLeaky(std.json.Value, arena.allocator(),
+        \\{"name":"unknown","invoked_path":false,"script":5,"args":["nvim"],"command":"codex","title":"git"}
+    , .{});
+    try std.testing.expect(processGlyph(other, program(other)) == null);
+}
+
 /// The name of the program a restart of the terminal runs again, from a
 /// `com.superlogical.terminal.program_resume_records` result (#800): that of the record marked
 /// `chosen`, and "" when none is. The server marks the one record a restart would resume and

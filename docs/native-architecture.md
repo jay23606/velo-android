@@ -133,25 +133,47 @@ Handles are opaque `Long`s. Every call returns quickly; work happens on core thr
 
 | Callback | Meaning |
 |---|---|
-| `onState(json: String)` | Whole UI model after each change: connection status, server label and account, sessions, selected session, windows (label, icon hint, layout tree with block ids, zoom, floating layers: each floating pane's box, its layer's id and, for a layer with a split, the layer's own box and its layout tree, whose dividers the app drags as a tiled split's), focused block, and per block its title, foreground program, working directory and reported activity. Every session carries its `tabs`, also the ones that are not selected: `[{id, label, icon?, panes, active, minimized, block, title, program, cwd, activity, attention}]` in the session's window order, where `block` is the tab's lead block (focused, else first; left out for a tab without panes) and the fields after it describe that block. `panes` does not count minimized panes; `minimized` (also in each entry of `windows`) is true when the tab has at least one, so a tab is one shell and nothing else only when `panes` is 1 and `minimized` is false. A tab of a session that is not selected also carries `layout`, `zoomed`, `floating` and `floatingLayouts`, in the shapes of an entry of `windows`: what the app draws its card from. `tabs` is left out while the session's windows are not known (before the first answer, after a failed read); `[]` means the session has no tabs. A parked core, which selects no session, lists the tabs of every one. `session`, `windows`, `window`, `focused` and `blocks` describe the selected session only and agree with its `tabs`. `forwards` lists the port forwards, `[{block, host, port, localPort, connections}]`, with the other scalars (`status`, `session`, …): a forward that changes sends that group again. When the selected session is destroyed the core selects the next one in the list, else the previous, else none. Kotlin renders it with Compose. |
+| `onState(json: String)` | Whole UI model after each change: connection status, server label and account, sessions, selected session, windows (label, icon hint, program glyph, layout tree with block ids, zoom, floating layers: each floating pane's box, its layer's id and, for a layer with a split, the layer's own box and its layout tree, whose dividers the app drags as a tiled split's), focused block, and per block its title, foreground program, program glyph, working directory and reported activity. Every session carries its `tabs`, also the ones that are not selected: `[{id, label, icon?, glyph, panes, active, minimized, block, title, program, cwd, activity, attention, others?, otherGlyphs?}]` in the session's window order, where `block` is the tab's lead block (focused, else first; left out for a tab without panes) and the fields after it describe that block. `panes` does not count minimized panes; `minimized` (also in each entry of `windows`) is true when the tab has at least one, so a tab is one shell and nothing else only when `panes` is 1 and `minimized` is false. A tab of a session that is not selected also carries `layout`, `zoomed`, `floating` and `floatingLayouts`, in the shapes of an entry of `windows`: what the app draws its card from. `tabs` is left out while the session's windows are not known (before the first answer, after a failed read); `[]` means the session has no tabs. A parked core, which selects no session, lists the tabs of every one. `session`, `windows`, `window`, `focused` and `blocks` describe the selected session only and agree with its `tabs`. `forwards` lists the port forwards, `[{block, host, port, localPort, connections}]`, with the other scalars (`status`, `session`, …): a forward that changes sends that group again. When the selected session is destroyed the core selects the next one in the list, else the previous, else none. Kotlin renders it with Compose. |
 | `onReconnectToken(token: String)` | Persist for next launch. |
 | `onError(code: String, message: String, fix: String)` | User-visible error. `fix` is a one-line command that fixes it, for the user to copy (from the SSH pool), or "". |
 | `rasterizeGlyph(utf8: ByteArray, bold: Boolean, italic: Boolean, cellW: Int, cellH: Int, columns: Int): ByteArray?` | A bitmap for the atlas: a 4-byte little-endian header (u16 width, i16 offset from the cell's left edge, for an italic glyph's overhang) and then RGBA or A8 pixels; null if the font has no glyph. Called only on atlas misses. |
 
-The `icon` field can be absent from `session.view` and `com.superlogical.terminal.process`.
-For example, a window labeled `Alpha` might report only `foreground.name: "bash"` and
-`child.name: "bash"`.
-The core copies a nonblank window `icon` when present. Otherwise it takes the
-basename of the lead block's reported process name (`foreground.name`, or the
-child process name when the foreground process is absent). Both `tabs` and
-`windows` publish the same hint for a tab. The sidebar, overview, and workspace
-caption use one glyph mapping. An unrecognized hint displays `▸` and an omitted
-hint displays `>_`. The process-based result reflects the reported executable
-name, which may identify an interpreter shared by several tools.
-
 Box-drawing and block elements (U+2500–U+259F), the sextants (U+1FB00–U+1FB3B) and the octants
 (U+1CD00–U+1CDE5 and eight more elsewhere) are drawn by the core as geometry, edge to edge,
 never from fonts.
+
+### Program icons
+
+Each session tab, selected window and block (including a minimized terminal) carries
+`glyph`, a program catalog ID or JSON `null`. Both views of a tab use the same lead.
+The optional `icon` string still names the program as reported. A terminal running
+`nvim` publishes `"icon":"nvim","glyph":"neovim"`. A recognized entry script can
+give `node` a more specific glyph without changing its name.
+
+The root program report takes precedence, then the window hint, then the recognized
+agent or foreground process. When only a child reports, a recognized agent in the
+window or process keeps its identity. An unknown explicit hint has a null glyph.
+A block uses its own process and reports, independently of the window hint.
+
+[ProgramGlyph.zig](../native/src/rex/ProgramGlyph.zig) looks up the longest complete
+slash-delimited suffix in the [generated index](../native/src/rex/ProgramGlyphs.zig).
+Matching folds ASCII A–Z, accepts either path separator, strips a login dash and
+`.exe`, and preserves internal spaces. The first catalog entry owns a tie. For
+example, command `tart` selects `shell-container`, while the catalog still contains
+the separate `tart` ID. The core reads the foreground process, or the child when
+there is no foreground process. It checks `invoked_path`, `argv0`, the program name,
+`path` and `script` while parsing the reply. Node defers to a specific tool. Only
+the resolved ID is retained for display. This adds no server request or path to
+the state. Agent classification, notification policy and reply handling are independent.
+
+A split tab outside the selected session carries `otherGlyphs` beside `others` in
+layout order, excluding the lead. The arrays keep the same length and positions.
+For example, `["gh",null,"docker-compose"]` can have `["github",null,"docker"]`.
+A path alone can identify a glyph even when the corresponding name is null.
+Both arrays are omitted on single panes and tabs of the selected session, where
+the app reads `windows` and `blocks`. A parked core has no selected session.
+Snapshots and changed groups use the same representation. A change confined to
+a script can update the group even when the process name is unchanged.
 
 ## The phone and its remotes
 

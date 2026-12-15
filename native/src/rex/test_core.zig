@@ -5869,6 +5869,7 @@ test "Core: a selected terminal's process supplies the same tab and window icon 
 
     const tabs = try tabsOf(&recorder, a, "session:a");
     try testing.expect(model.get(tabs[0], "icon") == null);
+    try testing.expect(model.get(tabs[0], "glyph").? == .null);
     try answer(core, try requestId(core, process_method, "\"" ++ term_block ++ "\""),
         \\{"last_exit":null,"child":{"name":"bash","path":"/usr/bin/bash"},
         \\"foreground":{"name":"nvim","path":"/usr/bin/nvim","cwd":"/fixture/home"},"home":"/fixture/home"}
@@ -5879,6 +5880,7 @@ test "Core: a selected terminal's process supplies the same tab and window icon 
     try testing.expectEqualStrings("nvim", field(tab, "program"));
     for ([_]std.json.Value{ tab, window }) |item| {
         try testing.expectEqualStrings("nvim", field(item, "icon"));
+        try testing.expectEqualStrings("neovim", field(item, "glyph"));
         try testing.expectEqualStrings("w", field(item, "label"));
     }
 }
@@ -6181,6 +6183,7 @@ test "Core: selected and followed tab metadata from the Rex terminal methods" {
         );
         var tab = (try tabsOf(&recorder, a, session))[0];
         try testing.expectEqualStrings("claude", field(tab, "icon"));
+        try testing.expectEqualStrings("claude", field(tab, "glyph"));
         try testing.expectEqualStrings("2.1.329", field(tab, "program"));
         if (std.mem.eql(u8, session, "session:a")) {
             // A pane of the selected session names its program as a tab does, so a layer behind a tile can (#217).
@@ -6196,6 +6199,7 @@ test "Core: selected and followed tab metadata from the Rex terminal methods" {
         );
         tab = (try tabsOf(&recorder, a, session))[0];
         try testing.expectEqualStrings("omp", field(tab, "icon"));
+        try testing.expectEqualStrings("omp", field(tab, "glyph"));
         try testing.expectEqualStrings("Renamed thread", field(tab, "statusTitle"));
         for ([_][]const u8{ "Checking patch", "Running tests" }) |summary| {
             try blockEvent(core, session, block, "program_status_changed", "{}");
@@ -6236,6 +6240,7 @@ test "Core: selected and followed tab metadata from the Rex terminal methods" {
         try answer(core, try requestId(core, protocol.methods.terminalProgramStatus, target), "{\"records\":[]}");
         tab = (try tabsOf(&recorder, a, session))[0];
         try testing.expectEqualStrings("2.1.329", field(tab, "icon"));
+        try testing.expect(model.get(tab, "glyph").? == .null);
         if (std.mem.eql(u8, session, "session:a")) {
             const info = model.get(try recorder.lastValue(a, "blocks"), block).?;
             try testing.expectEqualStrings("2.1.329", field(info, "icon"));
@@ -6363,6 +6368,7 @@ test "Core: a working cargo child leaves the Codex conversation identity on the 
     );
     var tab = (try tabsOf(&recorder, a, "session:a"))[0];
     try testing.expectEqualStrings("codex", field(tab, "icon"));
+    try testing.expectEqualStrings("codex", field(tab, "glyph"));
     try testing.expectEqualStrings("working", field(tab, "activity"));
     try testing.expectEqualStrings("Compiling", field(tab, "statusSummary"));
 
@@ -6373,6 +6379,7 @@ test "Core: a working cargo child leaves the Codex conversation identity on the 
     try answer(core, try requestId(core, status, term_block), "{\"records\":[{\"id\":\"worker\",\"app\":\"cargo\",\"state\":\"working\"}]}");
     tab = (try tabsOf(&recorder, a, "session:a"))[0];
     try testing.expectEqualStrings("codex", field(tab, "icon"));
+    try testing.expectEqualStrings("codex", field(tab, "glyph"));
     try testing.expectEqualStrings("working", field(tab, "activity"));
     try testing.expectEqualStrings("⠋ Build", field(tab, "title"));
     try testing.expect(model.get(tab, "statusTitle") == null);
@@ -15940,6 +15947,71 @@ test "Core: a pane minimized while the link was down asks again on the new conne
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }
 
+test "Core: glyph updates reach a followed tab when only a script changes and survive session changes" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try following(&recorder, a);
+    defer core.destroy();
+
+    try answer(core, try requestId(core, process_method, "block:b2"),
+        \\{"foreground":{"name":"delta","path":"/private/Delta.app/Contents/MacOS/delta"}}
+    );
+    try answer(core, try requestId(core, process_method, "block:b3"),
+        \\{"foreground":{"name":"node","script":"/private/copilot/npm-loader.js"}}
+    );
+    var tab = (try tabsOf(&recorder, a, "session:b"))[1];
+    try testing.expectEqualStrings("node", field(tab, "icon"));
+    try testing.expectEqualStrings("copilot", field(tab, "glyph"));
+    try testing.expectEqualStrings("delta", model.str(model.items(model.get(tab, "others"))[0]).?);
+    try testing.expectEqualStrings("zed-delta", model.str(model.items(model.get(tab, "otherGlyphs"))[0]).?);
+    try testing.expect(std.mem.find(u8, lastStateText(&recorder), "/private/") == null);
+
+    try blockEvent(core, "session:b", "block:b3", "process_changed", "{}");
+    try answer(core, try requestId(core, process_method, "block:b3"),
+        \\{"foreground":{"name":"node","script":"/private/pi-coding-agent/dist/cli.js"}}
+    );
+    tab = (try tabsOf(&recorder, a, "session:b"))[1];
+    try testing.expectEqualStrings("node", field(tab, "icon"));
+    try testing.expectEqualStrings("pi", field(tab, "glyph"));
+    try testing.expect(core.leads.get("block:b3").?.agent == null);
+
+    core.selectSession("session:b");
+    tab = (try tabsOf(&recorder, a, "session:b"))[1];
+    try testing.expect(model.get(tab, "otherGlyphs") == null);
+    try testing.expectEqualStrings("pi", field(tab, "glyph"));
+    try testing.expectEqualStrings("pi", field(try blockOf(&recorder, a, "block:b3"), "glyph"));
+    try testing.expectEqualStrings("zed-delta", field(try blockOf(&recorder, a, "block:b2"), "glyph"));
+    core.command("{\"op\":\"park\"}");
+    tab = (try tabsOf(&recorder, a, "session:b"))[1];
+    try testing.expectEqualStrings("pi", field(tab, "glyph"));
+    try testing.expectEqualStrings("zed-delta", model.str(model.items(model.get(tab, "otherGlyphs"))[0]).?);
+    try testing.expect(std.mem.find(u8, lastStateText(&recorder), "/private/") == null);
+}
+
+test "Core: glyph for a minimized terminal is independent of its name and clears on a new child" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withStashed(&recorder, true);
+    defer core.destroy();
+    try answer(core, try requestId(core, process_method, "block:m"),
+        \\{"foreground":{"name":"node","script":"/tmp/copilot/npm-loader.js"}}
+    );
+    const block = try blockOf(&recorder, a, "block:m");
+    try testing.expectEqualStrings("node", field(block, "icon"));
+    try testing.expectEqualStrings("copilot", field(block, "glyph"));
+    try blockEvent(core, "session:a", "block:m", "process_changed", "{}");
+    try answer(core, try requestId(core, process_method, "block:m"),
+        \\{"child":{"name":"unlisted"}}
+    );
+    try testing.expect(model.get(try blockOf(&recorder, a, "block:m"), "glyph").? == .null);
+}
+
 test "Core: a pane beside a followed tab's lead is asked only what it runs, and names the tile's layer behind (#226)" {
     var recorder: Recorder = .{};
     defer recorder.deinit();
@@ -15958,14 +16030,17 @@ test "Core: a pane beside a followed tab's lead is asked only what it runs, and 
     var tab = (try tabsOf(&recorder, a, "session:b"))[1];
     try testing.expectEqual(@as(usize, 1), model.items(model.get(tab, "others")).len);
     try testing.expect(model.items(model.get(tab, "others"))[0] == .null);
+    try testing.expect(model.items(model.get(tab, "otherGlyphs"))[0] == .null);
 
     try answer(core, try requestId(core, process_method, "\"block:b2\""), "{\"foreground\":{\"name\":\"claude\",\"cwd\":\"/srv\"}}");
     try answer(core, try requestId(core, process_method, "\"block:b3\""), "{\"foreground\":{\"name\":\"zsh\"}}");
     tab = (try tabsOf(&recorder, a, "session:b"))[1];
     try testing.expectEqualStrings("zsh", field(tab, "icon"));
     try testing.expectEqualStrings("claude", model.str(model.items(model.get(tab, "others"))[0]).?);
+    try testing.expectEqualStrings("claude", model.str(model.items(model.get(tab, "otherGlyphs"))[0]).?);
     // A tab of one pane has no layer behind.
     try testing.expect(model.get((try tabsOf(&recorder, a, "session:b"))[0], "others") == null);
+    try testing.expect(model.get((try tabsOf(&recorder, a, "session:b"))[0], "otherGlyphs") == null);
     // Nor do its blocks join the selected session's.
     try testing.expectEqual(@as(usize, 1), (try recorder.lastValue(a, "blocks")).object.count());
 
@@ -15983,7 +16058,9 @@ test "Core: a pane beside a followed tab's lead is asked only what it runs, and 
     tab = (try tabsOf(&recorder, a, "session:b"))[1];
     try testing.expectEqualStrings("block:b2", field(tab, "block"));
     try testing.expectEqualStrings("claude", field(tab, "icon"));
+    try testing.expectEqualStrings("claude", field(tab, "glyph"));
     try testing.expectEqualStrings("zsh", model.str(model.items(model.get(tab, "others"))[0]).?);
+    try testing.expectEqualStrings("zsh", model.str(model.items(model.get(tab, "otherGlyphs"))[0]).?);
     try testing.expectEqual(@as(usize, 3), counts(core).leads);
     try testing.expectEqual(@as(usize, 1), counts(core).beside);
 
@@ -16025,6 +16102,7 @@ test "Core: a pane handed over beside a lead names what it runs now, not the app
     try answer(core, try requestId(core, process_method, "\"block:t2\""), "{\"foreground\":{\"name\":\"zsh\"}}");
     const tab = (try tabsOf(&recorder, a, "session:a"))[0];
     try testing.expectEqualStrings("zsh", model.str(model.items(model.get(tab, "others"))[0]).?);
+    try testing.expectEqualStrings("zsh", model.str(model.items(model.get(tab, "otherGlyphs"))[0]).?);
     try testing.expectEqual(@as(usize, 1), queuedFor(core, status, "block:t2"));
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }

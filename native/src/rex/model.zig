@@ -423,6 +423,8 @@ pub const BlockInfo = struct {
     /// File name of the foreground program, such as `zsh`; "" when unknown.
     program: []const u8 = "",
     agent: ?[]const u8 = null,
+    /// Catalog ID learned from the full process fields, before paths and scripts are discarded.
+    process_glyph: ?[]const u8 = null,
     tab_report: @import("TabMetadata.zig").Details = .{},
     /// Its working directory, with the home directory written as `~`; "" when unknown.
     cwd: []const u8 = "",
@@ -501,10 +503,10 @@ pub fn leadBlock(w: *const Window) ?*const Block {
 
 /// The JSON Kotlin consumes (app/src/main/java/io/github/yhzion/velo/core/UiState.kt):
 /// {status, server, account, canTransferWindow, canNewFloating, canClearTerminal, canResetTerminal, undoCloseAvailable, undoCloseId, settledCloseId, confirmedCloseId, balanceNoticeId, serverVersion, controlApiRevision,
-///  forwards:[{block,host,port,localPort,connections}], sessions:[{id,label,tabs:[{id,label,icon?,panes,active,minimized,block,title,program,cwd,
-///  activity,since?,progress?,others?,layout?,zoomed?,floating?,floatingLayouts?}]}], session, windows:[{id,label,icon?,
+///  forwards:[{block,host,port,localPort,connections}], sessions:[{id,label,tabs:[{id,label,icon?,glyph,panes,active,minimized,block,title,program,cwd,
+///  activity,since?,progress?,others?,otherGlyphs?,layout?,zoomed?,floating?,floatingLayouts?}]}], session, windows:[{id,label,icon?,glyph,
 ///  layout,zoomed,minimized, floating:[{block,x,y,w,h,layer?,box?}], floatingLayouts?:[{layer,layout}]}], window, focused,
-///  blocks:{id:{icon?,title,program,cwd,activity,since?,progress?}}}
+///  blocks:{id:{icon?,glyph,title,program,cwd,activity,since?,progress?}}}
 /// A floating pane's `layer` is the id of its layer (left out when the server gave none): the
 /// panes of one layer move together (#567). `box` is that layer's own `[x,y,w,h]`, left out
 /// when it is the pane's (a layer of one pane). `floatingLayouts` has the layout of each
@@ -521,6 +523,8 @@ pub fn leadBlock(w: *const Window) ?*const Block {
 /// A tab of another session also carries `layout`, `zoomed` and `floating`, in the shapes of
 /// its entry of `windows` if its session were selected: what the app draws its card from (#506).
 /// Both lists use the reported app, window hint, recognized executable, or program basename.
+/// Each `glyph` identifies that program in the display catalog or is null. `otherGlyphs`
+/// accompanies `others` with one entry per slot, including unknown and non-terminal panes.
 /// layout node: {"block":id} or {"dir":"row"|"column","ratio":f,"first":node,"second":node}
 /// ("row" = side by side = Rex "horizontal"). `window` = active window, `focused` = its
 /// focused block. `attention` is true while a program waits for the user
@@ -576,11 +580,13 @@ pub fn stateSnapshot(gpa: Allocator, state: UiState) Allocator.Error!StateSnapsh
     defer aw.deinit();
     var jw: json.Stringify = .{ .writer = &aw.writer };
     // The allocating writer fails only when it cannot grow.
-    const ends = writeState(&jw, state) catch return error.OutOfMemory;
+    const ends = writeState(gpa, &jw, state) catch return error.OutOfMemory;
     return .{ .text = try aw.toOwnedSlice(), .ends = ends };
 }
 
-fn writeState(jw: *json.Stringify, state: UiState) std.Io.Writer.Error![4]usize {
+const StateError = Allocator.Error || std.Io.Writer.Error;
+
+fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4]usize {
     const windows: []const Window = if (state.view) |v| v.windows else &.{};
     const active = activeWindow(state.view);
 
@@ -647,6 +653,8 @@ fn writeState(jw: *json.Stringify, state: UiState) std.Io.Writer.Error![4]usize 
     try jw.endArray();
     const scalars_end = jw.writer.end;
 
+    var other_glyphs: std.ArrayList(?[]const u8) = .empty;
+    defer other_glyphs.deinit(gpa);
     try jw.objectField("sessions");
     try jw.beginArray();
     for (state.sessions) |s| {
@@ -687,7 +695,7 @@ fn writeState(jw: *json.Stringify, state: UiState) std.Io.Writer.Error![4]usize 
                 try writeBlockInfo(jw, lead, info);
                 // The app makes the selected session's from its `windows` and `blocks`.
                 if (!isSelectedSession(state, s.id)) {
-                    try writeOtherPanes(jw, state, w, lead);
+                    try writeOtherPanes(gpa, &other_glyphs, jw, state, w, lead);
                     // How the tab places its panes, as its entry of `windows` would say it:
                     // the app draws the tab's card from this (#506).
                     try jw.objectField("layout");
@@ -838,10 +846,26 @@ fn blockInfo(state: UiState, id: Id) BlockInfo {
 }
 
 fn writeTabIcon(jw: *json.Stringify, icon: ?[]const u8, info: BlockInfo) std.Io.Writer.Error!void {
+    const result = displayIcon(icon, info);
+    if (result.hint.len != 0) {
+        try jw.objectField("icon");
+        try writeString(jw, result.hint);
+    }
+    try jw.objectField("glyph");
+    try writeOptString(jw, result.glyph);
+}
+
+const DisplayIcon = struct { hint: []const u8 = "", glyph: ?[]const u8 = null };
+
+/// A window or report can explicitly name a different program. Never put the
+/// foreground process's glyph on such a hint, even when the hint is unknown.
+fn displayIcon(icon: ?[]const u8, info: BlockInfo) DisplayIcon {
     const hint = iconHint(icon, info);
-    if (hint.len == 0) return;
-    try jw.objectField("icon");
-    try writeString(jw, hint);
+    const command = @import("ProgramGlyph.zig").command;
+    const from_process = icon == null and info.agent == null and
+        !info.tab_report.app_from_child and info.tab_report.app.len == 0;
+    const glyph = if (from_process) info.process_glyph orelse command(info.program) else command(hint);
+    return .{ .hint = hint, .glyph = glyph };
 }
 
 /// What names a block's program, as a tab's `icon`: "" when nothing does.
@@ -863,8 +887,17 @@ fn isSelectedSession(state: UiState, id: Id) bool {
 /// A tab's `others`: the program of each pane it draws but `lead`, as `icon` names the lead's, in
 /// layout order (the tiled panes, then the floating ones), null for one not known (#226). Left out
 /// for a tab of one pane.
-fn writeOtherPanes(jw: *json.Stringify, state: UiState, w: *const Window, lead: ?*const Block) std.Io.Writer.Error!void {
+fn writeOtherPanes(
+    gpa: Allocator,
+    glyphs: *std.ArrayList(?[]const u8),
+    jw: *json.Stringify,
+    state: UiState,
+    w: *const Window,
+    lead: ?*const Block,
+) StateError!void {
     if (w.blocks.len < 2) return;
+    // Reuse one list across tabs. Both arrays follow the exact same layout traversal.
+    glyphs.clearRetainingCapacity();
     const face = if (lead) |b| b.id else "";
     try jw.objectField("others");
     try jw.beginArray();
@@ -874,10 +907,13 @@ fn writeOtherPanes(jw: *json.Stringify, state: UiState, w: *const Window, lead: 
         const block = for (w.blocks) |*b| {
             if (std.mem.eql(u8, b.id, id)) break b;
         } else continue;
-        const hint = if (block.terminal) iconHint(null, blockInfo(state, id)) else "";
-        if (hint.len == 0) try jw.write(null) else try writeString(jw, hint);
+        const result = if (block.terminal) displayIcon(null, blockInfo(state, id)) else DisplayIcon{};
+        if (result.hint.len == 0) try jw.write(null) else try writeString(jw, result.hint);
+        try glyphs.append(gpa, result.glyph);
     }
     try jw.endArray();
+    try jw.objectField("otherGlyphs");
+    try jw.write(glyphs.items);
 }
 
 /// The blocks a window draws in layout order: its tiled layout's leaves first to last, then its

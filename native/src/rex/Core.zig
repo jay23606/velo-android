@@ -436,13 +436,21 @@ pub fn neighbour(sessions: []const model.Session, gone: []const u8) ?model.Id {
 /// The foreground program of a `com.superlogical.terminal.process` result (else the
 /// shell the terminal started), its directory with the home written as `~`, and the
 /// account's home. `cwd` is part of the result or lives in `buf`.
-fn processInfo(buf: []u8, result: json.Value) struct { program: []const u8, agent: ?[]const u8, cwd: []const u8, home: []const u8 } {
+fn processInfo(buf: []u8, result: json.Value) struct {
+    program: []const u8,
+    agent: ?[]const u8,
+    glyph: ?[]const u8,
+    cwd: []const u8,
+    home: []const u8,
+} {
     const proc = for ([_][]const u8{ "foreground", "child" }) |field| {
         if (model.get(result, field)) |p| if (p == .object) break p;
     } else json.Value.null;
     const home = model.str(model.get(result, "home")) orelse "";
+    const name = tab_meta.program(proc);
     return .{
-        .program = tab_meta.program(proc),
+        .program = name,
+        .glyph = tab_meta.processGlyph(proc, name),
         .agent = tab_meta.processAgent(proc),
         .cwd = model.tildePath(buf, model.str(model.get(proc, "cwd")) orelse "", home),
         .home = home,
@@ -533,6 +541,7 @@ const Entry = struct {
     /// Foreground program's file name and working directory ("" when unknown).
     program: []u8 = &.{},
     agent: ?[]const u8 = null, // static process identity
+    process_glyph: ?[]const u8 = null, // static display ID, independent of agent identity
     tab_report: tab_meta.Details = .{},
     title_revision: u64 = 0,
     has_control_title: bool = false,
@@ -607,6 +616,7 @@ const Lead = struct {
     title: ?[]u8 = null,
     program: []u8 = &.{},
     agent: ?[]const u8 = null, // static process identity
+    process_glyph: ?[]const u8 = null, // static display ID, independent of agent identity
     tab_report: tab_meta.Details = .{},
     title_revision: u64 = 0,
     cwd: []u8 = &.{},
@@ -4997,6 +5007,7 @@ pub const Core = struct {
                 .title = l.*.title,
                 .program = l.*.program,
                 .agent = l.*.agent,
+                .process_glyph = l.*.process_glyph,
                 .tab_report = l.*.tab_report,
                 .cwd = l.*.cwd,
                 .resume_program = l.*.resume_program,
@@ -6825,6 +6836,7 @@ pub const Core = struct {
                 var buf: [std.fs.max_path_bytes + 1]u8 = undefined;
                 const info = processInfo(&buf, payload orelse .null);
                 entry.agent = info.agent;
+                entry.process_glyph = info.glyph;
                 if (info.home.len > 0) self.setText(&self.home, info.home);
                 self.setText(&entry.program, info.program);
                 self.setText(&entry.cwd, info.cwd);
@@ -6902,7 +6914,10 @@ pub const Core = struct {
                 var buf: [std.fs.max_path_bytes + 1]u8 = undefined;
                 const info = processInfo(&buf, payload orelse .null);
                 if (!std.mem.eql(u8, lead.agent orelse "", info.agent orelse "")) self.dirty = true;
+                // Two entry scripts can change the tile without changing the process name.
+                if (!std.mem.eql(u8, lead.process_glyph orelse "", info.glyph orelse "")) self.dirty = true;
                 lead.agent = info.agent;
+                lead.process_glyph = info.glyph;
                 if (info.home.len > 0) self.setText(&self.home, info.home);
                 self.setText(&lead.program, info.program);
                 self.setText(&lead.cwd, info.cwd);
@@ -8180,6 +8195,7 @@ pub const Core = struct {
             .title = entry.title,
             .program = entry.program,
             .agent = entry.agent,
+            .process_glyph = entry.process_glyph,
             .tab_report = entry.tab_report,
             .cwd = entry.cwd,
             .resume_program = entry.resume_program,
@@ -9246,6 +9262,7 @@ pub const Core = struct {
             self.setText(&lead.program, entry.program);
             self.setText(&lead.cwd, entry.cwd);
             lead.agent = entry.agent;
+            lead.process_glyph = entry.process_glyph;
             // A block beside a lead keeps no report or title: nothing would keep them current.
             if (full) {
                 if (entry.title) |title| _ = self.setTitle(&lead.title, title);
@@ -9271,6 +9288,7 @@ pub const Core = struct {
             self.setText(&lead.program, was.program);
             self.setText(&lead.cwd, was.cwd);
             lead.agent = was.agent;
+            lead.process_glyph = was.process_glyph;
             if (!full) lead.asked = was.asked and !was.process.inflight;
         }
         self.dirty = true;
@@ -9668,6 +9686,7 @@ pub const Core = struct {
         self.setText(&entry.cwd, lead.cwd);
         self.setText(&entry.resume_program, lead.resume_program);
         entry.agent = lead.agent;
+        entry.process_glyph = lead.process_glyph;
         _ = entry.tab_report.replace(self.gpa, lead.tab_report) catch false;
         entry.activity = lead.activity;
         entry.since = lead.since;

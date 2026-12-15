@@ -321,7 +321,7 @@ test "stateJson: view.json round-trips as the JSON UiState.kt decodes" {
 
     const windows = model.items(model.get(root, "windows"));
     try testing.expectEqual(@as(usize, 1), windows.len);
-    try expectFields(windows[0], &.{ "id", "label", "layout", "zoomed", "minimized", "floating" });
+    try expectFields(windows[0], &.{ "id", "label", "glyph", "layout", "zoomed", "minimized", "floating" });
     try testing.expectEqual(false, model.boolean(model.get(windows[0], "minimized")).?);
     try expectStr(windows[0], "id", window_id);
     try expectStr(windows[0], "label", "Window 00000006");
@@ -347,7 +347,8 @@ test "stateJson: view.json round-trips as the JSON UiState.kt decodes" {
     const blocks = model.get(root, "blocks").?;
     try testing.expectEqual(@as(usize, 4), blocks.object.count());
     const plain = blocks.object.get(block_a).?;
-    try expectFields(plain, &.{ "titleIsLabel", "title", "program", "cwd", "activity" });
+    try expectFields(plain, &.{ "glyph", "titleIsLabel", "title", "program", "cwd", "activity" });
+    try testing.expect(model.get(plain, "glyph").? == .null);
     try expectStr(plain, "title", "shell"); // falls back to the label
     try expectStr(plain, "program", "");
     try expectStr(plain, "activity", "idle");
@@ -357,9 +358,10 @@ test "stateJson: view.json round-trips as the JSON UiState.kt decodes" {
     try expectStr(waiting, "cwd", "~/notes");
     try expectStr(waiting, "activity", "blocked");
     // Since when it waits; an idle block names no time.
-    try expectFields(waiting, &.{ "icon", "title", "program", "cwd", "activity", "since" });
+    try expectFields(waiting, &.{ "icon", "glyph", "title", "program", "cwd", "activity", "since" });
     // Its program names it, as a tab's lead pane is named (#217).
     try expectStr(waiting, "icon", "vim");
+    try expectStr(waiting, "glyph", "vim");
     try testing.expectEqual(@as(?i64, at_1003), model.int(model.get(waiting, "since")));
 }
 
@@ -643,7 +645,7 @@ test "stateJson: every session lists its tabs with their lead block" {
 
     // The exact text of the selected session's entry: field names and their order.
     try testing.expect(std.mem.find(u8, text, "{\"id\":\"session:one\",\"label\":\"one\",\"tabs\":[" ++
-        "{\"id\":\"window:1\",\"label\":\"Window 11111111\",\"icon\":\"ssh\",\"panes\":1,\"terminalBlocks\":[\"block:1\"],\"active\":true,\"minimized\":false,\"block\":\"block:1\"," ++
+        "{\"id\":\"window:1\",\"label\":\"Window 11111111\",\"icon\":\"ssh\",\"glyph\":null,\"panes\":1,\"terminalBlocks\":[\"block:1\"],\"active\":true,\"minimized\":false,\"block\":\"block:1\"," ++
         "\"title\":\"alice@mac:~\",\"program\":\"zsh\",\"cwd\":\"~\",\"activity\":\"idle\"}]}") != null);
 
     const root = try parseValue(a, text);
@@ -661,12 +663,12 @@ test "stateJson: every session lists its tabs with their lead block" {
 
     const tabs = model.items(model.get(list[1], "tabs"));
     try testing.expectEqual(@as(usize, 4), tabs.len);
-    const full = [_][]const u8{ "id", "label", "icon", "panes", "terminalBlocks", "active", "minimized", "block", "title", "program", "cwd", "activity" };
+    const full = [_][]const u8{ "id", "label", "icon", "glyph", "panes", "terminalBlocks", "active", "minimized", "block", "title", "program", "cwd", "activity" };
     // A tab of a session that is not shown says how it places its panes (#506).
     const shape = [_][]const u8{ "layout", "zoomed", "floating" };
 
     // Window order; tiled and floating blocks both count; the lead is the focused block.
-    try expectFields(tabs[0], &(full ++ shape ++ .{ "since", "others" }));
+    try expectFields(tabs[0], &(full ++ shape ++ .{ "since", "others", "otherGlyphs" }));
     try expectStr(tabs[0], "id", "window:a");
     // Its other panes in layout order, the tiled one then the floating one: neither is known (#226).
     const others = model.items(model.get(tabs[0], "others"));
@@ -674,6 +676,7 @@ test "stateJson: every session lists its tabs with their lead block" {
     for (others) |o| try testing.expect(o == .null);
     try expectStr(tabs[0], "label", "editor");
     try expectStr(tabs[0], "icon", "claude");
+    try expectStr(tabs[0], "glyph", "claude");
     try expectNum(model.get(tabs[0], "panes"), 3);
     try testing.expectEqual(false, model.boolean(model.get(tabs[0], "active")).?);
     try expectStr(tabs[0], "block", "block:a2");
@@ -689,6 +692,7 @@ test "stateJson: every session lists its tabs with their lead block" {
     try expectFields(tabs[1], &(full ++ shape ++ .{"titleIsLabel"}));
     try expectStr(tabs[1], "id", "window:b");
     try expectStr(tabs[1], "icon", "vim");
+    try expectStr(tabs[1], "glyph", "vim");
     try expectNum(model.get(tabs[1], "panes"), 1);
     try testing.expectEqual(true, model.boolean(model.get(tabs[1], "active")).?);
     try expectStr(tabs[1], "block", "block:b1");
@@ -698,13 +702,13 @@ test "stateJson: every session lists its tabs with their lead block" {
     try expectStr(tabs[1], "activity", "working");
 
     // A tab without blocks names no lead block.
-    try expectFields(tabs[2], &(shape ++ .{ "id", "label", "panes", "terminalBlocks", "active", "minimized", "title", "program", "cwd", "activity" }));
+    try expectFields(tabs[2], &(shape ++ .{ "id", "label", "glyph", "panes", "terminalBlocks", "active", "minimized", "title", "program", "cwd", "activity" }));
     try expectStr(tabs[2], "id", "window:c");
     try expectNum(model.get(tabs[2], "panes"), 0);
     try testing.expectEqual(false, model.boolean(model.get(tabs[2], "active")).?);
     try expectStr(tabs[2], "title", "");
     // Minimized layers are not counted: a tab with nothing else shows no pane and no lead.
-    try expectFields(tabs[3], &(shape ++ .{ "id", "label", "panes", "terminalBlocks", "active", "minimized", "title", "program", "cwd", "activity" }));
+    try expectFields(tabs[3], &(shape ++ .{ "id", "label", "glyph", "panes", "terminalBlocks", "active", "minimized", "title", "program", "cwd", "activity" }));
     try expectStr(tabs[3], "id", "window:d");
     try expectNum(model.get(tabs[3], "panes"), 0);
     try expectStr(tabs[3], "title", "");
@@ -719,6 +723,10 @@ test "stateJson: every session lists its tabs with their lead block" {
     try expectStr(window, "id", "window:1");
     try expectStr(window, "label", "Window 11111111");
     try expectStr(window, "icon", "ssh");
+    // This unrecognized window hint overrides the program only for the window and tab.
+    try testing.expect(model.get(window, "glyph").? == .null);
+    try testing.expect(model.get(tab, "glyph").? == .null);
+    try expectStr(top, "glyph", "zsh");
     inline for (.{ "title", "program", "cwd", "activity" }) |name| try expectStr(top, name, model.str(model.get(tab, name)).?);
     // Blocks of the other sessions are not in `blocks`.
     try testing.expectEqual(@as(usize, 1), model.get(root, "blocks").?.object.count());
@@ -804,7 +812,7 @@ test "stateJson: minimized tells an empty tab, one whose panes are all minimized
         };
         if (selected) {
             // The mixed tab, as text: one pane, a hidden one, in both places.
-            try testing.expect(std.mem.find(u8, text, "{\"id\":\"window:mixed\",\"label\":\"mixed\",\"panes\":1,\"terminalBlocks\":[\"block:m1\",\"block:m2\"],\"active\":true,\"minimized\":true,\"block\":\"block:m1\",") != null);
+            try testing.expect(std.mem.find(u8, text, "{\"id\":\"window:mixed\",\"label\":\"mixed\",\"glyph\":null,\"panes\":1,\"terminalBlocks\":[\"block:m1\",\"block:m2\"],\"active\":true,\"minimized\":true,\"block\":\"block:m1\",") != null);
             try testing.expect(std.mem.find(u8, text, "\"zoomed\":null,\"minimized\":true,\"minimizedBlocks\":[\"block:m2\"],\"minimizedLayers\":[[\"block:m2\"]],\"floating\":[]}") != null);
             // The drawing is as before: the hidden block is in no layout and no floating list,
             // but it is named in the blocks map.
@@ -1937,6 +1945,84 @@ test "stateJson: a tab of another session names its other panes' programs in lay
     try testing.expectEqualStrings("opencode", model.str(others[0]).?);
     try testing.expect(others[1] == .null);
     try testing.expect(others[2] == .null);
+    const glyphs = model.items(model.get(tab, "otherGlyphs"));
+    try testing.expectEqual(others.len, glyphs.len);
+    try testing.expectEqualStrings("opencode", model.str(glyphs[0]).?);
+    try testing.expect(glyphs[1] == .null and glyphs[2] == .null);
+}
+
+test "glyph: parked, selected and patch state retain unknown slots and process-only matches" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const view = try model.parseView(a, try parseValue(a,
+        \\{"session_id":"s","label":"s","revision":1,"active_window_id":"w","windows":[
+        \\{"window_id":"w","label":"w","focused_block_id":"n","layers":[
+        \\{"kind":"tiled","blocks":[{"block_id":"n","creator_name":"com.superlogical.terminal"},
+        \\{"block_id":"g","creator_name":"com.superlogical.terminal"},{"block_id":"?","creator_name":"com.superlogical.terminal"},
+        \\{"block_id":"d","creator_name":"com.superlogical.terminal"}]},
+        \\{"kind":"floating","state":"minimized","layer_id":"h","blocks":[{"block_id":"m","creator_name":"com.superlogical.terminal"}]}]}]}
+    ));
+    var panes: std.StringHashMapUnmanaged(model.BlockInfo) = .empty;
+    try panes.put(a, "n", .{ .program = "nvim" });
+    try panes.put(a, "g", .{ .program = "gh" });
+    try panes.put(a, "d", .{ .program = "docker-compose" });
+    try panes.put(a, "m", .{ .program = "delta", .process_glyph = "zed-delta" });
+    const state: model.UiState = .{
+        .status = .connected,
+        .server = "rex",
+        .sessions = &.{.{ .id = "s", .label = "s", .view = &view }},
+        .session = null,
+        .view = null,
+        .blocks = &.empty,
+        .leads = &panes,
+    };
+    const parked = try model.stateSnapshot(a, state);
+    try testing.expect(std.mem.find(u8, parked.text,
+        \\"icon":"nvim","glyph":"neovim"
+    ) != null);
+    try testing.expect(std.mem.find(u8, parked.text,
+        \\"others":["gh",null,"docker-compose"],"otherGlyphs":["github",null,"docker"]
+    ) != null);
+
+    // There need not even be a name in the process reply. A path can identify a glyph
+    // without adding anything to the legacy icon or others fields.
+    try panes.put(a, "?", .{ .process_glyph = "pi" });
+    const known = try model.stateSnapshot(a, state);
+    var scratch: std.ArrayList(u8) = .empty;
+    const diff = (try known.delta(parked, a, &scratch)).?;
+    try expectFields(try parseValue(a, diff), &.{"sessions"});
+    try testing.expect(std.mem.find(u8, diff,
+        \\"others":["gh",null,"docker-compose"],"otherGlyphs":["github","pi","docker"]
+    ) != null);
+    var selected = state;
+    selected.view = &view;
+    selected.session = "s";
+    selected.blocks = &panes;
+    selected.leads = null;
+    const full = try model.stateSnapshot(a, selected);
+    const root = try parseValue(a, full.text);
+    try testing.expect(std.mem.find(u8, full.text, "otherGlyphs") == null);
+    try testing.expect(std.mem.find(u8, full.text, "others") == null);
+    try expectStr(model.items(model.get(root, "windows"))[0], "glyph", "neovim");
+    const blocks = model.get(root, "blocks").?;
+    try expectStr(model.get(blocks, "m").?, "glyph", "zed-delta");
+    try expectStr(model.get(blocks, "?").?, "glyph", "pi");
+    try testing.expect(model.get(model.get(blocks, "?").?, "icon") == null);
+
+    // A different loader on the same focused process updates all three visible groups.
+    panes.getPtr("n").?.* = .{ .program = "node", .process_glyph = "copilot" };
+    const loader = try model.stateSnapshot(a, selected);
+    panes.getPtr("n").?.process_glyph = "pi";
+    const next = try model.stateSnapshot(a, selected);
+    const patch = try parseValue(a, (try next.delta(loader, a, &scratch)).?);
+    try expectFields(patch, &.{ "sessions", "windows", "blocks" });
+    const tab = model.items(model.get(model.items(model.get(patch, "sessions"))[0], "tabs"))[0];
+    for ([_]json.Value{ tab, model.items(model.get(patch, "windows"))[0], model.get(model.get(patch, "blocks").?, "n").? }) |item| {
+        try expectStr(item, "icon", "node");
+        try expectStr(item, "glyph", "pi");
+    }
+    try testing.expect(try next.delta(next, a, &scratch) == null);
 }
 
 test "stateJson: other session's tab carries its layout, zoom and floating layers" {
