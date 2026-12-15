@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.42.3 - 2026-12-15
+
 ### Fixed
 
 - On Android 17, a remote inside a VPN's own address range, such as a NetBird, WireGuard or Tailscale peer, connects without asking for local network access.
