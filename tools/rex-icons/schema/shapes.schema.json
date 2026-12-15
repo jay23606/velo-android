@@ -87,22 +87,37 @@
         "treatment": {"enum": ["original", "monochrome", "tintable"]},
         "termsUrl": {"$ref": "#/$defs/url"},
         "archive": {"$ref": "#/$defs/archive"},
-        "mono": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["artworkUrl", "artworkSha256"],
-          "properties": {
-            "artworkUrl": {"$ref": "#/$defs/url"},
-            "artworkSha256": {"$ref": "#/$defs/sha256"},
-            "archive": {"$ref": "#/$defs/archive"}
-          }
-        },
+        "minWidthDp": {"type": "number", "exclusiveMinimum": 0},
+        "minHeightDp": {"type": "number", "exclusiveMinimum": 0},
+        "minWidthPx": {"type": "number", "exclusiveMinimum": 0},
+        "minHeightPx": {"type": "number", "exclusiveMinimum": 0},
+        "onDark": {"$ref": "#/$defs/variant"},
+        "mono": {"$ref": "#/$defs/variant"},
+        "monoOnLight": {"$ref": "#/$defs/variant"},
+        "monoOnDark": {"$ref": "#/$defs/variant"},
         "colorHex": {"type": "integer", "minimum": 0, "maximum": 16777215}
       },
       "dependentSchemas": {
         "archive": {"properties": {"source": {"pattern": "^upstream:"}}},
+        "onDark": {"properties": {"treatment": {"const": "original"}}},
         "mono": {"properties": {"treatment": {"const": "original"}}},
+        "monoOnLight": {
+          "required": ["monoOnDark"],
+          "not": {"required": ["mono"]},
+          "properties": {"treatment": {"const": "original"}}
+        },
+        "monoOnDark": {"required": ["monoOnLight"]},
         "colorHex": {"properties": {"treatment": {"enum": ["original", "monochrome"]}}}
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artworkUrl", "artworkSha256"],
+      "properties": {
+        "artworkUrl": {"$ref": "#/$defs/url"},
+        "artworkSha256": {"$ref": "#/$defs/sha256"},
+        "archive": {"$ref": "#/$defs/archive"}
       }
     },
     "archive": {

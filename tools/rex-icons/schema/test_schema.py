@@ -1,5 +1,6 @@
 """Contract checks independent of any Rex build, package download or reviewed artwork."""
 
+from itertools import product
 import json
 from pathlib import Path
 import unittest
@@ -105,6 +106,50 @@ class SchemaTest(unittest.TestCase):
                       dict(LOGO, treatment="tintable", colorHex=0), dict(LOGO, treatment="unknown")):
             with self.subTest(entry=entry):
                 self.assertFalse(SHAPES.is_valid(shape_map(entry)))
+
+    def test_original_logos_allow_independent_dark_and_complete_mono_variants(self):
+        # A primary SVG may also be the dark artwork for light backgrounds.
+        variants = {
+            "onDark": dict(artworkUrl=URL + "dark.svg", artworkSha256="b" * 64),
+            "mono": dict(artworkUrl=URL + "mono.svg", artworkSha256="c" * 64),
+            "monoOnLight": dict(artworkUrl=LOGO["artworkUrl"], artworkSha256=DIGEST),
+            "monoOnDark": dict(artworkUrl=URL + "brand.zip", artworkSha256="d" * 64,
+                               archive=dict(member="Brand kit/white.svg", sha256="e" * 64)),
+        }
+        for treatment in ("original", "tintable", "monochrome"):
+            for flags in product((False, True), repeat=len(variants)):
+                selected = {key: variants[key] for key, enabled in zip(variants, flags) if enabled}
+                _, single, light, dark = flags
+                valid_mono = (single, light, dark) in (
+                    (False, False, False), (True, False, False), (False, True, True),
+                )
+                allowed = not selected or (treatment == "original" and valid_mono)
+                with self.subTest(treatment=treatment, fields=list(selected)):
+                    row = dict(LOGO, treatment=treatment, **selected)
+                    self.assertEqual(SHAPES.is_valid(shape_map(row)), allowed)
+
+    def test_each_variant_requires_its_own_pin_and_uses_the_primary_terms(self):
+        pin = dict(artworkUrl=URL + "variant.svg", artworkSha256=DIGEST)
+        for name in ("onDark", "mono", "monoOnLight", "monoOnDark"):
+            base = dict(LOGO, monoOnLight=pin, monoOnDark=pin) if name.startswith("monoOn") else LOGO
+            for value in ({"artworkUrl": URL}, {"artworkSha256": DIGEST},
+                          dict(pin, artworkSha256=DIGEST + "\n"), dict(pin, artworkUrl="file:///svg"),
+                          dict(pin, archive={"member": "white.svg"}), dict(pin, author="Other"),
+                          dict(pin, license="MIT")):
+                with self.subTest(field=name, value=value):
+                    self.assertFalse(SHAPES.is_valid(shape_map(dict(base, **{name: value}))))
+
+    def test_size_minimums_are_positive_and_only_apply_to_verified_logos(self):
+        SHAPES.validate(shape_map(dict(LOGO, minWidthDp=8.75, minHeightDp=5,
+                                       minWidthPx=16, minHeightPx=24)))
+        velo = dict(source="velo:ic_agent_omp", review="verified", extraCommands=[])
+        for key in ("minWidthDp", "minHeightDp", "minWidthPx", "minHeightPx"):
+            with self.subTest(field=key):
+                SHAPES.validate(shape_map(dict(LOGO, **{key: 0.5})))
+                for value in (0, -1, "8", True, None):
+                    self.assertFalse(SHAPES.is_valid(shape_map(dict(LOGO, **{key: value}))))
+                for entry in (CANDIDATE, DRAWING, velo):
+                    self.assertFalse(SHAPES.is_valid(shape_map(dict(entry, **{key: 8}))))
 
     def test_only_approved_drawings_carry_an_approval(self):
         planned = dict(source=DRAWING["source"], review="planned", extraCommands=[])

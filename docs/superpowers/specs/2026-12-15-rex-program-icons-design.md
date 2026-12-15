@@ -32,8 +32,9 @@ to check the contract independently of a snapshot.
   and the order of commands. An empty array means Rex supplied no extra commands.
 - `assetOnly` records the known exception to a one-to-one match. On both builds 2412 and 2417
   the 173 distinct `block-glyph-*` names consist of **172 definitions and one asset-only ID**.
-  The entry is `{"glyphID":"placeholder","reason":"asset-only"}`. It has no extracted title,
-  commands, availability or colour values. If Rex supplies its definition later, the list is empty.
+  The entry is `{"glyphID":"placeholder","reason":"asset-only"}`. Keep the separately resolved
+  `BlockIconInfo` fallback out of the definition fields. If Rex supplies a definition for this
+  ID later, remove the asset-only entry.
 - `configuration` is the 66-field `BlockGroupIconConfiguration`, including the four fields of
   `reorderAnimation` and the two optional 32-field `lightAppearance` and `darkAppearance` records.
   Keep values at their original precision. Write every Swift optional explicitly, using `null` for nil.
@@ -48,8 +49,9 @@ have mesh points. Do not clamp the centre to the card. Rex's own radial gradient
 
 Extract the set of glyph names from asset metadata. Check uniqueness, disjointness and exact set
 equality with `definitions` plus `assetOnly`. Reject any other missing definition, extra definition,
-duplicate ID or missing `terminal` fallback. The four `block-silhouette-*` names add no kinds or
-shape inputs. Rex artwork, image overrides, captures and asset archives stay out of the snapshot and repository.
+duplicate ID or missing `terminal` definition. The four `block-silhouette-*` names add no kinds or
+shape inputs. Rex artwork, image overrides, captures and asset archives stay out of the snapshot
+and repository.
 
 Validate `provenance.json` against `catalog.schema.json#/$defs/provenance`. Record `rexVersion` and
 `build` as bundle strings, `channel` as `installed`, `stable`, `preview` or `snapshot`, `binarySha256`
@@ -76,7 +78,7 @@ from Rex.
 | `drawn:ic_drawn_<id>` | `planned` until the owner approves the drawing. `approved` requires a matching `approval` record and the reviewed path. | Commit `ic_drawn_<id>.xml` with the approval update. |
 
 In Android resource names only, replace hyphens in the ID with underscores. Check for collisions,
-including any `_mono` variant. Reject foreign namespaces and paths in resource names. A missing
+including all variant suffixes. Reject foreign namespaces and paths in resource names. A missing
 row, `unreviewed` logo candidate or `planned` drawing is reported and gets a monogram. A missing
 verified source, broken approval or hash mismatch stops generation. Report obsolete rows without
 indexing them. Review them separately so a rename cannot silently transfer a logo to a new owner.
@@ -99,12 +101,20 @@ upstream permission and recheck every affected row on a version change.
   If the publisher supplies the SVG only in a ZIP, set `artworkUrl` to that ZIP, `archive.sha256`
   to its digest and `archive.member` to the exact relative SVG name. Read only that regular member.
   Reject duplicate names or unsafe paths. `artworkSha256` still covers the uncompressed SVG.
-  Use the same checks for the optional official `mono` file, which must share the primary terms.
+  Pin each official variant the same way, including its archive when applicable. Reject variants
+  unless the author, licence, notices and terms match the primary artwork.
 - Record the work's `title`, credited `author`, `license` (an SPDX identifier or a documented
   `LicenseRef-…` for custom terms), `licenseUrl`, `changes` (“None” if unchanged) and `notices`
   (an array, empty when none apply). Record separate brand rules at `termsUrl` when applicable.
   Summarize the permission and restrictions in `conditions`. Include identification, redistribution,
   clear space, minimum size, modifications, attribution and share-alike requirements as applicable.
+  Preserve the publisher's original units and their interpretation in `conditions`. Use positive
+  `minWidthDp` or `minHeightDp` for logical limits and `minWidthPx` or `minHeightPx` for explicit
+  device-pixel limits. Use both when both apply. Do not guess the density behind “px” or apply
+  print-only limits to screens. Resolve ambiguous units before relying on the mark.
+  Check the fitted visible artwork bounds, excluding outer clear space, for each variant at every
+  supported size and density. Compare logical limits in dp and pixel limits against actual device
+  pixels. A large card or a 4× diagnostic render cannot satisfy a minimum for a smaller mark.
 - CC0, attribution, share-alike and other licences can qualify. Record any adaptation and satisfy
   the applicable distribution and share-alike terms. Keep artwork licences distinct from Velo's
   MIT licence. If rights, display constraints or required notices cannot be established and
@@ -119,9 +129,22 @@ The renderer honours `treatment` in every theme and colour mode, including shell
 
 | `treatment` | Allowed presentation |
 | --- | --- |
-| `original` | Preserve the supplied artwork, proportions and colours. In monochrome mode use the official `mono` variant if supplied, otherwise keep the original logo on the monochrome card. |
+| `original` | Preserve the primary SVG, proportions and supplied colours. Select only verified publisher variants as described below. |
 | `monochrome` | Use the publisher's supplied single-colour version as provided in both modes. |
 | `tintable` | Apply the card foreground, gradient or theme tint only when the recorded terms permit those changes. |
+
+For `original` only, choose by the effective **local background behind the mark**, including
+any gradient, shading or backing. The surrounding app theme alone cannot determine the variant.
+
+- In colour mode use the primary artwork by default. When the publisher supplies a multicolour
+  `onDark` edition, use it on dark backgrounds and the primary on light backgrounds.
+- Independently, supply either `mono`, both `monoOnLight` and `monoOnDark`, or none.
+  `monoOnLight` is dark artwork for a light background. `monoOnDark` is light artwork for
+  a dark background. Prefer the matching official alternate in monochrome mode. Without one,
+  keep the permitted full-colour mark on the monochrome card.
+- On a colour card where the full-colour mark blends into the background, use an official
+  monochrome alternate if permitted. Check the complete composite for contrast in every case.
+  If no single variant works over the background, try a permitted backing and recheck.
 
 For a single-colour path without an embedded palette, `colorHex` may specify an explicitly permitted
 fixed RGB colour in `original` or `monochrome` mode. Never apply arbitrary tint, desaturation,
@@ -130,10 +153,10 @@ space. If a mark cannot be used at tile size, fall back to the monogram and repo
 
 ### Offline credits
 
-Publish the work title, author, source URL, licence name and URL, changes, applicable notices
-and any required credit or share-alike statement in the “Program logos” section of `NOTICE`.
-Include the publisher's conditions and links as required. Keep the trademark and non-endorsement
-notice. Bundle any additional required texts under `licenses/artwork/` and list them in
+In the “Program logos” section of `NOTICE`, publish the title, author, primary and all variant
+source URLs, licence name and URL, changes, applicable notices and any required credit or
+share-alike statement. Include the publisher's conditions and links as required. Keep the trademark
+and non-endorsement notice. Bundle additional required texts under `licenses/artwork/` and list them in
 `OpenSourceLicenses.kt`. Reuse Settings > About > Open source licenses > Artwork, where
 `copyNotices` makes `assets/notices/NOTICE` and `assets/notices/third-party/` available offline.
 Keep the section heading discoverable by `noticeSection`. Label the artwork entry accurately
@@ -154,29 +177,50 @@ review baseline. Keep the controls fixed through revisions. Replace a changed co
 a new documented baseline. This is a controller check. Only original drawings need owner approval.
 
 1. **Build the contact sheet.** Include every ID exactly once per ordinary state, mixing sources
-   in the same order. At Medium, show the 30 dp sidebar and 18 dp caption faces on both light
+   in the same order. At Medium, fit each face into its 30 dp sidebar or 18 dp caption slot on light
    and dark surfaces, each in colour and monochrome. That gives eight cells per ID, 1,384 for
    173 IDs. Add selected rows, status badges and mixed split stacks, including the count at five.
-   Use the same card geometry and treatment rules for all sources. Honour each logo's permitted
-   variants, proportions and clear space. Mark pending slots explicitly in the preflight.
-2. **Measure the mark alone.** At 4× rasterize the fitted mark on transparent pixels in the
-   common slot. Measure only alpha, excluding backing, card, shadows and decorations. For slot
-   area `A` in raster pixels and alpha `a` in [0, 1], extent is `sqrt(bboxArea / A)` using the bounds
-   of pixels with `a >= 0.5`. Mass is `sqrt(sum(a) / A)`. The centroid on each axis is
-   `sum(a × pixelCentre) / sum(a)`. Flag empty masks or bounds. Divide extent and mass by
-   their respective control medians at the same size. Flag extent ratios outside 0.80–1.20,
-   mass ratios outside 0.70–1.30 or a centroid offset from slot centre greater than 6% of
-   slot width on x or slot height on y. Never distort a logo to meet a number.
-3. **Check contrast in context.** Compare each solid-interior pixel of the final composite
-   with the same pixel rendered without the mark, retaining its backing. Exclude antialiasing.
-   Using linearized sRGB relative luminance, compute `(lighter + 0.05) / (darker + 0.05)`.
-   Report the minimum and the fraction of tested pixels below 3:1 per ID and state. Flag any
-   miss or empty sample. For fixed colours try a permitted variant or backing and document
-   exceptions. Keep the snapshot values intact.
-4. **Inspect at 1×.** Read the mixed grid first without labels, then with IDs and titles.
-   Check the visual family, confusing pairs, lost counters, fused gaps, clipping and overlap
-   with decorations. Use enlarged views for diagnosis only. Record each affected ID, state,
-   measurements, reason and correction or justified exception. Averages cannot clear a flag.
+   Use the centred geometry in Presentation and the same treatment rules for all sources.
+   Honour each logo's permitted variants, proportions, minimum size and clear space. Mark
+   pending slots explicitly in the preflight.
+2. **Measure the mark alone.** At 4× rasterize the fitted mark on transparent pixels in
+   the common square glyph slot (15 dp sidebar, 8.75 dp caption). Exclude backing, card,
+   shadows and decorations. Let `A` be slot area in raster pixels, `a` alpha in [0, 1] and
+   `w` and `h` the width and height of the ink bounds at `a >= 0.5`. Flag empty masks or bounds.
+   Record raw extent `sqrt(w × h / A)` and mass `sqrt(sum(a) / A)`. Multiply each statistic by
+   `sqrt(max(w,h) / min(w,h))` before comparison. Adjusted extent is the longest ink axis
+   divided by the slot side. Use the same-size median of all controls for adjusted extent.
+3. **Compare like densities.** On the first primary mark at 4× sidebar size, assign each ID to
+   a density cohort by `sum(a) / (w × h)`, open below 0.35 and dense at or above 0.35.
+   Require at least two controls per cohort. Freeze assignments across sizes, variants and
+   revisions. Flag a crossing and keep the original comparison group. Compare adjusted mass
+   to the same-size control median within that cohort. Apply the checks to the controls too.
+   Flag an adjusted extent ratio outside 0.80–1.20, an adjusted mass ratio outside 0.70–1.30
+   or an alpha-weighted centroid `sum(a × pixelCentre) / sum(a)` more than 6% of the slot side
+   from centre on either axis. Never distort a logo to meet a number.
+4. **Check local contrast.** For each solid-interior pixel, compare its final colour with that
+   pixel rendered without the tested layer, retaining every layer underneath. Exclude edge
+   antialiasing. Test an opaque artwork plate against the card or backing, then the identifying
+   foreground against that plate. A whole multicolour mark against the bare card is diagnostic
+   only. For inseparable artwork require local samples across identifying edges and an explicit
+   disposition. With a white card, white on a blue (`#0000FF`) plate must pass and black on a
+   black plate must fail even when the plate stands out. Using linearized sRGB luminance, compute
+   `(lighter + 0.05) / (darker + 0.05)`. Report the minimum and fraction below 3:1 per ID, state
+   and layer. Flag any miss or empty sample. Try permitted variants or backings and document
+   exceptions. Keep the snapshot intact.
+5. **Stress every ID.** Check the states each caller can show. Minimized rows and zoomed
+   captions force one pane. Unzoomed captions pass through the tab's pane count. Exercise
+   `TabTile` with five panes, the unread dot and stacked layers at both sizes, including 18 dp.
+   Compare actual masks before and after compositing, including rings and strokes. Require
+   zero logo occlusion. Report worst overlap and minimum clearance per ID. Check that strokes
+   survive at runtime pixel size. A fixture that hides a distinguishing dot must fail even if
+   the lost area is small. Adjust decoration placement to preserve the mark, reserved space,
+   readable count, state and semantics. Check the progress pie separately when it replaces the logo.
+6. **Inspect at 1×.** Read the mixed grid first without labels, then with IDs and titles.
+   Check the visual family of the generic drawings and the full set, confusing pairs, lost
+   counters, fused gaps, clipping and overlap with decorations. Use enlarged views for diagnosis
+   only. Record each affected ID, state, measurements, reason and correction or justified
+   exception. Averages cannot clear a flag.
 
 Fail the complete-set check for missing or unapproved artwork, a wrong source, altered logo
 geometry, lost distinguishing details, incorrect counts or states, or unresolved flags. During
@@ -228,16 +272,20 @@ for each optional, and the schema's field names. Convert to drawing units and `C
 | --- | --- | --- |
 | `BlockIconDefinition` | `ProgramIconDefinition.kt` | All 13 fields plus `shape: ProgramIconShape` joined by ID. Keep unavailable definitions, including the shell kinds. |
 | `BlockIconGradient`, `BlockIconGradientStop`, `BlockIconMeshPoint` | `IconGradient`, `IconGradientStop`, `IconMeshPoint` and `IconGradientStyle` in `IconGradient.kt` | Preserve coordinates, stop order, flags, opacity where supplied and the primary stop. |
-| Shape map | `ProgramIconShape.kt` | `SimpleIcons` and `Upstream` carry a drawable ID, treatment, optional fixed colour and optional official mono ID. `Velo` and `Drawn` use local drawables. `Placeholder` carries a monogram. |
+| Shape map | `ProgramIconShape.kt` | `SimpleIcons` and `Upstream` carry a primary drawable ID, treatment, optional fixed colour, size limits and optional official variant IDs. `Velo` and `Drawn` use local drawables. `Placeholder` carries a monogram. |
 | `BlockGroupIconConfiguration` | `TabTileConfiguration.kt` | All 66 fields, nested appearance and reorder types, plus presentation settings and place-specific overrides. Apply the selected appearance over the common defaults, then the local overrides. |
 | Catalog lookup | `ProgramIconCatalog.kt` | Index definitions by `glyphID`, and index the separate asset-only entries without manufacturing a Rex definition. Lookups are independent of process detection. |
 | Resolved `BlockIconInfo` | `ProgramIconInfo.kt` | Instance ID, z-order, glyph ID, label, shape, placeholder flag, foreground and background, gradients, glyph backing, fill opacity, monochrome state, badge and progress. Use Velo resources in place of image overrides. The generated catalog is immutable for the lifetime of the app. |
 
 A known kind awaiting a shape shows the first letter or digit in its title, uppercased with
-`Locale.ROOT`, on its own styled card. Fall back to the ID if needed. The asset-only ID
-`placeholder` uses the Velo label “Placeholder”, its own mapped shape when approved and the
-`terminal` card style. It adds no command. An unknown or absent glyph uses the `terminal` tile
-and keeps any useful program hint for speech. These cases do not create synthetic snapshot rows.
+`Locale.ROOT`, on its own styled card. Fall back to the ID if needed. When Velo cannot identify
+a process, retain the `terminal` tile and any useful program hint for speech.
+
+Rex's direct ID lookup has a different fallback. In both builds #1017 resolved a separate
+`BlockIconInfo` for `placeholder` and missing IDs. Use the label “Block”, `isPlaceholder = true`,
+opaque sRGB `#6B7280`, white foreground and `cardFillOpacity = 1`, with no gradients or glyph
+backing. Use the mapped shape once approved and a “B” monogram until then. This fallback adds
+no command, definition title or availability flag. Test it separately from process detection.
 
 Retain Velo's existing labels where they differ from the snapshot. The overrides are `pi` → “pi”,
 `copilot` → “GitHub Copilot”, `node` → “Node.js”, `github` → “GitHub CLI”, `terminal` → “Terminal”
@@ -257,10 +305,27 @@ or copying it. Keep downloads and caches outside the repository. The generator w
 | `app/src/main/res/drawable/ic_glyph_<id>.xml` | Permitted vector conversions, including the unchanged path on a 24 × 24 viewport for Simple Icons. Keep the official proportions, groups and colours. |
 | `app/src/main/res/drawable-nodpi/ic_glyph_<id>.png` | Byte-for-byte copies of verified publisher PNGs. Pin binary provenance in the map. |
 
-Use `ic_glyph_<id>_mono` for a supplied secondary variant. Reject scripts, remote references
-and embedded resources in SVG. Check the original SVG and the Android conversion side by side
-at tile size and enlarged on the same transparent viewport. Compare aspect ratio, bounds, alpha
-mask, counters, gradients and permitted colours. Require the same geometry and proportions.
+Visit the primary artwork first, then `onDark`, `mono`, `monoOnLight` and `monoOnDark`.
+Use resource suffixes `_on_dark`, `_mono`, `_mono_on_light` and `_mono_on_dark` respectively.
+For each ID share one drawable across modes for identical verified file hashes. A primary and
+`monoOnLight` may be byte-identical. Retain each role and source link in the map and credits.
+
+Convert only static SVG. Disable network access, external resolution and evaluation throughout
+parsing and rendering. Reject scripts, event handlers, entities, DTDs, external references,
+embeds and ambiguous content. Never load raw active SVG into a preview.
+
+For a separately audited, hash-pinned Illustrator file such as Bash, allow a narrow preprocessing
+step **before XML parsing**. Match and discard the exact inert header bytes, including the static
+public doctype and known namespace aliases, without loading a DTD or expanding any entity.
+Validate the entire `switch` and remove only the non-rendering PGF editor branch and its matching
+metadata payload. Never interpret the payload. Revalidate the static SVG fallback with no
+`foreignObject`, embedded resources or entity references. Fail closed on any unexpected header,
+branch, condition, reference or payload. Test rejection of altered fixtures and compare the
+rendered fallback with a separately pinned publisher PNG.
+
+Check the publisher's SVG and the Android conversion side by side at tile size and enlarged
+on the same transparent viewport. Compare aspect ratio, bounds, alpha mask, counters, gradients
+and permitted colours. Require the same geometry and proportions.
 Allow only edge antialiasing differences. Reject a conversion that drops a transform, recolours
 a fixed mark, stretches the viewBox or loses a detail. Fix the conversion from the pinned SVG
 before accepting the resource. Velo and approved original files are checked and indexed only.
@@ -358,13 +423,25 @@ Keep the order, pane count, progress pie, unread state, semantics, `byFace` layo
 default of ten stays in the snapshot. Remove `TileBrand`, `tileBrand()` and the hard-coded fills
 when the last caller switches.
 
+Use the existing square face slot of width `W` in Velo board units (1 dp at Medium).
+Centre the horizontal Rex card inside it, allowing the rim and shadow to extend past the face.
+Keep `tileBox`, touch bounds and semantics. Pass `s = (W − 2) / 1.30` to the layout.
+Width is `round(1.30 × s) + 2`, height is `s + 2` and the square glyph slot is
+`round(0.56 × s) × glyphScale` (default 1.25).
+Clamp `cornerRadiusRatio` to [0, 0.5], multiply by the height and round for the draw-time
+radius. Round ties away from zero. At Medium, the 18 dp caption fits an 18 × 14.3077 dp face
+with radius 4 dp and glyph slot 8.75 dp. The 30 dp sidebar fits a 30 × 23.5385 dp face with
+radius 7 dp and glyph slot 15 dp. These are the #1017 centred layout checks. Fit artwork
+uniformly inside the glyph slot, respecting its required clear space.
+
 Offer two searchable preferences under Appearance. `tabIconColorMode` defaults to `always`.
 `activePanes` colours the focused pane of the shown tab, `activeTabs` all panes of the shown tab,
 and `never` none. Evaluate the pane independently on each layer and promoted face. `shellIconTheme`
 uses default artwork colours, theme background and foreground, or theme accents for shell kinds.
 Monochrome uses theme colours, `monochromeGlyphOpacity`, `monochromeCardGradient` and
-`cardFillOpacity` subject to the artwork's treatment. Test that fixed-colour logos retain
-their colours in every mode and an official mono variant is selected only where appropriate.
+`cardFillOpacity` subject to the artwork's treatment. Test each variant against both local
+backgrounds in both modes, including a dark card in a light theme and the reverse. Verify
+that selection preserves the publisher's supplied colours.
 Persist both settings across restart and folding.
 Leave `tabIconTintMode` and `tabIconPalette` to the existing theme, `storedTabIconCount` to
 Velo's fixed layout and `bouncesTabIcons` to motion preferences. `showsNotificationProgramIcons`
@@ -416,8 +493,12 @@ The controller reviews and integrates it separately.
 2. Compare the target build and both file digests with provenance. If the snapshot is valid and
    they match, report no change and stop without writing or opening a pull request.
 3. Run the extractor under `tools/rex-icons/extract/` into scratch space. Validate the pair,
-   compare asset names and publish only the complete pair. Diff by ID, reporting additions, removals, possible renames,
-   titles, availability, commands, both gradients, colours, backing and configuration by field.
+   compare asset names and publish only the complete pair. Diff by ID, reporting additions,
+   removals, possible renames, titles, availability, commands, both gradients, colours, backing
+   and configuration by field.
+   Independently extract and verify the resolved `BlockIconInfo` fallback on each new build.
+   Explicitly report any change even when the definitions match. Fail if the fallback cannot
+   be verified. Update the corresponding display defaults and regression tests with any change.
    Keep possible renames explicit until confirmed. An identical catalog with a new build still
    has a provenance change.
 4. For a new kind, propose the publisher's original SVG as `unreviewed` in a separate map edit.
