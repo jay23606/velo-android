@@ -116,6 +116,13 @@ upstream permission and recheck every affected row on a version change.
   Check the fitted visible artwork bounds, excluding outer clear space, for each variant at every
   supported size and density. Compare logical limits in dp and pixel limits against actual device
   pixels. A large card or a 4× diagnostic render cannot satisfy a minimum for a smaller mark.
+  Use the full painted geometry after transforms and clipping for these limits. Include
+  intentional translucent parts. Exclude shadows, supporting plates and outer padding when
+  measuring an inner symbol. Follow the publisher's definition of the mark. Check the result
+  against a high-resolution render. Do not reuse the half-alpha mask from the optical test
+  or transform a whole bounding rectangle in place of its paths. For example, Tailscale's
+  five lighter dots still count towards the full nine-dot square. All three Nix variants
+  must measure the same six polygons, including the version with rotated paths.
 - CC0, attribution, share-alike and other licences can qualify. Record any adaptation and satisfy
   the applicable distribution and share-alike terms. Keep artwork licences distinct from Velo's
   MIT licence. If rights, display constraints or required notices cannot be established and
@@ -137,15 +144,29 @@ The renderer honours `treatment` in every theme and colour mode, including shell
 For `original` only, choose by the effective **local background behind the mark**, including
 any gradient, shading or backing. The surrounding app theme alone cannot determine the variant.
 
-- In colour mode use the primary artwork by default. When the publisher supplies a multicolour
+- In colour mode use the primary artwork by default. When the publisher supplies an
   `onDark` edition, use it on dark backgrounds and the primary on light backgrounds.
+  Either edition can be single-colour or multicolour.
 - Independently, supply either `mono`, both `monoOnLight` and `monoOnDark`, or none.
   `monoOnLight` is dark artwork for a light background. `monoOnDark` is light artwork for
-  a dark background. Prefer the matching official alternate in monochrome mode. Without one,
-  keep the permitted full-colour mark on the monochrome card.
+  a dark background. A single `mono` file is a candidate only where its own ink contrasts.
+  Prefer the matching official alternate in monochrome mode. If it cannot be used, try
+  the permitted colour-mode choice for that background.
 - On a colour card where the full-colour mark blends into the background, use an official
   monochrome alternate if permitted. Check the complete composite for contrast in every case.
   If no single variant works over the background, try a permitted backing and recheck.
+
+Check the paints in the file and each resolved theme. A filename cannot establish that a
+variant is monochrome. Reject a second ink in a single-ink role. Preserve the publisher's
+shading and transparency. Enforce any narrower use conditions before choosing a variant.
+Represent such exceptions in tested selection rules keyed to the reviewed ID, variant and
+artwork digest. Do not parse free-form credit text at runtime. For example, Kimi’s white
+`k-only-color.svg` is for a contrasting coloured background. On a neutral surface select
+the corresponding black or white K with the original blue accent, even in monochrome mode.
+Test both choices and reject unreviewed changes to the pinned variant.
+Test a white-only alternate on white and a black-only primary on black in both modes.
+Neither can be placed directly. A permitted backing must pass the contrast checks,
+including at the smaller size. Re-evaluate the mark against the backing itself.
 
 For a single-colour path without an embedded palette, `colorHex` may specify an explicitly permitted
 fixed RGB colour in `original` or `monochrome` mode. Never apply arbitrary tint, desaturation,
@@ -164,6 +185,9 @@ Keep the section heading discoverable by `noticeSection`. Label the artwork entr
 when it includes more than Simple Icons.
 
 Describe technical conversions, including rasterization, in `changes` and the shipped credit.
+The source plan can say “None” for unmodified masters. In the import or update PR, record
+each chosen conversion and any tinting before shipping. Check the generation report against
+these records. Reject “None” for a transformed output.
 Where the licence requires corresponding source, provide the precise source revision, any changes
 and required build materials by an allowed distribution method. Test source availability for the
 released version and include any required offer or instructions. A credit alone cannot discharge
@@ -218,9 +242,14 @@ a new documented baseline. This is a controller check. Only original drawings ne
    caption. It must fail at 1× on white even if it passes at 4×.
    Test an opaque artwork plate against the card or backing, then the identifying foreground
    against that plate. A whole multicolour mark against the bare card is diagnostic
-   only. For inseparable artwork require local samples across identifying edges and an explicit
+   only. Test all layers, including transparent cutouts against adjacent painted areas.
+   For inseparable artwork require local samples across identifying edges and an explicit
    disposition. With a white card, white on a blue (`#0000FF`) plate must pass and black on a
-   black plate must fail even when the plate stands out. Using linearized sRGB luminance, compute
+   black plate must fail even when the plate stands out. Run both fixtures through the
+   same rendering, compositing and sampling code used for the real marks. Check all control
+   states as well as candidates. Bind any pilot exception to the exact variant, layer, size
+   and observation. Derive published values from the measurements. A pilot exception grants
+   no shipping approval. Using linearized sRGB luminance, compute
    `(lighter + 0.05) / (darker + 0.05)`. Report the minimum and fraction below 3:1 per ID,
    state, density and layer. Flag any miss or empty sample. Try permitted variants or backings and document
    exceptions. Keep the snapshot intact.
@@ -344,9 +373,10 @@ source links in the map and credits. Never merge different paint states from one
 
 Disable network access, external resolution and code execution throughout parsing, conversion
 and rendering. Accept only validated static SVG and CSS with bounded resource use and local
-fragment references. Reject scripts, event handlers, custom entities, DTDs, external or embedded
-content, unresolved styles and ambiguous structures. Treat predefined XML text escapes inside
-inert metadata only as text. Never load raw active SVG into a preview.
+fragment references. Reject scripts, event handlers, custom entities, DTDs, external content,
+unresolved styles and ambiguous structures. Reject embedded content except for the two Fish
+images below. Treat predefined XML text escapes inside inert metadata only as text. Never load
+raw active SVG into a preview.
 
 Allow exactly two audited preprocessing cases **before XML parsing**. Verify the whole original
 file against its map pin and a separate, fixed list of audited SHA-256 values. Reject changed
@@ -363,6 +393,27 @@ pins and test altered headers and payloads. Never fetch a DTD or resolve a decla
 
 Apply the same static checks after preprocessing. No `foreignObject`, DTD or custom entity
 reference may reach a parser or renderer.
+
+#### Fish CRT logo
+
+Only **after secure XML parsing**, allow two static PNGs in the verified `fish` source
+`Terminal_Logo_CRT_4.svg`. Require the map pin and this exact original SHA-256
+`19d4cefc94893d8f49f6eb86f0b67f5b1d548e1c4d57a575d8aa32a1af9397ae`.
+Require each case-sensitive `image` ID once. Check decoded file length and SHA-256 before
+decompressing either image.
+
+- `image1` inside the mask, 649 bytes, 106 × 360, 8-bit greyscale (`L`),
+  `28afc2ff9d6579f946a1079ede32341fec593bd8df5a84eab830cfb890e319b6`.
+- `Image` in the artwork, 4,123 bytes, 170 × 76, 8-bit per channel RGBA,
+  `2e72c20d79fa9ad782be3aa59426eaeeedcc9e81c4340ac1d36a62ef6437a3f1`.
+
+Accept only the pinned `xlink:href` values with the literal `data:image/png;base64,` prefix,
+one space and canonical, length-bounded Base64. Validate PNG signatures, chunk lengths and CRCs,
+the expected single frame, dimensions and channel types. Reject trailing data. Limit decoded
+pixel buffers to 38,160 and 51,680 bytes respectively. Reject any other image, data URI or
+nonlocal reference. Pass only the sanitized scene with validated in-memory pixels to the
+offline rasterizer, with no URI loading. Preserve the 600 × 600 viewport, all 47 paths and
+both image layers. Test that removing either layer or changing either payload fails.
 
 #### Conversion and equivalence
 
