@@ -332,13 +332,16 @@ internal fun ZoomMinimap(
     var at by remember { mutableStateOf<IntRect?>(null) }
     val shape = rounded(unit * 6 * height / MiniHeight)
     val sheet = VeloTheme.colors.sheet
-    val line = VeloTheme.surface.secondary
-    val fill = VeloTheme.surface.accent
-    val ring = VeloTheme.surface.glass
+    // The pane chrome's glass, on any surface: the backdrop's mid-grey glass, made for a dark glyph, sinks the
+    // secondary lines (1.38:1) and the accent cell (1.70:1); on the chrome's dark glass they stand at 4.6 and 5.8.
+    val glass = VeloTheme.colors.chrome
+    val line = glass.secondary
+    val fill = glass.accent
+    val ring = glass.glass
     Box(
         Modifier.testTag("caption-minimap").size(unit * MiniWidth * height / MiniHeight, unit * height)
             .onGloballyPositioned { at = it.onScreen() }
-            .glass(shape)
+            .glass(glass, shape, VeloTheme.sizes.edge)
             .semantics {
                 contentDescription = zoomMinimapDescription(map)
                 zoomMinimapState(map)?.let { stateDescription = it }
