@@ -95,7 +95,8 @@ class NoticeRingTest {
         val path = (20 * 8f).roundToInt()
         val diag = (path / sqrt(2.0)).roundToInt()
         assertTrue("half past ten, the ring whole: ${full[cx - diag, cy - diag]}", near(full[cx - diag, cy - diag], ring))
-        // Nothing composes again: the disc reads the share as it draws.
+        // The share moved and the ring followed: the disc asks for it as the ring draws (theme/Controls.kt), so the
+        // disc alone redraws. These pixels measure the follow; the redraw scope is the draw-time read in the code.
         share.value = 0.75f
         compose.waitForIdle()
         val drained = discPixels()
