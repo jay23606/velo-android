@@ -33,6 +33,15 @@ class SettingsSearchTest {
         assertEquals(BOLD_BRIGHT, first("bold").title)
     }
 
+    @Test fun programIconOptionsHaveSearchableEnglishAndKoreanTitles() {
+        for (query in listOf("Show colored icons", "컬러 아이콘 표시", "monochrome", "흑백")) {
+            assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-icon-color"), first(query).route)
+        }
+        for (query in listOf("Shell icon theme", "셸 아이콘 테마", "default artwork", "테마 색상")) {
+            assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-shell-theme"), first(query).route)
+        }
+    }
+
     @Test fun theKoreanWordsFindTheSameSettings() {
         assertEquals("workspace-undo-close", first("되돌리기").route.setting)
         assertEquals("keyboard-joystick-delay", first("조이스틱").route.setting)

@@ -64,6 +64,8 @@ import io.github.yhzion.velo.ui.theme.LocalBackdropSource
 import io.github.yhzion.velo.ui.theme.LocalKeyLiftBoost
 import io.github.yhzion.velo.ui.theme.NativeKeyLiftBoost
 import io.github.yhzion.velo.ui.theme.ProvideHaptics
+import io.github.yhzion.velo.ui.icon.LocalShellIconTheme
+import io.github.yhzion.velo.ui.icon.LocalTabIconColorMode
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.updates.AutoUpdateCheck
 import io.github.yhzion.velo.updates.UpdateInstallation
@@ -132,7 +134,11 @@ class MainActivity : ComponentActivity() {
                 HoldWindowInsets()
                 val keepScreenOn = app.settings.keepScreenOn
                 SideEffect { root.keepScreenOn = keepScreenOn }
-                CompositionLocalProvider(LocalBackdropSource provides backdrop, LocalKeyLiftBoost provides NativeKeyLiftBoost) {
+                CompositionLocalProvider(
+                    LocalBackdropSource provides backdrop, LocalKeyLiftBoost provides NativeKeyLiftBoost,
+                    LocalTabIconColorMode provides app.settings.tabIconColorMode,
+                    LocalShellIconTheme provides app.settings.shellIconTheme,
+                ) {
                     VeloTheme(size = app.settings.uiSize, paneHighlight = app.settings.paneHighlight.override?.let(::opaque)) {
                         // The Haptic feedback setting, for the library's own haptics too (#309).
                         ProvideHaptics(app.settings.haptics) {

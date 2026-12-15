@@ -6,12 +6,14 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ### Added
 
+- In Settings > Appearance > Program icons, choose when tabs and panes show color. Shell icons can use the theme's text or accent color.
 - Program icons have shaded cards with a narrow rim. When a pane needs attention, its icon can move while the other panes stay in place. Turning off system animations keeps the badge still.
 - Tabs, pane captions, Activity, the window wheel and minimized panes now show program icons. When a different pane needs attention, its icon moves to the front of the stack.
 - In Settings > About > Open source licenses, open Program and Tailscale logos to search the artwork credits, read the licenses and see the included source files offline.
 
 ### Fixed
 
+- On foldables, Settings switches between one and two columns when you fold or unfold the screen, keeping the open page and its choices.
 - The minimap beside "Full Screen" is drawn on dark glass, so its panes and the full screen one stand out instead of fading into grey.
 
 ## 2.43.0 - 2026-12-15

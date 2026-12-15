@@ -322,9 +322,16 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         } else {
             val viewport = bounds("settings-detail").height
             val content = bounds("appearance-content").bottom - bounds("settings-page-title").top
-            val margin = bounds("appearance-content").bottom - bounds("appearance-terminal-group").bottom
+            val end = bounds("appearance-icons-group").bottom
+            val margin = bounds("appearance-content").bottom - end
             assertEquals("Appearance bottom inset", 24f, margin.value, .5f)
-            assertTrue("Appearance: $content in $viewport", content <= viewport * 1.1f)
+            // Retain the original budget through Terminal, then allow one header and two menu rows.
+            val icons = end - bounds("appearance-terminal-group").bottom
+            assertTrue("Appearance: $content including $icons in $viewport", content - icons <= viewport * 1.1f)
+            assertTrue("Program icons: $icons", icons in 96.dp..166.dp)
+            for (tag in listOf("appearance-icon-color-menu", "appearance-shell-theme-menu")) {
+                compose.onNodeWithTag(tag, true).performScrollTo().assertIsDisplayed().assertHasClickAction()
+            }
         }
     }
 

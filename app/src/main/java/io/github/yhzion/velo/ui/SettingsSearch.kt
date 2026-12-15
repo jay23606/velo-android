@@ -146,6 +146,11 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Smooth movement", "부드러운 이동", Appearance, SettingsLevel.Cursor, "appearance-cursor-smooth",
         subtitle = CURSOR_SMOOTH_LINE, words = "cursor, animation, glide, reduce motion, 커서, 애니메이션"),
 
+    SettingEntry("Show colored icons", "컬러 아이콘 표시", Appearance, tag = "appearance-icon-color",
+        words = "program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백"),
+    SettingEntry("Shell icon theme", "셸 아이콘 테마", Appearance, tag = "appearance-shell-theme",
+        words = "program icons, terminal, default artwork, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색"),
+
     SettingEntry("Overview", "전체 보기", Workspace, tag = "workspace-overview", subtitle = OverviewCaption, words = "overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드"),
     SettingEntry("Rail position", "레일 위치", Workspace, tag = "workspace-rail-position", subtitle = RailCaption,
         words = "rail, sidebar, left, right, dynamic, 레일, 사이드바, 왼쪽, 오른쪽"),

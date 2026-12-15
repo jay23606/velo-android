@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.LicenseComponent
 import io.github.yhzion.velo.ui.theme.Capsule
@@ -200,7 +201,16 @@ internal fun SettingsSheet(app: AppController, onClose: () -> Unit, start: Setti
 
 @Composable
 internal fun SettingsSheet(host: SettingsHost, onClose: () -> Unit, start: SettingsRoute = SettingsRoute(), startGeneration: Int = 0) {
-    OverlayHost(onDismissRequest = onClose) { SettingsPanel(host, onClose, start, startGeneration) }
+    // The Dialog can keep its previous Configuration after a fold. Snapshot both dimensions
+    // from the hosting activity before entering it, keeping the existing SettingsSession alive.
+    val size = settingsWindowSize()
+    OverlayHost(onDismissRequest = onClose) { SettingsPanel(host, onClose, start, startGeneration, windowSize = size) }
+}
+
+@Composable
+private fun settingsWindowSize(): DpSize {
+    val window = LocalConfiguration.current
+    return DpSize(window.screenWidthDp.dp, window.screenHeightDp.dp)
 }
 
 /**
@@ -222,6 +232,7 @@ internal fun SettingsSheet(host: SettingsHost, onClose: () -> Unit, start: Setti
 internal fun SettingsPanel(
     host: SettingsHost, onClose: () -> Unit, start: SettingsRoute = SettingsRoute(), startGeneration: Int = 0,
     session: SettingsSession = rememberSettingsSession(start, startGeneration),
+    windowSize: DpSize = settingsWindowSize(),
 ) {
     // The dialogs and menus open over the settings, opened by their pages ([OverlayHost]).
     val overlays = remember { OverlayCount() }
@@ -235,8 +246,7 @@ internal fun SettingsPanel(
     val catalog = host.licenses
     val scrollStates = rememberSaveableStateHolder()
 
-    val window = LocalConfiguration.current
-    val listWidth = settingsListWidth(window.screenWidthDp.dp, window.screenHeightDp.dp)
+    val listWidth = settingsListWidth(windowSize.width, windowSize.height)
     val expanded = listWidth != null
     // Unfolded, a category is always shown; folding the screen goes on showing it rather than the categories.
     val category = session.category ?: SettingsCategory.Appearance.takeIf { expanded || session.wasExpanded }

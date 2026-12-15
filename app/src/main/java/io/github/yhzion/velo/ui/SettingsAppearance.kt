@@ -27,6 +27,8 @@ import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
 import io.github.yhzion.velo.ui.theme.NavigationRow
+import io.github.yhzion.velo.ui.icon.ShellIconTheme
+import io.github.yhzion.velo.ui.icon.TabIconColorMode
 import io.github.yhzion.velo.ui.theme.SettingMenuRow
 import io.github.yhzion.velo.ui.theme.SettingReadout
 import io.github.yhzion.velo.ui.theme.SettingRow
@@ -105,6 +107,14 @@ internal fun AppearanceSettings(host: SettingsHost, openFont: () -> Unit) {
                 val smooth = if (cursorSmooth(s.cursorSmooth, rememberAnimatorScale())) " · Smooth" else ""
                 Summary("${s.cursorStyle.name} · ${cursorThicknessValue(s.cursorThickness)}$smooth", "appearance-cursor-value")
             }
+        }
+        GroupHeader("Program icons", Modifier.testTag("appearance-icons-header"))
+        GroupCard(Modifier.testTag("appearance-icons-group")) {
+            SettingMenuRow("Show colored icons", "appearance-icon-color", TabIconColorMode.entries, s.tabIconColorMode,
+                { it.label }, optionTag = { "appearance-icon-color-${it.saved}" }, onPick = s::saveTabIconColorMode)
+            GroupDivider()
+            SettingMenuRow("Shell icon theme", "appearance-shell-theme", ShellIconTheme.entries, s.shellIconTheme,
+                { it.label }, optionTag = { "appearance-shell-theme-${it.saved}" }, onPick = s::saveShellIconTheme)
         }
     }
 }

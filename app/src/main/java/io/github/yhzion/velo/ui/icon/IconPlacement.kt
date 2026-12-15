@@ -2,9 +2,11 @@ package io.github.yhzion.velo.ui.icon
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import kotlin.math.max
 import kotlin.math.min
@@ -44,15 +46,26 @@ internal fun cardGeometry(width: Float, config: TabTileConfiguration): CardGeome
     return if (config.orientation == TileOrientation.Horizontal) card else card.copy(width = short, height = long)
 }
 
+internal val LocalTabIconColorMode = compositionLocalOf { TabIconColorMode.Always }
+internal val LocalShellIconTheme = compositionLocalOf { ShellIconTheme.Default }
+
 @Composable
 internal fun tileConfiguration(place: TabTilePlace): TabTileConfiguration {
-    val dark = VeloTheme.surface.surface.luminance() < 0.35f
-    return remember(place, dark) { ProgramIconDefinitions.configuration.forPlace(place, dark) }
+    val surface = VeloTheme.surface
+    val dark = surface.surface.luminance() < 0.35f
+    val colors = LocalTabIconColorMode.current
+    val shells = LocalShellIconTheme.current
+    return remember(place, surface, colors, shells) {
+        ProgramIconDefinitions.configuration.forPlace(place, dark).copy(
+            tabIconColorMode = colors, shellIconTheme = shells, shellColors = surface,
+        )
+    }
 }
 
 internal data class IconPlate(
     val background: Color, val ink: Color, val paint: CardPaint?, val monochrome: Boolean,
     val source: IconGradient? = null, val fillOpacity: Float = 1f, val plainFill: Boolean = false,
+    val rim: Color? = null,
 ) {
     val darkInkSurface get() = background.luminance() < 0.35f
 }
@@ -95,8 +108,23 @@ internal fun ProgramIconInfo.plate(
     val paint = fit?.card
     val mid = paint?.stops?.get(paint.stops.size / 2)
     val base = mid?.let { iconColor(it.colorHex, it.isDisplayP3) } ?: background
-    return IconPlate(base, fit?.inkHex?.let { iconColor(it) } ?: foreground, paint, false,
+    val plate = IconPlate(base, fit?.inkHex?.let { iconColor(it) } ?: foreground, paint, false,
         backgroundGradient.takeIf { paint == null }, opacity, fit?.plainFill == true)
+    if (config.shellIconTheme == ShellIconTheme.Default || !isShell(glyphID)) return plate
+    val theme = config.shellColors ?: VeloPalettes.dark.chrome
+    val ink = if (config.shellIconTheme == ShellIconTheme.Accent) theme.accent else theme.text
+    // Fixed editions keep their tested local surface and all publisher colours. The rim
+    // can follow the preference without entering the original artwork's drawing area.
+    return if (shape is ProgramIconShape.Drawn || shape is ProgramIconShape.Velo) {
+        IconPlate(theme.surface, ink, null, false, fillOpacity = opacity, plainFill = true)
+    } else plate.copy(rim = ink)
+}
+
+/** Source titles identify the shell group before Velo shortens its spoken labels.
+ * Command aliases and the user-supplied pane title play no part in this decision. */
+internal fun isShell(glyphID: String): Boolean {
+    val title = ProgramIconDefinitions.catalog[glyphID]?.title ?: return false
+    return title == "Shell" || title.startsWith("Shell - ")
 }
 
 /** Publisher minima apply to visible geometry in the final dp and pixel sizes, never to a master. */

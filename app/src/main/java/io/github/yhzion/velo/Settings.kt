@@ -23,6 +23,8 @@ import io.github.yhzion.velo.ui.SidebarFolds
 import io.github.yhzion.velo.ui.TapKey
 import io.github.yhzion.velo.ui.UndoCloseLasts
 import io.github.yhzion.velo.ui.hexOf
+import io.github.yhzion.velo.ui.icon.ShellIconTheme
+import io.github.yhzion.velo.ui.icon.TabIconColorMode
 import io.github.yhzion.velo.ui.readKeyOrder
 import io.github.yhzion.velo.ui.theme.UiSize
 import kotlin.math.abs
@@ -84,6 +86,11 @@ class Settings internal constructor(
         private set
     /** How large the app's own controls and text are; the terminal's text has [fontSize]. */
     var uiSize by mutableStateOf(UiSize.parse(prefs.getString("uiSize", null)))
+        private set
+    /** Program icons belong to this installation. They never change a remote's settings. */
+    var tabIconColorMode by mutableStateOf(TabIconColorMode.parse(prefs.getString("tabIconColorMode", null)))
+        private set
+    var shellIconTheme by mutableStateOf(ShellIconTheme.parse(prefs.getString("shellIconTheme", null)))
         private set
     /** How the tab overview lays its cards out (Appearance → Interface → Overview); phone only, not sent with `app.setting`. */
     var overviewLayout by mutableStateOf(OverviewLayout.parse(prefs.getString("overviewLayout", null)))
@@ -314,6 +321,14 @@ class Settings internal constructor(
     fun saveCursorThickness(v: Float) { cursorThickness = v; prefs.edit().putFloat("cursorThickness", v).apply() }
     fun saveCursorRounded(on: Boolean) { cursorRounded = on; prefs.edit().putBoolean("cursorRounded", on).apply() }
     fun saveCursorSmooth(on: Boolean) { cursorSmooth = on; prefs.edit().putBoolean("cursorSmooth", on).apply() }
+    fun saveTabIconColorMode(value: TabIconColorMode) {
+        tabIconColorMode = value
+        prefs.edit().putString("tabIconColorMode", value.saved).apply()
+    }
+    fun saveShellIconTheme(value: ShellIconTheme) {
+        shellIconTheme = value
+        prefs.edit().putString("shellIconTheme", value.saved).apply()
+    }
     fun saveUiSize(v: UiSize) { uiSize = v; prefs.edit().putString("uiSize", v.saved).apply() }
     fun saveOverviewLayout(v: OverviewLayout) { overviewLayout = v; prefs.edit().putString("overviewLayout", v.saved).apply() }
     fun saveLastTabClose(v: LastTabClose) { lastTabClose = v; prefs.edit().putString("lastTabClose", v.saved).apply() }

@@ -1,5 +1,7 @@
 package io.github.yhzion.velo.ui.icon
 
+import io.github.yhzion.velo.ui.theme.SurfaceColors
+
 enum class TileOrientation { Horizontal, Vertical }
 enum class TileSwap { Motion, Fade }
 enum class TileAttention { None, Bounce, Ripple }
@@ -8,8 +10,23 @@ enum class TileGradientStyle { Linear, Radial }
 enum class TileBorderWidthMode { Absolute, Relative }
 enum class IconBlendMode { Normal, SoftLight, Overlay, PlusLighter }
 
-enum class TabIconColorMode { Always, ActivePanes, ActiveTabs, Never }
-enum class ShellIconTheme { Default, Theme, Accent }
+enum class TabIconColorMode(val saved: String, val label: String) {
+    Always("always", "Always"), ActivePanes("activePanes", "For active panes"),
+    ActiveTabs("activeTabs", "For active tabs"), Never("never", "Never");
+
+    companion object {
+        fun parse(value: String?) = entries.firstOrNull { it.saved == value } ?: Always
+    }
+}
+
+enum class ShellIconTheme(val saved: String, val label: String) {
+    Default("default", "Default artwork"), Theme("theme", "Theme colors"), Accent("accent", "Theme accent");
+
+    companion object {
+        fun parse(value: String?) = entries.firstOrNull { it.saved == value } ?: Default
+    }
+}
+
 enum class TabTilePlace { Sidebar, Activity, Overview, Caption, Wheel, Stash, Minimized, Gallery }
 
 data class TileReorderAnimation(
@@ -145,6 +162,7 @@ data class TabTileConfiguration(
     val darkSurface: Boolean = false,
     val tabIconColorMode: TabIconColorMode = TabIconColorMode.Always,
     val shellIconTheme: ShellIconTheme = ShellIconTheme.Default,
+    val shellColors: SurfaceColors? = null,
 ) {
     fun forPlace(place: TabTilePlace, dark: Boolean): TabTileConfiguration {
         val appearance = if (dark) darkAppearance else lightAppearance

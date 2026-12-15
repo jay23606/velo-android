@@ -212,7 +212,11 @@ internal fun Workspace(
                 // With its titles: the card that reads this is composed again for each, and no other.
                 val now = c.state
                 val session = now.sessions.firstOrNull { it.id == slot.session } ?: return@card null
-                val row = slot.tab?.let { tabOf(now, slot.session, it) ?: return@card null }
+                val row = slot.tab?.let {
+                    val tab = tabOf(now, slot.session, it) ?: return@card null
+                    // A background remote's locally selected tab is not the one on screen.
+                    if (tab.shown && app.activeRemote?.id != slot.remote) tab.copy(shown = false) else tab
+                }
                 // Its panes are streamed and drawn by its own remote's connection (#511).
                 OtherCard(row, c.connected, c.activityReadState, remote.label.ifEmpty { "Remote" }, session.label.ifEmpty { "Session" }, conn = c)
             },

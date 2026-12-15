@@ -114,7 +114,8 @@ private fun DrawScope.paintCard(plate: IconPlate, c: TabTileConfiguration, radiu
     shadow(c.outerShadowContactRadiusScale, c.outerShadowContactOpacityScale)
     val rim = (unit * c.outerRimWidth).toFloat().coerceAtLeast(0f)
     if (rim > 0f && c.outerRimOpacity > 0) {
-        drawRoundRect(paint(c.outerRimColorHex, c.outerRimOpacity), Offset(-rim, -rim),
+        val tint = plate.rim?.copy(alpha = 0.8f) ?: paint(c.outerRimColorHex, c.outerRimOpacity)
+        drawRoundRect(tint, Offset(-rim, -rim),
             Size(size.width + 2 * rim, size.height + 2 * rim), CornerRadius(radius + rim))
     }
     val border = (size.minDimension * c.borderSize).toFloat().coerceIn(0f, size.minDimension * 0.49f)

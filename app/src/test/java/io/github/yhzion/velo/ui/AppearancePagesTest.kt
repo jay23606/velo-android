@@ -90,7 +90,16 @@ class AppearancePagesTest {
         }
         val appearance = tag("appearance-content").getUnclippedBoundsInRoot()
         println("Appearance ${appearance.bottom - appearance.top} $appearance")
-        spacing("appearance", "interface", "terminal")
+        spacing("appearance", "interface", "terminal", "icons")
+        // Keep the original Display and Terminal height budget. At cover width, the new
+        // section adds only a group header, two single-line rows and their divider.
+        val icons = tag("appearance-icons-group").getUnclippedBoundsInRoot().bottom -
+            tag("appearance-terminal-group").getUnclippedBoundsInRoot().bottom
+        assertTrue("Program icons $icons", icons <= 166.dp)
+        beside("appearance-icon-color", "menu")
+        beside("appearance-shell-theme", "menu")
+        uncut("appearance-icon-color-menu", listOf(fake.settings.tabIconColorMode.label))
+        uncut("appearance-shell-theme-menu", listOf(fake.settings.shellIconTheme.label))
         beside("appearance-bold-bright", "menu")
         uncut("appearance-bold-bright-menu", listOf(fake.settings.boldBright.label))
         tag("appearance-font-grid").assertExists()
@@ -111,7 +120,7 @@ class AppearancePagesTest {
         beside("workspace-rail-position")
         beside("workspace-minimized", "menu")
         beside("workspace-last-tab")
-        assertTrue("Appearance $appearance", appearance.bottom - appearance.top <= 720.dp)
+        assertTrue("Appearance $appearance", appearance.bottom - appearance.top - icons <= 720.dp)
         assertTrue("Workspace $workspace", workspace.bottom - workspace.top <= 700.dp)
         compose.onNodeWithContentDescription("Grid").performClick()
         compose.onNode(isSelectable() and hasContentDescription("Keep")).assertIsSelected()
@@ -205,6 +214,25 @@ class AppearancePagesTest {
                 cells[i].assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             }
         }
+    }
+
+    @Test fun iconMenusStayLocalAndKeepBothChoicesAfterFolding() {
+        show()
+        tag("appearance-icon-color-menu").performScrollTo().performClick()
+        tag("appearance-icon-color-activePanes").performClick()
+        tag("appearance-shell-theme-menu").performScrollTo().performClick()
+        tag("appearance-shell-theme-accent").performClick()
+        assertTrue(pushes.isEmpty())
+        for (w in listOf(UnfoldedWidth, FoldedWidth)) {
+            compose.runOnIdle { width = w }
+            tag("appearance-icon-color-menu").performScrollTo().assertIsDisplayed()
+            tag("appearance-shell-theme-menu").performScrollTo().assertIsDisplayed()
+            uncut("appearance-icon-color-menu", listOf("For active panes"))
+            uncut("appearance-shell-theme-menu", listOf("Theme accent"))
+        }
+        assertEquals("activePanes", fake.settings.tabIconColorMode.saved)
+        assertEquals("accent", fake.settings.shellIconTheme.saved)
+        assertTrue(pushes.isEmpty())
     }
 
     @Test fun openingCursorSendsNothingAndChangingMotionPushesTheEffectiveSwitch() {
