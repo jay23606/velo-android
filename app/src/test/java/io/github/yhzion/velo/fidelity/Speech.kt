@@ -172,6 +172,8 @@ internal object Speech {
         .flatMap { key -> listOf(key, keyName(key)).map { it.lowercase() to spokenKeyName(key).lowercase() } }.toMap()
 
     private val BrandsByLabel = buildMap {
+        // A legacy spelling the core preserves in addition to the catalog's current commands.
+        put("docker-compose", "docker")
         val catalog = ProgramIconDefinitions.catalog
         for (id in catalog.glyphIDs) {
             val definition = catalog[id] ?: continue

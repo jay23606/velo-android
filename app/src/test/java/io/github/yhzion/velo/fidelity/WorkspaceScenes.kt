@@ -190,7 +190,8 @@ internal const val Host = "studio-mac"
 /** The Sidebar board's sessions. [devRows] of the dev session's tabs are listed (the bar phone's board shows two). */
 private fun sampleState(shown: String, devRows: Int, now: Long): UiState {
     fun tab(id: String, label: String, program: String, panes: Int, cwd: String, activity: String = "idle", ago: Long? = null, kind: String? = null) =
-        TabInfo(id, label = label, panes = panes, program = program, cwd = cwd, activity = activity, since = ago?.let { now - it * 1000 },
+        TabInfo(id, label = label, panes = panes, program = program, glyph = if (program == "nvim") "neovim" else program,
+            cwd = cwd, activity = activity, since = ago?.let { now - it * 1000 },
             kind = kind, block = "block:$id", active = id == shown)
     val agents = listOf(
         tab("refactor-sync-queue", "Refactor the sync queue", "claude", 1, "~/src/api", "working", 2),
@@ -214,7 +215,8 @@ private fun sampleState(shown: String, devRows: Int, now: Long): UiState {
  */
 private fun drumState(now: Long): UiState {
     fun tab(id: String, label: String, program: String, panes: Int, cwd: String) =
-        TabInfo(id, label = label, panes = panes, program = program, cwd = cwd, activity = "idle", since = now, block = "block:$id",
+        TabInfo(id, label = label, panes = panes, program = program, glyph = if (program == "nvim") "neovim" else program,
+            cwd = cwd, activity = "idle", since = now, block = "block:$id",
             active = id == "port-parser-tests")
     val tabs = listOf(
         tab("refactor-sync-queue", "Refactor the sync queue", "claude", 1, "~/src/api"),
@@ -624,9 +626,9 @@ internal fun RowCasesSidebar() {
     fun host(id: String, status: String, tab: TabInfo) = SidebarHost(Remote("remote:$id", id, "https://$id.example.ts.net"),
         UiState(status = status, server = id, sessions = listOf(SessionInfo("session:$id", id, listOf(tab))), session = "session:$id", window = tab.id),
         ActivityReadState(), active = status == "connected", removed = false)
-    val live = host("live", "connected", TabInfo("build", label = "Build the release", panes = 6, program = "htop", cwd = "~/src/api",
+    val live = host("live", "connected", TabInfo("build", label = "Build the release", panes = 6, program = "htop", glyph = "htop", cwd = "~/src/api",
         activity = "done", since = now - 26_000, block = "block:build", active = true))
-    val offline = host("offline", "disconnected", TabInfo("watch", label = "Watch the logs", panes = 5, program = "htop", cwd = "~/var/log",
+    val offline = host("offline", "disconnected", TabInfo("watch", label = "Watch the logs", panes = 5, program = "htop", glyph = "htop", cwd = "~/var/log",
         activity = "working", since = now - 3_000, block = "block:watch", active = true))
     Row(Modifier.fillMaxSize()) {
         CompositionLocalProvider(
@@ -649,9 +651,9 @@ internal fun RowCasesSidebar() {
 internal fun ProgressSidebar() {
     val now = remember { System.currentTimeMillis() }
     val tabs = listOf(
-        TabInfo("index", label = "Index the files", program = "claude", cwd = "~/src/api", activity = "working", since = now - 4_000,
+        TabInfo("index", label = "Index the files", program = "claude", glyph = "claude", cwd = "~/src/api", activity = "working", since = now - 4_000,
             block = "block:index", active = true, progress = 30),
-        TabInfo("plain", label = "Plan the move", program = "claude", cwd = "~/src/api", activity = "working", since = now - 4_000, block = "block:plain"),
+        TabInfo("plain", label = "Plan the move", program = "claude", glyph = "claude", cwd = "~/src/api", activity = "working", since = now - 4_000, block = "block:plain"),
     )
     val host = SidebarHost(Remote("remote:live", "live", "https://live.example.ts.net"),
         UiState(status = "connected", server = "live", sessions = listOf(SessionInfo("session:live", "live", tabs)), session = "session:live", window = "index"),
@@ -727,7 +729,8 @@ internal fun BoardSidebar(folded: Set<String>, activityOnly: Boolean = false) = 
     val now = remember { System.currentTimeMillis() }
     fun tab(id: String, label: String, program: String, panes: Int, cwd: String, activity: String = "idle", ago: Long? = null, active: Boolean = false,
         kind: String? = null) =
-        TabInfo(id, label = label, panes = panes, program = program, cwd = cwd, activity = activity, since = ago?.let { now - it },
+        TabInfo(id, label = label, panes = panes, program = program, glyph = if (program == "nvim") "neovim" else program,
+            cwd = cwd, activity = activity, since = ago?.let { now - it },
             kind = kind, block = "block:$id", active = active)
     val agents = listOf(
         tab("refactor-sync-queue", "Refactor the sync queue", "claude", 1, "~/src/api", "working", 2_000),
