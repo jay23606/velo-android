@@ -1,0 +1,2469 @@
+{
+  "schemaVersion": 1,
+  "simpleIconsVersion": "16.38.1",
+  "shapes": {
+    "amp": {
+      "source": "drawn:ic_drawn_amp",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "android": {
+      "source": "upstream:android",
+      "review": "verified",
+      "programUrl": "https://developer.android.com/tools",
+      "extraCommands": [],
+      "artworkUrl": "https://developer.android.com/static/images/brand/android-head_flat.svg",
+      "artworkSha256": "5f05dae657da9f31e5d4a09b7976f39881617f6b3e4d4562d9ee16295d250bdb",
+      "title": "Android™ robot head",
+      "author": "Google",
+      "license": "CC-BY-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "termsUrl": "https://developer.android.com/distribute/marketing-tools/brand-guidelines",
+      "changes": "None",
+      "notices": [
+        "The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.",
+        "Android is a trademark of Google LLC."
+      ],
+      "conditions": "Google permits reproduction of the Android robot. Retain both supplied credits, link the license and name any changes. Use the green head as provided.",
+      "treatment": "original"
+    },
+    "antigravity": {
+      "source": "drawn:ic_drawn_antigravity",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "apple-container": {
+      "source": "drawn:ic_drawn_apple_container",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "aside": {
+      "source": "drawn:ic_drawn_aside",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "azure": {
+      "source": "drawn:ic_drawn_azure",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "bash": {
+      "source": "upstream:bash",
+      "review": "verified",
+      "programUrl": "https://www.gnu.org/software/bash/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/odb/official-bash-logo/e44dab9f89aadd410ff04825b2692eab16711211/assets/Logos/Icons/SVG/128x128.svg",
+      "artworkSha256": "b12d8eb31ae09f9ddfa5f91d276ff8f9160136016fbf703d3e494f9af832d869",
+      "title": "Official GNU Bash icon",
+      "author": "ProspectOne, art direction by Justin Dorfman",
+      "license": "LicenseRef-Free-Art-1.3",
+      "licenseUrl": "https://github.com/odb/official-bash-logo/blob/e44dab9f89aadd410ff04825b2692eab16711211/assets/LICENSE",
+      "termsUrl": "https://github.com/odb/official-bash-logo/blob/e44dab9f89aadd410ff04825b2692eab16711211/README.md",
+      "changes": "Illustrator editing metadata omitted from the colour version for rendering. Both publisher variants retain their original shapes and colours.",
+      "notices": [
+        "Copyright 2016 Free Software Foundation."
+      ],
+      "conditions": "For the colour SVG, retain the official fallback group and discard only the pinned Illustrator PGF metadata without evaluating its DTD. In either mode use the #1B1B1F single-ink icon only on a contrasting light surface. If the colour version lacks contrast and the local background is dark, use a permitted light backing for the dark icon or show the monogram. Include the Free Art License 1.3, creator, original source and credit. Keep the work separable and any adaptation under the same terms. Keep the supplied colours.",
+      "treatment": "original",
+      "mono": {
+        "artworkUrl": "https://raw.githubusercontent.com/odb/official-bash-logo/e44dab9f89aadd410ff04825b2692eab16711211/assets/Logos/Icons/SVG/BASH_logo-transparent-bg-bw-02.svg",
+        "artworkSha256": "871062468305c90055c1d6a5cce1ce3b096b0426cdbe9c4c94f06b1549f1b4f7"
+      }
+    },
+    "bat": {
+      "source": "upstream:bat",
+      "review": "verified",
+      "programUrl": "https://github.com/sharkdp/bat",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/sharkdp/bat/4d905b1606e07d9aa1870655c8c7b40a45689708/doc/logo-header.svg",
+      "artworkSha256": "804d9c052ec24251d36a82dff75d82ab918a5c14c9d8d261410f508f4563987c",
+      "title": "bat header logo",
+      "author": "bat developers",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/sharkdp/bat/blob/4d905b1606e07d9aa1870655c8c7b40a45689708/LICENSE-MIT",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2018-2023 bat-developers (https://github.com/sharkdp/bat).",
+        "Copyright (c) 2018-2021 bat-developers (https://github.com/sharkdp/bat)."
+      ],
+      "conditions": "The project publishes its own documentation header as the bat logo. Preserve the complete artwork. Include the MIT license and copyright notice with copies.",
+      "treatment": "original"
+    },
+    "bazel": {
+      "source": "drawn:ic_drawn_bazel",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "boundary": {
+      "source": "drawn:ic_drawn_boundary",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "brew": {
+      "source": "upstream:brew",
+      "review": "verified",
+      "programUrl": "https://brew.sh/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/Homebrew/brew.sh/8ecd3ba93fa613dc84a018c0c2b60f6b63d0e94b/assets/img/homebrew.svg",
+      "artworkSha256": "bba1a571d233ebbbf1f27bb282b5f1146d3d2a347f17d8b8f6ce189d0f671449",
+      "title": "Homebrew logo",
+      "author": "Homebrew contributors",
+      "license": "BSD-2-Clause",
+      "licenseUrl": "https://github.com/Homebrew/brew.sh/blob/8ecd3ba93fa613dc84a018c0c2b60f6b63d0e94b/LICENSE.txt",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2009-present, Homebrew contributors. All rights reserved."
+      ],
+      "conditions": "The Homebrew website distributes this logo in its image assets. Retain the copyright, both conditions and disclaimer in source and binary distributions. Preserve the complete mug.",
+      "treatment": "original"
+    },
+    "browser": {
+      "source": "drawn:ic_drawn_browser",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "btop": {
+      "source": "upstream:btop",
+      "review": "verified",
+      "programUrl": "https://github.com/aristocratos/btop",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/aristocratos/btop/56c14a4f9c39a667cdfaaa76707a098e3569f885/Img/icon.svg",
+      "artworkSha256": "fdd88bf17cf042d96a786427d1ac2bf1641510f34aee57e80508a0a781c2425d",
+      "title": "btop icon",
+      "author": "Aristocratos and btop contributors",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/aristocratos/btop/blob/56c14a4f9c39a667cdfaaa76707a098e3569f885/LICENSE",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The project ships this application icon with its image assets. Keep its pattern, palette and proportions. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
+      "treatment": "original"
+    },
+    "buck": {
+      "source": "upstream:buck",
+      "review": "verified",
+      "programUrl": "https://buck2.build/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/facebook/buck2/74ab1ccea10d636144a8b17b3fb1317ad0b7e2a5/website/static/img/logo.svg",
+      "artworkSha256": "00c19095a4485d831cf90834ee4b521627b271617428f33cbb383168131e547d",
+      "title": "Buck2 logo",
+      "author": "Meta Platforms, Inc. and affiliates",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/facebook/buck2/blob/74ab1ccea10d636144a8b17b3fb1317ad0b7e2a5/LICENSE-MIT",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) Meta Platforms, Inc. and affiliates."
+      ],
+      "conditions": "Use the Buck2 documentation site’s logo for buck2. Keep it intact. Include the MIT license and copyright notice with copies.",
+      "treatment": "original"
+    },
+    "buildkite": {
+      "source": "upstream:buildkite",
+      "review": "verified",
+      "programUrl": "https://buildkite.com/docs/platform/cli",
+      "extraCommands": [],
+      "artworkUrl": "https://buildkite.com/_astro/buildkite-mark.D56ywXpU.svg",
+      "artworkSha256": "d3e31ab1ee183c5f2975291d219182d4ae6a37ac33c614fafcfa5d7e146628af",
+      "title": "Buildkite mark",
+      "author": "Buildkite",
+      "license": "LicenseRef-Buildkite-Brand",
+      "licenseUrl": "https://buildkite.com/about/brand-assets/",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The publisher permits the secondary mark for icons and small spaces in any context. Keep the official greens and proportions intact.",
+      "treatment": "original"
+    },
+    "bun": {
+      "source": "upstream:bun",
+      "review": "verified",
+      "programUrl": "https://bun.sh/",
+      "extraCommands": [],
+      "artworkUrl": "https://bun.sh/icon.svg",
+      "artworkSha256": "ee9527f42b5a8f32ffba1bdc3e1b19c6e192ff1d79ae74a0aacd180d01f9856e",
+      "title": "Bun small icon",
+      "author": "Bun",
+      "license": "LicenseRef-Bun-Press-Kit",
+      "licenseUrl": "https://bun.sh/press-kit",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The press kit supplies this icon specifically for small sizes. Keep the original shape and colours. Do not stretch or decorate it.",
+      "treatment": "original"
+    },
+    "butler": {
+      "source": "drawn:ic_drawn_butler",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "caddy": {
+      "source": "drawn:ic_drawn_caddy",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "caffeinate": {
+      "source": "drawn:ic_drawn_caffeinate",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "charm": {
+      "source": "drawn:ic_drawn_charm",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "clang": {
+      "source": "upstream:clang",
+      "review": "verified",
+      "programUrl": "https://clang.llvm.org/docs/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/llvm/llvm-www/96089a081a91d9b6ae30dc3456ce6508e729284c/img/LLVMWyvernSmall.png",
+      "artworkSha256": "240f2b078793f525bf01816ba46210229ac9a8e5a134fdd18105a6b4e2828c1e",
+      "title": "LLVM Wyvern as used by Clang",
+      "author": "LLVM Project",
+      "license": "LicenseRef-Apache-2.0-LLVM-Exception",
+      "licenseUrl": "https://github.com/llvm/llvm-www/blob/96089a081a91d9b6ae30dc3456ce6508e729284c/LICENSE.txt",
+      "termsUrl": "https://llvm.org/Logo.html",
+      "changes": "None",
+      "notices": [],
+      "conditions": "Clang’s own documentation serves this exact LLVM website image. LLVM supplies the current Wyvern in PNG, with no standalone SVG on its logo page. Distribute the intact PNG with the LLVM license and notices. The separate Apple terms concern the older Dragon.",
+      "treatment": "original"
+    },
+    "claude": {
+      "source": "drawn:ic_drawn_claude",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "cloudflare": {
+      "source": "drawn:ic_drawn_cloudflare",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "coder": {
+      "source": "upstream:coder",
+      "review": "verified",
+      "programUrl": "https://coder.com/docs/reference/cli",
+      "extraCommands": [],
+      "artworkUrl": "https://coder.com/brand/downloads/logo/downloadFile.zip",
+      "artworkSha256": "d9e9f195dd4f9e5196be1737227571db8eedf67e7213cb793975036832ac4a88",
+      "archive": {
+        "sha256": "61c7b3db6652f746928988f67dc834d5353989869dab1586663f0d3dd76f5365",
+        "member": "01_Logo/01_Coder_Logo_RGB/01_SVG/03_Coder_Shorthand_Logo_RGB_Black.svg"
+      },
+      "title": "Coder shorthand logo",
+      "author": "Coder Technologies, Inc.",
+      "license": "LicenseRef-Coder-Brand",
+      "licenseUrl": "https://coder.com/brand",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The Coder brand guide supplies a shorthand logo for product use. Use black on white or white on black. Leave at least half the mark height clear on every side. Preserve proportions and contrast.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://coder.com/brand/downloads/logo/downloadFile.zip",
+        "artworkSha256": "1a1961ddfc3e5d4e4274674654fdf799f16749bb9c22785b1c8ed64708a2e9ff",
+        "archive": {
+          "sha256": "61c7b3db6652f746928988f67dc834d5353989869dab1586663f0d3dd76f5365",
+          "member": "01_Logo/01_Coder_Logo_RGB/01_SVG/04_Coder_Shorthand_Logo_RGB_White.svg"
+        }
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://coder.com/brand/downloads/logo/downloadFile.zip",
+        "artworkSha256": "d9e9f195dd4f9e5196be1737227571db8eedf67e7213cb793975036832ac4a88",
+        "archive": {
+          "sha256": "61c7b3db6652f746928988f67dc834d5353989869dab1586663f0d3dd76f5365",
+          "member": "01_Logo/01_Coder_Logo_RGB/01_SVG/03_Coder_Shorthand_Logo_RGB_Black.svg"
+        }
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://coder.com/brand/downloads/logo/downloadFile.zip",
+        "artworkSha256": "1a1961ddfc3e5d4e4274674654fdf799f16749bb9c22785b1c8ed64708a2e9ff",
+        "archive": {
+          "sha256": "61c7b3db6652f746928988f67dc834d5353989869dab1586663f0d3dd76f5365",
+          "member": "01_Logo/01_Coder_Logo_RGB/01_SVG/04_Coder_Shorthand_Logo_RGB_White.svg"
+        }
+      }
+    },
+    "codex": {
+      "source": "upstream:codex",
+      "review": "verified",
+      "programUrl": "https://developers.openai.com/codex/cli/",
+      "extraCommands": [
+        "codex-cli",
+        "openai-codex"
+      ],
+      "artworkUrl": "https://cdn.openai.com/brand/openai-logos.zip",
+      "artworkSha256": "75c1e9fffa5e8c437bec1d67197a73992bca45d166c6ff23215185dea8fae92a",
+      "archive": {
+        "sha256": "c54e85ab5884228f89f0230dd8effa8d588cad78166fe954135f4afa553222db",
+        "member": "OpenAI-logos/SVGs/OAI_OpenAI-Blossom_Black.svg"
+      },
+      "title": "OpenAI Blossom for Codex",
+      "author": "OpenAI",
+      "license": "LicenseRef-OpenAI-Brand",
+      "licenseUrl": "https://openai.com/brand/",
+      "termsUrl": "https://chatgpt.com/codex/",
+      "changes": "None",
+      "notices": [
+        "The OpenAI name and logo belong to OpenAI."
+      ],
+      "conditions": "Use the official Blossom only to identify OpenAI’s Codex service. Keep the supplied colours and all built-in spacing. Do not add effects or imply endorsement. The publisher may withdraw permission.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://cdn.openai.com/brand/openai-logos.zip",
+        "artworkSha256": "01d158767c4eec0e47bd617e67759c33da0accd1438be1a8d29dfdb99ce87285",
+        "archive": {
+          "sha256": "c54e85ab5884228f89f0230dd8effa8d588cad78166fe954135f4afa553222db",
+          "member": "OpenAI-logos/SVGs/OAI_OpenAI-Blossom_White.svg"
+        }
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://cdn.openai.com/brand/openai-logos.zip",
+        "artworkSha256": "75c1e9fffa5e8c437bec1d67197a73992bca45d166c6ff23215185dea8fae92a",
+        "archive": {
+          "sha256": "c54e85ab5884228f89f0230dd8effa8d588cad78166fe954135f4afa553222db",
+          "member": "OpenAI-logos/SVGs/OAI_OpenAI-Blossom_Black.svg"
+        }
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://cdn.openai.com/brand/openai-logos.zip",
+        "artworkSha256": "01d158767c4eec0e47bd617e67759c33da0accd1438be1a8d29dfdb99ce87285",
+        "archive": {
+          "sha256": "c54e85ab5884228f89f0230dd8effa8d588cad78166fe954135f4afa553222db",
+          "member": "OpenAI-logos/SVGs/OAI_OpenAI-Blossom_White.svg"
+        }
+      }
+    },
+    "consul": {
+      "source": "drawn:ic_drawn_consul",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "copilot": {
+      "source": "drawn:ic_drawn_copilot",
+      "review": "planned",
+      "extraCommands": [
+        "github-copilot"
+      ]
+    },
+    "crush": {
+      "source": "drawn:ic_drawn_crush",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "crystal": {
+      "source": "drawn:ic_drawn_crystal",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "cua": {
+      "source": "upstream:cua",
+      "review": "verified",
+      "programUrl": "https://cua.ai/docs/lume/reference/cli",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_black.svg",
+      "artworkSha256": "122e4a7bcb17b5a1de8c590d8f90454f08094a72f77d61c54860f63fd1c077ef",
+      "title": "Cua logomark",
+      "author": "Cua AI, Inc.",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/trycua/cua/blob/65c84a97cd518173aab66e9f4b4189cd1a353f92/LICENSE.md",
+      "termsUrl": "https://github.com/trycua/cua/blob/65c84a97cd518173aab66e9f4b4189cd1a353f92/legal/TRADEMARKS.md",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2025 Cua AI, Inc.",
+        "Cua and the Cua logo are trademarks of Cua AI, Inc."
+      ],
+      "conditions": "The project’s trademark policy permits accurate identification of the Cua projects. No endorsement, product naming or branding. Keep the supplied marks intact. Include the MIT license and copyright notice with copies.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_white.svg",
+        "artworkSha256": "8384e1c536b2e8ffc0467603b0a6c39435cca40f3adf25119745f06694156b9f"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_black.svg",
+        "artworkSha256": "122e4a7bcb17b5a1de8c590d8f90454f08094a72f77d61c54860f63fd1c077ef"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_white.svg",
+        "artworkSha256": "8384e1c536b2e8ffc0467603b0a6c39435cca40f3adf25119745f06694156b9f"
+      }
+    },
+    "cursor": {
+      "source": "upstream:cursor",
+      "review": "verified",
+      "programUrl": "https://cursor.com/cli",
+      "extraCommands": [],
+      "artworkUrl": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip",
+      "artworkSha256": "c483c02f78eb2619778fdd959e72a9adfac4844854472cd2653d4cbfd60e4d71",
+      "archive": {
+        "sha256": "97488a7751914e60f9ff532bc33810cdeaebdddc017548abe6ca2bc29bbc3928",
+        "member": "General Logos/Cube/SVG/CUBE_2D_LIGHT.svg"
+      },
+      "title": "Cursor 2D cube",
+      "author": "Cursor",
+      "license": "LicenseRef-Cursor-Brand",
+      "licenseUrl": "https://cursor.com/brand",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The official assets provide the individual 2D cube for accurate identification of Cursor. Preserve the original proportions and light or dark artwork. Use the name Cursor.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip",
+        "artworkSha256": "cd0e3e5d8991a4cdd4577f8896cd063105207665165c73e25a1ff918dd367eb7",
+        "archive": {
+          "sha256": "97488a7751914e60f9ff532bc33810cdeaebdddc017548abe6ca2bc29bbc3928",
+          "member": "General Logos/Cube/SVG/CUBE_2D_DARK.svg"
+        }
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip",
+        "artworkSha256": "c483c02f78eb2619778fdd959e72a9adfac4844854472cd2653d4cbfd60e4d71",
+        "archive": {
+          "sha256": "97488a7751914e60f9ff532bc33810cdeaebdddc017548abe6ca2bc29bbc3928",
+          "member": "General Logos/Cube/SVG/CUBE_2D_LIGHT.svg"
+        }
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/brand/cursor-brand-assets.zip",
+        "artworkSha256": "cd0e3e5d8991a4cdd4577f8896cd063105207665165c73e25a1ff918dd367eb7",
+        "archive": {
+          "sha256": "97488a7751914e60f9ff532bc33810cdeaebdddc017548abe6ca2bc29bbc3928",
+          "member": "General Logos/Cube/SVG/CUBE_2D_DARK.svg"
+        }
+      }
+    },
+    "d2": {
+      "source": "upstream:d2",
+      "review": "verified",
+      "programUrl": "https://d2lang.com/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/d2lang/d2-docs/ee1b6e283b69b80b83642ed9330f830eac09097e/static/img/d2_graphic.svg",
+      "artworkSha256": "2c58ea242ca14d147e150554e124af25194c9281587c0cb5ce5477adfe3717d6",
+      "title": "D2 symbol",
+      "author": "Terrastruct, Inc.",
+      "license": "BSD-3-Clause",
+      "licenseUrl": "https://github.com/d2lang/d2-docs/blob/ee1b6e283b69b80b83642ed9330f830eac09097e/LICENSE.txt",
+      "changes": "None",
+      "notices": [
+        "Copyright 2022 Terrastruct, Inc."
+      ],
+      "conditions": "This standalone D2 symbol comes from Terrastruct’s separately licensed documentation assets. Retain the copyright, conditions and disclaimer. The D2 engine license does not cover this source. Do not imply endorsement.",
+      "treatment": "original"
+    },
+    "dart": {
+      "source": "drawn:ic_drawn_dart",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "datadog": {
+      "source": "drawn:ic_drawn_datadog",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "daytona": {
+      "source": "upstream:daytona",
+      "review": "verified",
+      "programUrl": "https://www.daytona.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://framerusercontent.com/images/k2z1jCEWqymEd7reVoRseEVMFHU.svg",
+      "artworkSha256": "3d94a62cc220dd617875e2af9900bee0daa8dcec034bbe210733375e71dae94e",
+      "title": "Daytona glyph",
+      "author": "Daytona",
+      "license": "LicenseRef-Daytona-Brand",
+      "licenseUrl": "https://www.daytona.io/brand",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The brand kit invites references to Daytona and specifies the glyph for UI with limited space. Preserve the original light or dark artwork and proportions.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://framerusercontent.com/images/JjrFl7J2k84ANwYg3pD9Hwilc.svg",
+        "artworkSha256": "ed86f150a8aad24ee6361851c3bb3eeb193eea32db79494e937ca890b2f8d08f"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://framerusercontent.com/images/k2z1jCEWqymEd7reVoRseEVMFHU.svg",
+        "artworkSha256": "3d94a62cc220dd617875e2af9900bee0daa8dcec034bbe210733375e71dae94e"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://framerusercontent.com/images/JjrFl7J2k84ANwYg3pD9Hwilc.svg",
+        "artworkSha256": "ed86f150a8aad24ee6361851c3bb3eeb193eea32db79494e937ca890b2f8d08f"
+      }
+    },
+    "dbcli": {
+      "source": "drawn:ic_drawn_dbcli",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "depot": {
+      "source": "upstream:depot",
+      "review": "verified",
+      "programUrl": "https://depot.dev/",
+      "extraCommands": [],
+      "artworkUrl": "https://depot.dev/assets/brand/symbol/symbol-light.svg",
+      "artworkSha256": "9afe05e7828f67292cf31e8e66d67d8b255d283485096874c7a3a5a2fdb52824",
+      "title": "Depot symbol",
+      "author": "Depot",
+      "license": "LicenseRef-Depot-Brand",
+      "licenseUrl": "https://depot.dev/about/brand-assets",
+      "changes": "None",
+      "notices": [],
+      "conditions": "Use the standalone symbol for identification. Keep the official shape and contrast. Write Depot in prose and depot for the CLI. Do not imply a co-branding relationship.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://depot.dev/assets/brand/symbol/symbol-dark.svg",
+        "artworkSha256": "6f43770361865a040d2659ba80c793dea1d0137694868e1d31ea05de28212da0"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://depot.dev/assets/brand/symbol/symbol-light.svg",
+        "artworkSha256": "9afe05e7828f67292cf31e8e66d67d8b255d283485096874c7a3a5a2fdb52824"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://depot.dev/assets/brand/symbol/symbol-dark.svg",
+        "artworkSha256": "6f43770361865a040d2659ba80c793dea1d0137694868e1d31ea05de28212da0"
+      }
+    },
+    "devin": {
+      "source": "drawn:ic_drawn_devin",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "docker": {
+      "source": "drawn:ic_drawn_docker",
+      "review": "planned",
+      "extraCommands": [
+        "docker-compose"
+      ]
+    },
+    "dotnet": {
+      "source": "upstream:dotnet",
+      "review": "verified",
+      "programUrl": "https://learn.microsoft.com/en-us/dotnet/core/tools/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/dotnet/brand/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/logo/dotnet-logo.svg",
+      "artworkSha256": "f222062c4f59b7864163bd54d24fafc40f1e2f2513672e50bc08e5025d73e4e5",
+      "title": ".NET logo",
+      "author": ".NET authors",
+      "license": "LicenseRef-dotnet-Brand",
+      "licenseUrl": "https://github.com/dotnet/brand/blob/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/README.md",
+      "termsUrl": "https://github.com/dotnet/brand/blob/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/dotnet-styleGuide-2024.pdf",
+      "changes": "None",
+      "notices": [
+        "The .NET brand guidelines and .NET logo are copyright of the .NET authors."
+      ],
+      "conditions": "The .NET authors permit representing .NET in related content. Preserve the purple square at a minimum of 50 × 50 actual on-screen pixels, excluding clear space. Leave the height of the N clear on each side. Use the monogram when the logo cannot fit.",
+      "treatment": "original",
+      "minWidthPx": 50,
+      "minHeightPx": 50
+    },
+    "droid": {
+      "source": "drawn:ic_drawn_droid",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "duckdb": {
+      "source": "drawn:ic_drawn_duckdb",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "e2b": {
+      "source": "upstream:e2b",
+      "review": "verified",
+      "programUrl": "https://e2b.dev/",
+      "extraCommands": [],
+      "artworkUrl": "https://e2b.dev/brand/e2b-symbol-black-s.svg",
+      "artworkSha256": "966f42c1702a8dc6b5781f44cd88ecc35e0b14378df27d36c1585dbd7e1a5301",
+      "title": "E2B small symbol",
+      "author": "E2B",
+      "license": "LicenseRef-E2B-Brand",
+      "licenseUrl": "https://e2b.dev/brand",
+      "changes": "None",
+      "notices": [],
+      "conditions": "Use the small symbol for compact UI, with half its height clear on all sides. Use the black version on light backgrounds and white on dark. Do not recolour, warp, rotate or add shadows.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://e2b.dev/brand/e2b-symbol-white-s.svg",
+        "artworkSha256": "d99d8b9efce397d17a1e9ec97c275d80768b05b55a16122e94eb1b4f44743248"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://e2b.dev/brand/e2b-symbol-black-s.svg",
+        "artworkSha256": "966f42c1702a8dc6b5781f44cd88ecc35e0b14378df27d36c1585dbd7e1a5301"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://e2b.dev/brand/e2b-symbol-white-s.svg",
+        "artworkSha256": "d99d8b9efce397d17a1e9ec97c275d80768b05b55a16122e94eb1b4f44743248"
+      }
+    },
+    "elixir": {
+      "source": "upstream:elixir",
+      "review": "verified",
+      "programUrl": "https://elixir-lang.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/ea482115ac1cfef283f64d96591e9d170855d495/public/downloads/logos/elixir-dark.svg",
+      "artworkSha256": "895cd209a92a7d31986c9f55131c309722aad7879b880b3949b36b68757c720d",
+      "title": "Elixir logo",
+      "author": "Elixir Team",
+      "license": "LicenseRef-Elixir-Trademark",
+      "licenseUrl": "https://elixir-lang.org/trademarks/",
+      "changes": "None",
+      "notices": [
+        "Elixir and the Elixir logo are registered trademarks of the Elixir Team."
+      ],
+      "conditions": "The policy permits nominative use and identifying supported technology. Display the supplied logo intact, in isolation with no recolouring, combined artwork or endorsement. Link https://elixir-lang.org/ in the credits.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/ea482115ac1cfef283f64d96591e9d170855d495/public/downloads/logos/elixir-light.svg",
+        "artworkSha256": "7635f3abb6a1a62c525aef2cd6fae4434150b2df73ed133788885baaee6b8913"
+      }
+    },
+    "emacs": {
+      "source": "upstream:emacs",
+      "review": "verified",
+      "programUrl": "https://www.gnu.org/software/emacs/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/emacs-mirror/emacs/b10750703e8b18e00972468f99ff5cf247539d25/etc/images/icons/hicolor/scalable/apps/emacs.svg",
+      "artworkSha256": "25bc89b4b42b04a7ed92c1f100fa7d6b3f4d8839a92127b7a43a8d3f8cb767d3",
+      "title": "GNU Emacs Icon",
+      "author": "Nicolas Petton",
+      "license": "GPL-3.0-or-later",
+      "licenseUrl": "https://github.com/emacs-mirror/emacs/blob/b10750703e8b18e00972468f99ff5cf247539d25/COPYING",
+      "termsUrl": "https://github.com/emacs-mirror/emacs/blob/b10750703e8b18e00972468f99ff5cf247539d25/etc/images/icons/hicolor/scalable/apps/emacs.svg",
+      "changes": "None",
+      "notices": [
+        "Copyright (C) 2008-2026 Free Software Foundation, Inc."
+      ],
+      "conditions": "The SVG header specifies GPL version 3 or later. Provide the original SVG, corresponding conversion sources, license and notices with the separately licensed icon. Preserve freedom to copy or modify that work.",
+      "treatment": "original"
+    },
+    "expo": {
+      "source": "drawn:ic_drawn_expo",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "fish": {
+      "source": "upstream:fish",
+      "review": "verified",
+      "programUrl": "https://fishshell.com/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/fish-shell/fish-site/d4839d9edf055c4fcedcaf46b0a88b84e0da83d2/site/assets/img/Terminal_Logo_CRT_4.svg",
+      "artworkSha256": "19d4cefc94893d8f49f6eb86f0b67f5b1d548e1c4d57a575d8aa32a1af9397ae",
+      "title": "fish 4 CRT terminal logo",
+      "author": "fish-shell project",
+      "license": "LicenseRef-fish-Logo",
+      "licenseUrl": "https://github.com/fish-shell/fish-site/blob/d4839d9edf055c4fcedcaf46b0a88b84e0da83d2/TRADEMARKS.md",
+      "termsUrl": "https://github.com/fish-shell/fish-shell/issues/11876",
+      "changes": "None",
+      "notices": [
+        "“fish-shell” and the fish logo are trademarks of the fish-shell project."
+      ],
+      "conditions": "The maintainers permit accurate references to fish. Keep the complete official CRT SVG, including both original static PNGs, filters and masks. Identify fish only and avoid endorsement.",
+      "treatment": "original"
+    },
+    "flutter": {
+      "source": "drawn:ic_drawn_flutter",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "fm": {
+      "source": "drawn:ic_drawn_fm",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "fx": {
+      "source": "drawn:ic_drawn_fx",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "gemini": {
+      "source": "drawn:ic_drawn_gemini",
+      "review": "planned",
+      "extraCommands": [
+        "gemini-cli"
+      ]
+    },
+    "git": {
+      "source": "upstream:git",
+      "review": "verified",
+      "programUrl": "https://git-scm.com/community/logos",
+      "extraCommands": [],
+      "artworkUrl": "https://git-scm.com/images/logos/downloads/Git-Icon-1788C.svg",
+      "artworkSha256": "1080a5430edb6278dc03e4b04efc16c8bed5b943408d648ad721a28836814220",
+      "title": "Git logomark",
+      "author": "Jason Long",
+      "license": "CC-BY-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "termsUrl": "https://git-scm.com/about/trademark",
+      "changes": "The monochrome display neutralizes the warm cast of the supplied black ink. The SVG files and their paths are unchanged.",
+      "notices": [
+        "Git is a trademark of Software Freedom Conservancy."
+      ],
+      "conditions": "Use the publisher’s unaltered icons only for Git. Section 2.2 allows references to substantially unmodified Git. Credit Jason Long, link the source and license, and state any changes.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkUrl": "https://git-scm.com/images/logos/downloads/Git-Icon-Black.svg",
+        "artworkSha256": "0bf58ad2b4a330d0023d65ffbf056f5d93abee6b29eca81904951b014b3c9cd9"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://git-scm.com/images/logos/downloads/Git-Icon-White.svg",
+        "artworkSha256": "4b62d3bdfe913e88de9bd9d25cf466af9d4ac759dfecc8a17d86016b35b97a6e"
+      }
+    },
+    "gitchanges": {
+      "source": "drawn:ic_drawn_gitchanges",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "github": {
+      "source": "drawn:ic_drawn_github",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "gitlab": {
+      "source": "drawn:ic_drawn_gitlab",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "gnu": {
+      "source": "upstream:gnu",
+      "review": "verified",
+      "programUrl": "https://www.gnu.org/graphics/heckert_gnu.html",
+      "extraCommands": [],
+      "artworkUrl": "https://www.gnu.org/graphics/heckert_gnu.svg",
+      "artworkSha256": "7c299c0c4ca04f9a53e62bee5e6a0dce3dba89ef44de605bf4e954d34de5ca10",
+      "title": "A Bold GNU Head",
+      "author": "Aurélio A. Heckert",
+      "license": "CC-BY-SA-2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "termsUrl": "https://www.gnu.org/graphics/heckert_gnu.html",
+      "changes": "The displayed viewport follows the SVG’s published width and height. The black artwork is unchanged.",
+      "notices": [
+        "Copyright © 2003 Free Software Foundation, Inc.",
+        "The GNU head is a trademark for the GNU Project."
+      ],
+      "conditions": "The GNU artwork page offers a choice of licenses and allows accurate, supportive references to GNU. Credit the artist and copyright holder, link the original and license, and share adaptations under the same terms. In both modes keep the black artwork unchanged and use it only on a contrasting light surface. On a dark local background use a permitted light backing or show the monogram. Do not recolour.",
+      "treatment": "monochrome"
+    },
+    "go": {
+      "source": "upstream:go",
+      "review": "verified",
+      "programUrl": "https://pkg.go.dev/cmd/go",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/golang/website/f59b596c900ea65cf6cf6637ed29b4094044398f/_content/images/favicon-gopher.svg",
+      "artworkSha256": "3a52a951479817c4ed3285f87b41112b5a1c21be77389f190f1bf025a41533fd",
+      "title": "Go Gopher site icon",
+      "author": "Renee French, SVG by Egon Elbre",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://go.dev/brand",
+      "changes": "None",
+      "notices": [
+        "The Go Gopher was designed by Renee French. Egon Elbre drew the official SVG favicon (https://go-review.googlesource.com/26850)."
+      ],
+      "conditions": "The Go project separately licenses its Gopher mascot under CC BY 4.0. Use the official compact Gopher, keep the original palette and credit both creators with the source, license and any changes. Do not substitute the restricted Go wordmark.",
+      "treatment": "original"
+    },
+    "goose": {
+      "source": "upstream:goose",
+      "review": "verified",
+      "programUrl": "https://github.com/aaif-goose/goose",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/aaif-goose/goose/15cda932133cdb79b3f2212f840b58e6d17bae11/ui/desktop/src/images/icon.svg",
+      "artworkSha256": "b4a9ab0aa1da378732f41c0e00733e7a37c9b97bab368ea6fddc25821ddbefc2",
+      "title": "Goose desktop application icon",
+      "author": "Goose contributors",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/aaif-goose/goose/blob/15cda932133cdb79b3f2212f840b58e6d17bae11/LICENSE",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The current Goose project supplies the desktop application icon. Preserve the complete mark. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
+      "treatment": "original"
+    },
+    "gradle": {
+      "source": "upstream:gradle",
+      "review": "verified",
+      "programUrl": "https://docs.gradle.org/current/userguide/command_line_interface.html",
+      "extraCommands": [],
+      "artworkUrl": "https://gradle.com/assets/brand/gradle-build-tool/icons/icon-color.svg",
+      "artworkSha256": "60318840f383f1c2cae3564c8db4f59622d5698dcf32f381d38b561b0774830b",
+      "title": "Gradle Build Tool icon",
+      "author": "Gradle, Inc.",
+      "license": "LicenseRef-Gradle-Trademark",
+      "licenseUrl": "https://develocity.ai/legal/gradle-technologies-trademark-usage-guidelines/",
+      "termsUrl": "https://gradle.com/brand?brand=gradle-build-tool#icons",
+      "changes": "None",
+      "notices": [
+        "Gradle® and the Gradlephant logo are registered trademarks of Gradle, Inc."
+      ],
+      "conditions": "Use the Gradle Build Tool icon for a truthful product reference in limited space. Preserve the supplied colours, proportions and clear space. No overlay, misleading association or endorsement.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkUrl": "https://gradle.com/assets/brand/gradle-build-tool/icons/icon-mono-dark.svg",
+        "artworkSha256": "f47b8b40d80ed7ba6183dba74c348010cbcc45fa392ecfbce54b5649ce665cbd"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://gradle.com/assets/brand/gradle-build-tool/icons/icon-mono-light.svg",
+        "artworkSha256": "b8e73ed675c1574c74ff5e57355cf941d769d5f101bb2aaa81c8c48e30db0617"
+      }
+    },
+    "grok": {
+      "source": "drawn:ic_drawn_grok",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "hermes": {
+      "source": "upstream:hermes",
+      "review": "verified",
+      "programUrl": "https://hermesagent.com/docs/reference/cli-commands",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/hermes-agent-org/hermes/036cbdfa0a3158454a0a2a7a7388cf70353326b4/acp_registry/icon.svg",
+      "artworkSha256": "998f7d446ca80c8c66efb31017fd1d130a848cb2a9a810b6c8bc093eccf5bb96",
+      "title": "Hermes Agent registry icon",
+      "author": "Nous Research",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/hermes-agent-org/hermes/blob/036cbdfa0a3158454a0a2a7a7388cf70353326b4/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2025 Nous Research"
+      ],
+      "conditions": "This is the agent registry icon supplied by the Hermes Agent project. Preserve the complete design. Include the MIT license and copyright notice with copies.",
+      "treatment": "original"
+    },
+    "heroku": {
+      "source": "drawn:ic_drawn_heroku",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "homey": {
+      "source": "drawn:ic_drawn_homey",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "htop": {
+      "source": "upstream:htop",
+      "review": "verified",
+      "programUrl": "https://htop.dev/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/htop-dev/htop/4cc5576f0b1942e2fbded60901457f45242a4b32/htop.svg",
+      "artworkSha256": "91bd25b2d2717993f6989e49bbedcadd0c9583f9b5b58a28f6d2d5e5c5e28703",
+      "title": "htop scalable application icon",
+      "author": "Daniel Lange and htop contributors",
+      "license": "GPL-2.0-or-later",
+      "licenseUrl": "https://github.com/htop-dev/htop/blob/4cc5576f0b1942e2fbded60901457f45242a4b32/COPYING",
+      "termsUrl": "https://github.com/htop-dev/htop/blob/4cc5576f0b1942e2fbded60901457f45242a4b32/README.md",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The project installs this SVG as its scalable application icon under GPL version 2 or later. Preserve the original gradients, filter and proportions. Include the license, applicable notices and corresponding source for this separately licensed icon, including any conversion or modifications.",
+      "treatment": "original"
+    },
+    "hugging-face": {
+      "source": "drawn:ic_drawn_hugging_face",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "hunk": {
+      "source": "upstream:hunk",
+      "review": "verified",
+      "programUrl": "https://www.hunk.dev/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/logo-mark.svg",
+      "artworkSha256": "a1405f40cf23ff4b4c1d1fb056ebd7b32695c00781b41d84fd2f7d5402edf294",
+      "title": "Hunk logomark",
+      "author": "Modem Labs Inc.",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/modem-dev/hunk/blob/5547a0cf1f58da1cd053e2f8b461287ae07229a9/LICENSE",
+      "termsUrl": "https://www.hunk.dev/brand",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) Modem Labs Inc."
+      ],
+      "conditions": "The Hunk brand site and repository supply the complete ink and paper logomarks. Keep them intact. Include the MIT license and copyright notice with copies.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/downloads/logo-mark-paper.svg",
+        "artworkSha256": "aec42516536ef2cd2a868cd1792cec4f55faa7bce89346e7fba4e9577b15262b"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/logo-mark.svg",
+        "artworkSha256": "a1405f40cf23ff4b4c1d1fb056ebd7b32695c00781b41d84fd2f7d5402edf294"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/downloads/logo-mark-paper.svg",
+        "artworkSha256": "aec42516536ef2cd2a868cd1792cec4f55faa7bce89346e7fba4e9577b15262b"
+      }
+    },
+    "hx": {
+      "source": "upstream:hx",
+      "review": "verified",
+      "programUrl": "https://docs.helix-editor.com/usage.html",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/helix-editor/helix/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/logo.svg",
+      "artworkSha256": "88e1cc4119b9fff7cb4b5d7e926a72360731eab365c8d4e2b5e1efd74966f0dd",
+      "title": "Helix editor symbol",
+      "author": "Jake Langford (@jakenvac)",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://github.com/helix-editor/helix/blob/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/LICENSE",
+      "termsUrl": "https://github.com/helix-editor/helix/discussions/10958",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The Helix project’s logo-specific answer confirms MPL 2.0. Cite the designer, include the license and make the exact corresponding source available. Keep any changes to the covered file under MPL 2.0. Use solely to identify the editor, with no endorsement or transfer of branding rights.",
+      "treatment": "original"
+    },
+    "ibm-bob": {
+      "source": "drawn:ic_drawn_ibm_bob",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "inspector": {
+      "source": "drawn:ic_drawn_inspector",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "jj": {
+      "source": "upstream:jj",
+      "review": "verified",
+      "programUrl": "https://www.jj-vcs.dev/latest/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/jj-vcs/jj/0ffe8b92b8f78913f73bda000b7a4745b87cfd54/docs/images/jj-logo.svg",
+      "artworkSha256": "36461ac6cb98c1652c3f1b40aa021635b90cd69b00199c3055e3dbb68dd32e29",
+      "title": "Jujutsu logo",
+      "author": "J. Jennings, SVG adaptation by Lucas Garron",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://github.com/jj-vcs/jj/blob/0ffe8b92b8f78913f73bda000b7a4745b87cfd54/docs/images/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright © 2025 J. Jennings. SVG adaptation by Lucas Garron."
+      ],
+      "conditions": "The image directory names this file specifically. Credit the designer and SVG adapter, include the source and license and indicate any changes.",
+      "treatment": "original"
+    },
+    "julia": {
+      "source": "upstream:julia",
+      "review": "verified",
+      "programUrl": "https://julialang.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/JuliaLang/julia-logo-graphics/13d22895e5cc62d12750760f853efa5f29e33baa/images/julia-dots.svg",
+      "artworkSha256": "cd3dadc41ef776bfcaf4f10b2320e07623f9dc8c9cb6d51960b47f2ec91c059c",
+      "title": "Julia dots logo",
+      "author": "Stefan Karpinski",
+      "license": "CC-BY-NC-SA-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "termsUrl": "https://github.com/JuliaLang/julia-logo-graphics/blob/13d22895e5cc62d12750760f853efa5f29e33baa/LICENSE.md",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2012-2022 Stefan Karpinski <stefan@karpinski.org>."
+      ],
+      "conditions": "Keep all three circles and their original colours. Credit Stefan Karpinski, link the original and license, and disclose changes. Use only for noncommercial purposes and license adaptations on the same terms. Commercial distributors need separate permission or must omit these marks.",
+      "treatment": "original"
+    },
+    "junie": {
+      "source": "upstream:junie",
+      "review": "verified",
+      "programUrl": "https://junie.jetbrains.com/",
+      "extraCommands": [],
+      "artworkUrl": "https://resources.jetbrains.com/storage/logos/web/junie/junie.svg",
+      "artworkSha256": "7538303538b7323485817338b1f6929d29b5b98486b794f45506963851797de4",
+      "title": "Junie product icon",
+      "author": "JetBrains s.r.o.",
+      "license": "LicenseRef-JetBrains-Brand",
+      "licenseUrl": "https://www.jetbrains.com/company/brand/",
+      "changes": "None",
+      "notices": [
+        "Copyright © 2026 JetBrains s.r.o. Junie and the Junie logo are trademarks of JetBrains s.r.o."
+      ],
+      "conditions": "Use the official product icon for Junie references only. Keep the original colours, proportions and spacing. Link to https://www.jetbrains.com/ in the credits and keep the icon secondary to Velo.",
+      "treatment": "original"
+    },
+    "jupyter": {
+      "source": "upstream:jupyter",
+      "review": "verified",
+      "programUrl": "https://jupyter.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-orangebody-greyplanets/logomark-orangebody-greyplanets.svg",
+      "artworkSha256": "95e108062e4f98c78736cf18f3ca7945719bae2a299ef0adc598fb68b8ba8ecc",
+      "title": "Jupyter® logomark",
+      "author": "Project Jupyter",
+      "license": "BSD-3-Clause",
+      "licenseUrl": "https://github.com/jupyter/design/blob/969b623cd3b7428822a758952b8a7d6646fff658/LICENSE",
+      "termsUrl": "https://jupyter.org/governance/trademarks/#uses-that-never-require-approval",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2014, Project Jupyter. All rights reserved.",
+        "“Jupyter” and the Jupyter logos are trademarks or registered trademarks of LF Charities, used by Velo with permission.",
+        "Here, “with permission” refers to the public nominative-use policy for identifying Jupyter® software. Velo claims no individual approval, sponsorship or endorsement."
+      ],
+      "conditions": "Use the unchanged official mark only to identify Jupyter software under the public nominative-use policy. Show ® in the credit heading and any adjacent logo label. Keep the copyright, BSD conditions and disclaimer. Preserve the attribution and its clarification together. On a dark colour card use the unmodified orange and white mark. In monochrome use the official black or white edition.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-notext-blackbody-blackmoons/logomark-notext-blackbody-blackmoons.svg",
+        "artworkSha256": "8dad5510dd9117265501898fb11d568cfbc98e87b862a011c2bb35bcd13c62b2"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-whitebody-whitemoons/logomark-whitebody-whitemoons.svg",
+        "artworkSha256": "adb7f69bfa09ad809c28021be908504825613d83a89c823b35bf9813f980193b"
+      },
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-orangebody-whitemoons/logomark-orangebody-whitemoons.svg",
+        "artworkSha256": "eb4162779b2b6a285059ba65352320d85a2ac2dec7db17cfe5e06a080498d9d3"
+      }
+    },
+    "k9s": {
+      "source": "upstream:k9s",
+      "review": "verified",
+      "programUrl": "https://k9scli.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/derailed/k9s/abdf5a755d45b99df4eaca10cd8257bbea3c0fce/assets/logo.png",
+      "artworkSha256": "9071cc7521adb5d347b9c55563c8807f8dd0981e6da7067ee5589f14f4a9f2e8",
+      "title": "K9s logo",
+      "author": "Imhotep Software LLC and contributors",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/derailed/k9s/blob/abdf5a755d45b99df4eaca10cd8257bbea3c0fce/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright © 2019, Imhotep Software LLC <fernand@imhotep.io> and other contributors."
+      ],
+      "conditions": "The project publishes its standalone logo as a PNG in its assets, with no equivalent official SVG in that distribution. Use the complete PNG unchanged. Its ASCII strokes can disappear at tile size. Verify readability at each density and fall back to the monogram if the strokes disappear. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
+      "treatment": "original"
+    },
+    "kakoune": {
+      "source": "upstream:kakoune",
+      "review": "verified",
+      "programUrl": "https://kakoune.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/mawww/kakoune/45992271e91a4ba7b1b1826953259327c782ff6c/doc/kakoune_logo.svg",
+      "artworkSha256": "2718481268e21ab8ac69aac0d6c5f501fccd8c73489bdc63c8fb3f9c6d6e2ff5",
+      "title": "Kakoune logo",
+      "author": "Kakoune contributors",
+      "license": "Unlicense",
+      "licenseUrl": "https://github.com/mawww/kakoune/blob/45992271e91a4ba7b1b1826953259327c782ff6c/UNLICENSE",
+      "changes": "None",
+      "notices": [],
+      "conditions": "Use the Kakoune documentation logo distributed with the project under the Unlicense. Preserve its native appearance and include the public domain dedication.",
+      "treatment": "original"
+    },
+    "kimi": {
+      "source": "upstream:kimi",
+      "review": "verified",
+      "programUrl": "https://www.kimi.com/code/docs/en/kimi-code-cli/reference/kimi-command.html",
+      "extraCommands": [
+        "kimi-cli"
+      ],
+      "artworkUrl": "https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/67b20b1315f96d05f3192b24050635745abd3d90/scenarios/04-k-only/k-only-light.svg",
+      "artworkSha256": "937616746780d0c7c4bda92820db39f503f6a3e9b7cfebe438a5fb61b62d3991",
+      "title": "Kimi K symbol",
+      "author": "Moonshot AI",
+      "license": "LicenseRef-Kimi-Brand",
+      "licenseUrl": "https://moonshotai.github.io/Branding-Guide/#k-only",
+      "termsUrl": "https://github.com/MoonshotAI/Branding-Guide/blob/67b20b1315f96d05f3192b24050635745abd3d90/index.html#L543-L588",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The K-only scenario supplies this compact mark for Kimi. Use the supplied all-white variant only on a contrasting coloured surface. On neutral light and dark local backgrounds keep the corresponding black or white K with its original blue accent in colour mode. In monochrome show the neutral monogram. If contrast fails, try a permitted neutral backing with the corresponding accented icon or show the monogram. Keep proportions and clear space. Do not redraw or recolour.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/67b20b1315f96d05f3192b24050635745abd3d90/scenarios/04-k-only/k-only-dark.svg",
+        "artworkSha256": "3821ae593eebce6940992f56e2fee3f55a08bbbba78713303c23ea714d44c5f9"
+      },
+      "mono": {
+        "artworkUrl": "https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/67b20b1315f96d05f3192b24050635745abd3d90/scenarios/04-k-only/k-only-color.svg",
+        "artworkSha256": "e3bfdae8de20c075c7c1e11c225d481466bf168aba578e7b666720161d38b404"
+      }
+    },
+    "kiro": {
+      "source": "drawn:ic_drawn_kiro",
+      "review": "planned",
+      "extraCommands": [
+        "kiro-cli-chat"
+      ]
+    },
+    "kotlin": {
+      "source": "upstream:kotlin",
+      "review": "verified",
+      "programUrl": "https://kotlinlang.org/docs/command-line.html",
+      "extraCommands": [],
+      "artworkUrl": "https://resources.jetbrains.com/storage/products/kotlin/docs/kotlin_logos.zip",
+      "artworkSha256": "d8028c48b8e1d20a6ebe7c19354dd1b48945e8721316cbacfd763bdc8decd7c2",
+      "archive": {
+        "sha256": "9c786f6ddd6579b56935a4b27753e7fe86c7136de52b83be8e98b410e39f0288",
+        "member": "Kotlin Ecosystem Logos/Kotlin/Primary/Kotlin icon.svg"
+      },
+      "title": "Kotlin language icon",
+      "author": "Kotlin Foundation",
+      "license": "LicenseRef-Kotlin-Brand",
+      "licenseUrl": "https://kotlinfoundation.org/guidelines/",
+      "termsUrl": "https://kotlinlang.org/docs/kotlin-brand-assets.html",
+      "changes": "None",
+      "notices": [
+        "Kotlin and the Kotlin logo are trademarks of the Kotlin Foundation. Velo is independent of the Kotlin Foundation."
+      ],
+      "conditions": "The foundation permits the K icon among language icons to identify Kotlin. Use the original mark and supplied monochrome variant without decoration or implied affiliation. Never use it as the Velo app icon.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkUrl": "https://resources.jetbrains.com/storage/products/kotlin/docs/kotlin_logos.zip",
+        "artworkSha256": "8d1fc36fb7ff5326d70aaf78b515a2349d3a97a82b1356f601a36f8354f108e7",
+        "archive": {
+          "sha256": "9c786f6ddd6579b56935a4b27753e7fe86c7136de52b83be8e98b410e39f0288",
+          "member": "Kotlin Ecosystem Logos/Kotlin/Secondary/Dark/Kotlin icon.svg"
+        }
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://resources.jetbrains.com/storage/products/kotlin/docs/kotlin_logos.zip",
+        "artworkSha256": "7ba9ea3533153360c31cc12162fe05d700d7172ca0c6f7ddbba23f7a6454c1cb",
+        "archive": {
+          "sha256": "9c786f6ddd6579b56935a4b27753e7fe86c7136de52b83be8e98b410e39f0288",
+          "member": "Kotlin Ecosystem Logos/Kotlin/Secondary/Light/Kotlin icon.svg"
+        }
+      }
+    },
+    "kube": {
+      "source": "upstream:kube",
+      "review": "verified",
+      "programUrl": "https://kubernetes.io/docs/reference/kubectl/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/cncf/artwork/acef155dbb7da76edabeedfd290e98f186104100/projects/kubernetes/icon/color/kubernetes-icon-color.svg",
+      "artworkSha256": "ff5427cfeeff39e82834ab1b4fe3ed61fc08596225a17eed56adc04f7cc1f712",
+      "title": "Kubernetes icon",
+      "author": "Kubernetes contributors",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://github.com/kubernetes/kubernetes/blob/b63bb470f728d1215ebf2aa9c11c91ca3cdcd210/logo/LICENSE",
+      "termsUrl": "https://www.linuxfoundation.org/legal/trademark-usage/",
+      "changes": "None",
+      "notices": [
+        "Kubernetes® is a registered trademark of The Linux Foundation.",
+        "Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).",
+        "Brand guide: https://github.com/kubernetes/kubernetes/blob/b63bb470f728d1215ebf2aa9c11c91ca3cdcd210/logo/usage_guidelines.md"
+      ],
+      "conditions": "The Kubernetes artwork license offers CC BY 4.0. Its branding guide points to CNCF’s icon files. Preserve the official variants unaltered and separate from other marks. Credit the project and source, include the license and identify any changes.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/cncf/artwork/acef155dbb7da76edabeedfd290e98f186104100/projects/kubernetes/icon/black/kubernetes-icon-black.svg",
+        "artworkSha256": "8093d087ca1f204e2cda36fcb566a8ca6243188a48b6e546dd0103a19af5cae4"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/cncf/artwork/acef155dbb7da76edabeedfd290e98f186104100/projects/kubernetes/icon/white/kubernetes-icon-white.svg",
+        "artworkSha256": "d569b160f7482362cb6369447d77ddf02909e4072b60509329992d0a86106157"
+      }
+    },
+    "ladybird": {
+      "source": "upstream:ladybird",
+      "review": "verified",
+      "programUrl": "https://ladybird.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-bright.svg",
+      "artworkSha256": "98b204f9d3bfdfee1777396c295b4f03ece3bed1b14e1bb00d8db69e0da23332",
+      "title": "Ladybird browser logomark",
+      "author": "Ladybird developers",
+      "license": "BSD-2-Clause",
+      "licenseUrl": "https://github.com/LadybirdBrowser/ladybird/blob/2d359e75eeaa648793935d93ae7556ca068956fa/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2018-present, the Ladybird developers. All rights reserved."
+      ],
+      "conditions": "The browser distributes this logomark as an application resource for its about pages. Retain the copyright, both conditions and full disclaimer. Preserve all gradients and proportions.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-dark.svg",
+        "artworkSha256": "8562b3881c57b3ca1b51a20b54216b69edc9e511ada9771d1f1edb7a428fccc6"
+      }
+    },
+    "llama-cpp": {
+      "source": "upstream:llama-cpp",
+      "review": "verified",
+      "programUrl": "https://github.com/ggml-org/llama.cpp",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-light.svg",
+      "artworkSha256": "ce48c0f8e98aa4099b6f04a65b76bc32bc00c8fa39d58f15da9b73905f1918f1",
+      "title": "llama.cpp icon",
+      "author": "ggml-org",
+      "license": "CC-BY-NC-4.0",
+      "licenseUrl": "https://github.com/ggml-org/llama-brand/blob/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/LICENSE",
+      "termsUrl": "https://github.com/ggml-org/llama-brand/blob/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/BRAND-USAGE.md",
+      "changes": "Converted for Android and scaled to the tile. Velo displays a single-colour publisher variant for each background. The icon’s shape and supplied colours are unchanged.",
+      "notices": [
+        "Logo source: ggml-org/llama-brand (https://github.com/ggml-org/llama-brand).",
+        "CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/) with supplemental brand permission."
+      ],
+      "conditions": "The supplemental grant permits software distribution, including commercial use, for llama.cpp identification. It allows rescaling, format conversion and single-colour rendering. Use the standalone icon at tile size. The 12 px minimum applies to the icon with wordmark. Keep the supplied #111111 or #FAFAFA ink on a contrasting neutral surface. Credit ggml-org/llama-brand, link the license and disclose changes. Do not redraw, combine marks or imply endorsement.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-dark.svg",
+        "artworkSha256": "78bbb16ce08f25baf0bc2c8f0c765e85d933f537ba92625b844528cb02aa249b"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-light.svg",
+        "artworkSha256": "ce48c0f8e98aa4099b6f04a65b76bc32bc00c8fa39d58f15da9b73905f1918f1"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-dark.svg",
+        "artworkSha256": "78bbb16ce08f25baf0bc2c8f0c765e85d933f537ba92625b844528cb02aa249b"
+      }
+    },
+    "log": {
+      "source": "drawn:ic_drawn_log",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "maki": {
+      "source": "drawn:ic_drawn_maki",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "mastra": {
+      "source": "upstream:mastra",
+      "review": "verified",
+      "programUrl": "https://github.com/mastra-ai/mastra",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/mastra-ai/mastra/0f39af2e4640fb86a03e05b9eae733a85d79e127/mastracode/factory-ui/src/ui/public/mastra.svg",
+      "artworkSha256": "b7efd2c13ff63e4cdd7088208c5b47f1b986214ceca24ba5231f060bd01c425a",
+      "title": "Mastra Code mark",
+      "author": "Kepler Software, Inc.",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/mastra-ai/mastra/blob/0f39af2e4640fb86a03e05b9eae733a85d79e127/LICENSE.md",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2025 Kepler Software, Inc."
+      ],
+      "conditions": "Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. The publisher’s own factory UI mark is outside ee/.",
+      "treatment": "original"
+    },
+    "meta": {
+      "source": "drawn:ic_drawn_meta",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "micro": {
+      "source": "upstream:micro",
+      "review": "verified",
+      "programUrl": "https://github.com/micro-editor/micro",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/micro-editor/micro/8ceb2874bc76c906977a4ad418cad8a061c018dd/assets/micro-logo-mark.svg",
+      "artworkSha256": "f47e7762da5894be4b5364f3976a6d5cd5b647e70a8ce6a6be32efe290073d27",
+      "title": "micro logo mark",
+      "author": "Zachary Yedidia and contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/micro-editor/micro/blob/8ceb2874bc76c906977a4ad418cad8a061c018dd/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2016-2020: Zachary Yedidia, et al."
+      ],
+      "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
+      "treatment": "original"
+    },
+    "minimal": {
+      "source": "drawn:ic_drawn_minimal",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "mise": {
+      "source": "upstream:mise",
+      "review": "verified",
+      "programUrl": "https://mise.jdx.dev/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/jdx/mise/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/public/logo-light.svg",
+      "artworkSha256": "e4a37c1531f5f7d7fcb0ba2e7f55ec37c1ff88d9124f226bea397451e70c5873",
+      "title": "mise logo",
+      "author": "jdx",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/jdx/mise/blob/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2024 jdx"
+      ],
+      "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the official dark asset on dark surfaces.",
+      "treatment": "original",
+      "onDark": {
+        "artworkSha256": "cf028030054326cf7ef668a53052173aa8761d2f716fbcf8de1dc4ee13249f3a",
+        "artworkUrl": "https://raw.githubusercontent.com/jdx/mise/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/public/logo-dark.svg"
+      }
+    },
+    "mistral": {
+      "source": "upstream:mistral",
+      "review": "verified",
+      "programUrl": "https://docs.mistral.ai/vibe/code/cli",
+      "extraCommands": [],
+      "artworkUrl": "https://mistral.ai/favicon.svg",
+      "artworkSha256": "66ceaf186f2075da38e5a3c2e46fc0015936e0cb57692d1f8ae0ba565354874d",
+      "title": "Mistral pixel cat",
+      "author": "Mistral AI",
+      "license": "LicenseRef-Mistral-Brand",
+      "licenseUrl": "https://mistral.ai/brand/",
+      "changes": "None",
+      "notices": [
+        "The Mistral marks belong to Mistral AI."
+      ],
+      "conditions": "Use the official gradient icon solely to identify the Mistral Vibe CLI. Keep its clear space, proportions and colours on a neutral background. Do not recolour, deform, rotate, frame or combine with other elements.",
+      "treatment": "original"
+    },
+    "modal": {
+      "source": "drawn:ic_drawn_modal",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "mole": {
+      "source": "drawn:ic_drawn_mole",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "moon": {
+      "source": "upstream:moon",
+      "review": "verified",
+      "programUrl": "https://moonrepo.dev/moon",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/moonrepo/moon/94f57cfcd934ba5635ab246527e8611a854fb61c/website/static/brand/moon/icon-vector.svg",
+      "artworkSha256": "958cac4e2d836fc6a7e37fb71c57d72904a9b688588cef9c694f76ad488ae291",
+      "title": "moon vector icon",
+      "author": "moonrepo, Inc.",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/moonrepo/moon/blob/94f57cfcd934ba5635ab246527e8611a854fb61c/LICENSE",
+      "changes": "Converted and scaled to the tile. Velo applies the foreground tint without changing the outline.",
+      "notices": [
+        "Copyright (c) 2021 moonrepo, Inc."
+      ],
+      "conditions": "Bundle the MIT terms and copyright notice. Use the supplied vector path as a tintable mask only to identify moon.",
+      "treatment": "tintable"
+    },
+    "nano": {
+      "source": "drawn:ic_drawn_nano",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "nanoc": {
+      "source": "drawn:ic_drawn_nanoc",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "neovim": {
+      "source": "upstream:neovim",
+      "review": "verified",
+      "programUrl": "https://neovim.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://neovim.io/logos/neovim-mark-flat.svg",
+      "artworkSha256": "b205bf132ffacabe0989309a2751272532bef66d985e72ea2b00eb4c24d65883",
+      "title": "Neovim logo",
+      "author": "Jason Long",
+      "license": "CC-BY-3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "termsUrl": "https://neovim.io/",
+      "changes": "Velo displays the three paths of the flat mark in one neutral ink in monochrome. Colour mode uses the original palette.",
+      "notices": [],
+      "conditions": "Credit Jason Long and link the source and CC BY 3.0 license. Use the original flat mark on a contrasting surface in colour. In monochrome display the same three paths in a single neutral ink. Disclose that change.",
+      "treatment": "original"
+    },
+    "netlify": {
+      "source": "upstream:netlify",
+      "review": "verified",
+      "programUrl": "https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/netlify/cli/02cecf0c58ed0866db15af89d5b28902afedec7b/site/public/favicon.svg",
+      "artworkSha256": "74373229623eef16a6c0b2aa14ac7abf1a93116ca5d449f1d030eca536c9c842",
+      "title": "Netlify CLI site icon",
+      "author": "Netlify",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/netlify/cli/blob/02cecf0c58ed0866db15af89d5b28902afedec7b/LICENSE",
+      "changes": "The two colour schemes in the original SVG are rendered separately. Shapes and colours are unchanged.",
+      "notices": [
+        "Copyright (c) 2016 Netlify <team@netlify.com>"
+      ],
+      "conditions": "The publisher supplies both colour schemes in one SVG. Resolve its CSS for the effective background before conversion. The centre uses #014847 on light and #FFFFFF on dark. All six surrounding paths inherit #05BDBA in both schemes. Render the variants separately even though their source hashes match. Include the MIT license and copyright notice with copies.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/netlify/cli/02cecf0c58ed0866db15af89d5b28902afedec7b/site/public/favicon.svg",
+        "artworkSha256": "74373229623eef16a6c0b2aa14ac7abf1a93116ca5d449f1d030eca536c9c842"
+      }
+    },
+    "nextflow": {
+      "source": "upstream:nextflow",
+      "review": "verified",
+      "programUrl": "https://www.nextflow.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/nextflow-io/trademark/d23659daca6162680544f84d20d56b708ead047a/nextflow-icon.svg",
+      "artworkSha256": "dd78fe50cbc9b4ee0fc949912c467b3d54e032f3bf02ff6e3bd499a117bce49a",
+      "title": "Nextflow icon",
+      "author": "Seqera Labs, S.L.",
+      "license": "LicenseRef-Nextflow-Trademark",
+      "licenseUrl": "https://github.com/nextflow-io/trademark/blob/d23659daca6162680544f84d20d56b708ead047a/README.md",
+      "changes": "None",
+      "notices": [
+        "Nextflow® is a registered trademark of Seqera Labs, S.L."
+      ],
+      "conditions": "Use the complete compact green icon or the supplied dark and white alternatives for descriptive references. Use them solely to identify Nextflow as the running tool, separate from Velo branding. Preserve the complete mark without claiming endorsement.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/nextflow-io/trademark/d23659daca6162680544f84d20d56b708ead047a/nextflow-icon-dark.svg",
+        "artworkSha256": "7c60ccc624253d364aa4434d4ca10353362eec0f8aa62909114bdb6c7dcdb340"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/nextflow-io/trademark/d23659daca6162680544f84d20d56b708ead047a/nextflow-icon-white.svg",
+        "artworkSha256": "4980d52f710a65c2fce1ba2d138cfb388a4d76c2c5a43fa7b5f6252d4136284c"
+      }
+    },
+    "nix": {
+      "source": "upstream:nix",
+      "review": "verified",
+      "programUrl": "https://nixos.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://brand.nixos.org/logos/nixos-logomark-default-gradient-minimal.svg",
+      "artworkSha256": "62b3a57bdaa8d06f76bef0a3cbd14093234e772033d4347ec6873efc2a4ad329",
+      "title": "NixOS Logo",
+      "author": "Simon Frankau, Tim Cuthbertson and Daniel Baker",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://nixos.org/branding/",
+      "changes": "None",
+      "notices": [
+        "Maintained by the NixOS Marketing Team. Credit the NixOS Project and contributors.",
+        "https://github.com/NixOS/branding",
+        "https://brand.nixos.org/documents/nixos-branding-guide.pdf"
+      ],
+      "conditions": "Record title, authors, source, license and changes. Use the publisher’s minimal-clearance logomark for compact placements. Preserve its entire viewport. Use the original snowflake or its official flat variants. Digital logomark height must be at least 24 px, excluding its clear space. Preserve clear space of at least one quarter of the mark height on all sides. Check the rendered mark at actual density. Use a monogram below 24 px of visible height.",
+      "treatment": "original",
+      "minHeightPx": 24,
+      "monoOnLight": {
+        "artworkSha256": "2ebb51159aee9113ad498ef8bf9c7a4aad8ec6434d4ca26f3e29033c15c229bc",
+        "artworkUrl": "https://brand.nixos.org/logos/nixos-logomark-black-flat-minimal.svg"
+      },
+      "monoOnDark": {
+        "artworkSha256": "1618d90f8bbe589b81bcce8ec3db31613fd9aea788b1746be0aa491787ea5ff9",
+        "artworkUrl": "https://brand.nixos.org/logos/nixos-logomark-white-flat-minimal.svg"
+      }
+    },
+    "node": {
+      "source": "upstream:node",
+      "review": "verified",
+      "programUrl": "https://nodejs.org/en",
+      "extraCommands": [
+        "nodejs"
+      ],
+      "artworkUrl": "https://raw.githubusercontent.com/nodejs/nodejs.org/e00da3d8ece58e1681dba6e0ddb69ce466cf0f2e/apps/site/public/static/logos/jsIconGreen.svg",
+      "artworkSha256": "3c88b1a2261132b11d242fe8831525be051450e1149c965d5a5f1ded63e9b50d",
+      "title": "Node.js hexagonal JS icon",
+      "author": "Node.js Website WG contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/nodejs/nodejs.org/blob/e00da3d8ece58e1681dba6e0ddb69ce466cf0f2e/LICENSE",
+      "termsUrl": "https://trademark-policy.openjsf.org/",
+      "changes": "None",
+      "notices": [
+        "Copyright Node.js Website WG contributors. All rights reserved.",
+        "Node.js® is a registered trademark of the OpenJS Foundation."
+      ],
+      "conditions": "The project provides these official website icon variants. Use only as a truthful reference to Node.js and retain the OpenJS Foundation notice. In either mode use the white JS icon only on a contrasting dark surface. On a light local background try the supplied green icon in colour mode, a permitted dark backing for the white icon or the monogram. Do not overlay, recolour or imply endorsement. Include the MIT license and copyright notice with copies.",
+      "treatment": "original",
+      "mono": {
+        "artworkUrl": "https://raw.githubusercontent.com/nodejs/nodejs.org/e00da3d8ece58e1681dba6e0ddb69ce466cf0f2e/apps/site/public/static/logos/jsIconWhite.svg",
+        "artworkSha256": "380d83312ecd545b1eaace6b7320178b27bdbf667cff3a4ab1d64f0b199afd91"
+      }
+    },
+    "nomad": {
+      "source": "drawn:ic_drawn_nomad",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "notion": {
+      "source": "drawn:ic_drawn_notion",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "nushell": {
+      "source": "upstream:nushell",
+      "review": "verified",
+      "programUrl": "https://www.nushell.sh/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/nushell/nushell/fb26f5595f6033f57d9eb33292fe264b860d701b/assets/icons/nushell-original.png",
+      "artworkSha256": "1c402c4c128f9d0e300ba2e8e8630e6103805b470c0d4f94e631cf9a990fd840",
+      "title": "Nushell icon",
+      "author": "Nushell Project Developers",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/nushell/nushell/blob/fb26f5595f6033f57d9eb33292fe264b860d701b/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2019 - 2025 The Nushell Project Developers"
+      ],
+      "conditions": "The project ships this icon as a PNG in its application assets. No equivalent standalone SVG was found there. Preserve the original PNG bytes. Include the MIT license and copyright notice with copies.",
+      "treatment": "original"
+    },
+    "ollama": {
+      "source": "upstream:ollama",
+      "review": "verified",
+      "programUrl": "https://ollama.com/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/ollama-logo.svg",
+      "artworkSha256": "397a6ee071cce1496edd8a86dd1c91ce005712ec161690e411b3dc7f151181f5",
+      "title": "Ollama logo",
+      "author": "Ollama",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/ollama/ollama/blob/d39d880cf1b3223993fb83033cff4f31885e9bb9/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) Ollama"
+      ],
+      "conditions": "Use the official documentation marks only to identify Ollama. In both modes use the black logo on a light local background and the white favicon on a dark one. Preserve each original viewport, proportions and ink without cropping or recolouring. If neither has adequate contrast, try a permitted contrasting backing or show the monogram. Include the MIT license and copyright notice with copies.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/favicon.svg",
+        "artworkSha256": "2f6db007fa834e49532a5a5f26091c733ab4856452d3e94b22f33d3682f8417c"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/ollama-logo.svg",
+        "artworkSha256": "397a6ee071cce1496edd8a86dd1c91ce005712ec161690e411b3dc7f151181f5"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/favicon.svg",
+        "artworkSha256": "2f6db007fa834e49532a5a5f26091c733ab4856452d3e94b22f33d3682f8417c"
+      }
+    },
+    "omnigent": {
+      "source": "upstream:omnigent",
+      "review": "verified",
+      "programUrl": "https://github.com/omnigent-ai/omnigent",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/omnigent-ai/omnigent/b3909afe864e75dbbe7446f29961b63fa37d59ce/docs/images/omnigent-logo.svg",
+      "artworkSha256": "ba05b826766c5deab89ddfcc4f16d09cb83fedbee554b52671e35c89c8f9d9fb",
+      "title": "Omnigent logo",
+      "author": "Databricks, Inc.",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/omnigent-ai/omnigent/blob/b3909afe864e75dbbe7446f29961b63fa37d59ce/LICENSE",
+      "termsUrl": "https://github.com/omnigent-ai/omnigent/blob/b3909afe864e75dbbe7446f29961b63fa37d59ce/NOTICE",
+      "changes": "None",
+      "notices": [
+        "Copyright (2026) Databricks, Inc.",
+        "This Software includes software developed at Databricks (https://www.databricks.com/) and its use is subject to the included LICENSE file."
+      ],
+      "conditions": "Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
+      "treatment": "original"
+    },
+    "omp": {
+      "source": "upstream:omp",
+      "review": "verified",
+      "programUrl": "https://github.com/can1357/oh-my-pi",
+      "extraCommands": [
+        "oh-my-pi"
+      ],
+      "artworkUrl": "https://raw.githubusercontent.com/can1357/oh-my-pi/fe49390e2db80d4c9f0faa8c704086b13b155439/packages/collab-web/public/favicon.svg",
+      "artworkSha256": "d66cd359fe20f0fe8768082dfa741ee85fadd1d28145b5d2cf9d2243625265e9",
+      "title": "omp application icon",
+      "author": "Oh My Pi contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/can1357/oh-my-pi/blob/fe49390e2db80d4c9f0faa8c704086b13b155439/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2025 Mario Zechner",
+        "Copyright (c) 2025-2026 Can Bölük",
+        "Copyright (c) 2026 Stencil Labs, Inc."
+      ],
+      "conditions": "The project distributes this application icon in its web client. It matches the icon served by omp.sh byte for byte. Keep the original gradient and backing. Include the MIT license and copyright notice with copies.",
+      "treatment": "original"
+    },
+    "openclaw": {
+      "source": "upstream:openclaw",
+      "review": "verified",
+      "programUrl": "https://github.com/openclaw/openclaw",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/openclaw/carapace/c4f71a0e17309111384fad995485319b90570e41/brand-kit/openclaw/mascot/openclaw-mascot.svg",
+      "artworkSha256": "87d87ee7bb4e6fb868bf5ac1a873fb3669dc5c14cdf71ec8ded97f1869a12ce3",
+      "title": "OpenClaw mascot",
+      "author": "OpenClaw",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/openclaw/carapace/blob/c4f71a0e17309111384fad995485319b90570e41/LICENSE",
+      "termsUrl": "https://github.com/openclaw/carapace/blob/c4f71a0e17309111384fad995485319b90570e41/brand-kit/README.md",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2026 openclaw"
+      ],
+      "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the transparent standalone master from the official brand kit.",
+      "treatment": "original"
+    },
+    "opencode": {
+      "source": "upstream:opencode",
+      "review": "verified",
+      "programUrl": "https://opencode.ai/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/anomalyco/opencode/e2d0f93a181a2bb066779611000860821a4f0d1d/services/site/public/brand/files/opencode-logo-light.svg",
+      "artworkSha256": "0192e1384d474d2d2d4fef81c02bf6aa0d75d2d47b28a529e86c01a1664c842a",
+      "title": "OpenCode logo",
+      "author": "Anomaly",
+      "license": "LicenseRef-OpenCode-Brand",
+      "licenseUrl": "https://opencode.ai/brand",
+      "changes": "None",
+      "notices": [
+        "OpenCode and the OpenCode logo are trademarks of Anomaly."
+      ],
+      "conditions": "Use the standard light-background file on light neutral surfaces and the dark-background file on dark neutral surfaces. Retain both tones and strong contrast. Use the logo alone. Do not put other words next to the logo. Preserve the 4:5 ratio. Scale in 4 × 5 px steps so every edge and stroke lands on a whole pixel. One stroke is a quarter of the width. Keep at least two strokes clear on every side. The minimum is 16 × 20 px with a 4 px stroke. The guide says px and renders its actual-size example in CSS pixels. Velo conservatively maps this minimum to 16 × 20 dp for the visible logo. Use the monogram if any constraint fails. No gradients, shadows, glows, added outlines or implied endorsement.",
+      "treatment": "original",
+      "minWidthDp": 16,
+      "minHeightDp": 20,
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/anomalyco/opencode/e2d0f93a181a2bb066779611000860821a4f0d1d/services/site/public/brand/files/opencode-logo-dark.svg",
+        "artworkSha256": "c6e736136fe3c57f98ea73228907c6ac7cc1ced6216ddef1feb637d84737a2b5"
+      }
+    },
+    "opscope": {
+      "source": "drawn:ic_drawn_opscope",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "orbstack": {
+      "source": "drawn:ic_drawn_orbstack",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "oxide": {
+      "source": "upstream:oxide",
+      "review": "verified",
+      "programUrl": "https://github.com/oxidecomputer/oxide.rs",
+      "extraCommands": [],
+      "artworkUrl": "https://oxide.computer/favicon.svg",
+      "artworkSha256": "04dbc6f2d44d7557319f1b4e298f2ee40fc5b8446ee8cd66d1b6eb3d493b7ff5",
+      "title": "Oxide icon",
+      "author": "Oxide Computer Company",
+      "license": "LicenseRef-Oxide-Brand",
+      "licenseUrl": "https://oxide.computer/press",
+      "termsUrl": "https://oxide.computer/press",
+      "changes": "None",
+      "notices": [
+        "Oxide is a mark of Oxide Computer Company."
+      ],
+      "conditions": "Identify the Oxide CLI with the publisher’s original compact website icon, shown at adequate contrast. Retain the green plate and dark mark. Do not imply endorsement or affiliation.",
+      "treatment": "original"
+    },
+    "pack": {
+      "source": "drawn:ic_drawn_pack",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "packer": {
+      "source": "drawn:ic_drawn_packer",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "php": {
+      "source": "upstream:php",
+      "review": "verified",
+      "programUrl": "https://www.php.net/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/php/web-php/53b9373d4e90bc394b4bacb547e8e4f7da330485/public/images/logos/new-php-logo.svg",
+      "artworkSha256": "2132ce6951ad588f001d6e17d7b8d6389de2f64d659c5eeb2615551ade79a9aa",
+      "title": "Official PHP Logo",
+      "author": "Colin Viebrock",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "termsUrl": "https://www.php.net/download-logos.php",
+      "changes": "Velo hides the oval and white outlines and displays the original letter paths in a single ink. This adaptation is licensed under CC BY-SA 4.0.",
+      "notices": [
+        "Copyright Colin Viebrock 1997 - All rights reserved."
+      ],
+      "conditions": "Credit the author, link the original and license, disclose changes, and share adaptations of the artwork under CC BY-SA 4.0. Keep the full original SVG as source. For small tiles use only its original three letter shapes in a single contrasting ink.",
+      "treatment": "tintable"
+    },
+    "pi": {
+      "source": "upstream:pi",
+      "review": "verified",
+      "programUrl": "https://pi.dev/",
+      "extraCommands": [
+        "pi-coding-agent"
+      ],
+      "artworkUrl": "https://raw.githubusercontent.com/earendil-works/pi/530afbb455942dfe908b52d71e36b28f44ad3aa5/apps/p4-mac/App/AppIcon.icon/Assets/pi-logo.svg",
+      "artworkSha256": "6d88e263d766447efcdb9b21ed64725310f72e79dca009b49859e2c7a0161de1",
+      "title": "Pi application logo",
+      "author": "Earendil Inc.",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/earendil-works/pi/blob/530afbb455942dfe908b52d71e36b28f44ad3aa5/LICENSE",
+      "termsUrl": "https://pi.dev/press-kit",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2026 Earendil Inc."
+      ],
+      "conditions": "The Pi app distributes this three-colour logo in its application icon assets. Preserve its original palette and proportions. Include the MIT license and copyright notice with copies.",
+      "treatment": "original"
+    },
+    "pixi": {
+      "source": "upstream:pixi",
+      "review": "verified",
+      "programUrl": "https://pixi.prefix.dev/latest/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/prefix-dev/pixi/4ecf1b7484d8a9ceb6953d29c82f2e16e3560c67/docs/assets/pixi-logo.svg",
+      "artworkSha256": "df29faeed127a19abacb68fdb8b89d4e0d133d7b7ed945afb1a6cf05c4966aa0",
+      "title": "Pixi logo",
+      "author": "prefix.dev GmbH",
+      "license": "BSD-3-Clause",
+      "licenseUrl": "https://github.com/prefix-dev/pixi/blob/4ecf1b7484d8a9ceb6953d29c82f2e16e3560c67/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2023, prefix.dev GmbH"
+      ],
+      "conditions": "Reproduce the copyright, conditions and disclaimer, with no implied endorsement. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
+      "treatment": "original"
+    },
+    "placeholder": {
+      "source": "drawn:ic_drawn_placeholder",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "planetscale": {
+      "source": "upstream:planetscale",
+      "review": "verified",
+      "programUrl": "https://planetscale.com/docs/cli",
+      "extraCommands": [],
+      "artworkUrl": "https://planetscale.com/brand/planetscale-logo-mark-black.svg",
+      "artworkSha256": "f15c3ee6cbf65c2324ab73b6f36c376aa55a303ebccab42e26a14c8ac1155c2d",
+      "title": "PlanetScale logomark",
+      "author": "PlanetScale",
+      "license": "LicenseRef-PlanetScale-Brand",
+      "licenseUrl": "https://planetscale.com/brand",
+      "changes": "None",
+      "notices": [],
+      "conditions": "Use the supplied standalone mark in constrained spaces to identify PlanetScale. Preserve contrast and leave clear space around the unaltered mark.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://planetscale.com/brand/planetscale-logo-mark-white.svg",
+        "artworkSha256": "3e5b5040981d45b6b91200deda703cc67f40af47a10c0d655ba2a1c1b93e1ebd"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://planetscale.com/brand/planetscale-logo-mark-black.svg",
+        "artworkSha256": "f15c3ee6cbf65c2324ab73b6f36c376aa55a303ebccab42e26a14c8ac1155c2d"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://planetscale.com/brand/planetscale-logo-mark-white.svg",
+        "artworkSha256": "3e5b5040981d45b6b91200deda703cc67f40af47a10c0d655ba2a1c1b93e1ebd"
+      }
+    },
+    "pnpm": {
+      "source": "upstream:pnpm",
+      "review": "verified",
+      "programUrl": "https://pnpm.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/pnpm/pnpm.io/27a5c5cf4697005459240ea80c4908f09d706c60/static/docs-assets/12.x/img/logos/pnpm-standard-no-text.svg",
+      "artworkSha256": "94a665893839b1e13325df98ceb40fd5193b6c56ba695abd415677f493e9fb5c",
+      "title": "pnpm standard logo without text",
+      "author": "Zoltan Kochan and pnpm contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/pnpm/pnpm.io/blob/27a5c5cf4697005459240ea80c4908f09d706c60/LICENSE",
+      "termsUrl": "https://pnpm.io/logos",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2016-2022 Zoltan Kochan and other contributors"
+      ],
+      "conditions": "This is the complete no-text SVG supplied by the pnpm documentation project and the official logo page. Keep the original colours. Include the MIT license and copyright notice with copies.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/pnpm/pnpm.io/27a5c5cf4697005459240ea80c4908f09d706c60/static/docs-assets/12.x/img/logos/pnpm-light-no-text.svg",
+        "artworkSha256": "803a44f9ad010770ee3de60a629852b5aecebb7a9657a95bf777351d0f38f8eb"
+      }
+    },
+    "podman": {
+      "source": "upstream:podman",
+      "review": "verified",
+      "programUrl": "https://podman.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/containers/podman/743e50d1c0f5cb26d451a7010e25633738b30d65/logo/podman-logo-source.svg",
+      "artworkSha256": "9d7820c3f743425198fbb98daf2dcd76bf046047e30cc176a49de835d69cec1a",
+      "title": "Podman logo",
+      "author": "Podman contributors",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/containers/podman/blob/743e50d1c0f5cb26d451a7010e25633738b30d65/LICENSE",
+      "changes": "None",
+      "notices": [],
+      "conditions": "Use the project’s complete logo source, including the wordmark. Do not substitute the separate Podman Desktop product icon. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
+      "treatment": "original"
+    },
+    "poolside-icon": {
+      "source": "drawn:ic_drawn_poolside_icon",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "porter": {
+      "source": "drawn:ic_drawn_porter",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "postgres": {
+      "source": "drawn:ic_drawn_postgres",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "prime-agent": {
+      "source": "drawn:ic_drawn_prime_agent",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "proto": {
+      "source": "upstream:proto",
+      "review": "verified",
+      "programUrl": "https://moonrepo.dev/proto",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/moonrepo/moon/94f57cfcd934ba5635ab246527e8611a854fb61c/website/static/brand/proto/icon-vector.svg",
+      "artworkSha256": "796c7c4609bf1fccb6f24b7015156a6613c1cb89a597e171bff337e6d17bb911",
+      "title": "proto vector icon",
+      "author": "moonrepo, Inc.",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/moonrepo/moon/blob/94f57cfcd934ba5635ab246527e8611a854fb61c/LICENSE",
+      "changes": "Converted and scaled to the tile. Velo applies the foreground tint without changing the outline.",
+      "notices": [
+        "Copyright (c) 2021 moonrepo, Inc."
+      ],
+      "conditions": "Bundle the MIT terms and copyright notice. Use the supplied vector path as a tintable mask only to identify proto.",
+      "treatment": "tintable"
+    },
+    "proton-drive": {
+      "source": "upstream:proton-drive",
+      "review": "verified",
+      "programUrl": "https://developer.proton.me/drive-cli",
+      "extraCommands": [],
+      "artworkUrl": "https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/drive/drive-badge.svg",
+      "artworkSha256": "c7ecfb6d0b25d92fcfb1ff92f3fc4b8dc2fff8b27329145f7d9df6e6abad7b8a",
+      "title": "Proton Drive badge",
+      "author": "Proton AG",
+      "license": "LicenseRef-Proton-Media-Kit",
+      "licenseUrl": "https://proton.me/media/kit",
+      "changes": "None",
+      "notices": [
+        "Proton Drive by Proton AG (https://proton.me/)."
+      ],
+      "conditions": "The media kit permits use with a reference back to proton.me. Keep the official Drive glyph and colours intact. Include a link to https://proton.me/ in the credits.",
+      "treatment": "original"
+    },
+    "proton-pass": {
+      "source": "upstream:proton-pass",
+      "review": "verified",
+      "programUrl": "https://proton.me/pass",
+      "extraCommands": [],
+      "artworkUrl": "https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/pass/pass-badge.svg",
+      "artworkSha256": "1882d9c1cf33c32caa4dc8c26b3c029398e843d9436d1acf7982bca0a5db9b8d",
+      "title": "Proton Pass badge",
+      "author": "Proton AG",
+      "license": "LicenseRef-Proton-Media-Kit",
+      "licenseUrl": "https://proton.me/media/kit",
+      "termsUrl": "https://proton.me/media/kit",
+      "changes": "None",
+      "notices": [
+        "Proton Pass by Proton AG — https://proton.me/"
+      ],
+      "conditions": "Provide a link back to https://proton.me/ alongside the credit. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
+      "treatment": "original"
+    },
+    "pulumi": {
+      "source": "drawn:ic_drawn_pulumi",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "python": {
+      "source": "upstream:python",
+      "review": "verified",
+      "programUrl": "https://www.python.org/",
+      "extraCommands": [
+        "ipython"
+      ],
+      "artworkUrl": "https://s3.dualstack.us-east-2.amazonaws.com/pythondotorg-assets/media/files/python-logo-only.svg",
+      "artworkSha256": "baec8662a1461c2cacc326b54d2727cb2f1ce07ba02d00f5b826d035104f649f",
+      "title": "Python® logo™",
+      "author": "Python Software Foundation",
+      "license": "LicenseRef-PSF-Trademark",
+      "licenseUrl": "https://www.python.org/psf/trademarks/#uses-that-never-require-approval",
+      "termsUrl": "https://www.python.org/community/logos/",
+      "changes": "None",
+      "notices": [
+        "“Python” and the Python logos are trademarks or registered trademarks of the Python Software Foundation, used by Velo with permission from the Foundation.",
+        "Here, “with permission” refers to the Foundation’s public nominative-use policy. The Python® name is registered and the logo carries ™. Velo claims no individual approval, sponsorship or endorsement."
+      ],
+      "conditions": "Use the unaltered PSF logo solely to identify the Python interpreter under the public nominative-use policy. Show Python® at the first prominent mention and ™ with the logo label. Keep the attribution and its clarification together.",
+      "treatment": "original"
+    },
+    "railway": {
+      "source": "drawn:ic_drawn_railway",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "rclone": {
+      "source": "upstream:rclone",
+      "review": "verified",
+      "programUrl": "https://rclone.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/rclone/rclone/ef60470c51e7256375de14f0cf7276f2b32e230a/graphics/logo/svg/logo_symbol_color.svg",
+      "artworkSha256": "bfc8f1b25ada3a31cf3c25eb818d46c11c78717c0ca0d3d42c00f25af69b3eb5",
+      "title": "Rclone logo symbol",
+      "author": "Nick Craig-Wood and Rclone contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/rclone/rclone/blob/ef60470c51e7256375de14f0cf7276f2b32e230a/COPYING",
+      "changes": "None",
+      "notices": [
+        "Copyright (C) 2012 by Nick Craig-Wood http://www.craig-wood.com/nick/"
+      ],
+      "conditions": "The project publishes the coloured and monochrome symbols in its graphics directory. Keep both variants intact. Include the MIT license and copyright notice with copies.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/rclone/rclone/ef60470c51e7256375de14f0cf7276f2b32e230a/graphics/logo/svg/logo_symbol_on_light_mono.svg",
+        "artworkSha256": "aebfc2896970f26040120faba0535634857ee5df76f6f94d4dfa5f86e9d990e7"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/rclone/rclone/ef60470c51e7256375de14f0cf7276f2b32e230a/graphics/logo/svg/logo_symbol_on_dark_mono.svg",
+        "artworkSha256": "1f79798f28126cf1a0f6833a9739f774bfd131223023fa886ee922cc6bb9fc9b"
+      }
+    },
+    "redis": {
+      "source": "drawn:ic_drawn_redis",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "render": {
+      "source": "drawn:ic_drawn_render",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "rex": {
+      "source": "drawn:ic_drawn_rex",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "ruby": {
+      "source": "upstream:ruby",
+      "review": "verified",
+      "programUrl": "https://www.ruby-lang.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/ruby/www.ruby-lang.org/d2f38496387203bd39918d3387146524e5370358/images/header-ruby-logo.svg",
+      "artworkSha256": "128ab0befae77abb5b74f6082b9b9185a0d99558d04c98b1e56de1fa65c28ce6",
+      "title": "The Ruby Logo",
+      "author": "Yukihiro Matsumoto",
+      "license": "CC-BY-SA-2.5",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5/",
+      "termsUrl": "https://www.ruby-lang.org/en/about/logo/",
+      "changes": "None",
+      "notices": [
+        "Copyright © 2006, Yukihiro Matsumoto."
+      ],
+      "conditions": "Credit the creator, link the source and license and indicate changes. Use CC BY-SA 2.5 for adaptations of this artwork. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
+      "treatment": "original"
+    },
+    "rust": {
+      "source": "upstream:rust",
+      "review": "verified",
+      "programUrl": "https://rust-lang.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/rust-lang/rust-artwork/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/rust-logo-single-path.svg",
+      "artworkSha256": "840941e53f1f3ae8acbdbf41df54f02f8da55ce6bdb08ce68c9ceb11263fe3b3",
+      "title": "Rust Logo",
+      "author": "Rust Foundation",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://rustfoundation.org/policy/rust-trademark-policy/",
+      "changes": "None",
+      "notices": [
+        "The Rust logo is a registered trademark of the Rust Foundation.",
+        "https://github.com/rust-lang/rust-artwork/blob/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/README.md"
+      ],
+      "conditions": "Identify the Rust language only. Use the unchanged official single-path version. No endorsement, affiliation or certification. Link the source and CC BY 4.0 and state changes.",
+      "treatment": "original",
+      "onDark": {
+        "artworkSha256": "c7a5fb03c8c4ddedcf2d2aa99ac607ee30cd266df7fa39b3d355d16efabcfcca",
+        "artworkUrl": "https://raw.githubusercontent.com/rust-lang/rust-artwork/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/rust-logo-white-outline.svg"
+      }
+    },
+    "sail": {
+      "source": "drawn:ic_drawn_sail",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "sanity": {
+      "source": "upstream:sanity",
+      "review": "verified",
+      "programUrl": "https://www.sanity.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/sanity-io/sanity/a6cd0d4d7da3eb91a1170de384ac70cca9ddc53e/packages/sanity/static/favicons/favicon.svg",
+      "artworkSha256": "27fb9318f958b971c7edf1ffd73c2218005ee043fabf154e4632d4e7a0ab68db",
+      "title": "Sanity Studio icon",
+      "author": "Sanity.io",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/sanity-io/sanity/blob/a6cd0d4d7da3eb91a1170de384ac70cca9ddc53e/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2016 - 2026 Sanity.io"
+      ],
+      "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the publisher’s Studio favicon, including the original plate and monogram.",
+      "treatment": "original"
+    },
+    "shell-container": {
+      "source": "drawn:ic_drawn_shell_container",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "shell-curl": {
+      "source": "drawn:ic_drawn_shell_curl",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "shell-manual": {
+      "source": "drawn:ic_drawn_shell_manual",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "shopify": {
+      "source": "drawn:ic_drawn_shopify",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "sleep": {
+      "source": "drawn:ic_drawn_sleep",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "snowflake": {
+      "source": "upstream:snowflake",
+      "review": "verified",
+      "programUrl": "https://docs.snowflake.com/en/developer-guide/snowflake-cli/index",
+      "extraCommands": [],
+      "artworkUrl": "https://www.snowflake.com/wp-content/uploads/2021/04/Snowflake-Logo-Package.zip",
+      "artworkSha256": "08eb48481059083e81844567b33e7c3266659d1bc06fa8df76c649b155a7dff3",
+      "archive": {
+        "sha256": "95bd008419d3b82a87f7474c82c85b60ea92e1a17387888b7d0266f30bdc03c4",
+        "member": "Snowflake Logo/Digital/SVG/snowflake-bug-color-rgb.svg"
+      },
+      "title": "Snowflake registered symbol",
+      "author": "Snowflake Inc.",
+      "license": "LicenseRef-Snowflake-Brand",
+      "licenseUrl": "https://www.snowflake.com/brand-guidelines/",
+      "changes": "None",
+      "notices": [
+        "Snowflake® is a registered trademark of Snowflake Inc."
+      ],
+      "conditions": "Keep the registration mark on the supplied symbol. Leave the indicated clear space and show the symbol at no less than 20 × 20 actual on-screen pixels, measured without clear space. Use a monogram for smaller renderings. Use the blue or reverse version against a contrasting background.",
+      "treatment": "original",
+      "minWidthPx": 20,
+      "minHeightPx": 20,
+      "onDark": {
+        "artworkUrl": "https://www.snowflake.com/wp-content/uploads/2021/04/Snowflake-Logo-Package.zip",
+        "artworkSha256": "606fe76e11a190ec3f4720b893562cd26f60270393f7bc4bc541324177a473c3",
+        "archive": {
+          "sha256": "95bd008419d3b82a87f7474c82c85b60ea92e1a17387888b7d0266f30bdc03c4",
+          "member": "Snowflake Logo/Digital/SVG/snowflake-bug-reverse-rgb.svg"
+        }
+      }
+    },
+    "sofka": {
+      "source": "drawn:ic_drawn_sofka",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "sqlite": {
+      "source": "drawn:ic_drawn_sqlite",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "stripe": {
+      "source": "upstream:stripe",
+      "review": "verified",
+      "programUrl": "https://docs.stripe.com/stripe-cli",
+      "extraCommands": [],
+      "artworkUrl": "https://images.stripeassets.com/fzn2n1nzq965/1hgcBNd12BfT9VLgbId7By/01d91920114b124fb4cf6d448f9f06eb/favicon.svg",
+      "artworkSha256": "7253e3eb4657773723a696a1f4ad9c8f62794191b9f09c1359db74a51d2d3ae5",
+      "title": "Stripe icon",
+      "author": "Stripe, Inc.",
+      "license": "LicenseRef-Stripe-Marks",
+      "licenseUrl": "https://stripe.com/legal/marks",
+      "termsUrl": "https://stripe.com/newsroom/information",
+      "changes": "None",
+      "notices": [
+        "Stripe and its marks belong to Stripe, Inc."
+      ],
+      "conditions": "Limit use to the part of the app identifying the Stripe CLI. Keep the official icon unchanged and secondary to Velo. Do not suggest endorsement, alter the colours or transfer rights. Remove on withdrawal.",
+      "treatment": "original"
+    },
+    "sublime": {
+      "source": "drawn:ic_drawn_sublime",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "swift": {
+      "source": "drawn:ic_drawn_swift",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "tailscale": {
+      "source": "upstream:tailscale",
+      "review": "verified",
+      "programUrl": "https://tailscale.com/docs/reference/tailscale-cli",
+      "extraCommands": [],
+      "artworkUrl": "https://cdn.sanity.io/files/w77i7m8x/production/a426ba5f63316745e108a18a6dbbfed6970752fd.zip",
+      "artworkSha256": "f809040e6675344eafa6945ebcdbba83d1d9503ea12281c0db3f6c6952bada63",
+      "archive": {
+        "sha256": "42a53fa131597d3d0c82fb8d8accf13e83c83810b8c1ec86bc55bd9c622a5af6",
+        "member": "Tailscale Logo/svg/Blk/Tailscale_icon_blk_rgb.svg"
+      },
+      "title": "Tailscale nine-dot icon",
+      "author": "Tailscale Inc.",
+      "license": "LicenseRef-Tailscale-Brand",
+      "licenseUrl": "https://tailscale.com/press",
+      "changes": "None",
+      "notices": [
+        "Tailscale and its logo are trademarks of Tailscale Inc."
+      ],
+      "conditions": "Use the supplied light or dark nine-dot icon to identify Tailscale. Keep its proportions, clear space and original opacities on a simple, contrasting surface. Do not flatten to one colour. The toolkit generally recommends 48 × 48 pixels or larger. Velo adopts this as a minimum of 48 × 48 device pixels for the visible icon, including all five dots at 40% opacity. Use the monogram below that size.",
+      "treatment": "original",
+      "minWidthPx": 48,
+      "minHeightPx": 48,
+      "onDark": {
+        "artworkUrl": "https://cdn.sanity.io/files/w77i7m8x/production/a426ba5f63316745e108a18a6dbbfed6970752fd.zip",
+        "artworkSha256": "d5041ad5b4138b3f6bab58cb7e4f424f5871f1c767c4d475d271a7060c8c1886",
+        "archive": {
+          "sha256": "42a53fa131597d3d0c82fb8d8accf13e83c83810b8c1ec86bc55bd9c622a5af6",
+          "member": "Tailscale Logo/svg/Wht/Tailscale_icon_wht_rgb.svg"
+        }
+      }
+    },
+    "tart": {
+      "source": "drawn:ic_drawn_tart",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "task": {
+      "source": "upstream:task",
+      "review": "verified",
+      "programUrl": "https://taskfile.dev/docs/installation",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/go-task/task/84fa80987d1aaf9a3f60d0f628ac954c92fcd1d4/website/src/public/img/logo.svg",
+      "artworkSha256": "31bbfbd9df5d3c426b567ee3fc71f3a345dd8d6716a3220cdc5a18447acb3008",
+      "title": "Task logo",
+      "author": "Andrey Nering and Task contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/go-task/task/blob/84fa80987d1aaf9a3f60d0f628ac954c92fcd1d4/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2016 Andrey Nering"
+      ],
+      "conditions": "The Task README points to this exact website logo. Use it only for the Go Task runner. In either mode use the black single-ink logo only on a contrasting light surface. On a dark local background try the supplied colour logo in colour mode, a permitted light backing for the black logo or the monogram. Preserve both variants without recolouring. Include the MIT license and copyright notice with copies.",
+      "treatment": "original",
+      "mono": {
+        "artworkUrl": "https://raw.githubusercontent.com/go-task/task/84fa80987d1aaf9a3f60d0f628ac954c92fcd1d4/website/src/public/img/logo_mono.svg",
+        "artworkSha256": "5f6a5df99577532ae8254c927b18d6f3f81e96fcc5ed9906d307f28f6854bb8e"
+      }
+    },
+    "terminal": {
+      "source": "drawn:ic_drawn_terminal",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "terraform": {
+      "source": "drawn:ic_drawn_terraform",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "tessl": {
+      "source": "drawn:ic_drawn_tessl",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "tilt": {
+      "source": "upstream:tilt",
+      "review": "verified",
+      "programUrl": "https://tilt.dev/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/tilt-dev/tilt.build/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/src/assets/svg/logo-imagemark-green.svg",
+      "artworkSha256": "2b346f8470f12433ad6ce0b5e4916ddd2371ea66458599ab3a448061e1cfa0e4",
+      "title": "Tilt image mark",
+      "author": "Docker, Inc.",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/tilt-dev/tilt.build/blob/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/LICENSE",
+      "termsUrl": "https://github.com/tilt-dev/tilt.build/blob/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/NOTICE",
+      "changes": "None",
+      "notices": [
+        "Tilt landing page, docs page, and blog page",
+        "Copyright 2022 Docker, Inc.",
+        "This product includes software developed at Docker, Inc. (https://www.docker.com)."
+      ],
+      "conditions": "Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
+      "treatment": "original"
+    },
+    "top": {
+      "source": "drawn:ic_drawn_top",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "turborepo": {
+      "source": "upstream:turborepo",
+      "review": "verified",
+      "programUrl": "https://turborepo.dev/docs/reference",
+      "extraCommands": [],
+      "artworkUrl": "https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/turbo-assets.zip",
+      "artworkSha256": "c5e9a59d1f29cfa406266d1a6870858dd3e680684a7ede1d22765f81a6310919",
+      "archive": {
+        "sha256": "c8c6027bc945d2c987768439edfbf01d90e1a81d01b367319dc5903ba34033c3",
+        "member": "TURBO/turborepo/icon/light-background/turborepo-icon-light-background.svg"
+      },
+      "title": "Turborepo icon",
+      "author": "Vercel, Inc.",
+      "license": "LicenseRef-Vercel-Brand",
+      "licenseUrl": "https://vercel.com/geist/brands",
+      "changes": "None",
+      "notices": [
+        "Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries."
+      ],
+      "conditions": "Noncommercial references to this Vercel technology only. Commercial distributors need permission or must remove the logo. Preserve the supplied colours, clear space and proportions. Keep the mark separate and secondary to Velo. Include Vercel’s attribution statement.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/turbo-assets.zip",
+        "artworkSha256": "16b56e04a8012856d0de984be274d41a42c14626741611690435b0e3b84a1437",
+        "archive": {
+          "sha256": "c8c6027bc945d2c987768439edfbf01d90e1a81d01b367319dc5903ba34033c3",
+          "member": "TURBO/turborepo/icon/dark-background/turborepo-icon-dark-background.svg"
+        }
+      }
+    },
+    "typst": {
+      "source": "upstream:typst",
+      "review": "verified",
+      "programUrl": "https://typst.app/",
+      "extraCommands": [],
+      "artworkUrl": "https://typst.app/assets/safari-pinned-tab.svg",
+      "artworkSha256": "5cdbf2c08c133e09d2e6c525620acc4e4eea69f4780071051e3b2816fe2d1fbd",
+      "title": "Typst compiler symbol",
+      "author": "Typst GmbH",
+      "license": "LicenseRef-Typst-Brand",
+      "licenseUrl": "https://typst.app/legal/brand",
+      "termsUrl": "https://typst.app/",
+      "changes": "Rendered the unaltered mask in the publisher’s specified #239DAD colour.",
+      "notices": [
+        "The Typst logo is used for a noncommercial reference to the Typst compiler."
+      ],
+      "conditions": "Use the official mask icon solely to refer to the Typst compiler. Preserve the #239DAD mask colour specified by the publisher. Do not use it as Velo branding. Commercial distributors must obtain separate permission or remove the icon.",
+      "treatment": "original",
+      "colorHex": 2334125
+    },
+    "unreal-engine": {
+      "source": "drawn:ic_drawn_unreal_engine",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "uv": {
+      "source": "upstream:uv",
+      "review": "verified",
+      "programUrl": "https://docs.astral.sh/uv/guides/tools/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/astral-sh/uv/613a645fe4c1b7734e50f303db10898b9fefa823/docs/assets/logo-letter.svg",
+      "artworkSha256": "fc5aeabf925cbdaba99f4e86635eeef2d47a5ecd715d7994490ef9082fd12bfb",
+      "title": "uv documentation logo",
+      "author": "Astral Software Inc. and contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/astral-sh/uv/blob/613a645fe4c1b7734e50f303db10898b9fefa823/LICENSE-MIT",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2025-2026 Astral Software Inc.",
+        "Copyright (c) 2026 OpenAI"
+      ],
+      "conditions": "The uv project supplies this lettermark in its documentation assets. Keep its official purple. Include the MIT license and copyright notice with copies.",
+      "treatment": "original"
+    },
+    "vagrant": {
+      "source": "drawn:ic_drawn_vagrant",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "vakna": {
+      "source": "drawn:ic_drawn_vakna",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "vault": {
+      "source": "drawn:ic_drawn_vault",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "vercel": {
+      "source": "upstream:vercel",
+      "review": "verified",
+      "programUrl": "https://vercel.com/docs/cli",
+      "extraCommands": [],
+      "artworkUrl": "https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/vercel-assets.zip",
+      "artworkSha256": "178d63338a92fe0082c9a55623a62367c284aa3376112154abc37d7246a9e13d",
+      "archive": {
+        "sha256": "2243f5d67b7e5465f8630500fd1e9164d8bdcf664c16210be678caf430c47ad4",
+        "member": "Vercel/icon/light/vercel-icon-light.svg"
+      },
+      "title": "Vercel icon",
+      "author": "Vercel, Inc.",
+      "license": "LicenseRef-Vercel-Brand",
+      "licenseUrl": "https://vercel.com/geist/brands",
+      "changes": "None",
+      "notices": [
+        "Vercel, the Vercel design, Next.js and related marks, designs and logos are trademarks or registered trademarks of Vercel, Inc. or its affiliates in the US and other countries."
+      ],
+      "conditions": "Noncommercial references to this Vercel technology only. Commercial distributors need permission or must remove the logo. Preserve the supplied colours, clear space and proportions. Keep the mark separate and secondary to Velo. Include Vercel’s attribution statement.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/vercel-assets.zip",
+        "artworkSha256": "88fb3e9d686b7a165393a2b61e0e6e62c9c86288d01d5bef62955947f54f40fb",
+        "archive": {
+          "sha256": "2243f5d67b7e5465f8630500fd1e9164d8bdcf664c16210be678caf430c47ad4",
+          "member": "Vercel/icon/dark/vercel-icon-dark.svg"
+        }
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/vercel-assets.zip",
+        "artworkSha256": "178d63338a92fe0082c9a55623a62367c284aa3376112154abc37d7246a9e13d",
+        "archive": {
+          "sha256": "2243f5d67b7e5465f8630500fd1e9164d8bdcf664c16210be678caf430c47ad4",
+          "member": "Vercel/icon/light/vercel-icon-light.svg"
+        }
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://k2mkucxia43oc7fa.public.blob.vercel-storage.com/front/press/vercel-assets.zip",
+        "artworkSha256": "88fb3e9d686b7a165393a2b61e0e6e62c9c86288d01d5bef62955947f54f40fb",
+        "archive": {
+          "sha256": "2243f5d67b7e5465f8630500fd1e9164d8bdcf664c16210be678caf430c47ad4",
+          "member": "Vercel/icon/dark/vercel-icon-dark.svg"
+        }
+      }
+    },
+    "vim": {
+      "source": "upstream:vim",
+      "review": "verified",
+      "programUrl": "https://www.vim.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/vim/vim/70af076f9522ecfad79393aae91e6074f391d395/runtime/vimlogo.svg",
+      "artworkSha256": "6ee3cf4c85acb467efbeda032dd8f2166af4d762d3efd6c3caee53059c121702",
+      "title": "vimlogo 1.3.0",
+      "author": "Shay Hill",
+      "license": "Vim",
+      "licenseUrl": "https://github.com/vim/vim/blob/70af076f9522ecfad79393aae91e6074f391d395/LICENSE",
+      "termsUrl": "https://github.com/vim/vim/blob/70af076f9522ecfad79393aae91e6074f391d395/runtime/vimlogo.svg",
+      "changes": "None",
+      "notices": [],
+      "conditions": "The SVG metadata identifies its creator and the Vim license. Section I permits distribution of unmodified parts with the entire license text. Include the unmodified SVG, preserve all details and provide the source of any technical conversion.",
+      "treatment": "original"
+    },
+    "vite": {
+      "source": "upstream:vite",
+      "review": "verified",
+      "programUrl": "https://vite.dev/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-color-dark.svg",
+      "artworkSha256": "737b30bba9ae71a42e54d19980e302a51b187f0e0ccd9840fd21b7b21baf5a80",
+      "title": "Vite icon",
+      "author": "VoidZero Inc.",
+      "license": "LicenseRef-VoidZero-Community-Brand",
+      "licenseUrl": "https://github.com/voidzero-dev/community-design-resources/blob/6395a5db8e726625f36483d1cd64f6dcd210d3c5/README.md",
+      "changes": "None",
+      "notices": [
+        "VoidZero reserves its logo trademarks separately from the design kit’s Creative Commons license."
+      ],
+      "conditions": "Use only for noncommercial community identification. Retain the original masks, gradients, colours and proportions. Avoid promotional or misleading use. Commercial distributors need separate permission or must omit these marks.",
+      "treatment": "original",
+      "onDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-color-light.svg",
+        "artworkSha256": "f92aeed76eb037656037a41ac09c3b1e1f327ace542b9fb10ad8dac5ec8807c6"
+      },
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-mono-dark.svg",
+        "artworkSha256": "ca9ab6770a32ebf0a870adbe5cb33d49651d8037a2ac88420de8100dfcb245b4"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-mono-light.svg",
+        "artworkSha256": "0439b3084aa689d234f5db0d10bb0ab1d30a5d4c0a9841fd60298b092bfc884d"
+      }
+    },
+    "vite-plus": {
+      "source": "upstream:vite-plus",
+      "review": "verified",
+      "programUrl": "https://viteplus.dev/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-color-dark.svg",
+      "artworkSha256": "7ad3166e60a77c5d60a4ed1e8e022ca4a8334c3290682588dd526b4828a89784",
+      "title": "Vite+ icon",
+      "author": "VoidZero Inc.",
+      "license": "LicenseRef-VoidZero-Community-Brand",
+      "licenseUrl": "https://github.com/voidzero-dev/community-design-resources/blob/6395a5db8e726625f36483d1cd64f6dcd210d3c5/README.md",
+      "termsUrl": "https://github.com/voidzero-dev/community-design-resources/blob/6395a5db8e726625f36483d1cd64f6dcd210d3c5/README.md",
+      "changes": "None",
+      "notices": [
+        "Vite+ is a trademark of VoidZero Inc. The logo is excluded from the design kit’s CC license."
+      ],
+      "conditions": "Noncommercial community identification only. No commercial, promotional or misleading use. Preserve the masks and gradients. Downstream commercial distributions must replace the asset or obtain permission.",
+      "treatment": "original",
+      "onDark": {
+        "artworkSha256": "c144a0fa4446b6718974fd6c1b424419dffdf74fdad5d121c5a9de20eda894a1",
+        "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-color-light.svg"
+      },
+      "monoOnLight": {
+        "artworkSha256": "c8f3e75d734861ede7dbe92440aa2a07d8c7603d353b6aa77a5a180b7ecf7a57",
+        "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-mono-dark.svg"
+      },
+      "monoOnDark": {
+        "artworkSha256": "c06f139ab4e9f854e4d7e2bc6eeea86faa91b3d638a6e2dc42257cdc0b708880",
+        "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-mono-light.svg"
+      }
+    },
+    "waypoint": {
+      "source": "drawn:ic_drawn_waypoint",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "xcode": {
+      "source": "drawn:ic_drawn_xcode",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "yazi": {
+      "source": "upstream:yazi",
+      "review": "verified",
+      "programUrl": "https://yazi-rs.github.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/sxyazi/yazi/0899718b86c1923d37d16544c70f897a130c8d95/assets/logo.png",
+      "artworkSha256": "7df01d685d6727dcf165f2de5d9145dedca89d38e18f526209a9ec6346ab9915",
+      "title": "Yazi logo",
+      "author": "sxyazi",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/sxyazi/yazi/blob/0899718b86c1923d37d16544c70f897a130c8d95/LICENSE",
+      "changes": "None",
+      "notices": [
+        "Copyright (c) 2023 - sxyazi"
+      ],
+      "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Keep the original PNG bytes. Both the project and documentation publish raster logos.",
+      "treatment": "original"
+    },
+    "zed-delta": {
+      "source": "drawn:ic_drawn_zed_delta",
+      "review": "planned",
+      "extraCommands": []
+    },
+    "zig": {
+      "source": "upstream:zig",
+      "review": "verified",
+      "programUrl": "https://ziglang.org/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/ziglang/logo/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/zig-mark.svg",
+      "artworkSha256": "ecc0a34fa5f753e5bb1730f97dea337b6df2722b59aa52696ea90e2ea6e45ed4",
+      "title": "Zig logomark",
+      "author": "Zig Software Foundation and contributors",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "termsUrl": "https://github.com/ziglang/logo/blob/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/README.md",
+      "changes": "None",
+      "notices": [],
+      "conditions": "Credit the official Zig project, link the source and license, disclose changes and share adaptations under CC BY-SA 4.0. The publisher supplies negative marks for low visibility or single-colour use.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkSha256": "d8990bd0b702486796ae5217ab0e45f1cca6bfb0bf2211dbf8515fb81eca1c07",
+        "artworkUrl": "https://raw.githubusercontent.com/ziglang/logo/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/zig-mark-neg-black.svg"
+      },
+      "monoOnDark": {
+        "artworkSha256": "72570828f8e6d4ca009aa19e5b1558788f85ea60a14921733c5bc3ba0a6ea1a1",
+        "artworkUrl": "https://raw.githubusercontent.com/ziglang/logo/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/zig-mark-neg-white.svg"
+      }
+    },
+    "zsh": {
+      "source": "upstream:zsh",
+      "review": "verified",
+      "programUrl": "https://zsh.sourceforge.io/",
+      "extraCommands": [],
+      "artworkUrl": "https://raw.githubusercontent.com/Zsh-art/logo/17617f2f6c70c65943a48745c91d997e7561f19d/svg/color_logomark.svg",
+      "artworkSha256": "2a63ac92baea0e4a03c039b3f83a2c188b7b02310b3c10c7c730398e05e0b8e2",
+      "title": "Official Zsh logomark",
+      "author": "Guist, art direction by Justin Dorfman",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "termsUrl": "https://github.com/Zsh-art/logo/blob/17617f2f6c70c65943a48745c91d997e7561f19d/README.md",
+      "changes": "None",
+      "notices": [
+        "Copyright Justin Dorfman and contributors (https://github.com/Zsh-art/logo)."
+      ],
+      "conditions": "Credit the authors and source. Keep the supplied colours and shapes, include the license and identify changes. Share adaptations under the same terms. Do not use as Velo branding.",
+      "treatment": "original",
+      "monoOnLight": {
+        "artworkUrl": "https://raw.githubusercontent.com/Zsh-art/logo/17617f2f6c70c65943a48745c91d997e7561f19d/svg/black_logomark.svg",
+        "artworkSha256": "3c9fab3e467217d577b902012f31d858248b8ef58b83a130140599198f375446"
+      },
+      "monoOnDark": {
+        "artworkUrl": "https://raw.githubusercontent.com/Zsh-art/logo/17617f2f6c70c65943a48745c91d997e7561f19d/svg/white_logomark.svg",
+        "artworkSha256": "11fb062063ac5f7c54603b60752eedffe5ffc1938028bae5394037248c0dcbbe"
+      }
+    }
+  }
+}

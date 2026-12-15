@@ -67,7 +67,7 @@ Use the publisher's original brand SVG for the same program whenever its terms a
 identification and redistribution in Velo and its repository, including use with attribution.
 When no eligible official SVG is available, consider a permitted publisher PNG or Simple Icons
 match and record why the SVG was unavailable in `conditions`. Next check for a suitable existing
-Velo drawing. Otherwise plan an original drawing subject to owner approval. A converter limitation
+Velo drawing. Otherwise plan an original drawing subject to a recorded design decision. A converter limitation
 does not make a permitted publisher SVG unavailable. Keep that source through conversion. Never
 source artwork from Rex.
 
@@ -76,7 +76,7 @@ source artwork from Rex.
 | `upstream:<slug>` | The program's official SVG, or a permitted publisher raster fallback, pinned by file URL and digest | `ic_glyph_<id>` |
 | `simple-icons:<slug>` | A fallback from the pinned package, verified against the program and the rights for this artwork | `ic_glyph_<id>` |
 | `velo:<drawable>` | `verified`, one of the existing Velo drawings enumerated by the schema and credited in NOTICE | Keep `<drawable>.xml` and check its identity. |
-| `drawn:ic_drawn_<id>` | `planned` until the owner approves the drawing. `approved` requires a matching `approval` record and the reviewed path. | Commit `ic_drawn_<id>.xml` with the approval update. |
+| `drawn:ic_drawn_<id>` | `planned` until the drawing has a recorded decision. `approved` requires a matching `approval` record and the reviewed path. | Commit `ic_drawn_<id>.xml` with the approval update. |
 
 In Android resource names only, replace hyphens in the ID with underscores. Check for collisions,
 including all variant suffixes. Reject foreign namespaces and paths in resource names. A missing
@@ -137,7 +137,7 @@ The renderer honours `treatment` in every theme and colour mode, including shell
 
 | `treatment` | Allowed presentation |
 | --- | --- |
-| `original` | Preserve the primary SVG, proportions and supplied colours. Select only verified publisher variants as described below. |
+| `original` | Preserve the primary SVG, proportions and supplied colours. Use verified publisher variants or the explicitly documented licensed neutral treatment below. |
 | `monochrome` | Use the publisher's supplied single-colour version as provided in both modes. |
 | `tintable` | Apply the card foreground, gradient or theme tint only when the recorded terms permit those changes. |
 
@@ -150,8 +150,8 @@ any gradient, shading or backing. The surrounding app theme alone cannot determi
 - Independently, supply either `mono`, both `monoOnLight` and `monoOnDark`, or none.
   `monoOnLight` is dark artwork for a light background. `monoOnDark` is light artwork for
   a dark background. A single `mono` file is a candidate only where its own ink contrasts.
-  Prefer the matching official alternate in monochrome mode. If it cannot be used, try
-  the permitted colour-mode choice for that background.
+  Use a neutral alternate in monochrome. If none fits, use an explicitly permitted neutral
+  rendering or a neutral monogram. Never fall back to a coloured mark in monochrome.
 - On a colour card where the full-colour mark blends into the background, use an official
   monochrome alternate if permitted. Check the complete composite for contrast in every case.
   If no single variant works over the background, try a permitted backing and recheck.
@@ -162,7 +162,7 @@ shading and transparency. Enforce any narrower use conditions before choosing a 
 Represent such exceptions in tested selection rules keyed to the reviewed ID, variant and
 artwork digest. Do not parse free-form credit text at runtime. For example, Kimi’s white
 `k-only-color.svg` is for a contrasting coloured background. On a neutral surface select
-the corresponding black or white K with the original blue accent, even in monochrome mode.
+the matching black or white K with the blue accent in colour mode. In monochrome use a monogram.
 Test both choices and reject unreviewed changes to the pinned variant.
 Test a white-only alternate on white and a black-only primary on black in both modes.
 Neither can be placed directly. A permitted backing must pass the contrast checks,
@@ -172,6 +172,14 @@ For a single-colour path without an embedded palette, `colorHex` may specify an 
 fixed RGB colour in `original` or `monochrome` mode. Never apply arbitrary tint, desaturation,
 cropping or path simplification to restricted marks. Prefer an allowed backing and keep clear
 space. If a mark cannot be used at tile size, fall back to the monogram and report the reason.
+
+The [approved treatments](../../../tools/rex-icons/SOURCE_AUDIT.md#approved-presentation)
+apply to the exact digests in the shape map. Keep the original master. For Neovim replace
+only the three path fills in monochrome. For PHP omit the oval and outlines from the display
+and render the original letter paths as a tint mask. Log and credit both adaptations.
+Neutralize only permitted near-black casts such as Git's supplied monochrome ink.
+A restriction that rules out a neutral version requires a monogram in monochrome.
+Evaluate channel equality on actual pixels, including the card, backing and mark.
 
 ### Offline credits
 
@@ -205,7 +213,7 @@ Run the #1028 preflight **before drawing**. Freeze a control panel of at least s
 primary publisher SVGs covering solid, open, curved, angular and wide marks. Record the IDs,
 source hashes, fitted glyph viewport, card settings, renderer and mixed grid order for each
 review baseline. Keep the controls fixed through revisions. Replace a changed control only in
-a new documented baseline. This is a controller check. Only original drawings need owner approval.
+a new documented baseline. This is a controller check. Originals need the design record below.
 
 1. **Build the contact sheet.** Include every ID exactly once per ordinary state, mixing sources
    in the same order. At Medium, fit each face into its 30 dp sidebar or 18 dp caption slot on light
@@ -282,7 +290,7 @@ asset, layout or rendering change and every re-sync. Label HTML results as estim
 on actual Android renders and record the environment. Check the artwork against its publisher
 SVG separately from the Rex card comparisons and tolerances in #1025.
 
-## Original drawings and owner review
+## Original drawings and design decisions
 
 Draw the program's name, an initial or a symbol for what it does. Design it from the meaning
 of the kind. Never trace, copy or closely imitate its logo or Rex's glyph. This includes `rex`.
@@ -305,10 +313,11 @@ Check the file offline in a browser before sending. #1028 compares four generic 
 samples with permitted reference logos. Include reused samples again in their full drawing batches.
 
 Keep a sanitized receipt with the message ID and the SHA-256 of the exact HTML bytes. Post it on
-the leaf. Keep bot credentials, chat IDs and the HTML outside the repository. Wait for the owner's
-explicit approval before opening or merging a pull request with those shapes, using them or
-starting the next drawing step. Record the approval on the issue. A change request requires a
-revised sheet, receipt and approval. The controller handles all non-drawing decisions.
+the leaf. Keep bot credentials, chat IDs and the HTML outside the repository. The owner
+[delegated decisions for the remaining batches](https://github.com/yhzion/velo-android/issues/1011#issuecomment-7747935733)
+after approving #1028 sheet 03. The controller records each decision on its issue and proceeds
+without waiting for a reply. A changed path requires a new sheet, receipt and decision.
+Do not represent a delegated decision as personal owner review.
 
 For each approved resource store an `approval` object with `issue`, `commentUrl` pointing to
 the approval record on that issue, `sheetSha256` and `pathSha256`. Link any earlier #1028 sample
@@ -546,17 +555,19 @@ Round ties away from zero. Draw with `min(roundedRadius, width / 2, height / 2)`
 
 At Medium and the measured ratio of 0.3, the 18 dp caption fits an 18 × 14.3077 dp face with
 radius 4 dp and glyph slot 8.75 dp. The 30 dp sidebar fits a 30 × 23.5385 dp face with radius
-7 dp and glyph slot 15 dp. These are the #1017 centred layout checks. Fit artwork uniformly
-inside the glyph slot, respecting its required clear space.
+7 dp and glyph slot 15 dp. These are the #1017 centred layout checks. Use the base slot for calibration.
+Fit the mark uniformly at the documented optical size for its ID. Keep required clear
+space, avoid decoration overlap and scale the optical correction with the face. Measure the
+native reference card separately from deliberate, documented Velo legibility adjustments.
 
 Offer two searchable preferences under Appearance. `tabIconColorMode` defaults to `always`.
 `activePanes` colours the focused pane of the shown tab, `activeTabs` all panes of the shown tab,
 and `never` none. Evaluate the pane independently on each layer and promoted face. `shellIconTheme`
 uses default artwork colours, theme background and foreground, or theme accents for shell kinds.
-Monochrome uses theme colours, `monochromeGlyphOpacity`, `monochromeCardGradient` and
+Monochrome uses neutral theme tones, `monochromeGlyphOpacity`, `monochromeCardGradient` and
 `cardFillOpacity` subject to the artwork's treatment. Test each variant against both local
 backgrounds in both modes, including a dark card in a light theme and the reverse. Verify
-that selection preserves the publisher's supplied colours.
+that selection preserves the publisher's restrictions and does not leak colour into monochrome.
 Persist both settings across restart and folding.
 Leave `tabIconTintMode` and `tabIconPalette` to the existing theme, `storedTabIconCount` to
 Velo's fixed layout and `bouncesTabIcons` to motion preferences. `showsNotificationProgramIcons`
