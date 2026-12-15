@@ -346,6 +346,7 @@ data class WindowInfo(
 )
 
 /** Either a leaf (`block`) or a binary split (`dir` row|column, `ratio` = share of `first`). */
+@Immutable
 @Serializable
 data class LayoutNode(
     val block: String? = null,
@@ -363,6 +364,7 @@ data class LayoutNode(
  * of one layer move together (#567). [box] is that layer's own `[x, y, w, h]`; null when it is this pane's box (a layer
  * of one pane).
  */
+@Immutable
 @Serializable
 data class FloatingLayer(
     val block: String, val x: Float = 0.1f, val y: Float = 0.1f, val w: Float = 0.5f, val h: Float = 0.5f,
@@ -370,6 +372,7 @@ data class FloatingLayer(
 )
 
 /** A floating layer with a split (#572): its [layer] id and its [layout], as [WindowInfo.layout] is the tiled one's. */
+@Immutable
 @Serializable
 data class FloatingLayout(val layer: String, val layout: LayoutNode)
 
