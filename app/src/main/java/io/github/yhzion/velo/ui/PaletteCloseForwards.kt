@@ -22,8 +22,9 @@ internal fun closeForwardLabel(target: String, remoteLabel: String): String =
  * they are listed with a blank query too: forwards are few, and this list is the only place a
  * forward of an unfocused remote can be closed from. Remotes are walked in sidebar order with the
  * active remote first, [query] filters each label with the palette's rule ([PaletteQuery]), and
- * the forward rows are capped at [limit] so one remote cannot drown local commands; the Close All
- * row still closes every forward the inventory held, not only the rows the cap shows.
+ * the forward rows are capped at [limit], rows that hold the query as typed first, so one remote
+ * cannot drown local commands; the Close All row still closes every forward the inventory held,
+ * not only the rows the cap shows.
  */
 fun closeForwardCommands(
     remotes: List<PaletteRemote>,
@@ -32,22 +33,21 @@ fun closeForwardCommands(
 ): List<MenuItem<PaletteAction>> {
     if (limit <= 0) return emptyList()
     val search = PaletteQuery(query)
-    val rows = ArrayList<MenuItem<PaletteAction>>()
+    val rows = PaletteCappedMatches<MenuItem<PaletteAction>>(search, limit)
     val targets = ArrayList<PaletteForward>()
     for (entry in orderedConnectedRemotes(remotes)) {
         val remoteLabel = paletteRemoteLabel(entry.remote)
         for (forward in entry.state.forwards) {
             targets.add(PaletteForward(entry.remote, forward))
             val label = closeForwardLabel(forward.label, remoteLabel)
-            if (rows.size < limit && search.matches(label)) {
-                rows.add(MenuItem(PaletteAction.CloseForward(entry.remote, forward), label))
-            }
+            rows.add(MenuItem(PaletteAction.CloseForward(entry.remote, forward), label), label)
         }
     }
+    val listed = rows.toList()
     if (targets.isNotEmpty() && search.matches(CloseAllForwardsCommand)) {
-        rows.add(MenuItem(PaletteAction.CloseAllForwards(targets), CloseAllForwardsCommand))
+        return listed + MenuItem(PaletteAction.CloseAllForwards(targets), CloseAllForwardsCommand)
     }
-    return rows
+    return listed
 }
 
 /**

@@ -35,3 +35,24 @@ internal class PaletteQuery(query: String) {
         return phraseMatches + wordMatches
     }
 }
+
+/**
+ * Gathers at most [limit] rows matching [search] while a list is walked, rows that hold the query as typed first,
+ * so rows that only hold the words in another order never push one of them out of the cap. [add] reports when the
+ * cap holds only as-typed rows, after which nothing later can change the result.
+ */
+internal class PaletteCappedMatches<T>(private val search: PaletteQuery, private val limit: Int) {
+    private val asTyped = ArrayList<T>()
+    private val anyOrder = ArrayList<T>()
+
+    /** Adds [item] when [label] matches; true once [limit] as-typed rows are held. */
+    fun add(item: T, label: String): Boolean {
+        when {
+            search.matchesAsTyped(label) -> asTyped.add(item)
+            anyOrder.size < limit && search.matches(label) -> anyOrder.add(item)
+        }
+        return asTyped.size >= limit
+    }
+
+    fun toList(): List<T> = asTyped.take(limit) + anyOrder.take((limit - asTyped.size).coerceAtLeast(0))
+}

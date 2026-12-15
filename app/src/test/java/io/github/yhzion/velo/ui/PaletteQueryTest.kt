@@ -56,4 +56,19 @@ class PaletteQueryTest {
         val labels = listOf("Split Right", "Close Tab", "New Tab", "Settings…")
         assertEquals(listOf("Close Tab", "New Tab"), PaletteQuery("tab").filterRanked(labels) { it })
     }
+
+    @Test fun theCapIsFilledWithRowsHeldAsTypedBeforeRowsInAnotherOrder() {
+        val matches = PaletteCappedMatches<String>(PaletteQuery("deploy prod"), limit = 2)
+        assertFalse(matches.add("prod-deploy", "prod-deploy"))
+        assertFalse(matches.add("prod deploy", "prod deploy"))
+        assertFalse(matches.add("staging", "staging"))
+        assertFalse(matches.add("deploy prod a", "deploy prod a"))
+        assertEquals(listOf("deploy prod a", "prod-deploy"), matches.toList())
+        // Two as-typed rows fill the cap: the walk can stop.
+        assertTrue(matches.add("deploy prod b", "deploy prod b"))
+        assertEquals(listOf("deploy prod a", "deploy prod b"), matches.toList())
+        // More as-typed rows than the cap keep the first ones.
+        matches.add("deploy prod c", "deploy prod c")
+        assertEquals(listOf("deploy prod a", "deploy prod b"), matches.toList())
+    }
 }

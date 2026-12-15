@@ -65,21 +65,9 @@ fun acrossRemoteCommands(
     val search = PaletteQuery(query)
     if (search.isBlank || limit <= 0) return emptyList()
 
-    // Labels that hold the query as typed come first and alone stop the walk at the cap, so words in any
-    // order never push out a row the query names as typed; the rest fill what the cap leaves.
-    val asTyped = ArrayList<MenuItem<PaletteAction>>(minOf(limit, 16))
-    val anyOrder = ArrayList<MenuItem<PaletteAction>>()
-    fun result(): List<MenuItem<PaletteAction>> = asTyped + anyOrder.take(limit - asTyped.size)
-    fun addIfMatches(action: PaletteAction, label: String): Boolean {
-        when {
-            search.matchesAsTyped(label) -> {
-                asTyped.add(MenuItem(action, label))
-                if (asTyped.size >= limit) return true
-            }
-            anyOrder.size < limit && search.matches(label) -> anyOrder.add(MenuItem(action, label))
-        }
-        return false
-    }
+    val matches = PaletteCappedMatches<MenuItem<PaletteAction>>(search, limit)
+    fun result(): List<MenuItem<PaletteAction>> = matches.toList()
+    fun addIfMatches(action: PaletteAction, label: String): Boolean = matches.add(MenuItem(action, label), label)
 
     for (entry in orderedConnectedRemotes(remotes)) {
         val remoteLabel = paletteRemoteLabel(entry.remote)
