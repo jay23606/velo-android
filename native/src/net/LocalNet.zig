@@ -7,12 +7,15 @@
 //! The rule follows what Android gates, read from its Connectivity module
 //! (`ConnectivityService.updateLocalNetworkAddresses`): per network, the subnets of the network's
 //! own addresses that lie in 10/8, 172.16/12, 192.168/16, 169.254/16 or 100.64/10, every on-link
-//! IPv6 subnet, and multicast and broadcast. A private address the phone reaches through a VPN's
-//! route is on none of its own subnets, so it is reached without the leave (#995), and so is a name
-//! the network's DNS server answers for, `.local` included. Only a `.local` name nothing answers
-//! for waits: that is one mDNS would find, which Android stops too.
+//! IPv6 subnet, and multicast and broadcast. Android's local network leaves VPN connections out
+//! (the developer page "Local network definition"), so the app hands over no VPN's own subnet, however
+//! wide. A private address the phone reaches through a VPN, on its route or on its own subnet, is
+//! then on none of the subnets, so it is reached without the leave (#995), and so is a name the
+//! network's DNS server answers for, `.local` included. Only a `.local` name nothing answers for
+//! waits: that is one mDNS would find, which Android stops too.
 //!
-//! The app reads the phone's subnets and looks a name up ([lookupName]); this file judges.
+//! The app reads the phone's subnets, a VPN's left out, and looks a name up ([lookupName]); this
+//! file judges.
 const std = @import("std");
 const testing = std.testing;
 const Endpoint = @import("Endpoint.zig");
@@ -229,12 +232,25 @@ test "a remote behind another VPN is reached without the leave" {
     try testing.expect(!local("http://[fd7a:115c:a1e0::abcd]:7297", "", tailscale));
 }
 
-test "a VPN whose own subnet is private holds its peers there for the leave, as Android does" {
-    // WireGuard with 10.8.0.2/24: Android gates 10.8.0.0/24 on the tunnel.
-    const wireguard = "10.8.0.2/24";
-    try testing.expect(local("http://10.8.0.5:7297", "", wireguard));
-    try testing.expect(!local("http://10.9.0.5:7297", "", wireguard));
-    // A VPN in 100.64/10 with a wider prefix than its own address.
+test "a VPN with a wide private subnet: its peers are reached without the leave" {
+    // The app hands over the Wi-Fi's subnets alone: a VPN's own, however wide, is not Android's
+    // local network. Its peers are on none of them.
+    // NetBird with 100.111.239.17/16.
+    try testing.expect(!local("http://100.111.103.51:47391", "", wifi));
+    // WireGuard with 10.8.0.2/24.
+    try testing.expect(!local("http://10.8.0.5:7297", "", wifi));
+    // The Tailscale app's VPN, anywhere in 100.64/10.
+    try testing.expect(!local("http://100.64.0.1:8080", "", wifi));
+    try testing.expect(!local("http://100.127.255.254", "", wifi));
+    // A .local name its DNS answers with such a peer.
+    try testing.expect(!local("http://rex.corp.local", "10.8.0.5", wifi));
+}
+
+test "a private subnet handed over is judged as Android's, whatever its prefix" {
+    // A network that is not a VPN, such as Ethernet, with 10.8.0.2/24.
+    try testing.expect(local("http://10.8.0.5:7297", "", "10.8.0.2/24"));
+    try testing.expect(!local("http://10.9.0.5:7297", "", "10.8.0.2/24"));
+    // In 100.64/10 with a wider prefix than its own address.
     try testing.expect(local("http://100.111.103.51", "", "100.111.239.17/16"));
     // A public subnet is never local.
     try testing.expect(!local("http://203.0.113.9", "", "203.0.113.5/24"));

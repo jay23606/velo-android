@@ -3693,10 +3693,13 @@ TCP connection that waits for the leave only times out (#716). The rule follows
 what Android gates, read from its Connectivity module
 (`ConnectivityService.updateLocalNetworkAddresses`): per network, the subnets of
 the network's own addresses that lie in 10/8, 172.16/12, 192.168/16, 169.254/16
-or 100.64/10, every on-link IPv6 subnet, and multicast and broadcast. A private
-address the phone reaches through another VPN's route is on none of its own
-subnets, so it is reached without the leave (#995), and so is a `.local` name
-the network's DNS server answers for.
+or 100.64/10, every on-link IPv6 subnet, and multicast and broadcast. Android's
+local network leaves VPN connections out (the developer page "Local network
+definition"), so the app hands over no VPN's own subnet, however wide its prefix
+(`localSubnets` in `LocalNetwork.kt`). A private address the phone reaches
+through another VPN, on its route or on its own subnet, is on none of the
+phone's local subnets, so it is reached without the leave (#995), and so is a
+`.local` name the network's DNS server answers for.
 
 `LocalNet.lookupName` names what the app looks up first: a name ending in
 `.local`, or a number written another way than an IP address. `LocalNet.local`
