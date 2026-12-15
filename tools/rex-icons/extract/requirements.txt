@@ -1,0 +1,4 @@
+capstone==5.0.9
+jsonschema==4.26.0
+lief==1.0.0
+unicorn==2.1.4
