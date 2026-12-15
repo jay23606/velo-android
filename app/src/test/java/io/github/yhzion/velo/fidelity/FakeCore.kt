@@ -92,7 +92,8 @@ class ShadowVeloCore {
 
         /** The core's rule for a remote on the phone's local network (`net/LocalNet.zig`, #716): the private addresses the tests dial. */
         var localNetworkAnswer: (String) -> Boolean = { it.contains("192.168.") || it.contains("10.0.2.2") }
-        @JvmStatic @Implementation fun localNetworkHost(url: String): Boolean = localNetworkAnswer(url)
+        @JvmStatic @Implementation fun localNetworkLookup(url: String): String? = null
+        @JvmStatic @Implementation fun localNetwork(url: String, resolved: String, subnets: String): Boolean = localNetworkAnswer(url)
 
         var terminalEffectsAnswer: (Boolean, Boolean) -> Int = { _, _ -> 0 }
         @JvmStatic @Implementation fun terminalEffects(bell: Boolean, muted: Boolean): Int = terminalEffectsAnswer(bell, muted)

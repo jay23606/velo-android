@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- On Android 17, remotes reached through another VPN, such as NetBird or WireGuard, connect again instead of staying at Connecting…, and a remote that needs local network access shows its Allow button.
+
 ## 2.42.0 - 2026-12-14
 
 ### Changed

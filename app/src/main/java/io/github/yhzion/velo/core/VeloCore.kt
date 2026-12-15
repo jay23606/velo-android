@@ -15,11 +15,18 @@ object VeloCore {
      */
     @JvmStatic external fun clientLabel(core: Long, nodeName: String?, deviceName: String?, model: String?)
     /**
-     * Whether the remote at [url] stands on the phone's own local network, which Android 17 gates behind a permission
-     * (`native/src/net/LocalNet.zig`, #716). A pure rule that needs no core: use it through
-     * io.github.yhzion.velo's NativeLocalNetworkRules.
+     * The name the app looks up before it asks [localNetwork] about the remote at [url]: a `.local` name, or a number
+     * written another way than an IP address. Null when the address tells by itself (`native/src/net/LocalNet.zig`,
+     * #995). A pure rule that needs no core: use it through io.github.yhzion.velo's NativeLocalNetworkRules.
      */
-    @JvmStatic external fun localNetworkHost(url: String): Boolean
+    @JvmStatic external fun localNetworkLookup(url: String): String?
+    /**
+     * Whether the remote at [url] stands on the phone's own local network, which Android 17 gates behind a permission
+     * (`native/src/net/LocalNet.zig`, #716, #995): [resolved] is what its looked-up name resolved to, one address a
+     * line, and [subnets] the phone's networks' addresses as `address/length`, one a line. A pure rule that needs no
+     * core: use it through io.github.yhzion.velo's NativeLocalNetworkRules.
+     */
+    @JvmStatic external fun localNetwork(url: String, resolved: String, subnets: String): Boolean
     /**
      * [reconnectTokens]: what the app kept for the remote, a JSON object of the address that issued each token
      * (`native/src/rex/Tokens.zig`). An address that names no port is tried on more than one, and each gets the

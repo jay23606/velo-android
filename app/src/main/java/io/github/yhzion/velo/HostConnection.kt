@@ -375,10 +375,19 @@ open class HostConnection(
         if (localBlocked) dial()
     }
 
+    /** The checks [dial] asked of the local network gate: only the answer to the last one dials or holds the remote back. */
+    private var gateChecks = 0L
+
     private fun dial() {
         if (destroyed) return
-        // Android 17 lets no local traffic out without the leave (#716): a dial would only time out.
-        if (env.localNetwork.blocks(url)) {
+        // Android 17 lets no local traffic out without the leave (#716): a dial would only time out. The gate answers on
+        // the main thread, at once or once it has read the phone's networks (#995); a later dial's check replaces it.
+        val check = ++gateChecks
+        env.localNetwork.check(url) { local -> if (!destroyed && check == gateChecks) dialChecked(local) }
+    }
+
+    private fun dialChecked(local: Boolean) {
+        if (local) {
             localBlocked = true
             waiting = false
             state = state.copy(status = LOCAL_NETWORK_STATUS)
@@ -1124,9 +1133,15 @@ open class HostConnection(
         private set
 
     private fun apply(delivery: StateDelivery, dial: Long) {
-        // Waiting for the node is connecting, whatever the core says before its first dial. That is the
-        // only state whose steady copy is made here: the delivered copy has the core's status.
-        val next = if (waiting) delivery.state.copy(status = "connecting") else delivery.state
+        // Waiting for the node is connecting, and waiting for the leave to reach the local network is that wait
+        // (#995), whatever the core says before its first dial: the core, which was not asked to dial, says "idle",
+        // which would hide the notice and its Allow button. Those are the only states whose steady copy is made
+        // here: the delivered copy has the core's status.
+        val next = when {
+            waiting -> delivery.state.copy(status = "connecting")
+            localBlocked -> delivery.state.copy(status = LOCAL_NETWORK_STATUS)
+            else -> delivery.state
+        }
         scales.retain(next)
         cover.keep(next.blocks.keys)
         val wasConnected = connected
@@ -1142,7 +1157,7 @@ open class HostConnection(
         }
         // Each count the core moves to is a notice. A new core's first state says zero: no notice.
         if (next.balanceNoticeId > 0 && next.balanceNoticeId != state.balanceNoticeId) balanceNote.report(next.balanceNoticeId)
-        publish(next, if (waiting) next.steady() else delivery.steady, dial)
+        publish(next, if (waiting || localBlocked) next.steady() else delivery.steady, dial)
         if (connected) updateActivityTargets(this, next)
         if (connected) noteActivity()
         failure = keptFailure(failure, next.status)

@@ -3,6 +3,7 @@ package io.github.yhzion.velo
 import android.app.Application
 import android.content.Context
 import android.os.Looper
+import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.fidelity.publish
 import androidx.test.core.app.ApplicationProvider
@@ -28,12 +29,15 @@ class HostConnectionLocalNetworkTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     /** Whether the gate lets the remote wait: the leave is not given, then it is. */
     private var waits = true
+    /** Checks the gate holds, answered by the test, as the app's gate answers once it has read the phone (#995). */
+    private var deferred = false
+    private val pending = mutableListOf<(Boolean) -> Unit>()
     private val conn: HostConnection
 
     init {
         val prefs = context.getSharedPreferences("local", Context.MODE_PRIVATE)
         val env = CoreEnv(emptyArray(), 1f, context.resources.displayMetrics.density, GlyphRasterizer(context.assets), Settings(prefs), HostStore(prefs),
-            localNetwork = LocalNetworkGate { waits })
+            localNetwork = LocalNetworkGate { _, answer -> if (deferred) pending += answer else answer(waits) })
         conn = HostConnection(TARGET, env, initiallyParked = false, onConnectivityChanged = {})
     }
 
@@ -58,6 +62,54 @@ class HostConnectionLocalNetworkTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1L, conn.dials)
         assertEquals("connecting", conn.state.status)
+    }
+
+    /**
+     * The core sends its state while the remote waits for the leave: it was never asked to dial, so it says "idle". The
+     * wait stays what every surface reads, or the notice and its Allow button would give way to "Connecting…" (#995).
+     */
+    @Test fun aStateTheCoreSendsWhileTheRemoteWaitsKeepsTheWait() {
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("local_network", conn.state.status)
+        conn.publish(UiState(status = "idle", sessions = listOf(SessionInfo("s1", "main"))))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("local_network", conn.state.status)
+        assertEquals("local_network", conn.steady.status)
+        // The rest of the core's state is taken as it comes.
+        assertEquals(listOf("s1"), conn.state.sessions.map { it.id })
+        assertEquals(0L, conn.dials)
+    }
+
+    /** The gate answers later: the dial goes out then, and only on the answer to the last dial asked for (#995). */
+    @Test fun aLaterAnswerDialsAndOnlyTheLastCheckCounts() {
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("local_network", conn.state.status)
+        deferred = true
+        conn.reconnect()
+        conn.reconnect()
+        assertEquals(2, pending.size)
+        // The first check's answer comes after the second was asked: it changes nothing.
+        pending[0](false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0L, conn.dials)
+        assertEquals("local_network", conn.state.status)
+        pending[1](false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1L, conn.dials)
+        conn.publish(UiState(status = "connecting"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("connecting", conn.state.status)
+    }
+
+    /** An answer that comes after the connection is gone dials nothing. */
+    @Test fun anAnswerAfterTheConnectionIsGoneDialsNothing() {
+        shadowOf(Looper.getMainLooper()).idle()
+        deferred = true
+        conn.reconnect()
+        conn.destroy()
+        pending.single()(false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(0L, conn.dials)
     }
 
     private companion object {

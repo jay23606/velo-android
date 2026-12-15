@@ -322,17 +322,39 @@ export fn Java_io_github_yhzion_velo_core_VeloCore_clientLabel(
     );
 }
 
-/// localNetworkHost(url: String): Boolean
-/// Whether the remote at `url` stands on the phone's own local network, which Android 17 gates
-/// behind a permission (`net/LocalNet.zig`).
-export fn Java_io_github_yhzion_velo_core_VeloCore_localNetworkHost(
+/// localNetworkLookup(url: String): String?
+/// The name the app looks up before it asks `localNetwork` about the remote at `url`: a `.local`
+/// name, or a number written another way than an IP address; null when the address tells by
+/// itself (`net/LocalNet.zig`, `lookupName`).
+export fn Java_io_github_yhzion_velo_core_VeloCore_localNetworkLookup(
     env: Env,
     _: c.jclass,
     url: c.jstring,
-) callconv(.c) c.jboolean {
-    const text = Text.init(env, url) orelse return c.JNI_FALSE;
+) callconv(.c) c.jstring {
+    const text = Text.init(env, url) orelse return null;
     defer text.deinit();
-    return @intFromBool(local_net.local(text.bytes));
+    const name = local_net.lookupName(text.bytes) orelse return null;
+    return jni.newString(gpa, env, name);
+}
+
+/// localNetwork(url: String, resolved: String, subnets: String): Boolean
+/// Whether the remote at `url` stands on the phone's own local network, which Android 17 gates
+/// behind a permission (`net/LocalNet.zig`, `local`): `resolved`, what its looked-up name
+/// resolved to, and `subnets`, the phone's networks' addresses as `address/length`, one a line.
+export fn Java_io_github_yhzion_velo_core_VeloCore_localNetwork(
+    env: Env,
+    _: c.jclass,
+    url: c.jstring,
+    resolved: c.jstring,
+    subnets: c.jstring,
+) callconv(.c) c.jboolean {
+    const address = Text.init(env, url) orelse return c.JNI_FALSE;
+    defer address.deinit();
+    const answers = Text.init(env, resolved) orelse return c.JNI_FALSE;
+    defer answers.deinit();
+    const own = Text.init(env, subnets) orelse return c.JNI_FALSE;
+    defer own.deinit();
+    return @intFromBool(local_net.local(address.bytes, answers.bytes, own.bytes));
 }
 
 /// connect(core: Long, url: String, reconnectTokens: String?)

@@ -3689,24 +3689,38 @@ against the rule.
 
 Android 17 stops an app's traffic to the phone's own local network until the
 person allows it (`ACCESS_LOCAL_NETWORK`, in the nearby-devices group), and a
-TCP connection that waits for the leave only times out (#716). `LocalNet.local`
-decides from a remote's saved address alone whether it stands on that network:
-`Endpoint.parse` gives the host, and the rule judges four decimal numbers (the
-private networks and the link-local one), IPv6 addresses (link-local and unique
-local), and names ending in `.local`. The loopback, a Unix socket, a tailnet
-remote saved under its name, and every public address are not local. A name
-that resolves to a local address cannot be told from the address, so it is
-dialed as before. Tests in the file (`zig build test -Dtest-filter=LocalNet`).
+TCP connection that waits for the leave only times out (#716). The rule follows
+what Android gates, read from its Connectivity module
+(`ConnectivityService.updateLocalNetworkAddresses`): per network, the subnets of
+the network's own addresses that lie in 10/8, 172.16/12, 192.168/16, 169.254/16
+or 100.64/10, every on-link IPv6 subnet, and multicast and broadcast. A private
+address the phone reaches through another VPN's route is on none of its own
+subnets, so it is reached without the leave (#995), and so is a `.local` name
+the network's DNS server answers for.
 
-`VeloCore.localNetworkHost` answers it through JNI, `NativeLocalNetworkRules`
-wraps that, and `LocalNetworkAccess` reads the permission beside it, on Android
-17 and later only. `HostConnection.dial` asks `CoreEnv.localNetwork` first: a
-remote that waits takes the status `local_network`, which every surface reads as
-"Local network access is off" (`ConnectionPhase.LocalNetwork`) with no
-Reconnect. The empty pane area and the pairing screen say why and offer "Allow
-Local Access" (the system's question) and, once it was asked, "Open Settings".
-`AppController.localNetworkAnswered` dials what waited when the leave is given,
-as it does when the app is back on the phone.
+`LocalNet.lookupName` names what the app looks up first: a name ending in
+`.local`, or a number written another way than an IP address. `LocalNet.local`
+judges the remote's address, or the addresses its name resolved to, against the
+phone's subnets (`address/length`, one a line). A `.local` name nothing answers
+for waits: that is one mDNS would find, which Android stops too. The loopback, a
+Unix socket, any other name and every public address are not local. Tests in
+the file (`zig build test -Dtest-filter=LocalNet`), remotes behind another VPN
+among them.
+
+`VeloCore.localNetworkLookup` and `VeloCore.localNetwork` answer through JNI,
+`NativeLocalNetworkRules` wraps them, and `LocalNetworkAccess` reads the
+permission beside them, on Android 17 and later only. Without the leave it reads
+the phone's networks' link addresses and looks the name up on its own thread
+(`SystemNetworks`, five seconds at most for a lookup), and answers on the main
+thread. `HostConnection.dial` asks `CoreEnv.localNetwork` first and dials on the
+answer to its last check: a remote that waits takes the status `local_network`,
+which every surface reads as "Local network access is off"
+(`ConnectionPhase.LocalNetwork`) with no Reconnect, and which `apply` keeps over
+the core's own status while the remote waits. The empty pane area and the
+pairing screen say why and offer "Allow Local Access" (the system's question)
+and, once it was asked, "Open Settings". `AppController.localNetworkAnswered`
+dials what waited when the leave is given, as it does when the app is back on
+the phone.
 
 ## `sys/tailnet.zig` (the app's Tailscale node)
 
