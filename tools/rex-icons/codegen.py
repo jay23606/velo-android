@@ -1,0 +1,196 @@
+"""Deterministic Kotlin constructors and Zig data. No executable templates from input files."""
+
+import json
+from textwrap import indent
+
+from catalog import need
+from placement import visible
+
+
+def quoted(value):
+    return (
+        json.dumps(value, ensure_ascii=False)
+        .replace("$", "\\$")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
+def zig_string(value):
+    # Emit the exact UTF-8 bytes, including any control characters.
+    return (
+        '"'
+        + "".join(
+            chr(n) if 32 <= n <= 126 and n not in (34, 92) else f"\\x{n:02x}"
+            for n in value.encode()
+        )
+        + '"'
+    )
+
+
+def zig(title, commands):
+    rows = "\n".join(
+        "    .{ .key = " + zig_string(key) + ", .glyph = " + zig_string(glyph) + " },"
+        for key, glyph in sorted(commands.items())
+    )
+    return f"""// {title}
+
+pub const Entry = struct {{ key: []const u8, glyph: []const u8 }};
+pub const max_key_len = {max(len(key.encode()) for key in commands)};
+
+// Sorted by ASCII-folded key. Path separators are always '/'.
+pub const entries = [_]Entry{{
+{rows}
+}};
+""".encode()
+
+
+ENUMS = {
+    "style": "IconGradientStyle",
+    "orientation": "TileOrientation",
+    "swapAnimation": "TileSwap",
+    "attentionAnimation": "TileAttention",
+    "attentionScope": "TileAttentionScope",
+    "gradientStyle": "TileGradientStyle",
+    "innerBorderWidthMode": "TileBorderWidthMode",
+    "treatment": "IconTreatment",
+}
+STRUCTS = {
+    "backgroundGradient": "IconGradient",
+    "foregroundGradient": "IconGradient",
+    "lightAppearance": "TabTileAppearance",
+    "darkAppearance": "TabTileAppearance",
+    "reorderAnimation": "TileReorderAnimation",
+}
+LIMITS = ("colorHex", "minWidthDp", "minHeightDp", "minWidthPx", "minHeightPx")
+
+
+def literal(key, value):
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if key.endswith("Hex"):
+        return f"0x{value:06X}"
+    if key in ("maxIcons", "reserve", "primaryStopIndex"):
+        return str(value)
+    if isinstance(value, (int, float)):
+        return repr(float(value))
+    if key in ("title", "glyphID"):
+        return quoted(value)
+    if key == "commands":
+        return "listOf(" + ", ".join(map(quoted, value)) + ")"
+    if key in ("meshPoints", "stops"):
+        if not value:
+            return "emptyList()"
+        typ, fields = (
+            ("IconMeshPoint", ("x", "y", "isActive"))
+            if key == "meshPoints"
+            else ("IconGradientStop", ("colorHex", "isDisplayP3", "location"))
+        )
+        return (
+            "listOf(\n"
+            + "".join(
+                "    " + typ + "(" + ", ".join(literal(k, item[k]) for k in fields) + "),\n"
+                for item in value
+            )
+            + ")"
+        )
+    if key in STRUCTS:
+        return constructor(STRUCTS[key], value)
+    cls = "IconBlendMode" if key.endswith("BlendMode") else ENUMS[key]
+    return cls + "." + value[0].upper() + value[1:]
+
+
+def constructor(typ, row, extra=None):
+    fields = {k: literal(k, v) for k, v in row.items()}
+    fields.update(extra or {})
+    return typ + "(\n" + indent("".join(f"{k} = {v},\n" for k, v in fields.items()), "    ") + ")"
+
+
+def shape(glyph, row, names):
+    if row["review"] in ("planned", "unreviewed"):
+        # A definition defaults to the title-based iconMonogram. Block has no definition.
+        return 'ProgramIconShape.Placeholder("B")' if glyph == "placeholder" else None
+    kind, name = row["source"].split(":", 1)
+    if kind in ("drawn", "velo"):
+        return f"ProgramIconShape.{kind.title()}(R.drawable.{name})"
+    typ = {"upstream": "Upstream", "simple-icons": "SimpleIcons"}[kind]
+    attrs = {k: row[k] for k in ("treatment", *LIMITS) if k in row}
+    need("primary" in names, f"missing primary for {glyph}")
+    art = constructor("ProgramIconArtwork", attrs, {k: f"R.drawable.{v}" for k, v in names.items()})
+    return f"ProgramIconShape.{typ}(\n" + indent(art + ",\n", "    ") + ")"
+
+
+def geometry(art):
+    """Keep exact source aspect ratios even after aapt rounds intrinsic dp sizes."""
+    data = {}
+    for key, editions in art.items():
+        for role, row in editions.items():
+            width, height = row["size"]
+            x, y = visible(key, role)
+            value = (float(width / height), x, y, row["neutral"])
+            need(data.setdefault(row["drawable"], value) == value, f"ambiguous metrics for {key}")
+    entries = "".join(
+        f"        R.drawable.{name} to ArtworkGeometry({aspect}, {x}, {y}, {str(neutral).lower()}),\n"
+        for name, (aspect, x, y, neutral) in sorted(data.items())
+    )
+    return f"""    // Width and height of restricted marks exclude clear space, per unit of longest side.
+    data class ArtworkGeometry(
+        val aspect: Double,
+        val visibleWidth: Double,
+        val visibleHeight: Double,
+        val neutral: Boolean,
+    )
+
+    val geometry: Map<Int, ArtworkGeometry> = mapOf(
+{entries}    )
+
+"""
+
+
+def kotlin(title, catalog, shapes, resources, art):
+    def resource(key):
+        return shape(key, shapes[key], resources.get(key, {}))
+
+    functions = []
+    items = sorted(catalog["definitions"], key=lambda r: r["glyphID"])
+    for start in range(0, len(items), 8):
+        lines = []
+        for row in items[start : start + 8]:
+            value = resource(row["glyphID"])
+            extra = {"shape": value} if value else None
+            lines.append("add(" + constructor("ProgramIconDefinition", row, extra) + ")\n")
+        name = f"addGroup{len(functions)}"
+        functions.append(
+            f"private fun MutableList<ProgramIconDefinition>.{name}() {{\n"
+            + indent("".join(lines), "    ")
+            + "}\n"
+        )
+    groups = "\n".join(f"            addGroup{i}()" for i in range(len(functions)))
+    assets = "".join(
+        f"    {quoted(k)} to {resource(k)},\n"
+        for k in sorted(r["glyphID"] for r in catalog["assetOnly"])
+    )
+    config = constructor("TabTileConfiguration", catalog["configuration"])
+    body = f"""// {title}
+package io.github.yhzion.velo.ui.icon
+
+import io.github.yhzion.velo.R
+
+internal object ProgramIconDefinitions {{
+    val catalog = ProgramIconCatalog(
+        definitions = buildList({len(items)}) {{
+{groups}
+        }},
+        assetOnly = mapOf(
+{indent(assets, "        ")}        ),
+    )
+
+"""
+    return (
+        body
+        + geometry(art)
+        + indent("val configuration = " + config + "\n\n" + "\n".join(functions), "    ")
+        + "}\n"
+    ).encode()

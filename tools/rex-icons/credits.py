@@ -1,0 +1,63 @@
+"""Human-readable credits for the Program logos section of the bundled NOTICE."""
+
+from catalog import need, roles
+
+HEADING = "Program icons in the synchronized catalog"
+CLOSING = "End of program icon credits."
+
+
+def edition(method):
+    return {
+        "VectorDrawable": "Android vector conversion",
+        "publisher PNG": "unmodified publisher PNG",
+        "rendered PNG": "lossless PNG renders of the original SVG",
+    }[method]
+
+
+def credits(shapes, resources):
+    lines = [
+        HEADING,
+        "",
+        "These works are used to identify the programs they represent. Their own",
+        "terms apply independently of Velo's MIT license. All trademarks belong to",
+        "their respective owners. Use implies no endorsement or affiliation.",
+        "Velo is noncommercial. Review the individual terms before redistribution.",
+    ]
+    for key, entries in sorted(resources.items()):
+        row = shapes[key]
+        lines.extend(
+            [
+                "",
+                f"{row['title']} ({key})",
+                f"By {row['author']}",
+                row["programUrl"],
+                f"{row['license']}  {row['licenseUrl']}",
+            ]
+        )
+        if row.get("termsUrl") and row["termsUrl"] != row["licenseUrl"]:
+            lines.append(row["termsUrl"])
+        for role, data in roles(row):
+            source = data["artworkUrl"]
+            if "archive" in data:
+                source += "  (" + data["archive"]["member"] + ")"
+            lines.extend([f"{role}  {edition(entries[role]['method'])}", source])
+        lines.extend(row["notices"])
+        lines.extend([row["conditions"], "Changes  " + row["changes"]])
+    return "\n".join(lines + ["", CLOSING]) + "\n"
+
+
+def verify_credits(project, shapes, resources):
+    text = (project / "NOTICE").read_text(encoding="utf-8")
+    section = text.partition("\nProgram logos")[2]
+    need(
+        section.count(HEADING) == 1
+        and section.count(CLOSING) == 1
+        and credits(shapes, resources) in section,
+        "missing or stale Program logos credits",
+    )
+    for key, editions in resources.items():
+        if any(v["method"] != "publisher PNG" for v in editions.values()):
+            need(
+                shapes[key]["changes"].strip().lower().strip(".") != "none",
+                f"disclose the technical conversion for {key}",
+            )

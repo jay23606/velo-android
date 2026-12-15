@@ -1,7 +1,6 @@
 name: Pull request check (scripts)
 
-# Self-tests for the release and pull-request scripts under .github/scripts/.
-# Only when .github/scripts/, a workflow, CHANGELOG.md, the update manifest fixture or this workflow changes; no Android tools, zig, Go or secrets.
+# Check release tooling and the program-icon generator without Android tools, Zig or secrets.
 on:
   pull_request:
     branches: [main]
@@ -14,6 +13,14 @@ on:
       # update-manifest.sh's output for the test's inputs; UpdateManifestTest parses it.
       - 'app/src/test/resources/velo-update.json'
       - 'CHANGELOG.md'
+      - 'tools/rex-icons/**'
+      - 'app/src/main/res/**/ic_drawn_*'
+      - 'app/src/main/res/**/ic_glyph_*'
+      - 'app/src/main/java/io/github/yhzion/velo/ui/icon/**'
+      - 'native/src/rex/ProgramGlyphs.zig'
+      - 'NOTICE'
+      - 'licenses/artwork/**'
+      - 'app/src/main/java/io/github/yhzion/velo/OpenSourceLicenses.kt'
 
 permissions:
   contents: read
@@ -33,6 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Test changelog.sh
         run: bash .github/scripts/test-changelog.sh
@@ -60,3 +68,19 @@ jobs:
 
       - name: Test verify-apk-notices.py
         run: python3 .github/scripts/test-verify-apk-notices.py
+
+      - name: Verify the program icon catalog
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- tools/rex-icons app/src/main/res \
+              app/src/main/java/io/github/yhzion/velo/{ui/icon,OpenSourceLicenses.kt} \
+              native/src/rex/ProgramGlyphs.zig NOTICE licenses/artwork .github/workflows/pr-check-scripts.yml; then
+            exit 0
+          fi
+          cd tools/rex-icons
+          # The workstation's digest cache is filled explicitly from reviewed publisher pins.
+          # A pull request cannot direct this step to new download locations.
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run --no-project --no-build --python 3.13 --with-requirements requirements.txt \
+            python -m unittest discover -s schema
+          uv run --no-project --no-build --python 3.13 --with-requirements requirements.txt \
+            python verify.py --self-test

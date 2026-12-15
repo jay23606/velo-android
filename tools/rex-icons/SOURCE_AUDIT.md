@@ -9,9 +9,9 @@ No Rex artwork is used. This review covers sources and permissions. It grants no
 | --- | ---: | --- |
 | First-party SVG | 83 | Pinned to the publisher's original bytes, including exact members of publisher ZIPs |
 | First-party PNG | 4 | `clang`, `k9s`, `nushell`, `yazi`. Each entry explains the SVG limitation. |
-| Program awaiting an independent drawing | 71 | Decisions below |
+| Program with an independent drawing | 71 | Decisions below |
 | Generic or asset-only kind | 15 | `aside`, `browser`, `caffeinate`, `gitchanges`, `inspector`, `log`, `minimal`, `pack`, `placeholder`, `shell-container`, `shell-curl`, `shell-manual`, `sleep`, `terminal`, `top` |
-| Total | 173 | Each planned row uses a monogram pending approval. |
+| Total | 173 | 87 publisher marks and 86 Velo drawings. |
 
 The map gives the work title, author, program page, file and license links, required notices,
 changes, display limits and available variants for every selected mark. The 165 source references
@@ -52,6 +52,10 @@ PHP is wide and the height follows its original aspect ratio. Base card measurem
 | `rex` | 9.35 | 15.65 | `nano` | 9.3 | 15.7 |
 | `dbcli` | 9.45 | 15.65 | `opscope` | 10.7 | 17.3 |
 
+The final [batch B sheet](https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608)
+refines the original table. Use a 10.3 dp caption for `opscope` and centre the `rex` and `nano`
+marks 0.2 dp lower. The sheet paths remain unchanged.
+
 The [sheet receipt and measurements](https://github.com/yhzion/velo-android/issues/1028#issuecomment-7747885212)
 cover 14 IDs. All 448 monochrome browser tiles were neutral. Check Android output
 separately, including alignment and visible detail. In colour mode adjust the supporting
@@ -59,11 +63,12 @@ surface to avoid dark figures on saturated cards. Never change a restricted mark
 
 ## Drawing batches
 
-The `drawn:` rows remain `planned`. They render as monograms until their own drawings
-are approved and verified.
+The three batches below now have recorded decisions. The generator verifies the hash of each
+drawing and the complete set of decision records for its batch. Use a monogram for any future
+planned drawing until it passes the same checks.
 
 - #1029 covers the 15 generic and asset-only IDs in the table above.
-- Sort the other 71 planned IDs in ASCII order. #1030 covers the first 36, `amp` through
+- Of the other 71 IDs in ASCII order, #1030 covers the first 36, `amp` through
   `maki`. #1031 covers the remaining 35, `meta` through `zed-delta`.
 
 Recheck each batch against the map before drawing. Skip any ID that has gained an eligible
