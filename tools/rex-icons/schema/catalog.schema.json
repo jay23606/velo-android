@@ -39,7 +39,11 @@
         "glyphBackgroundOpacity", "commands"
       ],
       "properties": {
-        "glyphID": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "glyphID": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+        },
         "backgroundHex": {"$ref": "#/$defs/rgb"},
         "foregroundHex": {"$ref": "#/$defs/rgb"},
         "backgroundIsDisplayP3": {"type": "boolean"},
@@ -48,7 +52,7 @@
         "title": {
           "type": "string",
           "pattern": "\\S",
-          "not": {"pattern": "[\\u0000-\\u001F\\u007F]"}
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
         },
         "backgroundGradient": {"anyOf": [{"$ref": "#/$defs/gradient"}, {"type": "null"}]},
         "foregroundGradient": {"anyOf": [{"$ref": "#/$defs/gradient"}, {"type": "null"}]},
@@ -60,7 +64,7 @@
           "items": {
             "type": "string",
             "pattern": "\\S",
-            "not": {"pattern": "[\\u0000-\\u001F\\u007F]"}
+            "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
           }
         }
       }
@@ -288,13 +292,29 @@
         "rexVersion": {
           "type": "string",
           "pattern": "\\S",
-          "not": {"pattern": "[\\u0000-\\u001F\\u007F]"}
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
         },
-        "build": {"type": "string", "pattern": "^[0-9]+([.][0-9]+)*$"},
+        "build": {
+          "type": "string",
+          "pattern": "^[0-9]+([.][0-9]+)*$",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+        },
         "channel": {"enum": ["installed", "stable", "preview", "snapshot"]},
-        "binarySha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "assetsCarSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "extractorRevision": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+        "binarySha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+        },
+        "assetsCarSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+        },
+        "extractorRevision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+        }
       }
     }
   }

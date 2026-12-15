@@ -8,15 +8,21 @@
     "schemaVersion": {"const": 1},
     "simpleIconsVersion": {
       "type": "string",
-      "pattern": "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"
+      "pattern": "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$",
+      "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
     },
     "shapes": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+        "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+      },
       "additionalProperties": {
         "oneOf": [
-          {"$ref": "#/$defs/simpleIcons"},
+          {"$ref": "#/$defs/candidate"},
+          {"$ref": "#/$defs/logo"},
           {"$ref": "#/$defs/velo"},
           {"$ref": "#/$defs/planned"},
           {"$ref": "#/$defs/approved"}
@@ -25,24 +31,91 @@
     }
   },
   "$defs": {
-    "extraCommands": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "pattern": "\\S",
-        "not": {"pattern": "[\\u0000-\\u001F\\u007F]"}
-      }
+    "extraCommands": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "url": {
+      "type": "string",
+      "pattern": "^https://[a-zA-Z0-9][a-zA-Z0-9.-]*[.][a-zA-Z0-9-]+(/[^\\s]*)?$",
+      "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
     },
-    "simpleIcons": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S",
+      "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+    },
+    "logoSource": {
+      "type": "string",
+      "pattern": "^(simple-icons|upstream):[a-z0-9]+([_-][a-z0-9]+)*$",
+      "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+    },
+    "candidate": {
       "type": "object",
       "additionalProperties": false,
       "required": ["source", "review", "programUrl", "extraCommands"],
       "properties": {
-        "source": {"type": "string", "pattern": "^simple-icons:[a-z0-9]+(_[a-z0-9]+)*$"},
-        "review": {"enum": ["unreviewed", "verified"]},
-        "programUrl": {"type": "string", "pattern": "^https://[a-zA-Z0-9.-]+(/[^\\s]*)?$"},
+        "source": {"$ref": "#/$defs/logoSource"},
+        "review": {"const": "unreviewed"},
+        "programUrl": {"$ref": "#/$defs/url"},
         "extraCommands": {"$ref": "#/$defs/extraCommands"}
+      }
+    },
+    "logo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source", "review", "programUrl", "extraCommands", "artworkUrl", "artworkSha256",
+        "title", "author", "license", "licenseUrl", "changes", "notices", "conditions",
+        "treatment"
+      ],
+      "properties": {
+        "source": {"$ref": "#/$defs/logoSource"},
+        "review": {"const": "verified"},
+        "programUrl": {"$ref": "#/$defs/url"},
+        "extraCommands": {"$ref": "#/$defs/extraCommands"},
+        "artworkUrl": {"$ref": "#/$defs/url"},
+        "artworkSha256": {"$ref": "#/$defs/sha256"},
+        "title": {"$ref": "#/$defs/text"},
+        "author": {"$ref": "#/$defs/text"},
+        "license": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*$",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+        },
+        "licenseUrl": {"$ref": "#/$defs/url"},
+        "changes": {"$ref": "#/$defs/text"},
+        "notices": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+        "conditions": {"$ref": "#/$defs/text"},
+        "treatment": {"enum": ["original", "monochrome", "tintable"]},
+        "termsUrl": {"$ref": "#/$defs/url"},
+        "archive": {"$ref": "#/$defs/archive"},
+        "mono": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["artworkUrl", "artworkSha256"],
+          "properties": {
+            "artworkUrl": {"$ref": "#/$defs/url"},
+            "artworkSha256": {"$ref": "#/$defs/sha256"},
+            "archive": {"$ref": "#/$defs/archive"}
+          }
+        },
+        "colorHex": {"type": "integer", "minimum": 0, "maximum": 16777215}
+      },
+      "dependentSchemas": {
+        "archive": {"properties": {"source": {"pattern": "^upstream:"}}},
+        "mono": {"properties": {"treatment": {"const": "original"}}},
+        "colorHex": {"properties": {"treatment": {"enum": ["original", "monochrome"]}}}
+      }
+    },
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "member"],
+      "properties": {
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "member": {
+          "type": "string",
+          "pattern": "^[^/\\\\:]+(/[^/\\\\:]+)*[.][sS][vV][gG]$",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]|(^|/)[.]{1,2}(/|$)"}
+        }
       }
     },
     "velo": {
@@ -61,7 +134,11 @@
         "extraCommands": {"$ref": "#/$defs/extraCommands"}
       }
     },
-    "drawnSource": {"type": "string", "pattern": "^drawn:ic_drawn_[a-z0-9]+(_[a-z0-9]+)*$"},
+    "drawnSource": {
+      "type": "string",
+      "pattern": "^drawn:ic_drawn_[a-z0-9]+(_[a-z0-9]+)*$",
+      "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+    },
     "planned": {
       "type": "object",
       "additionalProperties": false,
@@ -93,10 +170,15 @@
         "pathSha256": {"$ref": "#/$defs/sha256"},
         "commentUrl": {
           "type": "string",
-          "pattern": "^https://github[.]com/yhzion/velo-android/issues/[1-9][0-9]*#issuecomment-[1-9][0-9]*$"
+          "pattern": "^https://github[.]com/yhzion/velo-android/issues/[1-9][0-9]*#issuecomment-[1-9][0-9]*$",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
         }
       }
     },
-    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
+    }
   }
 }

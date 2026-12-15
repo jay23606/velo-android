@@ -4,8 +4,8 @@ Epic #1011, Wave 0 (#1012). This is the contract for #1019–#1027 and the drawi
 It covers program tiles, including Rex block kinds such as `browser`, `aside` and `shell-container`.
 The launcher, Dock, menu bar, connection, remote and Settings icons stay separate.
 
-Rex supplies the kinds and the values used to style their cards. Velo chooses the paths drawn on
-them. An agent updates the catalog on request in a pull request. The app builds from checked-in
+Rex supplies the kinds and the values used to style their cards. Velo chooses the artwork for
+each kind. An agent updates the catalog on request in a pull request. The app builds from checked-in
 files and never needs a Mac, a catalog service or a scheduled sync.
 
 ## Two inputs
@@ -19,7 +19,9 @@ The versioned [catalog schema](../../../tools/rex-icons/schema/catalog.schema.js
 [shape schema](../../../tools/rex-icons/schema/shapes.schema.json) use JSON Schema Draft 2020-12.
 Read UTF-8, reject duplicate keys and non-finite numbers before validation, require `schemaVersion`
 1 and reject unknown fields. A changed layout or unknown enum stops extraction for investigation.
-Migrate the schema and its readers together before accepting a different format.
+Migrate the schema and its readers together before accepting a different format. Run
+`python3 -m unittest discover -s tools/rex-icons/schema` with Python's `jsonschema` 4.18 or later
+to check the contract independently of a snapshot.
 
 ### Snapshot
 
@@ -59,42 +61,89 @@ Validate both files in scratch space before replacing the snapshot. Roll back bo
 
 `simpleIconsVersion` pins an exact release, initially `16.38.1`. `shapes` is keyed by the exact
 glyph ID. Each entry contains one `source`, its `review` state and an `extraCommands` array.
-For example, the existing Velo drawing for pi has this entry.
+Use the publisher's original brand SVG for the same program whenever its terms allow program
+identification and redistribution in Velo and its repository, including use with attribution.
+When no eligible official SVG is available, consider a permitted publisher PNG or Simple Icons
+match and record why the SVG was unavailable in `conditions`. Next check for a suitable existing
+Velo drawing. Otherwise plan an original drawing subject to owner approval. Never source artwork
+from Rex.
 
-```json
-{
-  "source": "velo:ic_mark_pi",
-  "review": "verified",
-  "extraCommands": ["pi-coding-agent"]
-}
-```
-
-| Source | Review and evidence | Resource under `app/src/main/res/drawable/` |
+| Source | Review and evidence | Resource |
 | --- | --- | --- |
-| `simple-icons:<slug>` | `programUrl` points to the program's own site. A proposed match is `unreviewed` until identity and source checks make it `verified`. | Generate `ic_glyph_<id>.xml` only for a verified match. |
-| `velo:<drawable>` | `verified`, one of the nine existing Velo drawings enumerated by the schema and credited in NOTICE | Keep the original `<drawable>.xml` and check that it belongs to the program. |
+| `upstream:<slug>` | The program's official SVG, or a permitted publisher raster fallback, pinned by file URL and digest | `ic_glyph_<id>` |
+| `simple-icons:<slug>` | A fallback from the pinned package, verified against the program and the rights for this artwork | `ic_glyph_<id>` |
+| `velo:<drawable>` | `verified`, one of the existing Velo drawings enumerated by the schema and credited in NOTICE | Keep `<drawable>.xml` and check its identity. |
 | `drawn:ic_drawn_<id>` | `planned` until the owner approves the drawing. `approved` requires a matching `approval` record and the reviewed path. | Commit `ic_drawn_<id>.xml` with the approval update. |
 
-In resource filenames only, substitute underscores for hyphens in the ID. Check the resulting
-name against the source and reject duplicates. Reject resource paths, foreign namespaces and
-references to unverified files. A missing map entry, unreviewed candidate or planned drawing
-is reported and gets a monogram. A missing **verified** resource, broken approval or source
-mismatch is an error. Keep and report obsolete map rows without indexing them. Review them
-separately so a disappearance or rename cannot silently transfer a drawing to another program.
-
-Check the pinned Simple Icons package's `LICENSE.md`, `DISCLAIMER.md` and per-icon metadata.
-Distinguish an explicit CC0-1.0 entry from the package's CC0 default. Missing metadata does
-not establish the underlying brand's licence. Before marking a match verified, record evidence
-from the program's site and the upstream source that it is the same product and that no
-contrary source restriction was found. A restriction overrides the package default. Exclude
-unresolved candidates and non-CC0 sources, including CC BY, CC BY-SA, MIT, Apache-2.0
-(including Material Icons) and GPL. Recheck all matches when changing the pin.
-A matching name alone would confuse the coding agent Amp with the web framework AMP or Rex's
-Delta with the Zed editor. Retain the trademark notice. Git and Neovim get original Velo drawings.
+In Android resource names only, replace hyphens in the ID with underscores. Check for collisions,
+including any `_mono` variant. Reject foreign namespaces and paths in resource names. A missing
+row, `unreviewed` logo candidate or `planned` drawing is reported and gets a monogram. A missing
+verified source, broken approval or hash mismatch stops generation. Report obsolete rows without
+indexing them. Review them separately so a rename cannot silently transfer a logo to a new owner.
 
 The first map covers the 173 IDs observed in 2412, including `placeholder`. Derive coverage
 by source and review state from the actual inputs on each run. Keep the evidence and any
 rejections in the source review for that map revision.
+
+### Official sources and permitted rendering
+
+A candidate has `source`, `programUrl`, `review: "unreviewed"` and `extraCommands` only. Before
+setting `review` to `verified`, check the exact product and publisher, the licence covering the
+artwork and any separate brand or trademark terms. A package default, a code licence alone or a
+matching name is insufficient. For example, the coding agent Amp and the web framework AMP
+are different products. For Simple Icons, check its pinned metadata and disclaimer against the
+upstream permission and recheck every affected row on a version change.
+
+- Pin the exact SVG or PNG at `artworkUrl` with `artworkSha256` over its unmodified bytes.
+  Keep the program's own site in `programUrl`. A versioned source or release URL is preferable.
+  If the publisher supplies the SVG only in a ZIP, set `artworkUrl` to that ZIP, `archive.sha256`
+  to its digest and `archive.member` to the exact relative SVG name. Read only that regular member.
+  Reject duplicate names or unsafe paths. `artworkSha256` still covers the uncompressed SVG.
+  Use the same checks for the optional official `mono` file, which must share the primary terms.
+- Record the work's `title`, credited `author`, `license` (an SPDX identifier or a documented
+  `LicenseRef-…` for custom terms), `licenseUrl`, `changes` (“None” if unchanged) and `notices`
+  (an array, empty when none apply). Record separate brand rules at `termsUrl` when applicable.
+  Summarize the permission and restrictions in `conditions`. Include identification, redistribution,
+  clear space, minimum size, modifications, attribution and share-alike requirements as applicable.
+- CC0, attribution, share-alike and other licences can qualify. Record any adaptation and satisfy
+  the applicable distribution and share-alike terms. Keep artwork licences distinct from Velo's
+  MIT licence. If rights, display constraints or required notices cannot be established and
+  honoured, keep the candidate inactive or choose an eligible alternative.
+
+Use the official [Git](https://git-scm.com/community/logos) and [Neovim](https://neovim.io/)
+SVGs. Both publishers credit Jason Long under CC BY 3.0. Apply the terms and attribution of
+the exact files selected. The previous Simple Icons Neovim entry in NOTICE describes a different
+source. Leave the existing credit in place until that asset is replaced.
+
+The renderer honours `treatment` in every theme and colour mode, including shell overrides.
+
+| `treatment` | Allowed presentation |
+| --- | --- |
+| `original` | Preserve the supplied artwork, proportions and colours. In monochrome mode use the official `mono` variant if supplied, otherwise keep the original logo on the monochrome card. |
+| `monochrome` | Use the publisher's supplied single-colour version as provided in both modes. |
+| `tintable` | Apply the card foreground, gradient or theme tint only when the recorded terms permit those changes. |
+
+For a single-colour path without an embedded palette, `colorHex` may specify an explicitly permitted
+fixed RGB colour in `original` or `monochrome` mode. Never apply arbitrary tint, desaturation,
+cropping or path simplification to restricted marks. Prefer an allowed backing and keep clear
+space. If a mark cannot be used at tile size, fall back to the monogram and report the reason.
+
+### Offline credits
+
+Publish the work title, author, source URL, licence name and URL, changes, applicable notices
+and any required credit or share-alike statement in the “Program logos” section of `NOTICE`.
+Include the publisher's conditions and links as required. Keep the trademark and non-endorsement
+notice. Bundle any additional required texts under `licenses/artwork/` and list them in
+`OpenSourceLicenses.kt`. Reuse Settings > About > Open source licenses > Artwork, where
+`copyNotices` makes `assets/notices/NOTICE` and `assets/notices/third-party/` available offline.
+Keep the section heading discoverable by `noticeSection`. Label the artwork entry accurately
+when it includes more than Simple Icons.
+
+Test the shipped source list and credit fields against the map, including Git, Neovim, applicable
+modifications and required notices. Extend `BrandIconsTest` and `OpenSourceLicensesTest`. Exercise
+the offline path to the artwork text, including any additional licence files. Verify the packaged
+bytes with `.github/scripts/verify-apk-notices.py` against the APK's own commit. Ship a resource
+and all its required credits together.
 
 ## Original drawings and owner review
 
@@ -105,7 +154,7 @@ Keep Rex captures out of the drawing process.
 - Use a 24 × 24 viewport and one or two closed, filled paths with `nonZero` or `evenOdd` fill.
   Use the same Android-compatible path data in SVG and VectorDrawable. Use a single tintable
   mask, no stroke-only paths, transforms, fonts, images, filters, scripts or external resources.
-- Centre by eye and compare weight and occupied area with several verified CC0 neighbours.
+- Centre by eye and compare weight and occupied area with several verified logos at the same size.
   Check that gaps and counters survive at the 30 dp sidebar face and 18 dp caption face at Medium.
   Enlarge the same path for inspection. Do not make a separate simplified version off the sheet.
 - Check contrast in both modes against the composited fill, including a glyph background when
@@ -118,7 +167,7 @@ Each drawing leaf sends **one standalone HTML sheet** through the workstation Te
 default profile with `sendDocument`. Include every original on the sheet with kind ID and title,
 coloured and monochrome Rex-style cards at tile size and enlarged, and inline CSS and SVG.
 Check the file offline in a browser before sending. #1028 compares four generic and four program
-samples with CC0 references. Include reused samples again in their full drawing batches.
+samples with permitted reference logos. Include reused samples again in their full drawing batches.
 
 Keep a sanitized receipt with the message ID and the SHA-256 of the exact HTML bytes. Post it on
 the leaf. Keep bot credentials, chat IDs and the HTML outside the repository. Wait for the owner's
@@ -127,13 +176,13 @@ starting the next drawing step. Record the approval on the issue. A change reque
 revised sheet, receipt and approval. The controller handles all non-drawing decisions.
 
 For each approved resource store an `approval` object with `issue`, `commentUrl` pointing to
-the approval record on that issue, `sheetSha256` and `pathSha256`. Link any earlier #1028 sample approval in the batch
-record. Compute `pathSha256` on the sheet and compare it to the drawable. Hash the UTF-8 bytes
-of compact JSON containing the ordered list of `[fillType,pathData]` pairs, no trailing newline,
-using `nonZero` for SVG `nonzero` or an omitted fill rule and `evenOdd` for `evenodd`. Keep path
-whitespace exact. Use only the reviewed paths, viewport and fill rules. Reject additional geometry
-or changes under the old receipt. Check the approval issue and sheet digest against the record
-during review. The verifier checks the resource digest offline.
+the approval record on that issue, `sheetSha256` and `pathSha256`. Link any earlier #1028 sample
+approval in the batch record. Compute `pathSha256` on the sheet and compare it to the drawable.
+Hash the UTF-8 bytes of compact JSON containing the ordered list of `[fillType,pathData]` pairs
+without a trailing newline. Use `nonZero` for SVG `nonzero` or an omitted fill rule and `evenOdd`
+for `evenodd`. Keep path whitespace exact. Use only the reviewed paths, viewport and fill rules.
+Reject additional geometry or changes under the old receipt. Check the approval issue and sheet
+digest against the record during review. The verifier checks the resource digest offline.
 
 ## What the app builds
 
@@ -145,7 +194,7 @@ for each optional, and the schema's field names. Convert to drawing units and `C
 | --- | --- | --- |
 | `BlockIconDefinition` | `ProgramIconDefinition.kt` | All 13 fields plus `shape: ProgramIconShape` joined by ID. Keep unavailable definitions, including the shell kinds. |
 | `BlockIconGradient`, `BlockIconGradientStop`, `BlockIconMeshPoint` | `IconGradient`, `IconGradientStop`, `IconMeshPoint` and `IconGradientStyle` in `IconGradient.kt` | Preserve coordinates, stop order, flags, opacity where supplied and the primary stop. |
-| Shape map | `ProgramIconShape.kt` | `SimpleIcons`, `Velo` and `Drawn` carry a drawable ID. `Placeholder` carries a monogram and needs no drawable. |
+| Shape map | `ProgramIconShape.kt` | `SimpleIcons` and `Upstream` carry a drawable ID, treatment, optional fixed colour and optional official mono ID. `Velo` and `Drawn` use local drawables. `Placeholder` carries a monogram. |
 | `BlockGroupIconConfiguration` | `TabTileConfiguration.kt` | All 66 fields, nested appearance and reorder types, plus presentation settings and place-specific overrides. Apply the selected appearance over the common defaults, then the local overrides. |
 | Catalog lookup | `ProgramIconCatalog.kt` | Index definitions by `glyphID`, and index the separate asset-only entries without manufacturing a Rex definition. Lookups are independent of process detection. |
 | Resolved `BlockIconInfo` | `ProgramIconInfo.kt` | Instance ID, z-order, glyph ID, label, shape, placeholder flag, foreground and background, gradients, glyph backing, fill opacity, monochrome state, badge and progress. Use Velo resources in place of image overrides. The generated catalog is immutable for the lifetime of the app. |
@@ -163,26 +212,38 @@ in both measured builds. Use Rex titles for new entries. A monogram never replac
 
 ### Generated files and freshness
 
-`tools/rex-icons/generate.py` reads the validated pair, shape map, pinned package and reviewed
-drawables. It writes only these outputs.
+`tools/rex-icons/generate.py` reads the validated pair, shape map, pinned package, verified
+upstream files and reviewed drawables. Verify the SHA-256 of each pinned asset before converting
+or copying it. Keep downloads and caches outside the repository. The generator writes these outputs.
 
 | Output | Contents |
 | --- | --- |
 | `app/src/main/java/io/github/yhzion/velo/ui/icon/ProgramIconDefinitions.kt` | Definitions joined to resource IDs or monograms, asset-only shapes and group defaults. Split large initializer methods into bounded groups. |
 | `native/src/rex/ProgramGlyphs.zig` | Command and path index with one resolved ID per normalized key. No artwork or UI colours. |
-| `app/src/main/res/drawable/ic_glyph_<id>.xml` | Each verified Simple Icons path, unchanged on a 24 × 24 viewport. Velo and approved original files are checked and indexed only. |
+| `app/src/main/res/drawable/ic_glyph_<id>.xml` | Permitted vector conversions, including the unchanged path on a 24 × 24 viewport for Simple Icons. Keep the official proportions, groups and colours. |
+| `app/src/main/res/drawable-nodpi/ic_glyph_<id>.png` | Byte-for-byte copies of verified publisher PNGs. Pin binary provenance in the map. |
 
-Begin each generated file with a language-appropriate comment such as
+Use `ic_glyph_<id>_mono` for a supplied secondary variant. Reject scripts, remote references
+and embedded resources in SVG. Check the original SVG and the Android conversion side by side
+at tile size and enlarged on the same transparent viewport. Compare aspect ratio, bounds, alpha
+mask, counters, gradients and permitted colours. Require the same geometry and proportions.
+Allow only edge antialiasing differences. Reject a conversion that drops a transform, recolours
+a fixed mark, stretches the viewBox or loses a detail. Fix the conversion from the pinned SVG
+before accepting the resource. Velo and approved original files are checked and indexed only.
+Binary copies retain their original bytes without a comment.
+
+Begin each generated text file with a language-appropriate comment such as
 `Generated by tools/rex-icons/generate.py from Rex build 2412 and Simple Icons 16.38.1. DO NOT EDIT.`
 Resolve command precedence in source order before sorting output. Order generated definitions
 by ID, retain nested list order, escape strings for the target language, use stable number formatting
-and LF, and include no run-dependent values. Remove stale
-outputs only when owned by the generator. Refuse to overwrite a hand-edited file in its namespace.
+and LF, and include no run-dependent values. Remove only stale outputs owned by the generator.
+Refuse to overwrite a hand-edited file in its namespace.
 
 `tools/rex-icons/verify.py` checks both schemas, provenance, set and reference invariants, normalized
-command collisions, program identity evidence, source and approval rules, and the exact path for
-each generated logo. Rebuild into a temporary tree and compare the file set and every byte,
-including stale and untracked outputs. Only approved source categories can supply drawable paths.
+command collisions, identity evidence, source and approval rules, credits, treatment and the
+expected conversion or byte copy from each pinned source. Rebuild into a temporary tree and
+compare the file set and every byte, including stale and untracked outputs. Accept only resources
+linked to verified logos, existing Velo drawings or approved new drawings.
 Reject unexpected asset files under `tools/rex-icons/`. Test each failure with a broken fixture.
 Run the verifier and its self-tests in pull request CI when its inputs, code or outputs change.
 
@@ -267,8 +328,10 @@ Offer two searchable preferences under Appearance. `tabIconColorMode` defaults t
 `activePanes` colours the focused pane of the shown tab, `activeTabs` all panes of the shown tab,
 and `never` none. Evaluate the pane independently on each layer and promoted face. `shellIconTheme`
 uses default artwork colours, theme background and foreground, or theme accents for shell kinds.
-Monochrome takes precedence and uses theme colours, `monochromeGlyphOpacity`,
-`monochromeCardGradient` and `cardFillOpacity`. Persist both settings across restart and folding.
+Monochrome uses theme colours, `monochromeGlyphOpacity`, `monochromeCardGradient` and
+`cardFillOpacity` subject to the artwork's treatment. Test that fixed-colour logos retain
+their colours in every mode and an official mono variant is selected only where appropriate.
+Persist both settings across restart and folding.
 Leave `tabIconTintMode` and `tabIconPalette` to the existing theme, `storedTabIconCount` to
 Velo's fixed layout and `bouncesTabIcons` to motion preferences. `showsNotificationProgramIcons`
 belongs to OS notifications, outside this tile renderer.
@@ -302,7 +365,7 @@ and any derived masks outside the repository. Report numbers per pair.
 | Interior card colours | Exclude the union of glyphs, decorations and a one-pixel antialias band. Per pixel take the largest absolute RGB channel difference on a 0–255 scale. Median ≤ 8 and 95th percentile ≤ 20. For mesh fills use ≤ 16 and ≤ 36 respectively. |
 | Rim, highlight, shadow and glyph backing | Compare exposed samples on matching edges or backing interiors. Peak positions within 1 logical pixel and channel differences ≤ 24. Record missing samples and add a suitable pair. |
 
-Check foreground tints and gradient stops against the converted source in unit tests. Compare
+Check permitted foreground tints and gradient stops against the converted source in unit tests. Compare
 motion separately from static renders. List observed exceptions and their causes. Keep the
 thresholds fixed across runs. Velo's own reference gallery may contain only approved resources.
 
@@ -318,17 +381,18 @@ The controller reviews and integrates it separately.
    Check the downloaded build and its identity before extraction. Keep the DMG and bundle off-tree.
 2. Compare the target build and both file digests with provenance. If the snapshot is valid and
    they match, report no change and stop without writing or opening a pull request.
-3. Run the extractor under `tools/rex-icons/extract/` into scratch space. Validate the pair, compare asset names and
-   publish only the complete pair. Diff by ID, reporting additions, removals, possible renames,
+3. Run the extractor under `tools/rex-icons/extract/` into scratch space. Validate the pair,
+   compare asset names and publish only the complete pair. Diff by ID, reporting additions, removals, possible renames,
    titles, availability, commands, both gradients, colours, backing and configuration by field.
    Keep possible renames explicit until confirmed. An identical catalog with a new build still
    has a provenance change.
-4. For a new kind, propose a same-program CC0 candidate as `unreviewed` in a separate map edit.
-   Verify its source before promotion. If none qualifies, leave the monogram and list “needs a
-   drawing”. Drawings have their own review and pull request.
+4. For a new kind, propose the publisher's original SVG as `unreviewed` in a separate map edit.
+   Verify the source, rights and permitted presentation before promotion. If there is no eligible
+   logo or Velo drawing, leave the monogram and list “needs a drawing”. New drawings have
+   their own review and pull request.
 5. Run `generate.py` and `verify.py`. Include coverage, source changes, missing shapes and all
-   resolved collisions in the report. Update NOTICE for changes to distributed sources and add
-   an Unreleased item to CHANGELOG.md when the user sees a difference. Otherwise apply
+   resolved collisions in the report. Update NOTICE, licence texts and the offline manifest as
+   needed. Add an Unreleased item to CHANGELOG.md when the user sees a difference. Otherwise apply
    `skip-changelog`. Run the affected tool, Android and native tests.
 6. Review the diff against the allowed files, commit it and open a pull request with the target
    and baseline versions, hashes, diff report, exceptions and check results. The skill never merges.
@@ -339,9 +403,9 @@ update. Unmount a downloaded image on every exit. Preserve all unrelated changes
 
 ### Example update
 
-Suppose a later build adds a `new-tool` kind with a verified CC0 match and changes one colour
-on `docker`. The agent records the new match and reports both changes. Only these files change
-in the pull request.
+Suppose a later build adds a `new-tool` kind with a verified publisher SVG under terms
+already bundled and changes one colour on `docker`. The agent records the new
+match and reports both changes. Only these files change in the pull request.
 
 - `tools/rex-icons/snapshot/catalog.json` and `tools/rex-icons/snapshot/provenance.json`
 - `tools/rex-icons/shapes.json` for the new match
@@ -351,6 +415,8 @@ in the pull request.
   `ic_glyph_*.xml` for the build number in its header. Existing path data remains byte-identical.
 - `NOTICE` and `CHANGELOG.md`
 
-Without a verified match there is no new drawable or source credit. The new kind still resolves
-and renders a monogram. An unchanged build produces no second diff. A clean regeneration must
-reproduce the whole committed set before the update is ready.
+A new licence requiring additional text would also touch `licenses/artwork/` and
+`app/src/main/java/io/github/yhzion/velo/OpenSourceLicenses.kt`. Without a verified match
+there is no new drawable or source credit. The new kind still resolves and renders a monogram.
+An unchanged build produces no second diff. A clean regeneration must reproduce the whole
+committed set before the update is ready.
