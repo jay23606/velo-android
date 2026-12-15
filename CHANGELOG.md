@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- The minimap beside "Full Screen" is drawn on dark glass, so its panes and the full screen one stand out instead of fading into grey.
+
 ## 2.43.0 - 2026-12-15
 
 ### Changed
