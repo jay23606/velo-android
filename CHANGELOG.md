@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.44.0 - 2026-12-16
+
 ### Added
 
 - In Settings > Appearance > Program icons, choose when tabs and panes show color. Shell icons can use the theme's text or accent color.
