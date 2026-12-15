@@ -70,14 +70,14 @@ internal const val KeyIconTag = "key-icon"
 internal const val KeyWordTag = "key-word"
 
 /**
- * Visual legend only: the enclosing control supplies the key's accessible name. An icon of `sizes.keyIcon`, or the
+ * Visual legend only: the enclosing control supplies the key's accessible name. An icon of `sizes.iconInline`, or the
  * key's word in JetBrains Mono SemiBold ([rememberKeyLegendFont]), which follows Android's font scale.
  */
 @Composable
 internal fun KeyLegend(key: String, color: Color, modifier: Modifier = Modifier) {
     val icon = keyIcon(key)
     if (icon != null) {
-        Icon(icon, contentDescription = null, modifier = modifier.size(VeloTheme.sizes.keyIcon).testTag(KeyIconTag), tint = color)
+        Icon(icon, contentDescription = null, modifier = modifier.size(VeloTheme.sizes.iconInline).testTag(KeyIconTag), tint = color)
     } else {
         val label = LocalMacroKeys.current.macroLabel(key) ?: keyName(key)
         Text(label, modifier.testTag(KeyWordTag).clearAndSetSemantics {}, style = VeloTheme.type.key.copy(fontFamily = rememberKeyLegendFont()),

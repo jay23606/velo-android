@@ -640,6 +640,6 @@ fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, contentDescr
             }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Default.Close, contentDescription, Modifier.size(if (small) VeloTheme.sizes.keyIcon else VeloTheme.space.s20), tint = c.onGlass) }
+    ) { Icon(Icons.Default.Close, contentDescription, Modifier.size(if (small) VeloTheme.sizes.iconInline else VeloTheme.space.s20), tint = c.onGlass) }
 }
 

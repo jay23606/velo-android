@@ -290,7 +290,7 @@ the key layout rules' answer (`KeyLayoutRules.group`, the core's `Group`; `remem
   of black 60 %.
 - **Legends.** `ESC`, `CTL` and `ALT` are words in JetBrains Mono SemiBold 11 (`type.key`, the face
   `fonts/JetBrainsMono-SemiBold.ttf`), 0.02 em between letters; every other key is an icon of
-  `keyIcon`, Home and End as arrows into a corner, Arrows as the four arrows' heads pointing out from
+  `iconInline`, Home and End as arrows into a corner, Arrows as the four arrows' heads pointing out from
   its middle (#669). A word follows Android's font scale, and the caps
   widen to keep it `legendClear` inside the face. A screen reader says the full name (`spokenKeyName`).
 - **Motion.** The face is down in the frame after the touch, with no animation, and back in 90 ms
@@ -338,6 +338,8 @@ A value given at Medium is the redesign's; the Large value is it divided by 0.85
 The Tokens board uses the steps 4, 8, 12, 16, 20 and 24 at Medium: `space.s4` to `space.s24`,
 scaled with the Size setting. A number a board draws that no token holds is taken at Medium
 with `VeloTheme.medium(14.dp)` (`mediumAt(size, value)`), so that it scales as the tokens do.
+A step is its Medium length times the size's share of Medium, so it is exactly that many dp at
+Medium; a length rounded up to whole pixels then never takes one pixel more (#972).
 
 ### Sizes (`VeloTheme.sizes`), the same in both appearances
 
@@ -365,7 +367,7 @@ A plain number is the Large size read from the images; "at Medium" is the redesi
 | `rail` | 60 at Medium | The rail: a control and 6 on each side (Rail board); never narrower than that at any size. |
 | `keyBar` | 56 at Medium: `keyCap` and a `keyGap` above and below it | The key bar strip in one row, across the pane column's whole width (#218). Two rows are 6 + 44 + 6 + 44 + 6 = 106. |
 | `key` | 36 at Medium | The least width of a key's cap (#218). Every cap takes the same share of the bar (#142); a key takes the taps up to halfway to the next key, and the first and the last up to the strip's ends. Below it, the bar shows the two-row grid on a window taller than wide, and scrolls sideways in one row on any other. A layout wider than the bar scrolls sideways, the two rows as one block, its caps at least this width (wider where a legend needs it; the key bar canvas draws 40 dp there, an approximation). |
-| `keyIcon` | 18 at Medium | A key's icon on its cap and on the Keyboard settings' chips, arrows included, its lines 2 on a grid of 24 (#381: the Caps board). |
+| `iconInline` | 18 at Medium | An icon set in a line of text or in place of a word: a key's icon on its cap and on the Keyboard settings' chips, arrows included, its lines 2 on a grid of 24 (#381: the Caps board), and a button's, a menu item's, a toast's or a warning's icon and a small close button (#972). |
 | `keyCap` | 44 at Medium, kept at 44 (`MinKey`) | A key's cap inside the strip (#218). |
 | `keyGap` | 6 at Medium | Between two caps on the key bar, and between the caps and the strip's edge on every side (#218). |
 | `gap` | 8 at Medium | Between panes, and between panes and the screen's edge (Tokens board). |
@@ -386,6 +388,7 @@ A plain number is the Large size read from the images; "at Medium" is the redesi
 | `switchWidth`, `switchHeight` | 51, 31 at Medium | A switch's track (Controls board). |
 | `switchInset` | 2 at Medium | From a switch's track to its knob (Controls board). |
 | `sliderTrack` | 4 at Medium | A slider's track (Controls board). |
+| `progressTrack` | 4 at Medium | A progress bar's height, as thick as a slider's track (#972). |
 | `sliderKnob` | 28 at Medium | A slider's knob (Controls board). |
 | `sheetWidth` | 820 at Medium | Maximum width of the settings sheet on wide windows. Derived from its proportion within a 1088dp reference window; the canvas fills the unfolded Fold8 (805). |
 | `sheetList` | 236 at Medium | The list of categories beside the details in the settings sheet (the redesign's settings boards). |

@@ -127,6 +127,16 @@ class RedesignTokensTest {
         assertEquals(spacing.getValue("gap").jsonPrimitive.float, sizes.gap.value, 0.01f)
     }
 
+    @Test fun aSpacingStepIsExactlyItsLengthAtMediumAndScalesWithTheOthers() {
+        val steps = { s: VeloSpace -> listOf(s.s2, s.s4, s.s6, s.s8, s.s10, s.s12, s.s14, s.s16, s.s18, s.s20, s.s24) }
+        val lengths = listOf(2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24)
+        // Bit-exact, not a millionth over: rounded up to whole pixels at 3x, 14 dp is 42 px, not 43 (#972).
+        assertEquals(lengths.map { it.toFloat() }, steps(space).map { it.value })
+        assertEquals(42f, kotlin.math.ceil(space.s14.value * 3f), 0f)
+        for (size in UiSize.entries) for ((n, step) in lengths.zip(steps(veloSpace(size))))
+            assertEquals(n * size.factor / UiSize.Medium.factor, step.value, 0.0001f)
+    }
+
     @Test fun aMediumLengthIsTheSameAtMediumAndScalesWithTheOthers() {
         assertEquals(14f, mediumAt(UiSize.Medium, Dp(14f)).value, 0.001f)
         assertEquals(14f / 0.85f, mediumAt(UiSize.Large, Dp(14f)).value, 0.001f)

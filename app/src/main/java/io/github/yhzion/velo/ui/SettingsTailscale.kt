@@ -642,7 +642,7 @@ internal fun TailnetLockWarningRow(expanded: Boolean, onClick: () -> Unit, modif
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.s8),
     ) {
-        Icon(Icons.Default.Warning, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = c.dangerText)
+        Icon(Icons.Default.Warning, null, Modifier.size(VeloTheme.sizes.iconInline), tint = c.dangerText)
         Text(
             TailnetLockedOutSummary,
             Modifier.weight(1f),
@@ -687,7 +687,7 @@ private fun Addresses(ips: List<String>) {
                         Modifier.testTag("tailscale-address-$id-copy").size(touch).clip(rounded(touch / 2))
                             .clickable(role = Role.Button, onClickLabel = "Copy $ip") { clipboard.setText(AnnotatedString(ip)); feedback.done(ip, "Address copied.") },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Default.ContentCopy, "Copy $ip", Modifier.size(VeloTheme.sizes.keyIcon), tint = VeloTheme.colors.textOnRaised) }
+                    ) { Icon(Icons.Default.ContentCopy, "Copy $ip", Modifier.size(VeloTheme.sizes.iconInline), tint = VeloTheme.colors.textOnRaised) }
                 }
             }
         }

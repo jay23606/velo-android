@@ -377,7 +377,7 @@ fun SelectMenuItem(
                 Text(note, Modifier.saidBy(contentDescription).then(if (noteTag != null) Modifier.testTag(noteTag) else Modifier), style = VeloTheme.type.caption, color = c.secondary)
             }
         }
-        val mark = Modifier.padding(start = VeloTheme.space.s4).size(VeloTheme.sizes.keyIcon)
+        val mark = Modifier.padding(start = VeloTheme.space.s4).size(VeloTheme.sizes.iconInline)
         if (selected) Icon(Icons.Default.Check, null, mark, tint = if (enabled) c.accent else c.disabled)
         else Spacer(mark)
     }
@@ -581,7 +581,7 @@ fun ToastSurface(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s10),
         ) {
-            if (icon != null) Icon(icon, null, Modifier.size(VeloTheme.sizes.keyIcon), tint = iconTint ?: c.ok)
+            if (icon != null) Icon(icon, null, Modifier.size(VeloTheme.sizes.iconInline), tint = iconTint ?: c.ok)
             Text(message, Modifier.weight(1f, fill = false).testTag("toast-message").padding(vertical = VeloTheme.space.s8),
                 style = VeloTheme.type.value, color = c.text)
             if (actionLabel != null && onAction != null) {

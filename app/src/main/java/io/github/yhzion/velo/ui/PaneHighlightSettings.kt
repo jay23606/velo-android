@@ -251,7 +251,7 @@ private fun Swatch(fill: Color?, ring: Brush?, selected: Boolean, empty: Boolean
         }
         val mark = if (selected) Icons.Default.Check else if (empty) Icons.Default.Add else null
         val markTint = if (fill != null && fill.luminance() > 0.3f) c.onAccent else c.text
-        if (mark != null) Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.sizes.iconRow else VeloTheme.sizes.keyIcon), tint = if (empty) c.text else markTint)
+        if (mark != null) Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.sizes.iconRow else VeloTheme.sizes.iconInline), tint = if (empty) c.text else markTint)
     }
 }
 
