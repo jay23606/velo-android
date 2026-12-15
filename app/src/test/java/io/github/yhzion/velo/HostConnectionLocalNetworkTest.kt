@@ -114,6 +114,40 @@ class HostConnectionLocalNetworkTest {
         assertEquals(0L, conn.dials)
     }
 
+    /**
+     * The gate answers the dial the connection makes as it is made only later, as the app's does on Android 17 without
+     * the leave (#995): that answer still dials.
+     */
+    @Test fun theFirstDialDialsOnALaterAnswer() {
+        val prefs = context.getSharedPreferences("local-later", Context.MODE_PRIVATE)
+        val later = mutableListOf<(Boolean) -> Unit>()
+        val env = CoreEnv(emptyArray(), 1f, context.resources.displayMetrics.density, GlyphRasterizer(context.assets), Settings(prefs), HostStore(prefs),
+            localNetwork = LocalNetworkGate { _, answer -> later += answer })
+        val made = HostConnection(TARGET, env, initiallyParked = false, onConnectivityChanged = {})
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0L, made.dials)
+            later.single()(false)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1L, made.dials)
+        } finally {
+            made.destroy()
+        }
+    }
+
+    /** A link the core still holds from before the wait is shown as it is, and ends the wait. */
+    @Test fun aLinkTheCoreHoldsEndsTheWait() {
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("local_network", conn.state.status)
+        conn.publish(UiState(status = "connected"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("connected", conn.state.status)
+        // The wait is over: a later state of the core is its own.
+        conn.publish(UiState(status = "reconnecting"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("reconnecting", conn.state.status)
+    }
+
     private companion object {
         const val TARGET = "http://192.168.1.20:8080"
     }

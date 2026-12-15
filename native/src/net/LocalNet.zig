@@ -46,9 +46,26 @@ pub fn local(address: []const u8, resolved: []const u8, subnets: []const u8) boo
         answered = true;
         if (onLocalNetwork(ip, subnets)) return true;
     }
-    // A `.local` name nothing answered for is one mDNS would find, which Android stops without
-    // the leave; a number written another way always answers.
-    return !answered;
+    return !answered and unanswered(endpoint.host, subnets);
+}
+
+/// Whether a name [looksUp] took, which nothing answered for, waits. A `.local` name is one mDNS
+/// would find, which Android stops without the leave. A number written as one number is the
+/// address it says; another spelling waits unless it starts as the loopback's (`127.`).
+fn unanswered(host: []const u8, subnets: []const u8) bool {
+    const name = bareName(host);
+    if (std.ascii.endsWithIgnoreCase(name, ".local")) return true;
+    if (std.mem.indexOfScalar(u8, name, '.') == null) {
+        const value = std.fmt.parseInt(u32, name, 10) catch return true;
+        return onLocalNetwork(.{ .v4 = .{ @truncate(value >> 24), @truncate(value >> 16), @truncate(value >> 8), @truncate(value) } }, subnets);
+    }
+    return !std.mem.startsWith(u8, name, "127.");
+}
+
+/// [host] without a zone after `%` and without the root's trailing dot (`nas.local.`).
+fn bareName(host: []const u8) []const u8 {
+    const name = if (std.mem.indexOfScalar(u8, host, '%')) |zone| host[0..zone] else host;
+    return if (name.len > 1 and name[name.len - 1] == '.') name[0 .. name.len - 1] else name;
 }
 
 const Ip = union(enum) { v4: [4]u8, v6: [16]u8 };
@@ -72,7 +89,7 @@ fn parseIp(text: []const u8) ?Ip {
 /// A name the rule looks up ([lookupName]): one ending in `.local`, or a number written another
 /// way than an IP address. The loopback's names (`localhost` and what stands under it) are not.
 fn looksUp(host: []const u8) bool {
-    const name = if (std.mem.indexOfScalar(u8, host, '%')) |zone| host[0..zone] else host;
+    const name = bareName(host);
     if (name.len == 0 or parseIp(name) != null) return false;
     if (std.ascii.eqlIgnoreCase(name, "localhost") or std.ascii.endsWithIgnoreCase(name, ".localhost")) return false;
     if (std.ascii.endsWithIgnoreCase(name, ".local")) return true;
@@ -290,6 +307,20 @@ test "a number written another way is looked up, and judged by the address it is
     try testing.expect(local("http://10.1", "10.0.0.1", "10.0.0.9/8"));
     try testing.expect(!local("http://2130706433", "127.0.0.1", wifi));
     try testing.expect(!local("http://0", "0.0.0.0", wifi));
+    // Nothing answered: one number is the address it says, and another spelling waits unless it
+    // starts as the loopback's.
+    try testing.expect(!local("http://127.1", "", wifi));
+    try testing.expect(!local("http://2130706433", "", wifi));
+    try testing.expect(local("http://3232235797", "", wifi));
+    try testing.expect(!local("http://3232235797", "", ""));
+    try testing.expect(local("http://99999999999", "", ""));
+    try testing.expect(local("http://0x0a.0.0.1", "", ""));
+}
+
+test "a .local name written with the root's dot is looked up as well" {
+    try testing.expectEqualStrings("nas.local.", lookupName("http://nas.local.").?);
+    try testing.expect(local("http://nas.local.", "", wifi));
+    try testing.expect(!local("http://nas.local.", "100.111.103.51", wifi));
 }
 
 test "subnets: Android's local ranges, a zone, and lines that are not one" {

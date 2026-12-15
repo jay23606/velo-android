@@ -70,6 +70,7 @@ internal class SystemNetworks(context: Context) : PhoneNetworks {
     // `allNetworks` is what lists them at once; a callback would only keep the same list.
     @Suppress("DEPRECATION")
     override fun subnets(): List<String> {
+        // Without the system's answer no subnet is known, and no address is held back: the dial goes out as before #716.
         val manager = cm ?: return emptyList()
         return manager.allNetworks.flatMap { network ->
             manager.getLinkProperties(network)?.linkAddresses.orEmpty().mapNotNull { link ->
@@ -79,7 +80,8 @@ internal class SystemNetworks(context: Context) : PhoneNetworks {
     }
 
     override fun resolve(name: String): List<String> {
-        // A lookup has no time limit of its own: one that does not answer in time counts as no answer.
+        // A lookup has no time limit of its own: one that does not answer in time counts as no answer. Its thread
+        // is left to end when the system's resolver gives up; a cancel does not stop it.
         val lookup = FutureTask { InetAddress.getAllByName(name).mapNotNull { it.hostAddress } }
         Thread(lookup, "velo-local-lookup").apply { isDaemon = true }.start()
         return try {
@@ -130,7 +132,11 @@ internal class LocalNetworkAccess(
             // A check that fails holds no remote back: the dial goes out, as before the gate.
             val local = try {
                 waits(url)
-            } catch (e: RuntimeException) {
+            } catch (e: Exception) {
+                Log.w(LOG, "local network check failed: ${e.javaClass.simpleName}: ${e.message}")
+                false
+            } catch (e: LinkageError) {
+                // A core without the rule: the check cannot be made, and no answer would leave the remote undialed.
                 Log.w(LOG, "local network check failed: ${e.javaClass.simpleName}: ${e.message}")
                 false
             }
@@ -152,7 +158,7 @@ internal class LocalNetworkAccess(
 
         private const val LOG = "velo.localnet"
 
-        /** One thread for the checks, in the order asked: a check waits for no more than one lookup. */
-        private val CHECKS: Executor = Executors.newSingleThreadExecutor { Thread(it, "velo-local-network").apply { isDaemon = true } }
+        /** A thread for each check while it runs: one remote's lookup holds back no other remote's dial. */
+        private val CHECKS: Executor = Executors.newCachedThreadPool { Thread(it, "velo-local-network").apply { isDaemon = true } }
     }
 }

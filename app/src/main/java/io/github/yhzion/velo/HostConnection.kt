@@ -153,6 +153,16 @@ open class HostConnection(
      */
     @Volatile private var dialQueued = false
     /**
+     * The dial waits for the person's leave to reach the local network (#716): the row says so, and no dial goes out.
+     * Declared before `init`, which dials, as [dialQueued] is.
+     */
+    private var localBlocked = false
+    /**
+     * The checks [dial] asked of the local network gate: only the answer to the last one dials or holds the remote
+     * back (#995). Declared before `init`, which dials: a later initializer would leave the first answer unheard.
+     */
+    private var gateChecks = 0L
+    /**
      * The calls into the core off the main thread: a dial that waited for [CoreEnv.cas] connects on the thread
      * that opened it, so it need not wait for the main thread, which is busy drawing the first frame then. And
      * [refreshClientLabel] is told from that thread and from the main thread both, and [find] runs off the
@@ -364,9 +374,6 @@ open class HostConnection(
     var failureDial by mutableLongStateOf(0L)
         private set
 
-    /** The dial waits for the person's leave to reach the local network (#716): the row says so, and no dial goes out. */
-    private var localBlocked = false
-
     /**
      * Local network access is allowed (#716): the dial that waited for the leave goes out. A remote that did not
      * wait is left as it is.
@@ -374,9 +381,6 @@ open class HostConnection(
     fun localNetworkAllowed() {
         if (localBlocked) dial()
     }
-
-    /** The checks [dial] asked of the local network gate: only the answer to the last one dials or holds the remote back. */
-    private var gateChecks = 0L
 
     private fun dial() {
         if (destroyed) return
@@ -1133,6 +1137,8 @@ open class HostConnection(
         private set
 
     private fun apply(delivery: StateDelivery, dial: Long) {
+        // A link the core holds, from a dial before the wait, ends the wait: it is shown as it is.
+        if (localBlocked && delivery.state.status == "connected") localBlocked = false
         // Waiting for the node is connecting, and waiting for the leave to reach the local network is that wait
         // (#995), whatever the core says before its first dial: the core, which was not asked to dial, says "idle",
         // which would hide the notice and its Allow button. Those are the only states whose steady copy is made
