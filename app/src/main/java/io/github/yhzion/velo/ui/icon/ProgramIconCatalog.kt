@@ -46,3 +46,7 @@ private fun ProgramIconDefinition.icon() = ProgramIconInfo(
     glyphBackground = glyphBackgroundHex?.let { iconColor(it, glyphBackgroundIsDisplayP3) },
     glyphBackgroundOpacity = glyphBackgroundOpacity,
 )
+
+/** A missing process identity is Terminal. Unknown direct catalog IDs still resolve to Block. */
+internal fun programIcon(glyph: String?): ProgramIconInfo =
+    ProgramIconDefinitions.catalog.resolve(glyph ?: "terminal")

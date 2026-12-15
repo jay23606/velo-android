@@ -1,21 +1,21 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.programIcon
 import io.github.yhzion.velo.core.BlockInfo
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
-import io.github.yhzion.velo.ui.theme.TileBrand
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** The layers behind a split tab's face show its panes' programs, and its label says the make-up (#217). */
 class TabTileStackTest {
-    private val c = TileBrand.Claude
-    private val o = TileBrand.OpenCode
-    private val x = TileBrand.Codex
-    private val t = TileBrand.Terminal
+    private val c = "claude"
+    private val o = "opencode"
+    private val x = "codex"
+    private val t = "terminal"
 
     /** A column of [n] panes, `b0` on top: the layout order is their numbers'. */
     private fun layout(n: Int): LayoutNode =
@@ -29,9 +29,9 @@ class TabTileStackTest {
         return UiState(
             status = "connected", session = "s", window = "w", focused = blocks[focus],
             sessions = listOf(SessionInfo("s", tabs = listOf(TabInfo("w", panes = programs.size, block = blocks[focus],
-                terminalBlocks = blocks, program = programs[focus])))),
+                terminalBlocks = blocks, program = programs[focus], glyph = programs[focus])))),
             windows = listOf(WindowInfo("w", layout = layout(programs.size))),
-            blocks = blocks.zip(programs).associate { (b, p) -> b to BlockInfo(program = p) },
+            blocks = blocks.zip(programs).associate { (b, p) -> b to BlockInfo(program = p, glyph = p.takeUnless { it == "2.1.329" }) },
         )
     }
 
@@ -40,43 +40,44 @@ class TabTileStackTest {
     private fun said(state: UiState): String = row(state).let { tabTileDescription(tabTile(it, TabActivity(it.icon, null, null, null)), it.icon) }
 
     @Test fun mixedTabsStackTheirPanesPrograms() {
-        assertEquals(listOf(c), tile(state(listOf("bash", "claude"))).behind)
-        assertEquals(listOf(c, o), tile(state(listOf("bash", "claude", "opencode"))).behind)
-        assertEquals(listOf(c, o, x), tile(state(listOf("bash", "claude", "opencode", "codex"))).behind)
+        assertEquals(listOf(c), tile(state(listOf("bash", "claude"))).behind.map { it.glyphID })
+        assertEquals(listOf(c, o), tile(state(listOf("bash", "claude", "opencode"))).behind.map { it.glyphID })
+        assertEquals(listOf(c, o, x), tile(state(listOf("bash", "claude", "opencode", "codex"))).behind.map { it.glyphID })
         // From five, one layer per kind other than the face's, the most panes first.
-        assertEquals(listOf(c, o, x), tile(state(listOf("bash", "opencode", "claude", "codex", "claude"))).behind)
-        assertEquals(listOf(c, o, x), tile(state(listOf("bash", "claude", "opencode", "claude", "codex", "claude", "opencode", "claude"))).behind)
+        assertEquals(listOf(c, o, x), tile(state(listOf("bash", "opencode", "claude", "codex", "claude"))).behind.map { it.glyphID })
+        assertEquals(listOf(c, o, x), tile(state(listOf("bash", "claude", "opencode", "claude", "codex", "claude", "opencode", "claude"))).behind.map { it.glyphID })
         // The face is the focused pane's program; its own pane is not a layer.
         val focusedOnClaude = tile(state(listOf("bash", "claude", "opencode"), focus = 1))
-        assertEquals(c, focusedOnClaude.brand)
-        assertEquals(listOf(TileBrand.Bash, o), focusedOnClaude.behind)
+        assertEquals(c, focusedOnClaude.icon.glyphID)
+        assertEquals(listOf("bash", o), focusedOnClaude.behind.map { it.glyphID })
     }
 
     @Test fun aPaneIsNamedByTheAgentTheCoreReportsElseByItsProgram() {
         val s = state(listOf("bash", "2.1.329", "node", "2.1.329"))
         // The core names each pane's program as it names a tab's (`icon`): Claude Code installed natively runs as a
         // version, and Codex from npm as node.
-        val named = s.copy(blocks = s.blocks + mapOf("b1" to BlockInfo(icon = "claude", program = "2.1.329"), "b2" to BlockInfo(icon = "codex", program = "node")))
-        assertEquals(listOf(c, x, t), tile(named).behind)
+        val named = s.copy(blocks = s.blocks + mapOf("b1" to BlockInfo(icon = "claude", program = "2.1.329", glyph = "claude"), "b2" to BlockInfo(icon = "codex", program = "node", glyph = "codex")))
+        assertEquals(listOf(c, x, t), tile(named).behind.map { it.glyphID })
         assertEquals("bash, 4 panes: 1 Claude Code, 1 Codex, 1 bash, 1 unknown", said(named))
         // Without the core's `icon`, only the interpreter identifies the third pane.
-        assertEquals(listOf(t, TileBrand.Node, t), tile(s).behind)
+        assertEquals(listOf(t, "node", t), tile(s).behind.map { it.glyphID })
         assertEquals("bash, 4 panes: 1 Node.js, 1 bash, 2 unknown", said(s))
     }
 
     @Test fun theStackKeepsTheLayoutOrderWhenFocusMoves() {
         val programs = listOf("claude", "bash", "opencode", "codex")
         // Focus on the last pane: the others still stack in layout order, the first nearest.
-        assertEquals(listOf(c, TileBrand.Bash, o), tile(state(programs, focus = 3)).behind)
-        assertEquals(listOf(TileBrand.Bash, o, x), tile(state(programs, focus = 0)).behind)
-        assertEquals(listOf(c, o, x), tile(state(programs, focus = 1)).behind)
+        assertEquals(listOf(c, "bash", o), tile(state(programs, focus = 3)).behind.map { it.glyphID })
+        assertEquals(listOf("bash", o, x), tile(state(programs, focus = 0)).behind.map { it.glyphID })
+        assertEquals(listOf(c, o, x), tile(state(programs, focus = 1)).behind.map { it.glyphID })
     }
 
     /** A session `u` other than the selected `s`, with one tab `w` whose lead runs [lead] and whose other panes [others]. */
     private fun otherSession(lead: String, panes: Int, others: List<String?>): TabRow {
         val other = UiState(status = "connected", session = "s",
             sessions = listOf(SessionInfo("s", tabs = emptyList()),
-                SessionInfo("u", tabs = listOf(TabInfo("w", panes = panes, program = lead, others = others)))))
+                SessionInfo("u", tabs = listOf(TabInfo("w", panes = panes, program = lead, glyph = lead, others = others,
+                    otherGlyphs = others.map { name -> name?.takeUnless { it == "2.1.329" } })))))
         return sessionGroups(other, true, emptySet(), false, "").flatMap { it.rows }.single()
     }
 
@@ -84,21 +85,21 @@ class TabTileStackTest {
         // The core names the other panes of a session other than the selected one by what they run (#226).
         val r = otherSession("bash", 4, listOf("claude", "opencode", "codex"))
         val tile = tabTile(r, TabActivity(r.icon, null, null, null))
-        assertEquals(listOf(c, o, x), tile.behind)
+        assertEquals(listOf(c, o, x), tile.behind.map { it.glyphID })
         assertEquals("bash, 4 panes: 1 Claude Code, 1 OpenCode, 1 Codex, 1 bash", tabTileDescription(tile, r.icon))
         // From five panes, the kinds rule, as in the selected session.
         val many = otherSession("bash", 8, listOf("claude", "opencode", "claude", "codex", "claude", "opencode", "claude"))
-        assertEquals(listOf(c, o, x), tabTile(many, TabActivity(many.icon, null, null, null)).behind)
+        assertEquals(listOf(c, o, x), tabTile(many, TabActivity(many.icon, null, null, null)).behind.map { it.glyphID })
     }
 
     @Test fun aTabOfAnotherSessionDrawsItsUnknownPanesAsTools() {
         // A pane the core has not heard from yet, or one that says only a version: the tool look.
         val r = otherSession("claude", 3, listOf(null, "2.1.329"))
         val tile = tabTile(r, TabActivity(r.icon, null, null, null))
-        assertEquals(listOf(t, t), tile.behind)
+        assertEquals(listOf(t, t), tile.behind.map { it.glyphID })
         assertEquals("Claude Code, 3 panes", tabTileDescription(tile, r.icon))
         // A core from before #226 sends none.
-        assertEquals(listOf(t, t), otherSession("claude", 3, emptyList()).let { tabTile(it, TabActivity(it.icon, null, null, null)).behind })
+        assertEquals(listOf(t, t), otherSession("claude", 3, emptyList()).let { tabTile(it, TabActivity(it.icon, null, null, null)).behind.map { icon -> icon.glyphID } })
     }
 
     @Test fun theLabelSaysTheMakeUpWhenThePanesRunMoreThanOneProgram() {
@@ -108,8 +109,8 @@ class TabTileStackTest {
             said(state(listOf("bash", "claude", "opencode", "claude", "codex", "claude", "opencode", "claude"))))
         // A tie lists the other panes first, in layout order; a pane whose program is not known is counted last.
         assertEquals("Claude Code, 3 panes: 1 OpenCode, 1 Claude Code, 1 unknown",
-            tabTileDescription(TabTileLook(c, 3, null, others = listOf("opencode", null)), "claude"))
+            tabTileDescription(TabTileLook(programIcon(c), 3, null, others = listOf("OpenCode", null)), "claude"))
         // Only unknown panes besides the face: one program known, no make-up.
-        assertEquals("Claude Code, 3 panes", tabTileDescription(TabTileLook(c, 3, null, others = listOf(null)), "claude"))
+        assertEquals("Claude Code, 3 panes", tabTileDescription(TabTileLook(programIcon(c), 3, null, others = listOf(null)), "claude"))
     }
 }

@@ -1,5 +1,7 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.TabTilePlace
+import io.github.yhzion.velo.ui.icon.tileConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -1219,7 +1221,7 @@ private fun TabRowView(
             } else null,
             tile = {
                 BouncingMark(connected && bouncesIcon(activity.badge), motion) {
-                    TabTile(tile.brand, panes = tile.panes, behind = tile.behind, dot = tile.dot, ring = tabRowFill(row.shown), tag = "tab-tile-$id",
+                    TabTile(tile.icon, tileConfiguration(TabTilePlace.Sidebar), panes = tile.panes, behind = tile.behind, dot = tile.dot, ring = tabRowFill(row.shown), tag = "tab-tile-$id",
                         contentDescription = null, progress = tile.progress)
                 }
             }, trailing = {

@@ -36,6 +36,26 @@ def shape_map(entry, key="sample"):
 
 
 class SchemaTest(unittest.TestCase):
+    def test_fit_never_grants_a_tint_or_changes_a_source(self):
+        style = dict(
+            sizes=[9.6, 16.3],
+            card=dict(angle=154, stops=[[0, "#112233"], [1, "#334455"]]),
+        )
+        SHAPES.validate(shape_map(dict(LOGO, fit=style)))
+        painted = dict(style, ink="#ffffff")
+        SHAPES.validate(shape_map(dict(DRAWING, fit=painted)))
+        self.assertFalse(SHAPES.is_valid(shape_map(dict(LOGO, fit=painted))))
+        for broken in (
+            dict(sizes=[9]),
+            dict(sizes=[-1, 16]),
+            dict(sizes=[19, 20]),
+            dict(style, card=dict(style["card"], ellipse=[0, 0, 1, 1])),
+            dict(style, ink="#112233\n"),
+            dict(style, crop=True),
+            dict(style, detailPx=0),
+        ):
+            self.assertFalse(SHAPES.is_valid(shape_map(dict(DRAWING, fit=broken))))
+
     def test_catalog_rejects_trailing_line_breaks(self):
         fields = CATALOG.schema["$defs"]
         provenance = fields["provenance"]["properties"]

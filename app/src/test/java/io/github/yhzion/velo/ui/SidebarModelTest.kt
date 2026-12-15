@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.programIcon
 import io.github.yhzion.velo.PaneAddress
 import io.github.yhzion.velo.SeenReport
 import io.github.yhzion.velo.core.BlockInfo
@@ -10,8 +11,6 @@ import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
-import io.github.yhzion.velo.ui.theme.TileBrand
-import io.github.yhzion.velo.ui.theme.tileBrand
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -91,30 +90,30 @@ class SidebarModelTest {
                 "sessions":[
                     {"id":"s","tabs":[
                         {"id":"w","label":"Remote shell","icon":"SSH","program":"bash"},
-                        {"id":"e","label":"Window 22222222","icon":"nvim","program":"nvim"}
+                        {"id":"e","label":"Window 22222222","icon":"nvim","glyph":"neovim","program":"nvim"}
                     ]},
                     {"id":"t","tabs":[
-                        {"id":"c","label":"Assistant","icon":"claude","program":"node"},
+                        {"id":"c","label":"Assistant","icon":"claude","glyph":"claude","program":"node"},
                         {"id":"u","icon":"custom-tool","program":"custom-tool"},
                         {"id":"m","title":"Waiting"}
                     ]}
                 ],
                 "windows":[
                     {"id":"w","label":"Remote shell","icon":"SSH","layout":{"block":"b"}},
-                    {"id":"e","label":"Window 22222222","icon":"nvim","layout":{"block":"editor"}}
+                    {"id":"e","label":"Window 22222222","icon":"nvim","glyph":"neovim","layout":{"block":"editor"}}
                 ],
                 "blocks":{"b":{"program":"bash"},"editor":{"program":"nvim"}}
             }""",
         )
 
         val (selected, followed) = groups(state)
-        val selectedTiles = selected.rows.map { tileBrand(it.icon) }
+        val selectedTiles = selected.rows.map { programIcon(it.glyph) }
         val selectedNames = selected.rows.map { it.name }
-        assertEquals(listOf(TileBrand.Terminal, TileBrand.Neovim), selectedTiles)
-        assertEquals(selectedTiles, state.windows.map { tileBrand(it.icon) })
+        assertEquals(listOf(programIcon("terminal"), programIcon("neovim")), selectedTiles)
+        assertEquals(selectedTiles, state.windows.map { programIcon(it.glyph) })
         assertEquals(listOf("Remote shell", "nvim"), selectedNames)
         assertEquals(selectedNames, state.windows.map { tabTitle(state, it) })
-        assertEquals(listOf(TileBrand.Claude, TileBrand.Terminal, TileBrand.Terminal), followed.rows.map { tileBrand(it.icon) })
+        assertEquals(listOf(programIcon("claude"), programIcon("terminal"), programIcon("terminal")), followed.rows.map { programIcon(it.glyph) })
         assertEquals(listOf("Assistant", "custom-tool", "Waiting"), followed.rows.map { it.name })
     }
 
@@ -662,13 +661,13 @@ class SidebarModelTest {
      * one, a pane in a minimized layer (`block:gone`).
      */
     private fun split(lead: BlockInfo, beside: BlockInfo, minimized: BlockInfo? = null): UiState {
-        val tab = TabInfo("window:b", icon = lead.icon, block = "block:lead", panes = 2, minimized = minimized != null,
+        val tab = TabInfo("window:b", icon = lead.icon, glyph = lead.glyph, block = "block:lead", panes = 2, minimized = minimized != null,
             terminalBlocks = listOf("block:lead", "block:two") + listOfNotNull("block:gone".takeIf { minimized != null }),
             title = lead.title, program = lead.program, cwd = lead.cwd, activity = lead.activity, since = lead.since, kind = lead.kind,
             statusTitle = lead.statusTitle, statusSummary = lead.statusSummary, progress = lead.progress, reportedIdle = lead.reportedIdle)
         return UiState(status = "connected", sessions = listOf(SessionInfo("session:s", "s", listOf(tab))), session = "session:s",
             window = "window:b", focused = "block:lead",
-            windows = listOf(WindowInfo("window:b", icon = lead.icon, minimized = minimized != null, minimizedBlocks = listOfNotNull("block:gone".takeIf { minimized != null }),
+            windows = listOf(WindowInfo("window:b", icon = lead.icon, glyph = lead.glyph, minimized = minimized != null, minimizedBlocks = listOfNotNull("block:gone".takeIf { minimized != null }),
                 layout = LayoutNode(dir = "row", first = LayoutNode(block = "block:lead"), second = LayoutNode(block = "block:two")))),
             blocks = mapOf("block:lead" to lead, "block:two" to beside) + listOfNotNull(minimized?.let { "block:gone" to it }))
     }
@@ -767,14 +766,14 @@ class SidebarModelTest {
     @Test
     fun aTabIsStillNamedAfterItsLeadPaneWhileAnotherOfItsPanesLightsItsTile() {
         // The lead pane is an agent whose title is its name, so the tab is named by what it reports, and sits in its own folder.
-        val lead = shell.copy(title = "claude", icon = "claude", program = "node", statusTitle = "Lead's task")
-        val state = split(lead, BlockInfo(icon = "codex", program = "node", cwd = "~/elsewhere", activity = "working", since = 5_000,
+        val lead = shell.copy(title = "claude", icon = "claude", glyph = "claude", program = "node", statusTitle = "Lead's task")
+        val state = split(lead, BlockInfo(icon = "codex", glyph = "codex", program = "node", cwd = "~/elsewhere", activity = "working", since = 5_000,
             statusTitle = "Other pane's task", statusSummary = "Other pane's words"))
         // By both paths: the session's list, and the top level.
         for (row in listOf(listed(state), shownTab(state)!!)) {
             assertEquals(listOf("Lead's task", "~", "claude", "node", "block:lead"), listOf(row.name, row.folder, row.icon, row.program, row.block))
-            // The tile's face is still the lead pane's program (#162), and the line ends with the lead pane's folder.
-            assertEquals(TileBrand.Claude, tabTile(row, tile(row)).brand)
+            // Promote the reporting pane's glyph while keeping the lead pane's title and folder.
+            assertEquals("codex", tabTile(row, tile(row)).icon.glyphID)
             assertEquals("Working · ~", tabRowSubtitle(tile(row).indicator, null, row.folder))
         }
     }

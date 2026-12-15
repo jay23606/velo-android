@@ -42,6 +42,42 @@
       "pattern": "\\S",
       "not": {"pattern": "[\\u0000-\\u001F\\u007F\\u2028\\u2029]"}
     },
+    "rgb": {"type": "string", "pattern": "^#[0-9a-f]{6}$", "maxLength": 7},
+    "fit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sizes"],
+      "properties": {
+        "sizes": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "prefixItems": [{"type": "number", "exclusiveMinimum": 0, "maximum": 18}, {"type": "number", "exclusiveMinimum": 0, "maximum": 30}]
+        },
+        "offsetY": {"type": "number", "minimum": -1, "maximum": 1},
+        "detailPx": {"type": "integer", "minimum": 1, "maximum": 256},
+        "ink": {"$ref": "#/$defs/rgb"},
+        "card": {
+          "type": "object", "additionalProperties": false, "required": ["stops"],
+          "oneOf": [{"required": ["angle"]}, {"required": ["ellipse"]}],
+          "properties": {
+            "angle": {"type": "number", "minimum": 0, "maximum": 360},
+            "ellipse": {
+              "type": "array", "minItems": 4, "maxItems": 4,
+              "prefixItems": [
+                {"type": "number", "minimum": -1, "maximum": 2}, {"type": "number", "minimum": -1, "maximum": 2},
+                {"type": "number", "minimum": 0.1, "maximum": 4}, {"type": "number", "minimum": 0.1, "maximum": 4}
+              ]
+            },
+            "stops": {
+              "type": "array", "minItems": 2, "maxItems": 5,
+              "items": {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "prefixItems": [{"type": "number", "minimum": 0, "maximum": 1}, {"$ref": "#/$defs/rgb"}]
+              }
+            }
+          }
+        }
+      }
+    },
     "logoSource": {
       "type": "string",
       "pattern": "^(simple-icons|upstream):[a-z0-9]+([_-][a-z0-9]+)*$",
@@ -71,6 +107,7 @@
         "review": {"const": "verified"},
         "programUrl": {"$ref": "#/$defs/url"},
         "extraCommands": {"$ref": "#/$defs/extraCommands"},
+        "fit": {"$ref": "#/$defs/fit"},
         "artworkUrl": {"$ref": "#/$defs/url"},
         "artworkSha256": {"$ref": "#/$defs/sha256"},
         "title": {"$ref": "#/$defs/text"},
@@ -98,6 +135,7 @@
         "colorHex": {"type": "integer", "minimum": 0, "maximum": 16777215}
       },
       "dependentSchemas": {
+        "fit": {"if": {"properties": {"fit": {"required": ["ink"]}}}, "then": {"properties": {"treatment": {"const": "tintable"}}}},
         "archive": {"properties": {"source": {"pattern": "^upstream:"}}},
         "onDark": {"properties": {"treatment": {"const": "original"}}},
         "mono": {"properties": {"treatment": {"const": "original"}}},
@@ -172,6 +210,7 @@
         "source": {"$ref": "#/$defs/drawnSource"},
         "review": {"const": "approved"},
         "extraCommands": {"$ref": "#/$defs/extraCommands"},
+        "fit": {"$ref": "#/$defs/fit"},
         "approval": {"$ref": "#/$defs/approval"}
       }
     },

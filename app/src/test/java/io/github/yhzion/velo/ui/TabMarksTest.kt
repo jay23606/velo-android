@@ -1,10 +1,9 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.programIcon
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
 import io.github.yhzion.velo.core.UiState
-import io.github.yhzion.velo.ui.theme.TileBrand
-import io.github.yhzion.velo.ui.theme.tileBrand
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -22,13 +21,13 @@ class TabMarksTest {
             "GitHub Copilot", "Cursor", "Kiro", "Amp", "Kimi", "Antigravity"), hints.map { TabAgent.from(it)?.label })
         assertEquals(TabAgent.Gemini, TabAgent.from("gemini-cli"))
         assertEquals(TabAgent.Gemini, TabAgent.from(" Gemini "))
-        assertEquals(hints.size, hints.map(::tileBrand).distinct().size)
+        assertEquals(hints.size, hints.map { programIcon(TabAgent.from(it)?.wire) }.distinct().size)
         for (hint in listOf("2.1.329", "node", "bun", "my-codex-wrapper", "my-gemini-wrapper", "agent")) {
             assertNull(TabAgent.from(hint))
         }
         val tab = TabInfo("w", program = "2.1.329")
         assertEquals("Terminal", row(tab).name)
-        assertEquals(TileBrand.Terminal, tileBrand(row(tab).icon))
+        assertEquals(programIcon("terminal"), programIcon(row(tab).glyph))
         assertEquals("Claude Code", row(tab.copy(icon = "claude")).name)
         assertEquals("Claude Code", row(tab.copy(icon = "claude", title = "shell", titleIsLabel = true)).name)
         assertEquals("Gemini", row(tab.copy(icon = "gemini-cli")).name)

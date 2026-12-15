@@ -1,13 +1,12 @@
 package io.github.yhzion.velo.fidelity
 
+import io.github.yhzion.velo.ui.icon.ProgramIconDefinitions
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.ui.keyName
 import io.github.yhzion.velo.ui.spokenKeyName
-import io.github.yhzion.velo.ui.theme.TileBrand
-import io.github.yhzion.velo.ui.theme.tileBrand
 
 /**
  * What an accessibility service gets from a Compose view: the AccessibilityNodeInfo tree of its
@@ -159,18 +158,25 @@ internal object Speech {
     /**
      * One name for a short and a full name of one thing, in lower case: a key as the key bar draws it
      * and as a screen reader says it ([spokenKeyName]: Esc, ESC, Escape), in any case, and a program by
-     * its command or its brand ([tileBrand], [TileBrand.label]: nvim, Neovim).
+     * its command or its brand (nvim, Neovim).
      */
     fun sameThing(part: String): String {
         val key = KeysByName[part.lowercase()]
         if (key != null && key != part.lowercase()) return key
-        val brand = BrandsByLabel[part.lowercase()] ?: tileBrand(part).takeIf { it != TileBrand.Terminal }
-        return brand?.let { "brand:${it.name}" } ?: part.lowercase()
+        val brand = BrandsByLabel[part.lowercase()]
+        return brand?.let { "brand:$it" } ?: part.lowercase()
     }
 
     /** Each key the key bar draws, by its name and by its word on a cap in lower case ("esc", as "ESC" is drawn; "ctrl" and "ctl"), to what a screen reader says for it. */
     private val KeysByName = Settings.ALL_KEYS
         .flatMap { key -> listOf(key, keyName(key)).map { it.lowercase() to spokenKeyName(key).lowercase() } }.toMap()
 
-    private val BrandsByLabel = TileBrand.entries.filter { it != TileBrand.Terminal }.associateBy { it.label.lowercase() }
+    private val BrandsByLabel = buildMap {
+        val catalog = ProgramIconDefinitions.catalog
+        for (id in catalog.glyphIDs) {
+            val definition = catalog[id] ?: continue
+            if (id == "terminal") continue
+            for (name in definition.commands + id + catalog.resolve(id).label) putIfAbsent(name.lowercase(), id)
+        }
+    }
 }

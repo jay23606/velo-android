@@ -1,9 +1,14 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.ui.icon.ProgramIconInfo
+import io.github.yhzion.velo.ui.icon.TabTileConfiguration
+import io.github.yhzion.velo.ui.icon.cardGeometry
+import io.github.yhzion.velo.ui.icon.programIcon
+import io.github.yhzion.velo.ui.icon.ProgramIconDefinitions
+import io.github.yhzion.velo.ui.icon.ProgramIconShape
 import io.github.yhzion.velo.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -95,12 +100,12 @@ class TabTileTest {
     }
 
     @Test fun upToFourPanesALayerStandsForEachOtherPaneInLayoutOrder() {
-        val c = TileBrand.Claude
-        val o = TileBrand.OpenCode
-        val x = TileBrand.Codex
-        val t = TileBrand.Terminal
-        assertEquals(emptyList<TileBrand>(), tileBehind(t, emptyList(), 1))
-        assertEquals(emptyList<TileBrand>(), tileBehind(t, listOf(c), 0))
+        val c = programIcon("claude")
+        val o = programIcon("opencode")
+        val x = programIcon("codex")
+        val t = programIcon("terminal")
+        assertEquals(emptyList<ProgramIconInfo>(), tileBehind(t, emptyList(), 1))
+        assertEquals(emptyList<ProgramIconInfo>(), tileBehind(t, listOf(c), 0))
         // 2 panes: bash in front, Claude Code behind it.
         assertEquals(listOf(c), tileBehind(t, listOf(c), 2))
         // 3 and 4: the first other pane nearest, whatever the face is.
@@ -113,18 +118,18 @@ class TabTileTest {
     }
 
     @Test fun fromFivePanesALayerStandsForEachOtherKindTheMostPanesFirst() {
-        val c = TileBrand.Claude
-        val o = TileBrand.OpenCode
-        val x = TileBrand.Codex
-        val t = TileBrand.Terminal
-        val z = TileBrand.Zsh
+        val c = programIcon("claude")
+        val o = programIcon("opencode")
+        val x = programIcon("codex")
+        val t = programIcon("terminal")
+        val z = programIcon("zsh")
         // 8 panes, bash in front: 4 Claude Code, 2 OpenCode, 1 Codex behind it.
         assertEquals(listOf(c, o, x), tileBehind(t, listOf(o, c, x, c, o, c, c), 8))
         // The face's own kind is not a layer while there are other kinds; a tie goes in layout order.
         assertEquals(listOf(x, o, z), tileBehind(c, listOf(c, x, c, o, z, z, o, x), 9))
         assertEquals(listOf(x, o, z), tileBehind(c, listOf(x, o, z, c), 5))
         // More kinds than layers: the three with the most panes.
-        assertEquals(listOf(z, c, o), tileBehind(t, listOf(x, z, z, z, c, c, o, o, TileBrand.Git), 10))
+        assertEquals(listOf(z, c, o), tileBehind(t, listOf(x, z, z, z, c, c, o, o, programIcon("git")), 10))
         // Fewer kinds than layers: the kind with the most panes fills the rest, beside its own layer.
         assertEquals(listOf(c, c, o), tileBehind(t, listOf(c, c, c, o), 5))
         // The face's kind fills when it has the most panes; a tie goes to the face's kind.
@@ -137,92 +142,72 @@ class TabTileTest {
     }
 
     @Test fun theStatusDotAndThePaneCountNeverOverlap() {
-        // Owner decision 2: the dot keeps the upper right, the count sits at the front tile's lower right.
-        for (size in listOf(20f, 24f, 30f, 36f, 44f, 64f)) for (panes in listOf(5, 12, 99)) {
+        for (size in listOf(18f, 20f, 24f, 30f, 36f, 44f, 64f)) for (panes in listOf(5, 12, 99, 128)) {
             val dot = tileDotRect(size)
             val chip = tileCountRect(size, panes.toString().length)
             assertFalse("$size $panes", dot.overlaps(chip))
-            // The dot is on the face's upper right corner, the count on its lower right.
             val extra = tileBox(size) - size
             assertTrue(dot.left < size && dot.right > size && dot.top < extra && dot.bottom > extra)
-            assertTrue(chip.right > size && chip.bottom > tileBox(size) && chip.top < tileBox(size))
+            assertTrue(chip.right < dot.left && chip.top >= 0f)
         }
     }
 
-    @Test fun theDotAndCountSitWhereTheBoardPutsThem() {
-        val dot = tileDotRect(30f)
-        assertEquals(24f, dot.left, 0f)
-        assertEquals(8f, dot.top, 0f)
-        assertEquals(9f, dot.width, 0f)
-        val chip = tileCountRect(30f, 1)
-        assertEquals(34f, chip.right, 0f)
-        assertEquals(45f, chip.bottom, 0f)
-        assertEquals(16f, chip.height, 0f)
-        assertEquals(16f, chip.width, 0f)
+    @Test fun theCountUsesTheRoomAboveTheMark() {
+        for (size in listOf(18f, 30f)) {
+            val chip = tileCountRect(size, 1)
+            val center = tileBox(size) - size / 2
+            assertTrue(chip.bottom + 1 < center - cardGeometry(size, TabTileConfiguration()).slot / 2)
+            assertEquals(chip.width, chip.height, 0.01f)
+        }
     }
 
     @Test fun theFaceIsDrawnInProportionToItsSize() {
-        assertEquals(8f, tileCorner(30f), 0f)
-        assertEquals(10f, tileCorner(36f), 0f)
-        assertEquals(18f, tileGlyph(30f), 0f)
-        assertEquals(17f, tileLetter(30f, mono = false), 0f)
-        assertEquals(12f, tileLetter(30f, mono = true), 0f)
+        val config = TabTileConfiguration()
+        val caption = cardGeometry(18f, config)
+        assertEquals(18f, caption.width, 0f)
+        assertEquals(14.3077f, caption.height, 0.001f)
+        assertEquals(4f, caption.radius, 0f)
+        assertEquals(8.75f, caption.slot, 0f)
+        val sidebar = cardGeometry(30f, config)
+        assertEquals(30f, sidebar.width, 0f)
+        assertEquals(23.5385f, sidebar.height, 0.001f)
+        assertEquals(7f, sidebar.radius, 0f)
+        assertEquals(15f, sidebar.slot, 0f)
+        val pill = cardGeometry(30f, config.copy(cornerRadiusRatio = 0.5))
+        assertEquals(12f, pill.roundedRadius, 0f)
+        assertEquals(11.7692f, pill.radius, 0.001f)
+        assertEquals(pill, cardGeometry(30f, config.copy(cornerRadiusRatio = 2.0)))
+        assertEquals(0f, cardGeometry(30f, config.copy(cornerRadiusRatio = -1.0)).radius, 0f)
     }
 
     @Test fun theLabelSaysTheProgramAndThePanes() {
-        assertEquals("Claude Code", tileLabel(TileBrand.Claude, 1))
-        assertEquals("Codex, 2 panes", tileLabel(TileBrand.Codex, 2))
-        assertEquals("Terminal, 6 panes", tileLabel(TileBrand.Terminal, 6))
+        assertEquals("Claude Code", tileLabel(programIcon("claude"), 1))
+        assertEquals("Codex, 2 panes", tileLabel(programIcon("codex"), 2))
+        assertEquals("Terminal, 6 panes", tileLabel(programIcon("terminal"), 6))
     }
 
-    @Test fun programsGetTheirBrand() {
-        val expected = mapOf(
-            "claude" to TileBrand.Claude, "claude-code" to TileBrand.Claude, "Claude" to TileBrand.Claude,
-            "codex" to TileBrand.Codex, "openai-codex" to TileBrand.Codex,
-            "gemini" to TileBrand.Gemini, "opencode" to TileBrand.OpenCode, "OpenCode" to TileBrand.OpenCode,
-            "nvim" to TileBrand.Neovim, "neovim" to TileBrand.Neovim,
-            "docker" to TileBrand.Docker, "zsh" to TileBrand.Zsh, "htop" to TileBrand.Htop,
-            "python" to TileBrand.Python, "python3" to TileBrand.Python, "git" to TileBrand.Git,
-            "az" to TileBrand.Azure, "heroku" to TileBrand.Heroku,
-            "omp" to TileBrand.Omp, "oh-my-pi" to TileBrand.Omp, "pi" to TileBrand.Pi, "pi-coding-agent" to TileBrand.Pi,
-            // A login shell, as the process list names it.
-            "-zsh" to TileBrand.Zsh,
-            "copilot" to TileBrand.Copilot,
-            "cursor" to TileBrand.Cursor,
-            "kiro" to TileBrand.Kiro,
-            "amp" to TileBrand.Amp,
-            "kimi" to TileBrand.Kimi,
-            "bash" to TileBrand.Bash,
-            "vim" to TileBrand.Vim,
-            "node" to TileBrand.Node,
-            "gh" to TileBrand.GitHub,
-            "fish" to TileBrand.Fish,
-            "bun" to TileBrand.Bun,
-            "pnpm" to TileBrand.Pnpm,
-            "" to TileBrand.Terminal, null to TileBrand.Terminal,
-        )
-        for ((program, brand) in expected) assertEquals("$program", brand, tileBrand(program))
+    @Test fun directIdsAreIndependentOfCommandAliases() {
+        // ProgramGlyph.zig tests the entire alias table and each of the generated command keys.
+        assertEquals("neovim", programIcon("neovim").glyphID)
+        assertEquals("placeholder", programIcon("nvim").glyphID)
+        assertEquals("tart", programIcon("tart").glyphID)
+        assertEquals("terminal", programIcon(null).glyphID)
     }
 
-    @Test fun onlyTheAgentsFillTheirTile() {
-        assertEquals(setOf(TileBrand.Claude, TileBrand.Codex, TileBrand.Omp, TileBrand.Pi), TileBrand.entries.filter { it.filled }.toSet())
-        // The tools draw a Simple Icons logo; the letter tiles and the default draw text.
-        val logos = TileBrand.entries.filter { it.logo != null }.toSet()
-        assertEquals(setOf(TileBrand.Claude, TileBrand.Codex, TileBrand.Antigravity, TileBrand.Omp, TileBrand.Pi, TileBrand.Gemini, TileBrand.OpenCode, TileBrand.Neovim,
-            TileBrand.Docker, TileBrand.Zsh, TileBrand.Htop, TileBrand.Python, TileBrand.Git,
-            TileBrand.Copilot, TileBrand.Cursor, TileBrand.Kiro, TileBrand.Amp, TileBrand.Kimi, TileBrand.Bash,
-            TileBrand.Vim, TileBrand.Node, TileBrand.GitHub, TileBrand.Fish, TileBrand.Bun, TileBrand.Pnpm), logos)
-        // OpenCode's brand colour is black, which the glass would hide: its mark is drawn in the text colour.
-        assertNull(TileBrand.OpenCode.ink)
-        assertEquals(R.drawable.ic_agent_openai, TileBrand.Codex.logo)
-        assertEquals(R.drawable.ic_agent_antigravity, TileBrand.Antigravity.logo)
-        for (brand in TileBrand.entries) assertTrue("$brand", (brand.logo != null) != (brand.letter != null))
+    @Test fun everyProgramHasAnOpticalFitAndItsOwnActiveAndInactivePresentation() {
+        val catalog = ProgramIconDefinitions.catalog
+        assertEquals(catalog.glyphIDs, ProgramIconDefinitions.fits.keys)
+        for (id in catalog.glyphIDs) {
+            val icon = programIcon(id)
+            assertFalse(id, icon.shape is ProgramIconShape.Placeholder)
+            assertEquals(icon.glyphID, icon.copy(activePane = true, activeTab = true).glyphID)
+        }
     }
 
-    @Test fun ompAndPiDrawTheirProgramMarks() {
-        assertEquals(R.drawable.ic_agent_omp, TileBrand.Omp.logo)
-        assertNull(TileBrand.Omp.letter)
-        assertEquals(R.drawable.ic_mark_pi, TileBrand.Pi.logo)
-        assertNull(TileBrand.Pi.letter)
+    @Test fun ompAndPiUseThePublishersOwnArtwork() {
+        val omp = programIcon("omp").shape as ProgramIconShape.Upstream
+        val pi = programIcon("pi").shape as ProgramIconShape.Upstream
+        assertEquals(R.drawable.ic_glyph_omp, omp.artwork.primary)
+        assertEquals(R.drawable.ic_glyph_pi, pi.artwork.primary)
     }
 }

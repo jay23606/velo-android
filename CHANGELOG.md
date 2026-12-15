@@ -6,6 +6,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ### Added
 
+- Tabs, pane captions, Activity, the window wheel and minimized panes now show program icons. When a different pane needs attention, its icon moves to the front of the stack.
 - In Settings > About > Open source licenses, open Program and Tailscale logos to search the artwork credits, read the licenses and see the included source files offline.
 
 ### Fixed

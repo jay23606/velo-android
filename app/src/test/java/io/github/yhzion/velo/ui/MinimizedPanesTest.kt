@@ -100,9 +100,9 @@ class MinimizedPanesTest {
         val readState = ActivityReadState()
         val owner = Any()
         // Claude runs inside node: only reports/icon identify it as Claude Code.
-        val baseClaude = BlockInfo(title = "Review #460", icon = "claude", program = "node")
+        val baseClaude = BlockInfo(title = "Review #460", icon = "claude", program = "node", glyph = "claude")
         val initialBlocks = mapOf(
-            shellBlock to BlockInfo(title = "alice@host:~", program = "/bin/zsh"),
+            shellBlock to BlockInfo(title = "alice@host:~", program = "/bin/zsh", glyph = "zsh"),
             claudeBlock to baseClaude,
         )
         var pair by mutableStateOf(tabState(initialBlocks, layers = listOf(listOf(claudeBlock))))
@@ -145,7 +145,7 @@ class MinimizedPanesTest {
         fun absent(suffix: String) = compose.onNodeWithTag("$tag$suffix", useUnmergedTree = true).assertDoesNotExist()
         fun desc() = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
 
-        // 1. Idle Claude capsule: Claude logo tile (not terminal letter), no badges/marks.
+        // 1. Idle Claude capsule: Claude logo tile, no badges/marks.
         settle()
         exists("-tile-logo")
         absent("-tile-letter")
@@ -240,13 +240,13 @@ class MinimizedPanesTest {
         val extraBlock = "block:extra"
         val missingBlock = "block:missing"
         val blocks = mapOf(
-            shellBlock to BlockInfo(title = "main", program = "/bin/zsh"),
+            shellBlock to BlockInfo(title = "main", program = "/bin/zsh", glyph = "zsh"),
             // Multi-pane layer: Claude first (unread permission), extra pane second (error/codex).
-            claudeBlock to BlockInfo(title = "Plan", icon = "claude", program = "node", activity = "blocked", kind = "permission"),
-            extraBlock to BlockInfo(title = "broken", program = "codex", activity = "error"),
+            claudeBlock to BlockInfo(title = "Plan", icon = "claude", program = "node", glyph = "claude", activity = "blocked", kind = "permission"),
+            extraBlock to BlockInfo(title = "broken", program = "codex", glyph = "codex", activity = "error"),
             // Single zsh shell pane: idle.
-            zshBlock to BlockInfo(title = "shell", titleIsLabel = true, program = "/bin/zsh"),
-            // Unidentified pane: no program/icon -> Terminal letter ">_"; missingBlock absent from blocks.
+            zshBlock to BlockInfo(title = "shell", titleIsLabel = true, program = "/bin/zsh", glyph = "zsh"),
+            // Unidentified pane: no program/icon -> Terminal mark; missingBlock absent from blocks.
             unknownBlock to BlockInfo(title = "Block 9ac42573", titleIsLabel = true),
         )
         readState.update(claudeAddr, mapOf("p" to SeenReport("blocked", t1, kind = "permission", agent = "claude")))
@@ -300,12 +300,12 @@ class MinimizedPanesTest {
         compose.onNodeWithTag("$zshTag-tile-badge", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("$zshTag-attention", useUnmergedTree = true).assertDoesNotExist()
 
-        // Unidentified and missing-block capsules: Terminal letter ">_", no logo/badge.
+        // Unidentified and missing-block capsules: Terminal mark, no badge.
         for (block in listOf(unknownBlock, missingBlock)) {
             val fallbackTag = "minimized-capsule-$block"
             assertEquals("Show Terminal", compose.onNodeWithTag(fallbackTag).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single())
-            compose.onNodeWithTag("$fallbackTag-tile-letter", useUnmergedTree = true).assertExists()
-            compose.onNodeWithTag("$fallbackTag-tile-logo", useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithTag("$fallbackTag-tile-letter", useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithTag("$fallbackTag-tile-logo", useUnmergedTree = true).assertExists()
             compose.onNodeWithTag("$fallbackTag-tile-badge", useUnmergedTree = true).assertDoesNotExist()
         }
 
@@ -324,9 +324,9 @@ class MinimizedPanesTest {
         val readState = ActivityReadState()
         val workingBlock = "block:work"
         val blocks = mapOf(
-            shellBlock to BlockInfo(program = "/bin/zsh"),
-            claudeBlock to BlockInfo(title = "Review #460", icon = "claude", program = "node", activity = "blocked", kind = "permission"),
-            workingBlock to BlockInfo(title = "Claude Code", icon = "claude", program = "node", activity = "working", progress = 45),
+            shellBlock to BlockInfo(program = "/bin/zsh", glyph = "zsh"),
+            claudeBlock to BlockInfo(title = "Review #460", icon = "claude", program = "node", glyph = "claude", activity = "blocked", kind = "permission"),
+            workingBlock to BlockInfo(title = "Claude Code", icon = "claude", program = "node", glyph = "claude", activity = "working", progress = 45),
         )
         readState.update(claudeAddr, mapOf("p" to SeenReport("blocked", t1, kind = "permission", agent = "claude")))
         val (state, window) = tabState(blocks, layers = listOf(listOf(claudeBlock, "block:other"), listOf(workingBlock)))

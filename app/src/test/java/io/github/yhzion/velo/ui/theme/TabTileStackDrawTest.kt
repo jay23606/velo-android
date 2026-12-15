@@ -1,5 +1,10 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.ui.icon.cardGeometry
+import io.github.yhzion.velo.ui.icon.TabTileConfiguration
+import io.github.yhzion.velo.ui.icon.programIcon
+import io.github.yhzion.velo.ui.icon.tileConfiguration
+import io.github.yhzion.velo.ui.icon.TabTilePlace
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,10 +42,10 @@ class TabTileStackDrawTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
 
-    private val c = TileBrand.Claude
-    private val o = TileBrand.OpenCode
-    private val x = TileBrand.Codex
-    private val t = TileBrand.Terminal
+    private val c = programIcon("claude")
+    private val o = programIcon("opencode")
+    private val x = programIcon("codex")
+    private val t = programIcon("terminal")
 
     /** The mixed tabs of #217's Done when: 2, 3, 4, 5 and 8 panes, bash in front, then a Claude Code face. */
     private val tabs = listOf(
@@ -49,7 +54,7 @@ class TabTileStackDrawTest {
         Triple(t, 4, listOf(c, o, x)),
         Triple(t, 5, listOf(o, c, x, c)),
         Triple(t, 8, listOf(o, c, x, c, o, c, c)),
-        Triple(c, 4, listOf(t, TileBrand.Neovim, TileBrand.Docker)),
+        Triple(c, 4, listOf(t, programIcon("neovim"), programIcon("docker"))),
     )
 
     private val size = 44f
@@ -61,13 +66,13 @@ class TabTileStackDrawTest {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         for ((i, tab) in tabs.withIndex()) {
                             val (face, panes, others) = tab
-                            TabTile(face, panes = panes, behind = tileBehind(face, others, panes), size = VeloTheme.medium(size.dp), tag = "t$i")
+                            TabTile(face, tileConfiguration(TabTilePlace.Sidebar), panes = panes, behind = tileBehind(face, others, panes), size = VeloTheme.medium(size.dp), tag = "t$i")
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         for ((i, tab) in tabs.withIndex()) {
                             val (face, panes, others) = tab
-                            TabTile(face, panes = panes, behind = tileBehind(face, others, panes), tag = "s$i")
+                            TabTile(face, tileConfiguration(TabTilePlace.Sidebar), panes = panes, behind = tileBehind(face, others, panes), tag = "s$i")
                         }
                     }
                 }
@@ -78,13 +83,13 @@ class TabTileStackDrawTest {
         File("build/reports").mkdirs()
         File("build/reports/tile-stack.png").outputStream().use { sheet.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-        val density = compose.density.density
         /** The colour of [layer]'s top edge above the one in front of it, in the middle, of tile `t<i>`. */
         fun edge(i: Int, layer: Int): Triple<Int, Int, Int> {
             val map = compose.onNodeWithTag("t$i", useUnmergedTree = true).captureToImage().toPixelMap()
+            val density = map.width / tileBox(size)
             val l = tileBackLayers(tabs[i].second, size).single { it.number == layer }
             val r = tileLayerRect(l, size)
-            val p = map[(r.center.x * density).roundToInt(), ((r.top + tileStep(size) / 2) * density).roundToInt()]
+            val p = map[(r.center.x * density).roundToInt(), ((r.top + (size - cardGeometry(size, TabTileConfiguration()).height) / 2 + tileStep(size) / 2) * density).roundToInt()]
             return Triple((p.red * 255).roundToInt(), (p.green * 255).roundToInt(), (p.blue * 255).roundToInt())
         }
         fun warm(p: Triple<Int, Int, Int>) = p.first > p.third + 25

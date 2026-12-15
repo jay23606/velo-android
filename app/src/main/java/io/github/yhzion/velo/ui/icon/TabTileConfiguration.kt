@@ -142,6 +142,7 @@ data class TabTileConfiguration(
         outerRimWidth = 0.5,
     ),
     val place: TabTilePlace? = null,
+    val darkSurface: Boolean = false,
     val tabIconColorMode: TabIconColorMode = TabIconColorMode.Always,
     val shellIconTheme: ShellIconTheme = ShellIconTheme.Default,
 ) {
@@ -182,6 +183,6 @@ data class TabTileConfiguration(
             outerRimWidth = appearance.outerRimWidth,
         )
         // Velo reserves the fifth pane for the count. Keep the source's ten in the catalog.
-        return themed.copy(place = place, maxIcons = 4)
+        return themed.copy(place = place, darkSurface = dark, maxIcons = 4)
     }
 }

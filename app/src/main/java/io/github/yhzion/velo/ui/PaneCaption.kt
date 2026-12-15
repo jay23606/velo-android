@@ -1,5 +1,7 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.TabTilePlace
+import io.github.yhzion.velo.ui.icon.tileConfiguration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -63,7 +65,7 @@ internal fun PaneCaption(
             .padding(horizontal = VeloTheme.medium(8.dp)),
         drawnTitle = titled(row?.title),
         // The board's name for the caption's tile, which the fidelity tool pairs with the boards' elements.
-        tileTag = "caption-tab-tile",
+        tileTag = "caption-tab-tile", place = TabTilePlace.Caption,
         dotsBackdrop = VeloTheme.colors.backdrop.surface,
         trailing = zoom?.let { map ->
             {
@@ -97,7 +99,7 @@ private const val MinimapHeight = 30f
 internal fun TabCaption(
     tile: TabTileLook?, activity: TabActivity?, title: String, color: Color, style: TextStyle, tag: String,
     modifier: Modifier = Modifier, fill: Boolean = true, tileTag: String = "$tag-tile",
-    dotsBackdrop: Color? = null, drawnTitle: String = title,
+    dotsBackdrop: Color? = null, drawnTitle: String = title, place: TabTilePlace = TabTilePlace.Overview,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     // One board unit beside this text: the caption type's, or more for a larger name.
@@ -108,7 +110,7 @@ internal fun TabCaption(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(unit * 8),
     ) {
         if (tile != null) {
-            TabTile(tile.brand, panes = tile.panes, behind = tile.behind, size = unit * CaptionTile, dot = tile.dot,
+            TabTile(tile.icon, tileConfiguration(place), panes = tile.panes, behind = tile.behind, size = unit * CaptionTile, dot = tile.dot,
                 ring = VeloTheme.surface.surface, tag = tileTag, byFace = true, stop = true,
                 contentDescription = tabTileDescription(tile, activity?.icon),
                 // With the pie, the working dots and their words give way: the tile says the program works.

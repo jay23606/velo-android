@@ -1,5 +1,8 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.ui.icon.programIcon
+import io.github.yhzion.velo.ui.icon.tileConfiguration
+import io.github.yhzion.velo.ui.icon.TabTilePlace
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -42,7 +45,7 @@ class TabTileFaceLayoutTest {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 VeloTheme {
-                    Box(Modifier.testTag("slot")) { TabTile(TileBrand.Zsh, panes = panes, size = 18.dp, tag = "t", byFace = true) }
+                    Box(Modifier.testTag("slot")) { TabTile(programIcon("zsh"), tileConfiguration(TabTilePlace.Sidebar), panes = panes, size = 18.dp, tag = "t", byFace = true) }
                 }
             }
         }

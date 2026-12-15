@@ -10,7 +10,11 @@ import java.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-internal data class TabActivity(val icon: String?, val indicator: TabIndicator?, val badge: TabIndicator?, val since: Long?, val block: String? = null)
+internal data class TabActivity(
+    val icon: String?, val indicator: TabIndicator?, val badge: TabIndicator?, val since: Long?, val block: String? = null,
+    /** The explicit agent of the promoted status record, if supplied. [icon] retains the lead identity. */
+    val reportedAgent: TabAgent? = null,
+)
 
 /** A local reminder belongs to a tab, or to one specific pane of that tab. Never a server report. */
 @Serializable
@@ -194,7 +198,8 @@ internal class ActivityReadState(saved: String? = null, val manual: ManualUnread
                 if (lead && outranks(candidate, leadShown)) leadShown = candidate
             }
         }
-        // Another pane's report marks the tile but never names it: the front face is the focused pane's program.
+        // Preserve the lead's identity for consumers of the title and the agent. Only the renderer
+        // promotes another pane's program along with its report.
         val icon = leadShown?.agent ?: leadSeen?.agent ?: row.icon
         // Work is no report to see. Where the tile's report is working or worse ([TabRow.tileReport], #790), it is the
         // tile's: a working report, the lead pane's snapshot or any pane's record, gives way to it, whether it outranks
@@ -202,7 +207,8 @@ internal class ActivityReadState(saved: String? = null, val manual: ManualUnread
         val result = selected?.takeUnless { it.mark.animates && activityRank(report.activity) >= activityRank("working") }
             ?: return TabActivity(icon, report.mark, reminder, report.since, block = drawnBlock(report))
         return TabActivity(icon, result.mark, result.mark.takeUnless { it.animates } ?: reminder, result.at?.toEpochMilli(),
-            block = result.receipt.target.block)
+            block = result.receipt.target.block,
+            reportedAgent = if (result.receipt.target.block != row.block) TabAgent.from(result.agent) else null)
     }
 
     /** The pane whose report the tile draws with the tab's report [report]: none while it is idle with no mark. */

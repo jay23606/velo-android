@@ -150,6 +150,49 @@ def geometry(art):
 """
 
 
+def optical_fit(key, row):
+    fit = row["fit"]
+    caption, sidebar = fit["sizes"]
+    need(caption <= sidebar, f"decreasing fitted size for {key}")
+    args = [repr(float(caption)), repr(float(sidebar))]
+    if "offsetY" in fit:
+        args.append(f"offsetY = {float(fit['offsetY'])}")
+    if "detailPx" in fit:
+        args.append(f"detailPx = {fit['detailPx']}")
+    if "ink" in fit:
+        need(
+            row["review"] == "approved" or row.get("treatment") == "tintable",
+            f"unsupported ink override for {key}",
+        )
+        args.append("inkHex = 0x" + fit["ink"][1:].upper())
+    if card := fit.get("card"):
+        stops = card["stops"]
+        need(
+            all(a[0] < b[0] for a, b in zip(stops, stops[1:])),
+            f"unordered card stops for {key}",
+        )
+        colors = ", ".join(
+            f"IconGradientStop(0x{rgb[1:].upper()}, false, {float(pos)})"
+            for pos, rgb in stops
+        )
+        if "ellipse" in card:
+            ellipse = ", ".join(str(float(v)) for v in card["ellipse"])
+            shape = f"ellipse = CardEllipse({ellipse})"
+        else:
+            shape = f"angleDegrees = {float(card['angle'])}"
+        args.append(f"card = CardPaint(listOf({colors}), {shape})")
+    return "IconFit(" + ", ".join(args) + ")"
+
+
+def optical_table(shapes):
+    rows = [
+        f"        {quoted(k)} to {optical_fit(k, row)},\n"
+        for k, row in sorted(shapes.items())
+        if row.get("fit")
+    ]
+    return "    val fits: Map<String, IconFit> = mapOf(\n" + "".join(rows) + "    )\n\n"
+
+
 def kotlin(title, catalog, shapes, resources, art):
     def resource(key):
         return shape(key, shapes[key], resources.get(key, {}))
@@ -194,6 +237,7 @@ internal object ProgramIconDefinitions {{
     return (
         body
         + geometry(art)
+        + optical_table(shapes)
         + indent("val configuration = " + config + "\n\n" + "\n".join(functions), "    ")
         + "}\n"
         + parts(shapes, art)

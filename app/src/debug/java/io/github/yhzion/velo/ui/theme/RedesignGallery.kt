@@ -1,5 +1,9 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.ui.icon.programIcon
+import io.github.yhzion.velo.ui.icon.tileConfiguration
+import io.github.yhzion.velo.ui.icon.TabTilePlace
+import io.github.yhzion.velo.ui.icon.ProgramIconDefinitions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,12 +111,12 @@ private fun TabRows() {
         val c = VeloTheme.surface
         Column(Modifier.testTag("sample-tab-rows").clip(rounded(VeloTheme.radii.card)).background(c.surface).padding(vertical = VeloTheme.space.s8)) {
             ListRow("Refactor the sync queue", {}, Modifier.testTag("sample-tab-row"), minHeight = VeloTheme.sizes.tabRow,
-                leading = { TabTile(TileBrand.Claude, tag = "sample-tab-row-tile") })
+                leading = { TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), tag = "sample-tab-row-tile") })
             ListRow("Port the parser tests", {}, Modifier.testTag("sample-tab-row-selected"), selected = true, strong = true, minHeight = VeloTheme.sizes.tabRow,
-                leading = { TabTile(TileBrand.Codex, panes = 2, ring = c.selected, tag = "sample-tab-row-selected-tile") },
+                leading = { TabTile(programIcon("codex"), tileConfiguration(TabTilePlace.Gallery), panes = 2, ring = c.selected, tag = "sample-tab-row-selected-tile") },
                 trailing = { RowIconButton(Icons.Default.Close, "Close tab", {}) })
             ListRow("Review the release notes", {}, Modifier.testTag("sample-tab-row-attention"), minHeight = VeloTheme.sizes.tabRow,
-                leading = { TabTile(TileBrand.Claude, panes = 3, tag = "sample-tab-row-attention-tile") },
+                leading = { TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 3, tag = "sample-tab-row-attention-tile") },
                 trailing = { StatusMark(Status.Warning, "Waiting for input") })
         }
     }
@@ -213,18 +217,18 @@ private fun Tiles() {
     val size = VeloTheme.medium(36.dp)
     Label("Tab tiles: kinds, then 2, 3, 4 and 6 panes and an unread dot")
     Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(18.dp)), verticalAlignment = Alignment.Bottom) {
-        TabTile(TileBrand.Claude, size = size, tag = "sample-tile-claude")
-        TabTile(TileBrand.Codex, size = size, tag = "sample-tile-codex")
-        TabTile(TileBrand.Neovim, size = size, tag = "sample-tile-tool")
-        TabTile(TileBrand.Azure, size = size, tag = "sample-tile-letter")
-        TabTile(TileBrand.Terminal, size = size, tag = "sample-tile-default")
+        TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), size = size, tag = "sample-tile-claude")
+        TabTile(programIcon("codex"), tileConfiguration(TabTilePlace.Gallery), size = size, tag = "sample-tile-codex")
+        TabTile(programIcon("neovim"), tileConfiguration(TabTilePlace.Gallery), size = size, tag = "sample-tile-tool")
+        TabTile(programIcon("azure"), tileConfiguration(TabTilePlace.Gallery), size = size, tag = "sample-tile-letter")
+        TabTile(programIcon("terminal"), tileConfiguration(TabTilePlace.Gallery), size = size, tag = "sample-tile-default")
     }
     Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(18.dp)), verticalAlignment = Alignment.Bottom) {
-        TabTile(TileBrand.Claude, panes = 2, size = size, tag = "sample-tile-stack-2")
-        TabTile(TileBrand.Claude, panes = 3, size = size, tag = "sample-tile-stack-3")
-        TabTile(TileBrand.Claude, panes = 4, size = size, tag = "sample-tile-stack-4")
-        TabTile(TileBrand.Claude, panes = 6, size = size, tag = "sample-tile-stack-6")
-        TabTile(TileBrand.Gemini, size = size, dot = TileDot.Unread, tag = "sample-tile-badge")
+        TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 2, size = size, tag = "sample-tile-stack-2")
+        TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 3, size = size, tag = "sample-tile-stack-3")
+        TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 4, size = size, tag = "sample-tile-stack-4")
+        TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 6, size = size, tag = "sample-tile-stack-6")
+        TabTile(programIcon("gemini"), tileConfiguration(TabTilePlace.Gallery), size = size, dot = TileDot.Unread, tag = "sample-tile-badge")
     }
 }
 
@@ -306,26 +310,26 @@ private fun AllTiles() {
             Modifier.fillMaxWidth().clip(rounded(VeloTheme.radii.card)).background(VeloTheme.surface.surface).padding(VeloTheme.space.s24),
             verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s16),
         ) {
-            for (brand in listOf(TileBrand.Claude, TileBrand.Codex, TileBrand.Gemini, TileBrand.Neovim, TileBrand.Terminal)) {
+            for (brand in listOf(programIcon("claude"), programIcon("codex"), programIcon("gemini"), programIcon("neovim"), programIcon("terminal"))) {
                 Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s24), verticalAlignment = Alignment.CenterVertically) {
                     for (panes in listOf(1, 2, 3, 4, 6)) {
-                        TabTile(brand, panes = panes, size = VeloTheme.medium(44.dp), tag = "tab-tile-${brand.name.lowercase()}-$panes")
+                        TabTile(brand, tileConfiguration(TabTilePlace.Gallery), panes = panes, size = VeloTheme.medium(44.dp), tag = "tab-tile-${brand.glyphID}-$panes")
                     }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s16), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s16)) {
-                for (brand in TileBrand.entries) {
+                for (brand in ProgramIconDefinitions.catalog.glyphIDs.map(::programIcon)) {
                     Row(Modifier.width(VeloTheme.medium(150.dp)), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
-                        TabTile(brand, size = VeloTheme.medium(36.dp), tag = "brand-tile-${brand.name.lowercase()}", contentDescription = null)
+                        TabTile(brand, tileConfiguration(TabTilePlace.Gallery), size = VeloTheme.medium(36.dp), tag = "brand-tile-${brand.glyphID}", contentDescription = null)
                         Text(brand.label, style = VeloTheme.type.value, color = VeloTheme.surface.text)
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s24), verticalAlignment = Alignment.CenterVertically) {
-                TabTile(TileBrand.Gemini, dot = TileDot.Unread, tag = "state-tile-unread")
-                TabTile(TileBrand.Claude, panes = 3, dot = TileDot.Waiting, tag = "state-tile-attention")
-                TabTile(TileBrand.Codex, panes = 2, dot = TileDot.Failed, tag = "state-tile-failed")
-                TabTile(TileBrand.Claude, panes = 12, dot = TileDot.Unread, tag = "state-tile-many")
+                TabTile(programIcon("gemini"), tileConfiguration(TabTilePlace.Gallery), dot = TileDot.Unread, tag = "state-tile-unread")
+                TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 3, dot = TileDot.Waiting, tag = "state-tile-attention")
+                TabTile(programIcon("codex"), tileConfiguration(TabTilePlace.Gallery), panes = 2, dot = TileDot.Failed, tag = "state-tile-failed")
+                TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Gallery), panes = 12, dot = TileDot.Unread, tag = "state-tile-many")
             }
         }
     }

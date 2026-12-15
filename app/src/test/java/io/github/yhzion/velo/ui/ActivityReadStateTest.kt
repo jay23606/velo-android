@@ -5,9 +5,7 @@ import io.github.yhzion.velo.SeenReport
 import io.github.yhzion.velo.core.BlockInfo
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
-import io.github.yhzion.velo.ui.theme.TileBrand
 import io.github.yhzion.velo.ui.theme.TileDot
-import io.github.yhzion.velo.ui.theme.tileBrand
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -215,16 +213,17 @@ class ActivityReadStateTest {
         val state = ActivityReadState()
         state.update(lead, mapOf("turn" to SeenReport("done", time, agent = "claude")))
         // Claude runs in the first pane; the focus moves to the zsh pane beside it.
-        val onShell = node.copy(icon = "zsh", program = "zsh", block = split.block)
+        val onShell = node.copy(icon = "zsh", program = "zsh", glyph = "zsh", block = split.block)
         val unseen = state.activity(onShell, true)
         assertEquals("zsh", unseen.icon)
-        assertEquals(TileBrand.Zsh, tabTile(onShell, unseen).brand)
+        assertEquals("claude", tabTile(onShell, unseen).icon.glyphID)
         // Claude's finish in the other pane still puts its dot on the tile.
         assertEquals(TabIndicator.Done, unseen.badge)
         state.show(1, mapOf(lead to null))
         state.hide(1)
         assertEquals("zsh", state.activity(onShell, true).icon)
         assertNull(state.activity(onShell, true).badge)
+        assertEquals("zsh", tabTile(onShell, state.activity(onShell, true)).icon.glyphID)
         // The focus comes back: Claude's seen report names the tile again.
         assertEquals("claude", state.activity(node, true).icon)
     }
@@ -270,9 +269,9 @@ class ActivityReadStateTest {
             state.update(lead, mapOf("work" to SeenReport("working", time, agent = agent)))
             val activity = state.activity(node, true)
             assertEquals(agent, activity.icon)
-            assertEquals(TileBrand.Gemini, tileBrand(activity.icon))
+            assertEquals(TabAgent.Gemini, TabAgent.from(activity.icon))
             val tile = tabTile(node, activity)
-            assertEquals(TileBrand.Gemini, tile.brand)
+            assertEquals("gemini", tile.icon.glyphID)
             assertEquals("Gemini, 2 panes", tabTileDescription(tile, activity.icon ?: node.icon))
         }
     }

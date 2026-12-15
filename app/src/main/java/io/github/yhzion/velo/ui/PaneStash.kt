@@ -10,8 +10,7 @@ import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
-import io.github.yhzion.velo.ui.theme.TileBrand
-import io.github.yhzion.velo.ui.theme.tileBrand
+import io.github.yhzion.velo.ui.icon.programIcon
 
 /** Stashing a pane: minimizing its floating layer, floating a tiled pane first. */
 const val FloatAndMinimizeLabel = "Float and Minimize"
@@ -167,7 +166,7 @@ fun liftedFinger(pressed: Boolean, consumed: Boolean): LiftedFinger = when {
 }
 
 /** Default tile for a capsule built without a pane's report: a single plain terminal tile. */
-private val PlainCapsuleTile = TabTileLook(TileBrand.Terminal, panes = 1, dot = null)
+private val PlainCapsuleTile = TabTileLook(programIcon(null), panes = 1, dot = null)
 
 /** Default activity for a capsule built without a pane's report. */
 private val IdleCapsuleActivity = TabActivity(icon = null, indicator = null, badge = null, since = null)
@@ -211,7 +210,7 @@ internal fun capsules(
         val first = layer.firstOrNull() ?: return@mapNotNull null
         val row = window.paneRow(state, session, first)
         val activity = readState.activity(row, connected)
-        Capsule(first, row.name, layer.size - 1, tabTile(row, activity), activity)
+        Capsule(first, row.name, layer.size - 1, tabTile(row, activity, shown = window.id == shownTabId(state)), activity)
     }
 }
 
@@ -227,15 +226,15 @@ internal fun HostConnection.showMinimized(session: String, window: String, block
 internal fun capsuleDescription(capsule: Capsule): String {
     val tile = capsule.tile
     val activity = capsule.activity
-    val program = tile.brand.takeIf { it != TileBrand.Terminal }?.label
+    val program = tile.icon.takeIf { it.glyphID != "terminal" }?.label
         ?: activity.icon?.trim()?.takeIf { it.isNotEmpty() }
     val name = capsule.name.trim()
     val programAlreadyNamed = program == null ||
         program.equals(name, ignoreCase = true) ||
-        (tile.brand != TileBrand.Terminal && tileBrand(name) == tile.brand)
+        tile.icon.namesProgram(name, activity.icon)
     // "Codex is active" names the program: under a capsule already named Codex it is said as plain working.
     val indicator = activity.indicator.let {
-        if (it == TabIndicator.CodexActive && tileBrand(name) == TileBrand.Codex) TabIndicator.Working else it
+        if (it == TabIndicator.CodexActive && TabAgent.from(name) == TabAgent.Codex) TabIndicator.Working else it
     }
     val status = when {
         activity.badge != null && activity.badge != TabIndicator.Unread -> activity.badge.unreadDescription()
@@ -244,7 +243,7 @@ internal fun capsuleDescription(capsule: Capsule): String {
         else -> null
     }
     val statusNamesProgram = (status != null && status.split(", ").any { it.equals(program, ignoreCase = true) }) ||
-        (activity.badge == null && tile.progress == null && activity.indicator == TabIndicator.CodexActive && tile.brand == TileBrand.Codex)
+        (activity.badge == null && tile.progress == null && activity.indicator == TabIndicator.CodexActive && tile.icon.glyphID == "codex")
     val programPart = program?.takeIf { !programAlreadyNamed && !statusNamesProgram }
     val reminder = TabIndicator.Unread.description.takeIf { activity.badge == TabIndicator.Unread }
     return listOfNotNull("Show ${capsule.text}", programPart, reminder, status).joinToString(", ")

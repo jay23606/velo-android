@@ -1,5 +1,9 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.ProgramIconInfo
+import io.github.yhzion.velo.ui.icon.programIcon
+import io.github.yhzion.velo.ui.icon.TabTilePlace
+import io.github.yhzion.velo.ui.icon.tileConfiguration
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
@@ -65,7 +69,6 @@ import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.ui.theme.TabTile
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.rounded
-import io.github.yhzion.velo.ui.theme.tileBrand
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,6 +89,7 @@ internal data class WheelWindow(
     val id: String, val name: String, val icon: String?,
     val remote: String = "", val session: String = "", val group: Int = 0,
     val sessionName: String = "", val remoteName: String = "",
+    val program: ProgramIconInfo? = null,
 ) {
     /** The place of the order it stands for. */
     val slot: GlobalSlot get() = GlobalSlot(remote, session, id, group)
@@ -105,7 +109,9 @@ internal fun wheelWindows(state: UiState, reads: ActivityReadState, connected: B
     val sessionName = if (remoteName.isEmpty()) "" else state.sessions.firstOrNull { it.id == session }?.label?.ifEmpty { "Session" } ?: "Session"
     return state.windows.map { w ->
         val row = w.row(state, session, w.id == state.window)
-        WheelWindow(w.id, row.name, reads.activity(row, connected).icon, remote, session, group, sessionName, remoteName)
+        val activity = reads.activity(row, connected)
+        WheelWindow(w.id, row.name, activity.icon, remote, session, group, sessionName, remoteName,
+            tabTile(row, activity).icon)
     }
 }
 
@@ -469,7 +475,8 @@ internal fun RailScrubber(
                     ) {
                         val inFront = i == front
                         // The tab's tile, as the sidebar draws it, laid out by its face so the face is centred over the name.
-                        TabTile(tileBrand(window.icon), size = TitleTile, tag = "wheel-title-${window.id}-tile", byFace = true)
+                        TabTile(window.program ?: programIcon(null), tileConfiguration(TabTilePlace.Wheel),
+                            size = TitleTile, dot = null, progress = null, tag = "wheel-title-${window.id}-tile", byFace = true)
                         Text(window.name, Modifier.testTag("wheel-title-${window.id}-name"), color = if (inFront) colors.text else colors.secondary,
                             fontSize = 10.5.sp, lineHeight = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }

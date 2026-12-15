@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.programIcon
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -12,7 +13,6 @@ import io.github.yhzion.velo.core.FloatingLayer
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
-import io.github.yhzion.velo.ui.theme.TileBrand
 import io.github.yhzion.velo.ui.theme.TileDot
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -48,13 +48,13 @@ class PaneStashTest {
     @Test
     fun capsulesListOnePerMinimizedLayerInOrder() {
         val window = WindowInfo("w", layout = tiled("a"), minimizedLayers = listOf(listOf("b"), listOf("c", "d"), emptyList()))
-        val blocks = mapOf("b" to BlockInfo(title = "top"), "c" to BlockInfo(title = "", program = "vim"), "d" to BlockInfo(title = "x"))
+        val blocks = mapOf("b" to BlockInfo(title = "top"), "c" to BlockInfo(title = "", program = "vim", glyph = "vim"), "d" to BlockInfo(title = "x"))
         val state = UiState(session = "s", windows = listOf(window), blocks = blocks)
         val readState = ActivityReadState()
         assertEquals(
             listOf(
-                Capsule("b", "top", 0),
-                Capsule("c", "vim", 1, TabTileLook(TileBrand.Vim, panes = 1, dot = null), TabActivity("vim", null, null, null)),
+                Capsule("b", "top", 0, TabTileLook(programIcon(null).copy(instanceID = "b", activeTab = true), 1, null)),
+                Capsule("c", "vim", 1, TabTileLook(programIcon("vim").copy(instanceID = "c", activeTab = true), panes = 1, dot = null, leadHint = "vim"), TabActivity("vim", null, null, null)),
             ),
             capsules(state, window, readState, connected = true),
         )
@@ -72,12 +72,12 @@ class PaneStashTest {
         assertEquals("Terminal", named(null))
         assertEquals("Terminal", named(BlockInfo()))
         assertEquals("Terminal", named(BlockInfo(title = "  ", program = " ")))
-        assertEquals("vim", named(BlockInfo(program = "vim")))
-        assertEquals("top", named(BlockInfo(title = "top", program = "vim")))
+        assertEquals("vim", named(BlockInfo(program = "vim", glyph = "vim")))
+        assertEquals("top", named(BlockInfo(title = "top", program = "vim", glyph = "vim")))
         // The issue's zsh pane: the label before the program said "Block 9ac42573".
-        assertEquals("zsh", named(BlockInfo(title = "Block 9ac42573", titleIsLabel = true, program = "/bin/zsh")))
+        assertEquals("zsh", named(BlockInfo(title = "Block 9ac42573", titleIsLabel = true, program = "/bin/zsh", glyph = "zsh")))
         assertEquals("Terminal", named(BlockInfo(title = "Block 9ac42573", titleIsLabel = true)))
-        assertEquals("Claude Code", named(BlockInfo(title = "Block 9ac42573", titleIsLabel = true, icon = "claude")))
+        assertEquals("Claude Code", named(BlockInfo(title = "Block 9ac42573", titleIsLabel = true, icon = "claude", glyph = "claude")))
     }
 
     @Test
@@ -90,28 +90,28 @@ class PaneStashTest {
     fun capsuleDescriptionNamesActionProgramAndStatusOnce() {
         assertEquals("Show top", capsuleDescription(Capsule("b", "top", 0)))
         // Brand already matches the name (or its command alias): not repeated.
-        val claudeNamed = Capsule("c", "Claude Code", 1, TabTileLook(TileBrand.Claude, 1, null), TabActivity("claude", null, null, null))
+        val claudeNamed = Capsule("c", "Claude Code", 1, TabTileLook(programIcon("claude"), 1, null), TabActivity("claude", null, null, null))
         assertEquals("Show Claude Code +1", capsuleDescription(claudeNamed))
-        val nvimNamed = Capsule("n", "nvim", 0, TabTileLook(TileBrand.Neovim, 1, null), TabActivity("nvim", null, null, null))
+        val nvimNamed = Capsule("n", "nvim", 0, TabTileLook(programIcon("neovim"), 1, null), TabActivity("nvim", null, null, null))
         assertEquals("Show nvim", capsuleDescription(nvimNamed))
         // Titled pane with unread permission: program and unread reason included.
         val unreadPerm = Capsule(
             "p", "Fix #460", 0,
-            TabTileLook(TileBrand.Claude, 1, TileDot.Waiting),
+            TabTileLook(programIcon("claude"), 1, TileDot.Waiting),
             TabActivity("claude", TabIndicator.Permission, TabIndicator.Permission, null),
         )
         assertEquals("Show Fix #460, Claude Code, Unread, Waiting for approval", capsuleDescription(unreadPerm))
         // Working with progress pie: progress percent included once.
         val workingPie = Capsule(
             "w", "Build", 0,
-            TabTileLook(TileBrand.Claude, 1, null, progress = 45),
+            TabTileLook(programIcon("claude"), 1, null, progress = 45),
             TabActivity("claude", TabIndicator.Working, null, null),
         )
         assertEquals("Show Build, Claude Code, Working, 45%", capsuleDescription(workingPie))
         // CodexActive already contains "Codex": program is not repeated.
         val codexActive = Capsule(
             "x", "Thread", 0,
-            TabTileLook(TileBrand.Codex, 1, null),
+            TabTileLook(programIcon("codex"), 1, null),
             TabActivity("codex", TabIndicator.CodexActive, null, null),
         )
         assertEquals("Show Thread, Codex is active", capsuleDescription(codexActive))
@@ -119,19 +119,19 @@ class PaneStashTest {
         assertEquals("Show Codex, Working", capsuleDescription(codexActive.copy(name = "Codex")))
         assertEquals(
             "Show Codex, Working, 40%",
-            capsuleDescription(codexActive.copy(name = "Codex", tile = TabTileLook(TileBrand.Codex, 1, null, progress = 40))),
+            capsuleDescription(codexActive.copy(name = "Codex", tile = TabTileLook(programIcon("codex"), 1, null, progress = 40))),
         )
         // "omp" appears inside "Completed" as a substring, not as a word: program name must stay.
         val ompDone = Capsule(
             "m", "Build", 0,
-            TabTileLook(TileBrand.Omp, 1, TileDot.Unread),
+            TabTileLook(programIcon("omp"), 1, TileDot.Unread),
             TabActivity("omp", TabIndicator.Done, TabIndicator.Done, null),
         )
         assertEquals("Show Build, omp, Unread, Completed", capsuleDescription(ompDone))
         // Disconnected active pane.
         val offline = Capsule(
             "o", "Build", 0,
-            TabTileLook(TileBrand.Zsh, 1, null),
+            TabTileLook(programIcon("zsh"), 1, null),
             TabActivity("zsh", TabIndicator.Offline, null, null),
         )
         assertEquals("Show Build, zsh, Disconnected", capsuleDescription(offline))
@@ -140,19 +140,19 @@ class PaneStashTest {
     @Test
     fun capsuleIconsMapAgentsShellsToolsAndUnidentifiedOrMissingBlocks() {
         val cases = listOf(
-            "claude" to BlockInfo(title = "Fix #460", icon = "claude", program = "node") to TileBrand.Claude,
-            "claudeCli" to BlockInfo(program = "/usr/local/bin/claude-code") to TileBrand.Claude,
-            "codex" to BlockInfo(program = "codex") to TileBrand.Codex,
-            "gemini" to BlockInfo(icon = "gemini-cli", program = "node") to TileBrand.Gemini,
-            "zsh" to BlockInfo(program = "/bin/zsh") to TileBrand.Zsh,
-            "loginZsh" to BlockInfo(program = "-zsh") to TileBrand.Zsh,
-            "bash" to BlockInfo(program = "bash") to TileBrand.Bash,
-            "fish" to BlockInfo(program = "/usr/bin/fish") to TileBrand.Fish,
-            "vim" to BlockInfo(program = "vim") to TileBrand.Vim,
-            "nodeAgent" to BlockInfo(title = "agent", program = "node") to TileBrand.Claude,
-            "versionOnly" to BlockInfo(program = "2.1.329") to TileBrand.Terminal,
-            "blank" to BlockInfo(title = "Block 9ac42573", titleIsLabel = true) to TileBrand.Terminal,
-            "empty" to BlockInfo() to TileBrand.Terminal,
+            "claude" to BlockInfo(title = "Fix #460", icon = "claude", program = "node", glyph = "claude") to "claude",
+            "claudeCli" to BlockInfo(program = "/usr/local/bin/claude-code", glyph = "claude") to "claude",
+            "codex" to BlockInfo(program = "codex", glyph = "codex") to "codex",
+            "gemini" to BlockInfo(icon = "gemini-cli", program = "node", glyph = "gemini") to "gemini",
+            "zsh" to BlockInfo(program = "/bin/zsh", glyph = "zsh") to "zsh",
+            "loginZsh" to BlockInfo(program = "-zsh", glyph = "zsh") to "zsh",
+            "bash" to BlockInfo(program = "bash", glyph = "bash") to "bash",
+            "fish" to BlockInfo(program = "/usr/bin/fish", glyph = "fish") to "fish",
+            "vim" to BlockInfo(program = "vim", glyph = "vim") to "vim",
+            "nodeAgent" to BlockInfo(title = "agent", program = "node", glyph = "node") to "claude",
+            "versionOnly" to BlockInfo(program = "2.1.329") to "terminal",
+            "blank" to BlockInfo(title = "Block 9ac42573", titleIsLabel = true) to "terminal",
+            "empty" to BlockInfo() to "terminal",
         )
         val window = WindowInfo(
             "w",
@@ -165,17 +165,17 @@ class PaneStashTest {
             session = "s",
             window = "w",
             windows = listOf(window),
-            blocks = mapOf("shell" to BlockInfo(program = "/bin/zsh")) + cases.associate { it.first },
+            blocks = mapOf("shell" to BlockInfo(program = "/bin/zsh", glyph = "zsh")) + cases.associate { it.first },
         )
         val readState = ActivityReadState()
         // A node pane with no block icon adopts the agent named by its live report online, and falls back to Node offline.
         readState.update(PaneAddress("s", "w", "nodeAgent"), mapOf("turn" to SeenReport("working", "2026-12-02T09:00:00Z", agent = "claude")))
         val built = capsules(state, window, readState, connected = true).associateBy { it.block }
         for ((entry, expectedBrand) in cases) {
-            assertEquals(entry.first, expectedBrand, built.getValue(entry.first).tile.brand)
+            assertEquals(entry.first, expectedBrand, built.getValue(entry.first).tile.icon.glyphID)
         }
-        assertEquals(TileBrand.Node, capsules(state, window, readState, connected = false).associateBy { it.block }.getValue("nodeAgent").tile.brand)
-        assertEquals(TileBrand.Terminal, built.getValue("missing").tile.brand)
+        assertEquals("node", capsules(state, window, readState, connected = false).associateBy { it.block }.getValue("nodeAgent").tile.icon.glyphID)
+        assertEquals("terminal", built.getValue("missing").tile.icon.glyphID)
         assertEquals("Terminal", built.getValue("missing").name)
     }
 
@@ -191,7 +191,7 @@ class PaneStashTest {
                     "minimizedBlocks":["cl"],"minimizedLayers":[["cl"]]}],
                 "blocks":{
                     "sh":{"title":"alice@host:~","program":"/bin/zsh","activity":"idle"},
-                    "cl":{"title":"Review","icon":"claude","program":"node",
+                    "cl":{"title":"Review","icon":"claude","glyph":"claude","program":"node",
                         "activity":"blocked","kind":"permission","since":$ms}
                 }
             }""",
@@ -206,7 +206,7 @@ class PaneStashTest {
         assertEquals(listOf("sh"), keyboardPaneBlocks(window))
         readState.show(owner, mapOf(shellAddr to decoded.blocks["sh"]))
         val before = capsules(decoded, window, readState, connected = true).single()
-        assertEquals(TileBrand.Claude, before.tile.brand)
+        assertEquals("claude", before.tile.icon.glyphID)
         assertEquals(TabIndicator.Permission, before.activity.badge)
         assertEquals(TileDot.Waiting, before.tile.dot)
 

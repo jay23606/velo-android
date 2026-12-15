@@ -1,0 +1,172 @@
+package io.github.yhzion.velo.ui.icon
+
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import io.github.yhzion.velo.ui.theme.VeloTheme
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Optical corrections belong to a reviewed shape. A new definition works with just the base slot. */
+internal data class IconFit(
+    val caption: Double, val sidebar: Double,
+    val offsetY: Double = 0.0,
+    val detailPx: Int = 0,
+    val inkHex: Int? = null,
+    val card: CardPaint? = null,
+) {
+    fun side(width: Float): Float = when {
+        width <= 18 -> caption * width / 18
+        width >= 30 -> sidebar * width / 30
+        else -> caption + (sidebar - caption) * (width - 18) / 12
+    }.toFloat()
+}
+
+internal data class CardPaint(val stops: List<IconGradientStop>, val angleDegrees: Double = 0.0, val ellipse: CardEllipse? = null)
+internal data class CardEllipse(val x: Double, val y: Double, val radiusX: Double, val radiusY: Double)
+
+internal data class CardGeometry(
+    val width: Float, val height: Float, val roundedRadius: Float, val radius: Float, val slot: Float,
+)
+
+/** Measured in board units, before the user's interface size and the display density are applied. */
+internal fun cardGeometry(width: Float, config: TabTileConfiguration): CardGeometry {
+    val s = (width - 2f).coerceAtLeast(0f) / 1.30f
+    val long = (s * 1.30f).roundToInt() + 2f
+    val short = s + 2f
+    val radius = (short * config.cornerRadiusRatio.coerceIn(0.0, 0.5)).roundToInt().toFloat()
+    val card = CardGeometry(long, short, radius, min(radius, min(long, short) / 2),
+        ((s * 0.56f).roundToInt() * config.glyphScale).toFloat())
+    return if (config.orientation == TileOrientation.Horizontal) card else card.copy(width = short, height = long)
+}
+
+@Composable
+internal fun tileConfiguration(place: TabTilePlace): TabTileConfiguration {
+    val dark = VeloTheme.surface.surface.luminance() < 0.35f
+    return remember(place, dark) { ProgramIconDefinitions.configuration.forPlace(place, dark) }
+}
+
+internal data class IconPlate(
+    val background: Color, val ink: Color, val paint: CardPaint?, val monochrome: Boolean,
+)
+
+internal data class PlacedIcon(
+    val plate: IconPlate,
+    val side: Float, val aspect: Double, val offsetY: Float,
+    @DrawableRes val resource: Int?, val tint: Color?, val monogram: String?,
+)
+
+private val lightMono = neutralPlate(0xF0F0F0, 0xDEDEDE, 0x303030)
+private val darkMono = neutralPlate(0x484848, 0x353535, 0xFFFFFF)
+
+private fun neutralPlate(top: Int, bottom: Int, ink: Int) = IconPlate(
+    iconColor(bottom, false), iconColor(ink, false),
+    CardPaint(listOf(IconGradientStop(top, false, 0.0), IconGradientStop(bottom, false, 1.0)), 170.0), true,
+)
+
+private fun IconGradient.paint(): CardPaint = CardPaint(stops, angleDegrees,
+    if (style == IconGradientStyle.Radial) CardEllipse(centerX, centerY, scale, scale) else null)
+
+internal fun ProgramIconInfo.neutral(config: TabTileConfiguration) = monochrome || when (config.tabIconColorMode) {
+    TabIconColorMode.Always -> false
+    TabIconColorMode.ActivePanes -> !activePane
+    TabIconColorMode.ActiveTabs -> !activeTab
+    TabIconColorMode.Never -> true
+}
+
+private fun monoPlate(dark: Boolean) = if (dark) darkMono else lightMono
+
+internal fun ProgramIconInfo.plate(config: TabTileConfiguration): IconPlate {
+    if (neutral(config)) return monoPlate(when (glyphID) {
+        // Opaque white app icon, and a gear whose alternate has a very fine white keyline.
+        "goose" -> true
+        "rust" -> false
+        else -> config.darkSurface
+    })
+    val fit = ProgramIconDefinitions.fits[glyphID]
+    val paint = fit?.card ?: backgroundGradient?.paint()
+    val mid = paint?.stops?.get(paint.stops.size / 2)
+    val base = mid?.let { iconColor(it.colorHex, it.isDisplayP3) } ?: background
+    return IconPlate(base, fit?.inkHex?.let { iconColor(it, false) } ?: foreground, paint, false)
+}
+
+/** Publisher minima apply to visible geometry in the final dp and pixel sizes, never to a master. */
+internal fun ProgramIconArtwork.fits(id: Int, dp: Double, density: Double): Boolean {
+    val bounds = ProgramIconDefinitions.geometry.getValue(id)
+    val width = dp * bounds.visibleWidth
+    val height = dp * bounds.visibleHeight
+    return width >= (minWidthDp ?: 0.0) && height >= (minHeightDp ?: 0.0) &&
+        width * density >= (minWidthPx ?: 0.0) && height * density >= (minHeightPx ?: 0.0)
+}
+
+private fun ProgramIconArtwork.variant(glyph: String, monoCard: Boolean, dark: Boolean, chromatic: Boolean): Int? {
+    if (glyph == "kimi") return when {
+        monoCard -> null
+        dark && chromatic -> mono
+        dark -> onDark
+        else -> primary
+    }
+    if (treatment == IconTreatment.Tintable || (glyph == "neovim" && monoCard)) return primary
+    if (monoCard && glyph == "goose") return primary.takeIf { ProgramIconDefinitions.geometry.getValue(it).neutral }
+    if (treatment == IconTreatment.Monochrome) return primary.takeUnless { dark }
+    val pair = if (dark) monoOnDark else monoOnLight
+    val single = mono?.takeIf { when (glyph) {
+        "bash", "task" -> !dark
+        "node" -> dark
+        else -> true
+    } }
+    if (monoCard) {
+        // Only use the edition made for this actual backing. Named alternates can be warm greys.
+        val candidate = pair ?: single ?: if (dark) onDark else primary
+        return candidate?.takeIf { ProgramIconDefinitions.geometry.getValue(it).neutral }
+    }
+    // Keep the publisher's single-ink alternate when its primary would blend into the plate.
+    if (glyph == "git" || glyph == "gradle" || glyph == "node" && dark) return pair ?: single
+    return if (dark) onDark ?: primary else primary
+}
+
+internal fun ProgramIconInfo.place(
+    config: TabTileConfiguration, width: Float, unit: Float, density: Float,
+): PlacedIcon {
+    val fit = ProgramIconDefinitions.fits[glyphID]
+    val slot = cardGeometry(width, config).slot
+    val side = fit?.let { it.side(width) * (config.glyphScale / 1.25).toFloat() } ?: slot
+    val shift = (fit?.offsetY ?: 0.0).toFloat() * width / 30
+    val dp = side.toDouble() * unit
+    var plate = plate(config)
+    fun letter(value: String = iconMonogram(label, glyphID)): PlacedIcon {
+        val ink = if (plate.background.luminance() > 0.36f) iconColor(0x303030, false) else Color.White
+        return PlacedIcon(plate, slot, 1.0, 0f, null, ink, value)
+    }
+    fun local(id: Int) = PlacedIcon(plate, side, 1.0, shift, id, plate.ink, null)
+    val art = when (val source = shape) {
+        is ProgramIconShape.Drawn -> return local(source.drawable)
+        is ProgramIconShape.Velo -> return local(source.drawable)
+        is ProgramIconShape.Placeholder -> return letter(source.monogram)
+        is ProgramIconShape.Upstream -> source.artwork
+        is ProgramIconShape.SimpleIcons -> source.artwork
+    }
+    if (dp * density < (fit?.detailPx ?: 0)) return letter()
+    fun candidate(): Int? {
+        val base = plate.background
+        val dark = base.luminance() < 0.35f
+        val chromatic = max(base.red, max(base.green, base.blue)) - min(base.red, min(base.green, base.blue)) > 0.04f
+        return art.variant(glyphID, plate.monochrome, dark, chromatic)
+    }
+    val tintable = art.treatment == IconTreatment.Tintable || (plate.monochrome && glyphID == "neovim")
+    var id = candidate()
+    if (id == null && plate.monochrome) {
+        // An unchanged white mark on a dark neutral card also works inside a light interface, and vice versa.
+        val previous = plate
+        plate = monoPlate(!config.darkSurface)
+        id = candidate()
+        if (id == null) plate = previous
+    }
+    if (id == null || !art.fits(id, dp, density.toDouble())) return letter()
+    val geometry = ProgramIconDefinitions.geometry.getValue(id)
+    val tint = if (tintable) plate.ink else art.colorHex?.let { iconColor(it, false) }
+    return PlacedIcon(plate, side, geometry.aspect, shift, id, tint, null)
+}

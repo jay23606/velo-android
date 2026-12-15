@@ -1,5 +1,8 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.ui.icon.programIcon
+import io.github.yhzion.velo.ui.icon.tileConfiguration
+import io.github.yhzion.velo.ui.icon.TabTilePlace
 import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -127,10 +130,10 @@ private fun SidebarSample(modifier: Modifier) {
                 RowIconButton(Icons.Default.AddCircleOutline, "New Tab", {})
                 RowIconButton(Icons.Default.ExpandMore, "Collapse", {})
             })
-            ListRow("Activity mode tab bar", {}, selected = true, leading = { TabTile(TileBrand.Terminal) }, trailing = { StatusMark(Status.Active, "Working") })
-            ListRow("zsh ~/src/velo-android", {}, leading = { TabTile(TileBrand.Zsh) })
+            ListRow("Activity mode tab bar", {}, selected = true, leading = { TabTile(programIcon("terminal"), tileConfiguration(TabTilePlace.Gallery)) }, trailing = { StatusMark(Status.Active, "Working") })
+            ListRow("zsh ~/src/velo-android", {}, leading = { TabTile(programIcon("zsh"), tileConfiguration(TabTilePlace.Gallery)) })
             GallerySectionHeader("docs", trailing = { RowIconButton(Icons.Default.AddCircleOutline, "New Tab", {}, enabled = false) })
-            ListRow("nvim notes.md", {}, dimmed = true, leading = { TabTile(TileBrand.Neovim) }, trailing = { StatusMark(Status.Warning, "Waiting") })
+            ListRow("nvim notes.md", {}, dimmed = true, leading = { TabTile(programIcon("neovim"), tileConfiguration(TabTilePlace.Gallery)) }, trailing = { StatusMark(Status.Warning, "Waiting") })
             ListRow("laptop", {}, subtitle = "offline", dimmed = true, strong = true, leading = { Icon(Icons.Outlined.LaptopMac, "Remote", Modifier.size(s.icon), tint = VeloTheme.surface.secondary) },
                 trailing = { StatusMark(Status.Danger, "Not connected") })
             ListRow("New Session", {}, enabled = false, leading = { Icon(Icons.Default.Add, null, Modifier.size(s.icon), tint = VeloTheme.surface.disabled) })
@@ -146,7 +149,7 @@ private fun PaneSample(pattern: SurfaceView, modifier: Modifier, open: GalleryOv
     Column(modifier.clip(rounded(VeloTheme.radii.pane)).background(VeloTheme.surface.surface)) {
         Row(Modifier.padding(s.overlayPadding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(s.rowGap)) {
             GlassIconButton(Icons.Default.ArrowBackIosNew, "Back", {})
-            TabTile(TileBrand.Terminal)
+            TabTile(programIcon("terminal"), tileConfiguration(TabTilePlace.Gallery))
             Column(Modifier.weight(1f)) {
                 Text("Activity mode tab bar", style = VeloTheme.type.title, color = VeloTheme.surface.text, maxLines = 1)
                 Text("ios-crash-report", style = VeloTheme.type.caption, color = VeloTheme.surface.secondary, maxLines = 1)

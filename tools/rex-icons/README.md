@@ -110,6 +110,31 @@ each flagged state, including the cases with no fully covered pixel. Record any 
 resolution per mark. The comparison reports measured differences. Its exit code alone cannot
 establish visual equivalence or approve a particular use of the artwork.
 
+## Check the tiles in Android
+
+The optional `fit` in a shape entry gives the complete viewport's long side at 18 and 30 board
+units. Velo interpolates those two sizes, preserves aspect and scales with the interface.
+`offsetY` is the optical correction at 30 units. `detailPx` is the minimum physical long side
+for identifying details. Test it separately from the publisher's size limits on painted bounds.
+A logo too small for either requirement keeps its spoken name and uses its initial. `card` is
+a local backing with angle or ellipse and sRGB stops. Only drawings and tintable logos can
+specify `ink`. Fixed palettes use the supplied edition on the actual backing. Check the
+complete monochrome tile, including its ring, indicator and other layers.
+
+Run the ordinary unit tests first. For the full optical comparison, run from the repository root.
+
+```sh
+VELO_TILE_PROBE=full gradle :app:testDebugUnitTest --rerun --tests '*ProgramIconSheetTest'
+```
+
+`app/build/icon-sheets` contains the face, plate, mask, five-pane unread stack, progress
+pie and placement table for every size, surface and colour mode. The default densities are
+160, 240, 320, 420, 480, 560 and 640 dpi. Use `VELO_TILE_DPI=160,420` for a quick iteration.
+Compare the same cells in the same order. Inspect any change in the logo area of a stack
+and measure layered marks against their own backing. A successful export checks geometry
+and neutral pixels. Follow the [whole-catalog checks](../../docs/superpowers/specs/2026-12-15-rex-program-icons-design.md#whole-catalog-consistency)
+for contrast, surviving details, source fidelity and the disposition of each optical flag.
+
 ## Credits and recovery
 
 To preview another build use `generate.py credits --pair DIR` before installing it. Confirm the

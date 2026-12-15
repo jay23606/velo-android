@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.programIcon
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -13,10 +14,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.fidelity.HostActivityRule
-import io.github.yhzion.velo.ui.theme.TileBrand
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
-import io.github.yhzion.velo.ui.theme.tileBrand
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -40,11 +39,11 @@ class RailWheelTilesTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
 
     private val windows = listOf(
-        WheelWindow("c", "Assistant", "claude"),
-        WheelWindow("x", "Review the patch before it lands on main", "codex"),
-        WheelWindow("v", "notes.md", "vim"),
-        WheelWindow("s", "build box", "ssh"),
-        WheelWindow("n", "editor", "nvim"),
+        WheelWindow("c", "Assistant", "claude", program = programIcon("claude")),
+        WheelWindow("x", "Review the patch before it lands on main", "codex", program = programIcon("codex")),
+        WheelWindow("v", "notes.md", "vim", program = programIcon("vim")),
+        WheelWindow("s", "build box", "ssh", program = programIcon(null)),
+        WheelWindow("n", "editor", "nvim", program = programIcon("neovim")),
     )
 
     private var size by mutableStateOf(UiSize.Medium)
@@ -72,10 +71,10 @@ class RailWheelTilesTest {
 
     @Test fun eachTitleDrawsItsTabsTileByTheBrandItHasInTheSidebar() {
         holdWheel("x")
-        for (window in windows) compose.assertTileOf("wheel-title-${window.id}-tile", tileBrand(window.icon))
-        // vim and ssh have no brand of their own: the terminal's tile, as in the sidebar and the caption.
-        compose.assertTileOf("wheel-title-v-tile", TileBrand.Vim)
-        compose.assertTileOf("wheel-title-s-tile", TileBrand.Terminal)
+        for (window in windows) compose.assertTileOf("wheel-title-${window.id}-tile", checkNotNull(window.program))
+        // Use Vim for vim and Terminal for unknown ssh, as in the sidebar and the caption.
+        compose.assertTileOf("wheel-title-v-tile", programIcon("vim"))
+        compose.assertTileOf("wheel-title-s-tile", programIcon("terminal"))
     }
 
     @Test fun theTileAndTwoLinesOfNameStayInsideTheTitle() {

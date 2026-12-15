@@ -65,6 +65,9 @@ data class TabRow(
     val worst: TileReport? = null,
     /** The program a restart of the pane's terminal runs again (#800); "" without a record. A pane's row alone has it. */
     val resume: String = "",
+    /** Display only. Neither the name nor the reply target is inferred from this ID. */
+    val glyph: String? = null,
+    val programs: PanePrograms = PanePrograms(),
 ) {
     /** The shown tab's row carries an X; any other row shows Rename and Close after a left swipe ([TabSwipeRules]). */
     val closeControl: CloseControl get() = if (shown) CloseControl.X else CloseControl.Swipe
@@ -100,7 +103,7 @@ fun ownTabLabel(label: String): String = if (AutoTabLabel.matches(label)) "" els
 
 /**
  * The agents the app knows by their program's names: how a tab's title, its report and its notifications are read.
- * [label] is what the app calls each one. Their tiles are [TileBrand][io.github.yhzion.velo.ui.theme.TileBrand]s.
+ * [label] is what the app calls each one. Agents and reply permissions are independent of the display catalog.
  */
 enum class TabAgent(val label: String) {
     Claude("Claude Code"), Codex("Codex"), Omp("omp"), Pi("pi"), Gemini("Gemini"), Antigravity("Antigravity"), OpenCode("OpenCode"),
@@ -211,7 +214,7 @@ internal fun worstReport(lead: TileReport, panes: List<TileReport>): TileReport 
 }
 
 /** What a tab's row is derived by ([row]): the tab's values and the arguments the row takes. */
-private data class RowKey(val tab: TabInfo, val session: String, val shown: Boolean, val pane: Boolean, val others: List<String?>)
+private data class RowKey(val tab: TabInfo, val session: String, val shown: Boolean, val pane: Boolean, val others: PanePrograms)
 
 /**
  * [this] tab as the sidebar's row of [session], derived once per state ([UiState.memo], #358): every consumer of
@@ -219,9 +222,9 @@ private data class RowKey(val tab: TabInfo, val session: String, val shown: Bool
  * its program: only a tab is named "Tab" then (#181). A tab's tile shows the worst of its panes' reports
  * ([worstPaneReport], #790), which a pane of its own has no other pane to compare with.
  */
-private fun TabInfo.row(state: UiState, session: String, shown: Boolean, pane: Boolean = false, others: List<String?> = emptyList()): TabRow =
+private fun TabInfo.row(state: UiState, session: String, shown: Boolean, pane: Boolean = false, others: PanePrograms = PanePrograms()): TabRow =
     state.memo.getOrPut(RowKey(this, session, shown, pane, others)) {
-        derivedRow(session, shown, pane, others, if (pane) null else state.worstPaneReport(session, this))
+        derivedRow(session, shown, pane, others.visible.map { it.hint }, if (pane) null else state.worstPaneReport(session, this), others)
     }
 
 /** The row of [this] tab of [session], as the sidebar lists it, for a caller that keeps no state to memo it in: a Rex
@@ -243,12 +246,13 @@ internal fun TabInfo.activityRow(state: UiState, session: String): TabRow {
         minimized = minimized, activity = activity, ownLabel = "", shown = false, since = since,
         indicator = activityMark(hint), block = block, terminalBlocks = terminalBlocks, kind = kind,
         others = emptyList(), progress = progress, pane = false, title = "",
-        worst = state.worstPaneReport(session, this), resume = resume,
+        worst = state.worstPaneReport(session, this), resume = resume, glyph = glyph,
     )
 }
 
 /** [row] without the memo: for a caller that has no state to keep it in ([paneName], [displayName]). */
-private fun TabInfo.derivedRow(session: String, shown: Boolean, pane: Boolean, others: List<String?>, worst: TileReport? = null): TabRow {
+private fun TabInfo.derivedRow(session: String, shown: Boolean, pane: Boolean, others: List<String?>,
+    worst: TileReport? = null, programs: PanePrograms = PanePrograms()): TabRow {
     // A blank program says no more than none does (a capsule named a pane so before #208).
     val executable = program.substringAfterLast('/').trim()
     val hint = programHint(icon, program)
@@ -290,7 +294,7 @@ private fun TabInfo.derivedRow(session: String, shown: Boolean, pane: Boolean, o
     val name = if (nerdFontIconRuns(display).isEmpty()) display else named(::withoutNerdFontIcons)
     val mark = activityMark(hint)
     return TabRow(session, id, name, cwd, hint, program, panes, minimized, activity, own, shown,
-        since, mark, block, terminalBlocks, kind, others, progress, pane, display, worst, resume = resume)
+        since, mark, block, terminalBlocks, kind, others, progress, pane, display, worst, resume = resume, glyph = glyph, programs = programs)
 }
 
 /**
@@ -322,23 +326,41 @@ private fun codexSpinner(hint: String?, title: String, titleIsLabel: Boolean): M
 private fun programHint(icon: String?, program: String): String? =
     (icon ?: program.substringAfterLast('/')).takeUnless { it.isBlank() || VersionName.matches(it) }
 
-/**
- * The programs of the panes of [w] other than its [lead] (its first when [lead] is not one of them), in layout
- * order, as [TabRow.others] names them: null for a pane the state knows nothing of.
- */
-internal fun otherPanePrograms(state: UiState, w: WindowInfo, lead: String?): List<String?> {
+/** A slot remains in the stack even when the pane or its program is not yet known. */
+data class PaneProgram(val block: String?, val hint: String?, val glyph: String?)
+
+/** Visible siblings in layout order, plus minimized programs that can report but never add a layer. */
+data class PanePrograms(
+    val visible: List<PaneProgram> = emptyList(),
+    val leadIndex: Int = 0,
+    val minimized: List<PaneProgram> = emptyList(),
+)
+
+private fun otherPanePrograms(state: UiState, w: WindowInfo, lead: String?): PanePrograms {
+    fun program(id: String): PaneProgram {
+        val info = state.blocks[id]
+        return PaneProgram(id, info?.let { programHint(it.icon, it.program) }, info?.glyph)
+    }
     val blocks = tabBlocks(w)
-    val face = lead?.takeIf { it in blocks } ?: blocks.firstOrNull()
-    return blocks.filter { it != face }.map { b -> state.blocks[b]?.let { programHint(it.icon, it.program) } }
+    val index = blocks.indexOf(lead).coerceAtLeast(0)
+    return PanePrograms(blocks.filterIndexed { i, _ -> i != index }.map(::program), index, w.minimizedBlocks.map(::program))
 }
 
-/**
- * [TabRow.others] of the tab [tab] of [session]: from the selected session's windows, which the state holds, else
- * as the core names them in the tab (#226).
- */
-private fun otherPanePrograms(state: UiState, session: String, tab: TabInfo): List<String?> =
-    if (session != state.session) tab.others.map { it?.let { hint -> programHint(hint, "") } }
-    else state.windows.firstOrNull { it.id == tab.id }?.let { otherPanePrograms(state, it, tab.block) }.orEmpty()
+private fun otherPanePrograms(state: UiState, session: String, tab: TabInfo): PanePrograms {
+    if (session == state.session) {
+        val window = state.windows.firstOrNull { it.id == tab.id } ?: return PanePrograms()
+        return otherPanePrograms(state, window, tab.block)
+    }
+    // A followed tab carries its own layout. terminalBlocks also includes hidden panes and skips
+    // non-terminals, so it cannot be zipped with these two arrays.
+    val order = (tab.layout?.blocks().orEmpty() + tab.floating.map { it.block }).distinct()
+    val index = order.indexOf(tab.block).coerceAtLeast(0)
+    val blocks = order.filterIndexed { i, _ -> i != index }
+    val count = minOf((tab.panes - 1).coerceAtLeast(0), maxOf(tab.others.size, tab.otherGlyphs.size, blocks.size))
+    return PanePrograms(List(count) { i ->
+        PaneProgram(blocks.getOrNull(i), programHint(tab.others.getOrNull(i), ""), tab.otherGlyphs.getOrNull(i))
+    }, index)
+}
 
 /**
  * [TabRow.worst] of the tab [tab] of the shown [session] (#790): its panes' reports as the state lists them, the drawn
@@ -377,7 +399,7 @@ internal fun WindowInfo.row(state: UiState, session: String, shown: Boolean): Ta
         program = info?.program.orEmpty(), title = info?.title.orEmpty(), cwd = info?.cwd.orEmpty(),
         activity = info?.activity ?: "idle", since = info?.since, statusTitle = info?.statusTitle.orEmpty(),
         kind = info?.kind, reportedIdle = info?.reportedIdle == true, titleIsLabel = info?.titleIsLabel == true, givenName = info?.givenName.orEmpty(),
-        statusSummary = info?.statusSummary.orEmpty(), progress = info?.progress)
+        statusSummary = info?.statusSummary.orEmpty(), progress = info?.progress, glyph = glyph)
         .row(state, session, shown, others = otherPanePrograms(state, this, lead))
 }
 
@@ -394,7 +416,7 @@ private fun BlockInfo?.asPane(tab: String, block: String?): TabInfo =
         program = this?.program.orEmpty(), title = this?.title.orEmpty(), cwd = this?.cwd.orEmpty(),
         activity = this?.activity ?: "idle", since = this?.since, statusTitle = this?.statusTitle.orEmpty(),
         kind = this?.kind, reportedIdle = this?.reportedIdle == true, titleIsLabel = this?.titleIsLabel == true, givenName = this?.givenName.orEmpty(),
-        statusSummary = this?.statusSummary.orEmpty(), progress = this?.progress, resume = this?.resume.orEmpty())
+        statusSummary = this?.statusSummary.orEmpty(), progress = this?.progress, resume = this?.resume.orEmpty(), glyph = this?.glyph)
 
 /**
  * What a pane whose block is [info] is called on its own, by one rule wherever one pane is named (#208): its row's

@@ -1,12 +1,12 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.programIcon
 import io.github.yhzion.velo.core.BlockInfo
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
-import io.github.yhzion.velo.ui.theme.TileBrand
 import io.github.yhzion.velo.ui.theme.TileDot
 import io.github.yhzion.velo.ui.theme.tileLayers
 import io.github.yhzion.velo.ui.theme.tilePaneCountShown
@@ -28,50 +28,50 @@ class TabTilesTest {
 
     @Test fun anAgentOrAProgramGetsItsBrand() {
         for ((tab, brand) in listOf(
-            TabInfo("w", program = "claude") to TileBrand.Claude,
-            TabInfo("w", icon = "claude-code", program = "2.1.329") to TileBrand.Claude,
-            TabInfo("w", program = "/usr/local/bin/codex") to TileBrand.Codex,
-            TabInfo("w", program = "gemini") to TileBrand.Gemini,
-            TabInfo("w", program = "/usr/bin/agy") to TileBrand.Antigravity,
-            TabInfo("w", icon = "antigravity", program = "bash") to TileBrand.Antigravity,
+            TabInfo("w", program = "claude", glyph = "claude") to programIcon("claude"),
+            TabInfo("w", icon = "claude-code", program = "2.1.329", glyph = "claude") to programIcon("claude"),
+            TabInfo("w", program = "/usr/local/bin/codex", glyph = "codex") to programIcon("codex"),
+            TabInfo("w", program = "gemini", glyph = "gemini") to programIcon("gemini"),
+            TabInfo("w", program = "/usr/bin/agy", glyph = "antigravity") to programIcon("antigravity"),
+            TabInfo("w", icon = "antigravity", program = "bash", glyph = "antigravity") to programIcon("antigravity"),
             // Rex names OpenCode's process opencode.exe, its npm package's file; the native core names the agent.
-            TabInfo("w", icon = "opencode", program = "opencode.exe") to TileBrand.OpenCode,
-            TabInfo("w", program = "nvim") to TileBrand.Neovim,
-            TabInfo("w", program = "docker") to TileBrand.Docker,
+            TabInfo("w", icon = "opencode", program = "opencode.exe", glyph = "opencode") to programIcon("opencode"),
+            TabInfo("w", program = "nvim", glyph = "neovim") to programIcon("neovim"),
+            TabInfo("w", program = "docker", glyph = "docker") to programIcon("docker"),
             // A login shell is named with a dash before it.
-            TabInfo("w", program = "-zsh") to TileBrand.Zsh,
-            TabInfo("w", program = "zsh") to TileBrand.Zsh,
-            TabInfo("w", program = "htop") to TileBrand.Htop,
-            TabInfo("w", program = "omp") to TileBrand.Omp,
-            TabInfo("w", program = "pi") to TileBrand.Pi,
-            TabInfo("w", program = "node") to TileBrand.Node,
+            TabInfo("w", program = "-zsh", glyph = "zsh") to programIcon("zsh"),
+            TabInfo("w", program = "zsh", glyph = "zsh") to programIcon("zsh"),
+            TabInfo("w", program = "htop", glyph = "htop") to programIcon("htop"),
+            TabInfo("w", program = "omp", glyph = "omp") to programIcon("omp"),
+            TabInfo("w", program = "pi", glyph = "pi") to programIcon("pi"),
+            TabInfo("w", program = "node", glyph = "node") to programIcon("node"),
             // A version for a program name says nothing about the program.
-            TabInfo("w", program = "2.1.329") to TileBrand.Terminal,
-            TabInfo("w") to TileBrand.Terminal,
-        )) assertEquals(tab.toString(), brand, tabTile(row(tab), drawn(row(tab))).brand)
+            TabInfo("w", program = "2.1.329") to programIcon("terminal"),
+            TabInfo("w") to programIcon("terminal"),
+        )) assertEquals(tab.toString(), brand, tabTile(row(tab), drawn(row(tab))).icon)
     }
 
     @Test fun theAgentAPaneReportsNamesTheTile() {
-        val r = row(TabInfo("w", program = "node", activity = "working"))
+        val r = row(TabInfo("w", program = "node", activity = "working", glyph = "node"))
         // The report's agent (Codex running under node) wins over the program.
-        assertEquals(TileBrand.Codex, tabTile(r, TabActivity("codex", TabIndicator.Working, null, null)).brand)
+        assertEquals(programIcon("codex"), tabTile(r, TabActivity("codex", TabIndicator.Working, null, null)).icon)
     }
 
     @Test fun aSplitTabStacksALayerPerPaneAndCountsFromFive() {
         for (panes in listOf(1, 2, 3, 4, 5, 6, 12)) {
-            val r = row(TabInfo("w", program = "zsh", panes = panes))
+            val r = row(TabInfo("w", program = "zsh", panes = panes, glyph = "zsh"))
             val tile = tabTile(r, drawn(r))
             assertEquals(panes, tile.panes)
             assertEquals(minOf(panes, 4), tileLayers(tile.panes))
             assertEquals(panes >= 5, tilePaneCountShown(tile.panes))
         }
         // A tab that draws no pane (every pane minimized) still has its one tile.
-        val minimized = row(TabInfo("w", program = "zsh", panes = 0, minimized = true))
+        val minimized = row(TabInfo("w", program = "zsh", panes = 0, minimized = true, glyph = "zsh"))
         assertEquals(1, tabTile(minimized, drawn(minimized)).panes)
     }
 
     @Test fun anUnseenReportPutsItsDotOnTheTile() {
-        val r = row(TabInfo("w", program = "claude"))
+        val r = row(TabInfo("w", program = "claude", glyph = "claude"))
         fun dot(badge: TabIndicator?) = tabTile(r, drawn(r, badge)).dot
         assertNull(dot(null))
         assertEquals(TileDot.Unread, dot(TabIndicator.Done))
@@ -94,7 +94,7 @@ class TabTilesTest {
 
     @Test fun theDotAndTheRowMarkFollowTheSameReport() {
         // A waiting program unseen: the tile's dot and the row's end both say it waits.
-        val r = row(TabInfo("w", program = "claude", activity = "blocked", kind = "permission"))
+        val r = row(TabInfo("w", program = "claude", activity = "blocked", kind = "permission", glyph = "claude"))
         val activity = drawn(r, r.indicator)
         assertEquals(TileDot.Waiting, tabTile(r, activity).dot)
         assertEquals(RowMark.Waiting, rowMark(activity.indicator))
@@ -105,52 +105,52 @@ class TabTilesTest {
 
     @Test fun aScreenReaderHearsTheProgramAndThePanes() {
         fun said(tab: TabInfo): String = row(tab).let { tabTileDescription(tabTile(it, drawn(it)), it.icon) }
-        assertEquals("Claude Code", said(TabInfo("w", program = "claude")))
-        assertEquals("Codex, 2 panes", said(TabInfo("w", program = "codex", panes = 2)))
+        assertEquals("Claude Code", said(TabInfo("w", program = "claude", glyph = "claude")))
+        assertEquals("Codex, 2 panes", said(TabInfo("w", program = "codex", panes = 2, glyph = "codex")))
         // An interpreter has its own brand when no agent is reported.
-        assertEquals("Node.js, 3 panes", said(TabInfo("w", program = "node", panes = 3)))
+        assertEquals("Node.js, 3 panes", said(TabInfo("w", program = "node", panes = 3, glyph = "node")))
         assertEquals("Terminal", said(TabInfo("w")))
-        assertFalse(said(TabInfo("w", program = "htop", panes = 6)).isEmpty())
-        assertTrue(said(TabInfo("w", program = "htop", panes = 6)).endsWith("6 panes"))
+        assertFalse(said(TabInfo("w", program = "htop", panes = 6, glyph = "htop")).isEmpty())
+        assertTrue(said(TabInfo("w", program = "htop", panes = 6, glyph = "htop")).endsWith("6 panes"))
     }
 
     @Test fun aRowSaysItsTileAndItsNameOnce() {
-        val claude = TabTileLook(TileBrand.Claude, 1, null)
-        val zsh = TabTileLook(TileBrand.Zsh, 4, null)
+        val claude = TabTileLook(programIcon("claude"), 1, null)
+        val zsh = TabTileLook(programIcon("zsh"), 4, null)
         // What the program does now is the second line's words, not the tile's state.
         assertEquals(RowTileSpeech("Claude Code", null, true), tabRowTileSpeech(claude, null, "Refactor the sync queue", null, TabIndicator.Working))
         // A row named after its program: the tile says it, the name is not said again.
         assertEquals(RowTileSpeech("zsh, 4 panes", null, false), tabRowTileSpeech(zsh, null, "zsh", null, null))
         assertEquals(RowTileSpeech("zsh, 4 panes", null, false), tabRowTileSpeech(zsh, null, " ZSH ", null, null))
-        assertEquals(RowTileSpeech("zsh", "Unread, Error", false), tabRowTileSpeech(TabTileLook(TileBrand.Zsh, 1, null), null, "zsh", TabIndicator.Error, null))
+        assertEquals(RowTileSpeech("zsh", "Unread, Error", false), tabRowTileSpeech(TabTileLook(programIcon("zsh"), 1, null), null, "zsh", TabIndicator.Error, null))
         // A report not yet seen: "Unread", and its words only when the second line does not say them.
         assertEquals(RowTileSpeech("Claude Code", "Unread", true), tabRowTileSpeech(claude, null, "fix", TabIndicator.Waiting, TabIndicator.Waiting))
         assertEquals(RowTileSpeech("Claude Code", "Unread, Completed", true), tabRowTileSpeech(claude, null, "fix", TabIndicator.Done, null))
         // A program without a brand is named by its hint, and the name the same way.
-        assertEquals(RowTileSpeech("ssh, 2 panes", null, false), tabRowTileSpeech(TabTileLook(TileBrand.Terminal, 2, null), "ssh", "ssh", null, null))
+        assertEquals(RowTileSpeech("ssh, 2 panes", null, false), tabRowTileSpeech(TabTileLook(programIcon("terminal"), 2, null), "ssh", "ssh", null, null))
         // The hint is trimmed as the name is: the tile says "ssh", and the name "ssh" is not said again.
-        assertEquals(RowTileSpeech("ssh", null, false), tabRowTileSpeech(TabTileLook(TileBrand.Terminal, 1, null), " ssh ", "ssh", null, null))
+        assertEquals(RowTileSpeech("ssh", null, false), tabRowTileSpeech(TabTileLook(programIcon("terminal"), 1, null), " ssh ", "ssh", null, null))
         // A tab named by its program's command, which the tile calls by its brand's name: the name is not said again.
-        assertEquals(RowTileSpeech("Neovim", null, false), tabRowTileSpeech(TabTileLook(TileBrand.Neovim, 1, null), null, "nvim", null, null))
-        assertEquals(RowTileSpeech("Python", null, false), tabRowTileSpeech(TabTileLook(TileBrand.Python, 1, null), null, "python3", null, null))
+        assertEquals(RowTileSpeech("Neovim", null, false), tabRowTileSpeech(TabTileLook(programIcon("neovim"), 1, null), null, "nvim", null, null))
+        assertEquals(RowTileSpeech("Python", null, false), tabRowTileSpeech(TabTileLook(programIcon("python"), 1, null), null, "python3", null, null))
         assertEquals(RowTileSpeech("Claude Code", null, false), tabRowTileSpeech(claude, null, "claude", null, null))
         // Any other name maps to Terminal, so a Terminal tile's name is said unless it is the program's.
-        assertEquals(RowTileSpeech("Terminal", null, true), tabRowTileSpeech(TabTileLook(TileBrand.Terminal, 1, null), null, "notes", null, null))
+        assertEquals(RowTileSpeech("Terminal", null, true), tabRowTileSpeech(TabTileLook(programIcon("terminal"), 1, null), null, "notes", null, null))
     }
 
     @Test fun aWorkingProgramsProgressIsAPieInPlaceOfItsLogo() {
-        val working = row(TabInfo("w", program = "claude", activity = "working", progress = 30))
+        val working = row(TabInfo("w", program = "claude", activity = "working", progress = 30, glyph = "claude"))
         assertEquals(30, working.progress)
         assertEquals(30, tabTile(working, drawn(working)).progress)
         // No progress said: the logo stays.
-        val plain = row(TabInfo("w", program = "claude", activity = "working"))
+        val plain = row(TabInfo("w", program = "claude", activity = "working", glyph = "claude"))
         assertNull(tabTile(plain, drawn(plain)).progress)
         // A program that waits goes back to its logo and dot even with a progress (report 242, section 6); so does
         // one that finished, failed, or a tab that is offline.
         for (tab in listOf(
-            TabInfo("w", program = "claude", activity = "blocked", kind = "question", progress = 50),
-            TabInfo("w", program = "claude", activity = "done", progress = 80),
-            TabInfo("w", program = "claude", activity = "error", progress = 80),
+            TabInfo("w", program = "claude", activity = "blocked", kind = "question", progress = 50, glyph = "claude"),
+            TabInfo("w", program = "claude", activity = "done", progress = 80, glyph = "claude"),
+            TabInfo("w", program = "claude", activity = "error", progress = 80, glyph = "claude"),
         )) {
             val r = row(tab)
             assertNull(tab.activity, tabTile(r, drawn(r, r.indicator.takeUnless { it == TabIndicator.Working })).progress)
@@ -178,8 +178,8 @@ class TabTilesTest {
     }
 
     @Test fun aPieTakesTheWorkingDotsPlace() {
-        val pie = TabTileLook(TileBrand.Claude, 1, null, progress = 30)
-        val logo = TabTileLook(TileBrand.Claude, 1, null)
+        val pie = TabTileLook(programIcon("claude"), 1, null, progress = 30)
+        val logo = TabTileLook(programIcon("claude"), 1, null)
         assertNull(rowMark(TabIndicator.Working, pie))
         assertEquals(RowMark.Working, rowMark(TabIndicator.Working, logo))
         assertEquals(RowMark.Waiting, rowMark(TabIndicator.Question, pie))
@@ -188,8 +188,8 @@ class TabTilesTest {
     }
 
     @Test fun aPiesPercentIsSaidWithTheRowsWordsNotDrawn() {
-        val pie = TabTileLook(TileBrand.Claude, 1, null, progress = 30)
-        val logo = TabTileLook(TileBrand.Claude, 1, null)
+        val pie = TabTileLook(programIcon("claude"), 1, null, progress = 30)
+        val logo = TabTileLook(programIcon("claude"), 1, null)
         assertEquals("Working · 30% · 4s since report · ~/src", progressSaid(pie, "Working · 4s since report · ~/src", PercentAt.AfterState))
         assertEquals("Working · 30%", progressSaid(pie, "Working", PercentAt.AfterState))
         assertEquals("30% · T250", progressSaid(pie, "T250", PercentAt.First))

@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.programIcon
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -24,10 +25,8 @@ import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.fidelity.HostActivityRule
-import io.github.yhzion.velo.ui.theme.TileBrand
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
-import io.github.yhzion.velo.ui.theme.tileDotRect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,8 +37,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * The names under the overview's cards (#48): each draws its tab's tile laid out by its face, by the brand it has in
@@ -85,19 +82,19 @@ class CardNameTest {
 
     @Test fun everyNameDrawsItsTabsTileByTheBrandItHasInTheSidebar() {
         val programs = mapOf("c" to "claude", "x" to "codex", "o" to "omp", "d" to "docker", "v" to "vim", "s" to "ssh")
-        show(programs.map { (id, program) -> row(TabInfo(id, program = program)) })
-        compose.assertTileOf("card-tile-c", TileBrand.Claude)
-        compose.assertTileOf("card-tile-x", TileBrand.Codex)
-        compose.assertTileOf("card-tile-o", TileBrand.Omp)
-        compose.assertTileOf("card-tile-d", TileBrand.Docker)
-        // vim and ssh have no brand of their own: the terminal's tile, called by the program's name.
-        compose.assertTileOf("card-tile-v", TileBrand.Vim, description = "Vim")
-        compose.assertTileOf("card-tile-s", TileBrand.Terminal, description = "ssh")
+        show(programs.map { (id, program) -> row(TabInfo(id, program = program, glyph = program.takeUnless { it == "ssh" })) })
+        compose.assertTileOf("card-tile-c", programIcon("claude"))
+        compose.assertTileOf("card-tile-x", programIcon("codex"))
+        compose.assertTileOf("card-tile-o", programIcon("omp"))
+        compose.assertTileOf("card-tile-d", programIcon("docker"))
+        // The unknown ssh command here uses the terminal's tile, called by the program's name.
+        compose.assertTileOf("card-tile-v", programIcon("vim"), description = "Vim")
+        compose.assertTileOf("card-tile-s", programIcon("terminal"), description = "ssh")
     }
 
     @Test fun aWaitingTabShowsTheWarningDotAsInTheSidebarAndAWorkingOneItsDots() {
-        show(listOf(row(TabInfo("w", program = "claude", activity = "blocked", block = "w1")),
-            row(TabInfo("b", program = "claude", activity = "working", block = "b1"))))
+        show(listOf(row(TabInfo("w", program = "claude", activity = "blocked", block = "w1", glyph = "claude")),
+            row(TabInfo("b", program = "claude", activity = "working", block = "b1", glyph = "claude"))))
         // The report not yet seen is the tile's dot; that it waits, the dot at the name's end.
         compose.drawn("card-tile-w-badge").assertExists()
         val dot = compose.drawn("card-name-w-attention").captureToImage().toPixelMap()
@@ -108,8 +105,8 @@ class CardNameTest {
 
     @Test fun aWorkingTabsProgressIsAPieWithoutDotsAsInTheSidebar() {
         // The overview card's name and the caption under the panes draw the tab as its sidebar row does (#251).
-        show(listOf(row(TabInfo("p", program = "claude", activity = "working", block = "p1", progress = 30)),
-            row(TabInfo("b", program = "claude", activity = "working", block = "b1"))))
+        show(listOf(row(TabInfo("p", program = "claude", activity = "working", block = "p1", progress = 30, glyph = "claude")),
+            row(TabInfo("b", program = "claude", activity = "working", block = "b1", glyph = "claude"))))
         compose.drawn("card-tile-p-pie").assertExists()
         compose.drawn("card-tile-p-logo").assertDoesNotExist()
         compose.drawn("card-name-p-working").assertDoesNotExist()
@@ -121,8 +118,8 @@ class CardNameTest {
     }
 
     @Test fun everyCardsTileIsInFullColourAndItsDotIsRingedInTheBackdrop() {
-        val done = row(TabInfo("u", program = "claude", activity = "done", block = "u1"))
-        val dim = row(TabInfo("d", program = "claude", activity = "done", block = "d1"))
+        val done = row(TabInfo("u", program = "claude", activity = "done", block = "u1", glyph = "claude"))
+        val dim = row(TabInfo("d", program = "claude", activity = "done", block = "d1", glyph = "claude"))
         show(listOf(done, dim), bright = { it == done })
         compose.drawn("card-tile-u-badge").assertExists()
         // The dimmer name keeps its tile as bright as the selected one's, as a sidebar row does: the fill beside the
@@ -135,15 +132,19 @@ class CardNameTest {
         // On the ring, between the dot and the face: the backdrop's colour, not the face's or another surface's.
         val tile = compose.drawn("card-tile-u").captureToImage().toPixelMap()
         val density = compose.density.density
-        val dot = tileDotRect(CaptionTile)
-        val ring = dot.width / 2 + 1f
-        val x = ((dot.center.x - ring / sqrt(2f)) * density).roundToInt()
-        val y = ((dot.center.y + ring / sqrt(2f)) * density).roundToInt()
+        val badge = compose.bounds("card-tile-u-badge")
+        val slot = compose.bounds("card-tile-u")
+        val radius = (badge.right - badge.left).value * density / 2
+        val cx = (badge.left - slot.left).value * density + radius
+        val cy = (badge.top - slot.top).value * density + radius
+        // Halfway through the inside-facing arc of the ring, in actual rounded pixels.
+        val x = (cx - radius * 1.19f).toInt()
+        val y = cy.toInt()
         assertEquals(VeloTheme.colors.backdrop.surface.toArgb(), tile[x, y].toArgb())
     }
 
     @Test fun theCountOfFivePanesStaysInTheGridsRoomAndTheLayersBelowTheCard() {
-        show(listOf(row(TabInfo("p", program = "claude", panes = 6))))
+        show(listOf(row(TabInfo("p", program = "claude", panes = 6, glyph = "claude"))))
         for (s in UiSize.entries) {
             size = s
             compose.waitForIdle()
@@ -157,7 +158,7 @@ class CardNameTest {
     }
 
     @Test fun theFaceSitsOnTheNamesLineAndTheDrumsNameKeepsItsSize() {
-        show(listOf(row(TabInfo("r", program = "codex", title = "Review"))), room = null)
+        show(listOf(row(TabInfo("r", program = "codex", title = "Review", glyph = "codex"))), room = null)
         val face = compose.bounds("card-tile-r-face")
         val title = compose.bounds("card-name-r-title")
         assertEquals(((title.top + title.bottom) / 2).value, ((face.top + face.bottom) / 2).value, 0.5f)

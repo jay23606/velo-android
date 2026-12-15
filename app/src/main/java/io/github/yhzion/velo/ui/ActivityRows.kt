@@ -1,5 +1,7 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.TabTilePlace
+import io.github.yhzion.velo.ui.icon.tileConfiguration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -134,7 +136,7 @@ internal fun ActivityRow(
             .padding(start = 12.bd, end = 10.bd, top = 7.bd, bottom = 7.bd)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
                 BouncingMark(bouncesIcon(activity.badge), motion) {
-                    TabTile(tile.brand, panes = tile.panes, behind = tile.behind, dot = tile.dot, ring = tabRowFill(row.shown),
+                    TabTile(tile.icon, tileConfiguration(TabTilePlace.Activity), panes = tile.panes, behind = tile.behind, dot = tile.dot, ring = tabRowFill(row.shown),
                         tag = "tab-tile-$id", contentDescription = null, progress = tile.progress)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.bd)) {

@@ -1,5 +1,7 @@
 package io.github.yhzion.velo.ui
 
+import io.github.yhzion.velo.ui.icon.TabTilePlace
+import io.github.yhzion.velo.ui.icon.tileConfiguration
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -45,7 +47,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import io.github.yhzion.velo.ui.theme.Feel
 import io.github.yhzion.velo.ui.theme.TabTile
@@ -144,7 +145,8 @@ internal fun MinimizedPanes(
                 horizontalArrangement = Arrangement.spacedBy(unit * 8),
             ) {
                 TabTile(
-                    brand = tile.brand,
+                    icon = tile.icon,
+                    configuration = tileConfiguration(TabTilePlace.Minimized),
                     panes = 1,
                     size = unit * CaptionTile,
                     dot = tile.dot,

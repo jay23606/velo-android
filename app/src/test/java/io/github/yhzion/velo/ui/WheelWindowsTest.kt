@@ -6,6 +6,7 @@ import io.github.yhzion.velo.core.BlockInfo
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
+import io.github.yhzion.velo.ui.icon.programIcon
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -21,13 +22,19 @@ class WheelWindowsTest {
         update(PaneAddress("s", "w1", "a"), mapOf("turn" to SeenReport("working", "2026-11-21T01:00:00.123456Z", agent = "claude")))
     }
 
+    private val first = programIcon(null).copy(instanceID = "a", activeTab = true, activePane = true)
+    private val second = programIcon(null).copy(instanceID = "b")
+
     @Test fun aReportedAgentOutranksTheProgramAndATabWithNoReportShowsItsProgram() {
-        assertEquals(listOf(WheelWindow("w1", "Thread", "claude", session = "s"), WheelWindow("w2", "Build", "node", session = "s")),
+        assertEquals(listOf(WheelWindow("w1", "Thread", "claude", session = "s",
+            program = programIcon("claude").copy(instanceID = "a", activeTab = true, activePane = true)),
+            WheelWindow("w2", "Build", "node", session = "s", program = second)),
             wheelWindows(state, reads, connected = true))
     }
 
     @Test fun offlineEveryTileShowsItsProgram() {
-        assertEquals(listOf(WheelWindow("w1", "Thread", "node", session = "s"), WheelWindow("w2", "Build", "node", session = "s")),
+        assertEquals(listOf(WheelWindow("w1", "Thread", "node", session = "s", program = first),
+            WheelWindow("w2", "Build", "node", session = "s", program = second)),
             wheelWindows(state, reads, connected = false))
     }
 }

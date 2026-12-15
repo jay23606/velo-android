@@ -1,5 +1,8 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.ui.icon.programIcon
+import io.github.yhzion.velo.ui.icon.tileConfiguration
+import io.github.yhzion.velo.ui.icon.TabTilePlace
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,8 +51,8 @@ class TabTilePieDrawTest {
         compose.setContent {
             VeloTheme {
                 Row(Modifier.testTag("sheet").background(VeloTheme.surface.surface).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    for (p in shares) TabTile(TileBrand.Claude, size = VeloTheme.medium(44.dp), tag = "p$p", progress = p)
-                    TabTile(TileBrand.Claude, size = VeloTheme.medium(44.dp), tag = "logo")
+                    for (p in shares) TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Sidebar), size = VeloTheme.medium(44.dp), tag = "p$p", progress = p)
+                    TabTile(programIcon("claude"), tileConfiguration(TabTilePlace.Sidebar), size = VeloTheme.medium(44.dp), tag = "logo")
                 }
             }
         }

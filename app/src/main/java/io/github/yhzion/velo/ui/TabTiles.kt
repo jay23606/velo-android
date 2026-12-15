@@ -1,36 +1,49 @@
 package io.github.yhzion.velo.ui
 
-import io.github.yhzion.velo.ui.theme.TileBrand
+import io.github.yhzion.velo.ui.icon.ProgramIconDefinitions
+import io.github.yhzion.velo.ui.icon.ProgramIconInfo
+import io.github.yhzion.velo.ui.icon.programIcon
 import io.github.yhzion.velo.ui.theme.TileDot
 import io.github.yhzion.velo.ui.theme.tileBehind
-import io.github.yhzion.velo.ui.theme.tileBrand
 import io.github.yhzion.velo.ui.theme.tileLabel
 
-// What a tab's tile and its row's end draw, as pure functions of what the tab reports (TabTiles and
-// Sidebar boards). Rex for Mac's sidebar: the program's brand tile, one layer per pane, and the state
-// of a report not yet seen in a dot on the tile; what the program does now at the row's end.
-
-/**
- * The tile of a tab: its program's [brand], its [panes] (one layer each up to four, the count from five) and its state
- * [dot]. [others] names the programs of its other panes in layout order ([TabRow.others]), and [behind] is the brand of
- * each layer behind the face, the nearest first ([tileBehind]). [progress] puts a pie on the face ([tileProgress]).
- */
+/** [others] holds spoken names in layout order. [behind] holds the representative layers, nearest first. */
 data class TabTileLook(
-    val brand: TileBrand, val panes: Int, val dot: TileDot?,
-    val others: List<String?> = emptyList(), val behind: List<TileBrand> = emptyList(),
+    val icon: ProgramIconInfo, val panes: Int, val dot: TileDot?,
+    val others: List<String?> = emptyList(), val behind: List<ProgramIconInfo> = emptyList(),
     val progress: Int? = null,
+    val leadHint: String? = null, val spoken: ProgramIconInfo = icon,
 )
 
-/**
- * The tile of [row] as it draws [activity] ([ActivityReadState.activity]): the brand of the agent its
- * report names, else of the program it runs; a layer per pane it draws, at least one, each in the brand
- * of another pane's program ([tileBehind]); and the dot of the report not yet seen ([tileDot]).
- */
-internal fun tabTile(row: TabRow, activity: TabActivity): TabTileLook {
-    val brand = tileBrand(activity.icon ?: row.icon)
-    val panes = row.panes.coerceAtLeast(1)
-    return TabTileLook(brand, panes, tileDot(activity.badge), row.others, tileBehind(brand, row.others.map(::tileBrand), panes),
-        tileProgress(row, activity))
+private fun PaneProgram.icon(shown: Boolean, focused: Boolean): ProgramIconInfo {
+    val icon = programIcon(glyph)
+    return icon.copy(instanceID = block ?: icon.instanceID, activeTab = shown, activePane = shown && focused)
+}
+
+/** Use the program of the pane whose status is drawn. A promoted visible pane exchanges its
+ * place with the lead in layout order. A minimized pane can report without increasing the count.
+ * A named status record already carries a canonical agent ID. No command is resolved here. */
+internal fun tabTile(row: TabRow, activity: TabActivity, shown: Boolean = row.shown): TabTileLook {
+    val leadAgent = activity.icon?.takeIf { it != row.icon }?.let(TabAgent::from)
+    val lead = PaneProgram(row.block, activity.icon ?: row.icon, leadAgent?.wire ?: row.glyph)
+    val count = row.panes.coerceAtLeast(1)
+    val siblings = row.programs.visible
+    val promoted = activity.block?.takeUnless { it == row.block }
+    val index = if (promoted == null) -1 else siblings.indexOfFirst { it.block == promoted }
+    val source = siblings.getOrNull(index) ?: row.programs.minimized.firstOrNull { it.block == promoted }
+    val face = activity.reportedAgent?.let { PaneProgram(promoted, it.wire, it.wire) } ?: source ?: lead
+    val panes = if (index < 0) siblings else siblings.toMutableList().apply {
+        add(row.programs.leadIndex.coerceIn(0, size), lead)
+        removeAll { it.block == promoted }
+    }
+    val dot = tileDot(activity.badge)
+    val progress = tileProgress(row, activity)
+    fun info(pane: PaneProgram) = pane.icon(shown, focused = !row.pane && pane.block == row.block)
+    val icon = info(face).copy(badge = dot, progress = progress)
+    val layers = tileBehind(icon, panes.map(::info), count)
+    // Speech describes the tab, so a report never changes the lead program or the order of a tie.
+    val names = siblings.map { pane -> pane.glyph?.let { programIcon(it).label } ?: pane.hint }
+    return TabTileLook(icon, count, dot, names, layers, progress, lead.hint, if (face == lead) icon else info(lead))
 }
 
 /**
@@ -111,13 +124,19 @@ internal fun rowMark(indicator: TabIndicator?, tile: TabTileLook): RowMark? =
 internal fun tabTileDescription(tile: TabTileLook, hint: String?): String =
     listOfNotNull(tileProgram(tile, hint), tilePanes(tile)).joinToString(", ") + tileMakeUp(tile, hint).orEmpty()
 
-/** The program a tile names: its brand's name, or the program's own ([hint]) for one without a brand. */
+/** A monogram still speaks the program name. An unknown terminal can use its own hint. */
 internal fun tileProgram(tile: TabTileLook, hint: String?): String =
-    if (tile.brand != TileBrand.Terminal) tile.brand.label else programName(hint) ?: tile.brand.label
+    if (tile.spoken.glyphID != "terminal") tile.spoken.label
+    else (tile.leadHint ?: hint)?.trim()?.takeIf { it.isNotEmpty() } ?: tile.spoken.label
 
-/** What a pane running [hint] is called: its brand's name, or the program's own; null when neither is known. */
-private fun programName(hint: String?): String? =
-    tileBrand(hint).takeIf { it != TileBrand.Terminal }?.label ?: hint?.trim()?.takeIf { it.isNotEmpty() }
+/** Compare speech with the name of this program only. This never chooses a glyph from a title. */
+internal fun ProgramIconInfo.namesProgram(name: String, hint: String?): Boolean {
+    if (glyphID == "terminal") return false
+    val command = name.trim().removePrefix("-").lowercase().removeSuffix(".exe")
+    return glyphID == command || hint?.equals(name, ignoreCase = true) == true ||
+        ProgramIconDefinitions.catalog[glyphID]?.commands.orEmpty().any { it.equals(command, ignoreCase = true) } ||
+        TabAgent.from(command)?.wire == glyphID
+}
 
 private fun tilePanes(tile: TabTileLook): String? = if (tile.panes > 1) "${tile.panes} panes" else null
 
@@ -125,8 +144,8 @@ private fun tilePanes(tile: TabTileLook): String? = if (tile.panes > 1) "${tile.
 private fun tileMakeUp(tile: TabTileLook, hint: String?): String? {
     if (tile.panes < 2) return null
     val others = (tile.others + List((tile.panes - 1 - tile.others.size).coerceAtLeast(0)) { null }).take(tile.panes - 1)
-    val names = others.map(::programName)
-    // The face's pane after the others, so a tie lists the other panes in layout order first.
+    val names = others.map { it?.trim()?.takeIf(String::isNotEmpty) }
+    // The lead pane after the others, so a tie lists the other panes in layout order first.
     val counts = (names.filterNotNull() + tileProgram(tile, hint)).groupingBy { it }.eachCount()
     if (counts.size < 2) return null
     val unknown = names.count { it == null }
@@ -155,6 +174,6 @@ internal fun tabRowTileSpeech(tile: TabTileLook, hint: String?, name: String, ba
         nameSaid = name.trim().let { n ->
             // A tab without a name of its own is named by its command, such as nvim for Neovim. Every
             // unknown name maps to Terminal, so a Terminal tile's name is compared as it is.
-            !(tileProgram(tile, hint).equals(n, ignoreCase = true) || (tile.brand != TileBrand.Terminal && tileBrand(n) == tile.brand))
+            !(tileProgram(tile, hint).equals(n, ignoreCase = true) || tile.spoken.namesProgram(n, tile.leadHint ?: hint))
         },
     )

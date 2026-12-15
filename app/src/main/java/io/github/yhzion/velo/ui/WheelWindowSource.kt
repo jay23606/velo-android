@@ -53,6 +53,7 @@ private fun otherWheelWindow(app: AppController, slot: GlobalSlot): WheelWindow?
     val now = c.state
     val session = now.sessions.firstOrNull { it.id == slot.session } ?: return null
     val row = tabOf(now, slot.session, tab) ?: return null
-    return WheelWindow(tab, row.name, c.activityReadState.activity(row, c.connected).icon, remote.id, slot.session, slot.group,
-        session.label.ifEmpty { "Session" }, remote.label.ifEmpty { "Remote" })
+    val activity = c.activityReadState.activity(row, c.connected)
+    return WheelWindow(tab, row.name, activity.icon, remote.id, slot.session, slot.group,
+        session.label.ifEmpty { "Session" }, remote.label.ifEmpty { "Remote" }, tabTile(row, activity, shown = false).icon)
 }

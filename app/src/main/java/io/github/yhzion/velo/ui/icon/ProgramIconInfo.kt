@@ -23,4 +23,6 @@ data class ProgramIconInfo(
     val monochromeCardGradient: IconGradient? = null,
     val badge: TileDot? = null,
     val progress: Int? = null,
+    val activeTab: Boolean = false,
+    val activePane: Boolean = false,
 )

@@ -325,6 +325,10 @@ data class TabInfo(
     val givenName: String = "",
     /** The program a restart of the pane's terminal runs again, as [BlockInfo.resume] says it (#800). */
     val resume: String = "",
+    /** Exact catalog ID from the core. An older snapshot or an unknown program has none. */
+    val glyph: String? = null,
+    /** One ID per [others] slot, including nulls, in layout order. */
+    val otherGlyphs: List<String?> = emptyList(),
 )
 
 @Immutable
@@ -343,6 +347,8 @@ data class WindowInfo(
     val minimizedLayers: List<List<String>> = emptyList(),
     /** The floating layers of [floating] that hold a split, with their layout (#572); a layer of one pane has none. */
     val floatingLayouts: List<FloatingLayout> = emptyList(),
+    /** Exact catalog ID from the core. An older snapshot or an unknown program has none. */
+    val glyph: String? = null,
 )
 
 /** Either a leaf (`block`) or a binary split (`dir` row|column, `ratio` = share of `first`). */
@@ -409,4 +415,6 @@ data class BlockInfo(
      * variables can hold secrets, so the core keeps only this.
      */
     val resume: String = "",
+    /** Exact catalog ID from the core. An older snapshot or an unknown program has none. */
+    val glyph: String? = null,
 )

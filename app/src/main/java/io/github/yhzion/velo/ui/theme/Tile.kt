@@ -1,15 +1,10 @@
 package io.github.yhzion.velo.ui.theme
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,126 +15,34 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.github.yhzion.velo.R
+import androidx.compose.ui.platform.LocalDensity
+import io.github.yhzion.velo.ui.icon.IconPlate
+import io.github.yhzion.velo.ui.icon.ProgramIconInfo
+import io.github.yhzion.velo.ui.icon.ProgramMark
+import io.github.yhzion.velo.ui.icon.TabTileConfiguration
+import io.github.yhzion.velo.ui.icon.brush
+import io.github.yhzion.velo.ui.icon.cardGeometry
+import io.github.yhzion.velo.ui.icon.place
+import io.github.yhzion.velo.ui.icon.plate
+import io.github.yhzion.velo.ui.icon.programIcon
 import kotlin.math.ceil
 import kotlin.math.max
-import kotlin.math.roundToInt
-
-// The tab tile of the redesign (Tile and TabTiles boards): a program's brand tile, one layer
-// more behind it for each pane of a split tab up to four, each in the brand of a pane's program
-// and stacked above the face as Rex for Mac stacks them (#217), the pane count at the front
-// tile's lower right from five panes, and a state dot at its upper right. The rules are pure functions
-// of the tile's size in the board's units (dp at Medium); TabTile scales them to the Size setting.
-
-/** The program a tab runs, as its tile draws it. */
-enum class TileBrand(
-    /** What a screen reader calls the program. */
-    val label: String,
-    /** The logo on the face: a Simple Icons path or Velo's own drawing (NOTICE). */
-    @DrawableRes val logo: Int? = null,
-    /** The text on the face when there is no logo. */
-    val letter: String? = null,
-    /** The logo's or the letter's colour; null is the surface's text. */
-    val ink: Color? = null,
-    /** An agent's tile is filled with its own colour; a tool's is dark glass. */
-    val filled: Boolean = false,
-    /** The letter is set in the monospace face. */
-    val mono: Boolean = false,
-    /** How much of the face the logo takes. */
-    val glyphShare: Float = GlyphShare,
-) {
-    Claude("Claude Code", logo = R.drawable.ic_brand_claude, ink = Color.White, filled = true),
-    Antigravity("Antigravity", logo = R.drawable.ic_agent_antigravity),
-    Codex("Codex", logo = R.drawable.ic_agent_openai, ink = Color.Black, filled = true),
-    // Not on the Tile board: omp and pi keep their own tile fills with Velo's drawings of their marks (NOTICE).
-    Omp("omp", logo = R.drawable.ic_agent_omp, ink = Color.White, filled = true),
-    Pi("pi", logo = R.drawable.ic_mark_pi, ink = Color.White, filled = true),
-    Gemini("Gemini", logo = R.drawable.ic_brand_googlegemini, ink = Color(0xFF8E75B2)),
-    // Simple Icons gives OpenCode black, which dark glass would hide: its mark takes the text colour, as the letter tiles do.
-    OpenCode("OpenCode", logo = R.drawable.ic_brand_opencode),
-    Copilot("GitHub Copilot", logo = R.drawable.ic_mark_copilot),
-    Cursor("Cursor", logo = R.drawable.ic_brand_cursor),
-    Kiro("Kiro", logo = R.drawable.ic_mark_kiro, ink = Color(0xFFB794FF)),
-    Amp("Amp", logo = R.drawable.ic_mark_amp, ink = Color(0xFFFF906B)),
-    Kimi("Kimi", logo = R.drawable.ic_brand_kimi),
-    Bash("bash", logo = R.drawable.ic_mark_bash, ink = Color(0xFF81C76B)),
-    Vim("Vim", logo = R.drawable.ic_brand_vim, ink = Color(0xFF64B76D)),
-    Node("Node.js", logo = R.drawable.ic_brand_nodedotjs, ink = Color(0xFF78B65F)),
-    GitHub("GitHub CLI", logo = R.drawable.ic_brand_github),
-    Fish("fish", logo = R.drawable.ic_mark_fish, ink = Color(0xFF71C6C2)),
-    Bun("Bun", logo = R.drawable.ic_brand_bun),
-    Pnpm("pnpm", logo = R.drawable.ic_brand_pnpm, ink = Color(0xFFF69220)),
-    Neovim("Neovim", logo = R.drawable.ic_brand_neovim, ink = Color(0xFF57A143)),
-    Docker("Docker", logo = R.drawable.ic_brand_docker, ink = Color(0xFF2496ED)),
-    Zsh("zsh", logo = R.drawable.ic_brand_zsh, ink = Color(0xFFF15A24)),
-    Htop("htop", logo = R.drawable.ic_brand_htop, ink = Color(0xFF009020)),
-    Python("Python", logo = R.drawable.ic_brand_python, ink = Color(0xFF3776AB)),
-    Git("Git", logo = R.drawable.ic_brand_git, ink = Color(0xFFF03C2E)),
-    // Not in Simple Icons: letter tiles (owner decision 5).
-    Azure("Azure", letter = "A"),
-    Heroku("Heroku", letter = "H"),
-    /** Any other program. */
-    Terminal("Terminal", letter = ">_", mono = true),
-}
-
-private const val GlyphShare = 0.6f
-
-/** The brand of the tile of a tab that runs [program] (the server's program name or icon hint). */
-fun tileBrand(program: String?): TileBrand = when (program?.trim()?.removePrefix("-")?.lowercase()?.removeSuffix(".exe")) {
-    "claude", "claude-code" -> TileBrand.Claude
-    "codex", "codex-cli", "openai-codex" -> TileBrand.Codex
-    "omp", "oh-my-pi" -> TileBrand.Omp
-    "pi", "pi-coding-agent" -> TileBrand.Pi
-    "gemini", "gemini-cli" -> TileBrand.Gemini
-    "agy", "antigravity" -> TileBrand.Antigravity
-    "opencode" -> TileBrand.OpenCode
-    "copilot", "github-copilot" -> TileBrand.Copilot
-    "cursor", "cursor-agent" -> TileBrand.Cursor
-    "kiro", "kiro-cli", "kiro-cli-chat" -> TileBrand.Kiro
-    "amp" -> TileBrand.Amp
-    "kimi", "kimi-cli" -> TileBrand.Kimi
-    "bash" -> TileBrand.Bash
-    "vim" -> TileBrand.Vim
-    "node", "nodejs" -> TileBrand.Node
-    "gh", "github" -> TileBrand.GitHub
-    "fish" -> TileBrand.Fish
-    "bun" -> TileBrand.Bun
-    "pnpm" -> TileBrand.Pnpm
-    "nvim", "neovim" -> TileBrand.Neovim
-    "docker", "docker-compose" -> TileBrand.Docker
-    "zsh" -> TileBrand.Zsh
-    "htop" -> TileBrand.Htop
-    "python", "python3", "ipython" -> TileBrand.Python
-    "git" -> TileBrand.Git
-    "az", "azure" -> TileBrand.Azure
-    "heroku" -> TileBrand.Heroku
-    else -> TileBrand.Terminal
-}
 
 /** The most tiles a split tab draws; from one pane more, the pane count shows. */
 const val MaxTileLayers = 4
@@ -193,45 +96,33 @@ fun tileLayerRect(layer: TileLayer, size: Float): Rect {
 }
 
 /**
- * The brands of the layers behind a [face] of a tab of [panes] panes, the nearest first, from
- * [others]: the brands of its other panes in the tab's layout order, so focus moving does not
- * reshuffle the stack. A pane whose program is not known is [TileBrand.Terminal].
- *
- * Up to four panes, one layer per other pane, the first one nearest. From five, one layer per
- * kind of program other than the face's, the most panes first (a tie in layout order); when there
- * are fewer kinds than layers, the kind with the most panes of all the tab's (a tie goes to the
- * face's kind, then to layout order) fills the rest, beside its own layer when it has one.
+ * Nearest layer first. Preserve layout order through four panes. From five, show each other
+ * program by frequency, breaking ties in layout order and filling spare layers with the most
+ * frequent program. Group by glyph ID, not by per-pane state such as progress or selection.
  */
-fun tileBehind(face: TileBrand, others: List<TileBrand>, panes: Int): List<TileBrand> {
+fun tileBehind(face: ProgramIconInfo, others: List<ProgramIconInfo>, panes: Int): List<ProgramIconInfo> {
     val slots = tileLayers(panes) - 1
-    val count = (panes - 1).coerceAtLeast(0)
-    val known = (others + List((count - others.size).coerceAtLeast(0)) { TileBrand.Terminal }).take(count)
-    if (!tilePaneCountShown(panes)) return known.take(slots)
-    val counts = known.groupingBy { it }.eachCount()
-    // groupingBy keeps the order brands first appear in, so sortedByDescending breaks a tie by layout order.
-    val kinds = counts.keys.filter { it != face }.sortedByDescending { counts.getValue(it) }.take(slots)
+    if (slots == 0) return emptyList()
+    val terminal = programIcon(null).copy(activeTab = face.activeTab)
+    if (!tilePaneCountShown(panes)) return List(slots) { others.getOrNull(it) ?: terminal }
+    val count = panes - 1
+    val programs = others.take(count)
+    val counts = programs.groupingBy { it.glyphID }.eachCount().toMutableMap()
+    if (programs.size < count) counts[terminal.glyphID] = (counts[terminal.glyphID] ?: 0) + count - programs.size
+    val kinds = counts.keys.filter { it != face.glyphID }.sortedByDescending { counts.getValue(it) }.take(slots)
     val extra = slots - kinds.size
-    if (extra == 0) return kinds
-    val all = counts + (face to (counts[face] ?: 0) + 1)
-    val most = (listOf(face) + counts.keys).distinct().maxBy { all.getValue(it) }
-    return if (most in kinds) kinds.flatMap { if (it == most) List(extra + 1) { most } else listOf(it) }
-    else kinds + List(extra) { most }
+    val most = (listOf(face.glyphID) + counts.keys).maxBy { (counts[it] ?: 0) + if (it == face.glyphID) 1 else 0 }
+    val ids = if (most in kinds) kinds.flatMap { if (it == most) List(extra + 1) { most } else listOf(it) }
+        else kinds + List(extra) { most }
+    return ids.map { id ->
+        programs.firstOrNull { it.glyphID == id } ?: if (id == face.glyphID) face.copy(activePane = false) else terminal
+    }
 }
 
-/** The face's corner radius. */
-fun tileCorner(size: Float): Float = (size * 0.27f).roundToInt().toFloat()
-
-/** A logo's size on the face. */
-fun tileGlyph(size: Float): Float = (size * GlyphShare).roundToInt().toFloat()
-
-/** A letter's size on the face. */
-fun tileLetter(size: Float, mono: Boolean): Float = (size * if (mono) 0.4f else 0.56f).roundToInt().toFloat()
-
-/** The state dot's square in the tile's box: on the face's upper right corner. */
-fun tileDotRect(size: Float, dot: Float = 9f): Rect {
-    val extra = tileBox(size) - size
-    val left = size - dot * 2 / 3
-    val top = extra - dot / 3
+/** Put the ring at the edge, clear of the larger fitted marks. */
+fun tileDotRect(size: Float, dot: Float = (size * 0.30f).coerceIn(5f, 9f)): Rect {
+    val left = size - dot * 0.60f
+    val top = tileBox(size) - size - dot * 0.22f
     return Rect(left, top, left + dot, top + dot)
 }
 
@@ -247,48 +138,24 @@ fun tilePie(size: Float): TilePie = TilePie(ring = size * 0.25f, line = max(1f, 
 /** How many degrees of the wedge a report of [progress] percent fills; out of 0..100 is the nearer end. */
 fun tilePieSweep(progress: Int): Float = 360f * progress.coerceIn(0, 100) / 100
 
-/** The pane count chip's height. */
-private const val ChipHeight = 16f
-
-/** How far the count reaches past the face's right edge and the box's bottom. */
-private const val ChipOut = 4f
-
-/** The pane count's rectangle in the tile's box, for a count of [digits] digits: on the face's lower right corner. */
+/** The count uses the room above the face reserved for the three back layers. This also
+ * clears the logo in captions where the old lower-right chip covered most of the mark. */
 fun tileCountRect(size: Float, digits: Int): Rect {
-    val box = tileBox(size)
-    // Roboto Bold's digits at 10 are about 6 wide, inside 4 on each side.
-    val width = max(ChipHeight, digits * 6f + 8f)
-    val right = size + ChipOut
-    val bottom = box + ChipOut
-    return Rect(right - width, bottom - ChipHeight, right, bottom)
+    val height = (size * 0.43f).coerceIn(8.5f, 14f)
+    val width = max(height, (digits * 0.45f + 0.55f) * height)
+    val right = minOf(width, size * 0.73f)
+    return Rect(right - width, 0f, right, height)
 }
 
 /** What a screen reader says for the tile: the program, and the panes when there are several. */
-fun tileLabel(brand: TileBrand, panes: Int): String = brand.label + if (panes > 1) ", $panes panes" else ""
+fun tileLabel(icon: ProgramIconInfo, panes: Int): String = icon.label + if (panes > 1) ", $panes panes" else ""
 
 /** The state a tile's dot shows at its upper right. */
 enum class TileDot { Unread, Waiting, Failed }
 
-private val ClaudeFill = Brush.verticalGradient(0f to Color(0xFFD59773), 0.6f to Color(0xFFC27649), 1f to Color(0xFFBB7146))
-private val CodexFill = Brush.verticalGradient(listOf(Color.White, Color(0xFFE3E3E3)))
-/** omp's and pi's fills: the marks the app drew for them before the redesign. */
-private val OmpFill = Brush.linearGradient(listOf(Color(0xFFEC5FCD), Color(0xFF696AFF)))
-private val PiFill = SolidColor(Color(0xFF30556B))
-
-/** A filled face's top highlight and a layer's rim (Tile board). */
-private val FaceHighlight = Color.White.copy(alpha = 0.25f)
-private val LayerRim = Color.White.copy(alpha = 0.18f)
-
-/** How much of a tool's logo colour tints its layer's glass, so a layer behind the face still shows the program. */
-private const val ToolLayerTint = 0.55f
-
 /**
- * The tile of a tab that runs [brand] in [panes] panes. [behind] are the brands of the layers
- * behind the face, the nearest first ([tileBehind]); a layer it does not name takes [brand]. [size] is the face; the tile takes
- * [tileBox] of it, the face at its lower left. [dot] puts a state dot at the face's upper right;
- * from five panes the pane count sits at its lower right. Both are ringed in [ring], the colour
- * of the row behind the tile. [byFace] lays the tile out by [tileFaceBounds] instead of its box,
- * so a row centres the face and the next item starts after it; the rest of the box draws outside.
+ * A catalog face with one configuration per place. [behind] holds the other programs,
+ * nearest first. [byFace] leaves the room for the stack outside the alignment box.
  *
  * [progress] (0 to 100) puts a progress pie on a plain glass face in place of the logo ([tilePie], #250).
  *
@@ -304,28 +171,23 @@ private const val ToolLayerTint = 0.55f
  */
 @Composable
 fun TabTile(
-    brand: TileBrand, modifier: Modifier = Modifier, panes: Int = 1, behind: List<TileBrand> = emptyList(), size: Dp = VeloTheme.sizes.tabTile,
-    dot: TileDot? = null, ring: Color = VeloTheme.surface.surface, tag: String? = null,
-    contentDescription: String? = tileLabel(brand, panes), stateDescription: String? = null, byFace: Boolean = false,
-    stop: Boolean = false, progress: Int? = null,
+    icon: ProgramIconInfo, configuration: TabTileConfiguration, modifier: Modifier = Modifier, panes: Int = 1,
+    behind: List<ProgramIconInfo> = emptyList(), size: Dp = VeloTheme.sizes.tabTile,
+    dot: TileDot? = icon.badge, ring: Color = VeloTheme.surface.surface, tag: String? = null,
+    contentDescription: String? = tileLabel(icon, panes), stateDescription: String? = null, byFace: Boolean = false,
+    stop: Boolean = false, progress: Int? = icon.progress,
 ) {
     val colors = VeloTheme.colors.sheet
-    // One board unit at this size, and the face in board units: the rules are in those.
     val unit = VeloTheme.sizes.unit.value
     val s = size.value / unit
+    val density = LocalDensity.current
+    val geometry = cardGeometry(s, configuration)
+    val mark = icon.place(configuration, s, unit, density.density)
+    val mono = mark.plate.monochrome
+    val ringColor = if (mono) (if (configuration.darkSurface) Color(0xFF202020) else Color(0xFFEAEAEA)) else ring
+    val count = panes.coerceAtLeast(1)
     fun u(v: Float): Dp = (v * unit).dp
     fun Modifier.tagged(part: String) = if (tag != null) testTag(if (part.isEmpty()) tag else "$tag-$part") else this
-    fun fillOf(b: TileBrand): Brush = when (b) {
-        TileBrand.Claude -> ClaudeFill
-        TileBrand.Codex -> CodexFill
-        TileBrand.Omp -> OmpFill
-        TileBrand.Pi -> PiFill
-        else -> SolidColor(colors.glass)
-    }
-    // A pie stands in the logo's place on the plain glass face: what the program says it has done shows, not who it is.
-    val fill = if (progress != null) fillOf(TileBrand.Terminal) else fillOf(brand)
-    val filledFace = brand.filled && progress == null
-    val corner = u(tileCorner(s))
     val laidOut = if (!byFace) Modifier else Modifier.layout { measurable, _ ->
         val box = measurable.measure(Constraints())
         // The face's pixels, as the face below is sized, so its centre is the reported centre.
@@ -340,112 +202,87 @@ fun TabTile(
                 if (stateDescription != null) this.stateDescription = stateDescription
             } else Modifier),
     ) {
-        for (layer in tileBackLayers(panes, s)) {
+        for (layer in tileBackLayers(count.coerceAtMost(configuration.maxIcons), s)) {
             val r = tileLayerRect(layer, s)
-            val program = behind.getOrNull(layer.number - 2) ?: brand
-            // A tool's layer is its glass tinted with its logo's colour, as only its top edge shows, not the logo; the
-            // plain tool look (Terminal) keeps the bare glass.
-            val tint = if (program.filled || program == TileBrand.Terminal) null else (program.ink ?: colors.text).copy(alpha = ToolLayerTint)
+            val program = behind.getOrNull(layer.number - 2) ?: icon
+            val plate = program.plate(configuration)
             Box(
-                Modifier.offset(u(r.left), u(r.top)).size(u(r.width)).tagged("layer-${layer.number}")
+                Modifier.offset(u(r.left), u(r.top + (s - geometry.height) / 2))
+                    .size(u(geometry.width * layer.scale), u(geometry.height * layer.scale)).tagged("layer-${layer.number}")
                     .graphicsLayer { alpha = layer.alpha }
-                    .drawBehind { drawLayer(fillOf(program), tint, corner.toPx() * layer.scale, layer.brightness, 1.dp.toPx() * layer.scale) },
+                    .tileCard(plate, u(geometry.radius * layer.scale), layer.brightness),
             )
         }
-        Box(
-            Modifier.align(Alignment.BottomStart).size(size).tagged("face")
-                // The highlight's paths are made once per size and fill: the face is drawn again on every scroll.
-                .drawWithCache {
-                    val radius = corner.toPx()
-                    val highlight = if (filledFace) topHighlight(this.size, radius, 1.dp.toPx()) else null
-                    onDrawBehind { drawFace(fill, radius, highlight, colors.glassEdge) }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            val ink = brand.ink ?: colors.text
+        Box(Modifier.align(Alignment.BottomStart).size(size).tagged("face"), contentAlignment = Alignment.Center) {
+            val plate = if (progress == null || mono) mark.plate else IconPlate(colors.glass, colors.ok, null, false)
+            Box(Modifier.size(u(geometry.width), u(geometry.height)).tileCard(plate, u(geometry.radius)))
             if (progress != null) {
                 val pie = tilePie(s)
                 Box(Modifier.size(u(pie.ring * 2)).tagged("pie").drawBehind {
-                    drawPie(colors.ok, tilePieSweep(progress), u(pie.line).toPx(), u(pie.wedge).toPx())
+                    drawPie(if (mono) plate.ink else colors.ok, tilePieSweep(progress), u(pie.line).toPx(), u(pie.wedge).toPx())
                 })
-            } else if (brand.logo != null) {
-                Icon(painterResource(brand.logo), null, Modifier.size(u((s * brand.glyphShare).roundToInt().toFloat())).tagged("logo"), tint = ink)
-            } else if (brand.letter != null) {
-                // The letter's box is its size high, as the board sets it (line-height 1); the glyph keeps its own room.
-                // Part of the picture: the tile's description names the program (#150).
-                Text(
-                    brand.letter, Modifier.tagged("letter").semantics { hideFromAccessibility() }.height(u(tileLetter(s, brand.mono))).wrapContentHeight(unbounded = true),
-                    color = ink, maxLines = 1,
-                    fontSize = (tileLetter(s, brand.mono) * unit).sp, lineHeight = (tileLetter(s, brand.mono) * unit).sp,
-                    fontWeight = FontWeight.Bold, fontFamily = if (brand.mono) FontFamily.Monospace else null,
-                )
+            } else if (mark.resource != null) {
+                val side = u(mark.side)
+                ProgramMark(mark, side, Modifier.offset(y = u(mark.offsetY)).size(side).tagged("logo"))
+            } else {
+                ProgramLetter(checkNotNull(mark.monogram), checkNotNull(mark.tint), size, Modifier.tagged("letter"))
             }
         }
-        if (dot != null) {
+        if (dot != null && configuration.showsAttentionBadge) {
             val r = tileDotRect(s)
-            val tint = when (dot) {
+            // The ring follows the surrounding UI, even for a fixed black logo on a light plate.
+            val tint = if (mono) {
+                if (configuration.darkSurface) Color.White else Color(0xFF303030)
+            } else when (dot) {
                 TileDot.Unread -> colors.accent
                 TileDot.Waiting -> colors.warning
                 TileDot.Failed -> colors.danger
             }
-            Box(Modifier.offset(u(r.left), u(r.top)).size(u(r.width)).tagged("badge").drawBehind { drawRingedDot(tint, ring, 2.dp.toPx() * unit) })
+            Box(Modifier.offset(u(r.left), u(r.top)).size(u(r.width)).tagged("badge").drawBehind {
+                drawRingedDot(tint, ringColor, u(r.width * 0.19f).toPx())
+            })
         }
-        if (tilePaneCountShown(panes)) {
-            // The chip's right edge is ChipOut past the face, its bottom ChipOut below the box.
+        if (count > configuration.maxIcons) {
+            val r = tileCountRect(s, count.toString().length)
+            val font = with(density) { u(r.height * 0.75f).toSp() }
+            val line = with(density) { u(r.height).toSp() }
+            val chip = if (mono) Color(0xFF535353) else Color(0xFF464B57)
             Box(
-                Modifier.align(Alignment.BottomEnd).offset(u(-(tileBox(s) - s - ChipOut)), u(ChipOut))
-                    .heightIn(min = u(ChipHeight)).widthIn(min = u(ChipHeight)).tagged("pane-count")
+                Modifier.offset(u(r.left), u(r.top)).size(u(r.width), u(r.height)).tagged("pane-count")
                     .drawBehind {
-                        // `this.size`: the chip's, not the face's size above.
-                        val chip = this.size
-                        val ringWidth = 2.dp.toPx() * unit
-                        val radius = CornerRadius(chip.height / 2 + ringWidth)
-                        drawRoundRect(ring, Offset(-ringWidth, -ringWidth), Size(chip.width + ringWidth * 2, chip.height + ringWidth * 2), radius)
-                        drawRoundRect(colors.glassSelected, cornerRadius = CornerRadius(chip.height / 2))
-                    }
-                    .padding(horizontal = u(4f)),
+                        val stroke = u(1f).toPx()
+                        drawRoundRect(ringColor, Offset(-stroke, -stroke), Size(this.size.width + stroke * 2, this.size.height + stroke * 2),
+                            CornerRadius(this.size.height / 2 + stroke))
+                        drawRoundRect(chip, cornerRadius = CornerRadius(this.size.height / 2))
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("$panes", Modifier.semantics { hideFromAccessibility() }, color = colors.text, fontSize = (10 * unit).sp, lineHeight = (ChipHeight * unit).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("$panes", Modifier.semantics { hideFromAccessibility() }.wrapContentHeight(unbounded = true),
+                    color = Color.White, fontSize = font, lineHeight = line, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }
 }
 
-/**
- * A layer behind the face: the fill with a tool's [tint] over it and a faint rim [line] wide, all
- * dimmed to [brightness], as the board's brightness filter dims the whole layer.
- */
-private fun DrawScope.drawLayer(fill: Brush, tint: Color?, corner: Float, brightness: Float, line: Float) {
-    val radius = CornerRadius(corner)
-    drawRoundRect(fill, cornerRadius = radius)
-    if (tint != null) drawRoundRect(tint, cornerRadius = radius)
-    drawRoundRect(LayerRim, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(corner - line / 2), Stroke(line))
-    drawRoundRect(Color.Black.copy(alpha = 1 - brightness), cornerRadius = radius)
+@Composable
+internal fun ProgramLetter(text: String, ink: Color, size: Dp, modifier: Modifier = Modifier) {
+    val letterSize = size * 0.49f
+    val font = with(LocalDensity.current) { letterSize.toSp() }
+    Text(
+        text, modifier.semantics { hideFromAccessibility() }.height(letterSize).wrapContentHeight(unbounded = true),
+        color = ink, maxLines = 1, fontSize = font, lineHeight = font, fontWeight = FontWeight.Bold,
+    )
 }
 
-/** A filled face's top highlight: the face's [outline] to clip to, and the [band] of it to draw. */
-private class TopHighlight(val outline: Path, val band: Path)
-
-/**
- * The top highlight of a face of [size] with corners of [radius]: an inset shadow one [line] down, a light line along
- * the top inside the round corners. Made once per size ([drawWithCache]), as the face is drawn again on every scroll.
- */
-private fun topHighlight(size: Size, radius: Float, line: Float): TopHighlight {
-    val outline = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius))) }
-    val inner = Path().apply { addRoundRect(RoundRect(0f, line, size.width, size.height + line, CornerRadius(radius))) }
-    return TopHighlight(outline, Path().apply { op(outline, inner, PathOperation.Difference) })
-}
-
-/** The face: the fill, and a filled tile's [highlight] or a glass tile's rim. */
-private fun DrawScope.drawFace(fill: Brush, corner: Float, highlight: TopHighlight?, rim: Color) {
-    val radius = CornerRadius(corner)
-    drawRoundRect(fill, cornerRadius = radius)
-    if (highlight != null) {
-        clipPath(highlight.outline) { drawPath(highlight.band, FaceHighlight) }
-    } else {
-        val line = 1.dp.toPx()
-        drawRoundRect(rim, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(corner - line / 2), Stroke(line))
+internal fun Modifier.tileCard(plate: IconPlate, radius: Dp, brightness: Float = 1f) = drawWithCache {
+    val fill = plate.brush(size)
+    val corner = CornerRadius(radius.toPx())
+    val stroke = 0.65.dp.toPx()
+    onDrawBehind {
+        drawRoundRect(fill, cornerRadius = corner)
+        drawRoundRect(Color.White.copy(alpha = 0.16f), Offset(stroke / 2, stroke / 2),
+            Size(size.width - stroke, size.height - stroke), CornerRadius(corner.x - stroke / 2), Stroke(stroke))
+        if (brightness < 1f) drawRoundRect(Color.Black.copy(alpha = 1 - brightness), cornerRadius = corner)
     }
 }
 
