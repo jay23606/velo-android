@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- The command palette finds commands, tabs and sessions from several words typed in any order, such as "tab new" for New Tab. Rows that match the words as typed stay first.
+
 ## 2.42.3 - 2026-12-15
 
 ### Fixed

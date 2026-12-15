@@ -368,4 +368,5 @@ tailnet, **Add Remote…**, and a **Filter** field at the bottom.
   columns and each icon's row and column.
 
 Activity lists every remote's reporting tabs whose program state is not idle, grouped by priority.
-The palette filters as you type and Enter runs the first match.
+The palette filters as you type and Enter runs the first match. A row matches when it holds every typed word,
+ignoring case and order; rows that hold the query as typed come first.
