@@ -145,6 +145,46 @@ the offline path to the artwork text, including any additional licence files. Ve
 bytes with `.github/scripts/verify-apk-notices.py` against the APK's own commit. Ship a resource
 and all its required credits together.
 
+## Whole-catalog consistency
+
+Run the #1028 preflight **before drawing**. Freeze a control panel of at least six verified
+primary publisher SVGs covering solid, open, curved, angular and wide marks. Record the IDs,
+source hashes, fitted glyph viewport, card settings, renderer and mixed grid order for each
+review baseline. Keep the controls fixed through revisions. Replace a changed control only in
+a new documented baseline. This is a controller check. Only original drawings need owner approval.
+
+1. **Build the contact sheet.** Include every ID exactly once per ordinary state, mixing sources
+   in the same order. At Medium, show the 30 dp sidebar and 18 dp caption faces on both light
+   and dark surfaces, each in colour and monochrome. That gives eight cells per ID, 1,384 for
+   173 IDs. Add selected rows, status badges and mixed split stacks, including the count at five.
+   Use the same card geometry and treatment rules for all sources. Honour each logo's permitted
+   variants, proportions and clear space. Mark pending slots explicitly in the preflight.
+2. **Measure the mark alone.** At 4× rasterize the fitted mark on transparent pixels in the
+   common slot. Measure only alpha, excluding backing, card, shadows and decorations. For slot
+   area `A` in raster pixels and alpha `a` in [0, 1], extent is `sqrt(bboxArea / A)` using the bounds
+   of pixels with `a >= 0.5`. Mass is `sqrt(sum(a) / A)`. The centroid on each axis is
+   `sum(a × pixelCentre) / sum(a)`. Flag empty masks or bounds. Divide extent and mass by
+   their respective control medians at the same size. Flag extent ratios outside 0.80–1.20,
+   mass ratios outside 0.70–1.30 or a centroid offset from slot centre greater than 6% of
+   slot width on x or slot height on y. Never distort a logo to meet a number.
+3. **Check contrast in context.** Compare each solid-interior pixel of the final composite
+   with the same pixel rendered without the mark, retaining its backing. Exclude antialiasing.
+   Using linearized sRGB relative luminance, compute `(lighter + 0.05) / (darker + 0.05)`.
+   Report the minimum and the fraction of tested pixels below 3:1 per ID and state. Flag any
+   miss or empty sample. For fixed colours try a permitted variant or backing and document
+   exceptions. Keep the snapshot values intact.
+4. **Inspect at 1×.** Read the mixed grid first without labels, then with IDs and titles.
+   Check the visual family, confusing pairs, lost counters, fused gaps, clipping and overlap
+   with decorations. Use enlarged views for diagnosis only. Record each affected ID, state,
+   measurements, reason and correction or justified exception. Averages cannot clear a flag.
+
+Fail the complete-set check for missing or unapproved artwork, a wrong source, altered logo
+geometry, lost distinguishing details, incorrect counts or states, or unresolved flags. During
+preflight list pending work without treating a monogram as a completed mark. Repeat after every
+asset, layout or rendering change and every re-sync. Label HTML results as estimates. Repeat
+on actual Android renders and record the environment. Check the artwork against its publisher
+SVG separately from the Rex card comparisons and tolerances in #1025.
+
 ## Original drawings and owner review
 
 Draw the program's name, an initial or a symbol for what it does. Design it from the meaning
@@ -154,14 +194,8 @@ Keep Rex captures out of the drawing process.
 - Use a 24 × 24 viewport and one or two closed, filled paths with `nonZero` or `evenOdd` fill.
   Use the same Android-compatible path data in SVG and VectorDrawable. Use a single tintable
   mask, no stroke-only paths, transforms, fonts, images, filters, scripts or external resources.
-- Centre by eye and compare weight and occupied area with several verified logos at the same size.
-  Check that gaps and counters survive at the 30 dp sidebar face and 18 dp caption face at Medium.
-  Enlarge the same path for inspection. Do not make a separate simplified version off the sheet.
-- Check contrast in both modes against the composited fill, including a glyph background when
-  present. Target at least 3:1 relative luminance contrast across the solid interior of the mark,
-  excluding antialiasing. Sample across gradients. Flag a miss on the sheet. If necessary show a
-  local light or dark backing under the mask to recover contrast and document the deviation from
-  Rex. Keep the snapshot colours intact.
+- Check each original in the mixed grid above. Enlarge the same path for inspection.
+  Do not make a separate simplified version off the sheet.
 
 Each drawing leaf sends **one standalone HTML sheet** through the workstation Telegram bot's
 default profile with `sendDocument`. Include every original on the sheet with kind ID and title,
