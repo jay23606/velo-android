@@ -614,12 +614,14 @@ fun MenuButton(
  * The round button that closes a sheet: glass with a light line along its top (the redesign's
  * settings header, 48). [small] is the plain glass disc of a page's header, 44 (the settings
  * sheet's and a page's header); a touch still finds it 48 wide, as Compose widens a small target.
- * A [rim] of 0–1 draws an arc of that share of the disc's rim, beside the light line: what the
- * button's notice stands for draining (#879), which adds nothing to the row around it.
+ * A [rim] answers 0–1, and the disc draws an arc of that share of its rim, beside the light line:
+ * what the button's notice stands for draining (#879), which adds nothing to the row around it.
+ * The disc asks for it as it draws, so a rim that moves with the clock redraws the ring alone
+ * (#997). The arc is 4 wide at 90 % of the ink: at 2 and 60 % it read as a hairline on the rim.
  */
 @Composable
 fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, contentDescription: String = "Close", small: Boolean = false,
-    rim: Float? = null) {
+    rim: (() -> Float)? = null) {
     val c = VeloTheme.surface
     val s = VeloTheme.sizes
     Box(
@@ -630,10 +632,10 @@ fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, contentDescr
                 drawCircle(c.glass, center = if (small) center else center.copy(y = center.y + s.edge.toPx()))
                 if (rim != null) {
                     val inset = 2.dp.toPx()
-                    drawArc(c.onGlass.copy(alpha = 0.6f), startAngle = -90f, sweepAngle = 360f * rim.coerceIn(0f, 1f),
+                    drawArc(c.onGlass.copy(alpha = 0.9f), startAngle = -90f, sweepAngle = 360f * rim().coerceIn(0f, 1f),
                         useCenter = false,
                         topLeft = Offset(inset, inset), size = Size(size.width - inset * 2, size.height - inset * 2),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round))
                 }
             }
             .clickable(role = Role.Button, onClick = onClick),

@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- The ring around the Undo Close hold drains smoothly with every frame and is drawn thicker and brighter, so the time left reads at a glance.
+
 ## 2.42.1 - 2026-12-15
 
 ### Fixed

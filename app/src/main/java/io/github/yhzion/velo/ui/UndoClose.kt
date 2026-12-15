@@ -10,6 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.core.UiState
 import kotlinx.coroutines.delay
@@ -104,26 +107,32 @@ internal fun UndoCloseNotice(
     onDismiss: (ClosedNotice<HostConnection>) -> Unit, holdSecs: Int = 0,
 ) {
     if (notice == null || !undoCloseShows(offers, notice)) return
-    // The hold's remainder, counted from when the close was sent (#879): a ring that drains around the close button
-    // as the hold runs out. It adds the row nothing, which the narrow sidebar has no width to spare, and the spoken
-    // words name the hold once — a live region that moved every second would be read each second. The state, not the
-    // ring, ends the notice ([UndoCloseNoticeTimer]); a setting changed after the close may leave them disagreeing.
+    // The hold's share, drawn from the steady clock (#879): a ring that drains around the close button as the hold
+    // runs out. It moves with the clock, about every frame, not once a second: in whole seconds it stepped 6 degrees
+    // at a time and read as dropping rather than draining (#997). The clock is read where the ring draws — the close
+    // button asks the ring as it draws — so a new share moves the ring alone and the notice composes once. The ring
+    // adds the row nothing, which the narrow sidebar has no width to spare, and the spoken words name the hold once —
+    // a live region that moved with the ring would be read again and again. The state, not the ring, ends the notice
+    // ([UndoCloseNoticeTimer]); a setting changed after the close may leave them disagreeing.
+    val counted = holdSecs > 0 && notice.sentAtMillis != 0L
     var nowMillis by remember(notice) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(notice, holdSecs) {
-        if (holdSecs <= 0 || notice.sentAtMillis == 0L) return@LaunchedEffect
-        while (true) {
-            delay(1000)
-            val now = SystemClock.elapsedRealtime()
-            nowMillis = now
-            val left = remainingHoldSeconds(notice.sentAtMillis, now, holdSecs) ?: break
-            if (left <= 0) break
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(notice, holdSecs, owner) {
+        if (!counted) return@LaunchedEffect
+        // Only while the notice can be seen: nothing wakes for it while the app is behind others, and when it comes
+        // back the ring takes the clock's answer, not where it left off. A delay rather than the frame clock: a
+        // frame callback that never ends keeps Compose's tests from ever being idle.
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(RingStepMillis)
+                val now = SystemClock.elapsedRealtime()
+                nowMillis = now
+                if (checkNotNull(remainingHoldSeconds(notice.sentAtMillis, now, holdSecs)) <= 0) break
+            }
         }
     }
-    val remaining = remainingHoldSeconds(notice.sentAtMillis, nowMillis, holdSecs)
-    val ring = if (remaining != null && holdSecs > 0) {
-        { remaining / holdSecs.toFloat() }
-    } else null
-    val spoken = if (remaining != null) "${notice.text}. Undo Close for $holdSecs seconds" else null
+    val ring = if (counted) ({ holdShare(notice.sentAtMillis, nowMillis, holdSecs) }) else null
+    val spoken = if (counted) "${notice.text}. Undo Close for $holdSecs seconds" else null
     NoticeRow(modifier, notice.text, UndoCloseCommand, live = liveNotice(heard, notice), onDismiss = { onDismiss(notice) },
         ring = ring, spoken = spoken) {
         if (notice.conn.connected) offers.undo(notice, notice.conn.state.undoCloseId) { c, id -> c.op("undoClose", "request" to id) }
@@ -132,15 +141,28 @@ internal fun UndoCloseNotice(
 
 /**
  * The seconds a notice's hold still has, from [sentAtMillis], when the close was sent, and [holdSecs], the hold the
- * phone asked for with it (#793): what the notice counts beside its words. Null where there is nothing to count: the
- * notice was made without a time, or Undo Close lasts is off. Clamped at both ends, so a clock or a setting that
- * drifted never reads a count past the hold or under nothing.
+ * phone asked for with it (#793): the hold left in whole seconds, which ends the ring's frames at nothing. Null where
+ * there is nothing to count: the notice was made without a time, or Undo Close lasts is off. Clamped at both ends, so
+ * a clock or a setting that drifted never reads a count past the hold or under nothing.
  */
 internal fun remainingHoldSeconds(sentAtMillis: Long, nowMillis: Long, holdSecs: Int): Int? {
     if (sentAtMillis == 0L || holdSecs <= 0) return null
     val gone = ((nowMillis - sentAtMillis) / 1000L).coerceAtLeast(0L).toInt()
     return (holdSecs - gone).coerceIn(0, holdSecs)
 }
+
+/**
+ * The share of the hold the ring still shows: what [remainingHoldSeconds] counts, as a share of [holdSecs] that moves
+ * with the clock rather than by whole seconds, so the ring drains instead of stepping (#997). Clamped at both ends, as
+ * the count is.
+ */
+internal fun holdShare(sentAtMillis: Long, nowMillis: Long, holdSecs: Int): Float {
+    val gone = (nowMillis - sentAtMillis).coerceAtLeast(0L) / 1000f
+    return ((holdSecs - gone) / holdSecs).coerceIn(0f, 1f)
+}
+
+/** How often the ring reads the clock while the notice is on screen: about every frame at 60 Hz (#997). */
+private const val RingStepMillis = 16L
 
 /**
  * How long [notice] stays, apart from where [UndoCloseNotice] draws it, so that a move between the pane column and the

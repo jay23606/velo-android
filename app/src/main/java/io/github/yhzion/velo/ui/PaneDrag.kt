@@ -1017,7 +1017,8 @@ internal fun UndoNotice(conn: HostConnection, notice: MoveNotice?, onDone: () ->
  * it is read in the live region's one pass, so it must not move with time. Where it has an [onDismiss], a close
  * button after the button runs it: the close's notice has one, for a person who means the close (#845); a move's
  * notice leaves by itself. A [ring] drains around that close button as what the notice stands for runs out (#879) —
- * the close's hold — and adds nothing to the row's width, which the narrow sidebar has none of to spare.
+ * the close's hold — and adds nothing to the row's width, which the narrow sidebar has none of to spare. The close
+ * button asks for the ring as it draws (#997), so one that moves with the clock redraws the ring alone.
  *
  * A notice eases in where it is drawn (#879): the close's notice moves between the pane column and the sidebar
  * (#662), which remounts it, and the replay reads as the move instead of a jump. It draws only — the notices are
@@ -1051,6 +1052,6 @@ internal fun NoticeRow(
         // The action is the accent's words alone: the notice is a capsule already, and a rimmed button in it read as a pill in a pill.
         if (button != null) VeloButton(button, onClick, Modifier.padding(end = sizes.cellInset), kind = ButtonKind.Text)
         if (onDismiss != null) CloseButton(onDismiss, Modifier.padding(end = sizes.cellInset), contentDescription = DismissNotice,
-            small = true, rim = ring?.invoke())
+            small = true, rim = ring)
     }
 }
