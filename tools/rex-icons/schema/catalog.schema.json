@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rex program icon catalog v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "definitions", "assetOnly", "configuration"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "definitions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/definition"}
+    },
+    "assetOnly": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["glyphID", "reason"],
+        "properties": {
+          "glyphID": {"const": "placeholder"},
+          "reason": {"const": "asset-only"}
+        }
+      }
+    },
+    "configuration": {"$ref": "#/$defs/configuration"}
+  },
+  "$defs": {
+    "definition": {
+      "title": "BlockIconDefinition",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "glyphID", "backgroundHex", "foregroundHex", "backgroundIsDisplayP3",
+        "foregroundIsDisplayP3", "isAvailable", "title", "backgroundGradient",
+        "foregroundGradient", "glyphBackgroundHex", "glyphBackgroundIsDisplayP3",
+        "glyphBackgroundOpacity", "commands"
+      ],
+      "properties": {
+        "glyphID": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "backgroundHex": {"$ref": "#/$defs/rgb"},
+        "foregroundHex": {"$ref": "#/$defs/rgb"},
+        "backgroundIsDisplayP3": {"type": "boolean"},
+        "foregroundIsDisplayP3": {"type": "boolean"},
+        "isAvailable": {"type": "boolean"},
+        "title": {
+          "type": "string",
+          "pattern": "\\S",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F]"}
+        },
+        "backgroundGradient": {"anyOf": [{"$ref": "#/$defs/gradient"}, {"type": "null"}]},
+        "foregroundGradient": {"anyOf": [{"$ref": "#/$defs/gradient"}, {"type": "null"}]},
+        "glyphBackgroundHex": {"anyOf": [{"$ref": "#/$defs/rgb"}, {"type": "null"}]},
+        "glyphBackgroundIsDisplayP3": {"type": "boolean"},
+        "glyphBackgroundOpacity": {"$ref": "#/$defs/unit"},
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "not": {"pattern": "[\\u0000-\\u001F\\u007F]"}
+          }
+        }
+      }
+    },
+    "gradient": {
+      "title": "BlockIconGradient",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stops", "angleDegrees", "style", "centerX", "centerY", "scale", "meshPoints",
+        "meshBackgroundIsWhite", "meshBackgroundHex", "meshBackgroundIsDisplayP3",
+        "primaryStopIndex"
+      ],
+      "properties": {
+        "stops": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/stop"}},
+        "angleDegrees": {"type": "number"},
+        "style": {"enum": ["linear", "radial", "mesh"]},
+        "centerX": {"type": "number"},
+        "centerY": {"type": "number"},
+        "scale": {"type": "number"},
+        "meshPoints": {"type": "array", "items": {"$ref": "#/$defs/meshPoint"}},
+        "meshBackgroundIsWhite": {"type": "boolean"},
+        "meshBackgroundHex": {"anyOf": [{"$ref": "#/$defs/rgb"}, {"type": "null"}]},
+        "meshBackgroundIsDisplayP3": {"type": "boolean"},
+        "primaryStopIndex": {"type": ["integer", "null"], "minimum": 0}
+      },
+      "if": {"properties": {"style": {"const": "mesh"}}},
+      "then": {
+        "properties": {
+          "stops": {"minItems": 9, "maxItems": 9},
+          "meshPoints": {"minItems": 9, "maxItems": 9}
+        }
+      }
+    },
+    "stop": {
+      "title": "BlockIconGradientStop",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["colorHex", "isDisplayP3", "location"],
+      "properties": {
+        "colorHex": {"$ref": "#/$defs/rgb"},
+        "isDisplayP3": {"type": "boolean"},
+        "location": {"$ref": "#/$defs/unit"}
+      }
+    },
+    "meshPoint": {
+      "title": "BlockIconMeshPoint",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "isActive"],
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "isActive": {"type": "boolean"}
+      }
+    },
+    "configuration": {
+      "title": "BlockGroupIconConfiguration",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orientation", "glyphScale", "glyphOffsetAmount", "cardScaleAmount",
+        "cardRotationAmountDegrees", "cardYOffsetStep", "cardXOffsetStep", "maxIcons",
+        "reserve", "gap", "animatesTransitions", "animationDuration", "springAmount",
+        "dampingAmount", "scaleAmount", "animatesRotation", "swapAnimation", "reorderAnimation",
+        "attentionAnimation", "showsAttentionBadge", "attentionScope", "attentionDuration",
+        "attentionSpringAmount", "attentionDampingAmount", "attentionJumpAmount",
+        "attentionScaleAmount", "gradientStrength", "gradientStyle", "gradientBlendMode",
+        "gradientAngleDegrees", "gradientOffsetX", "gradientOffsetY", "gradientSizeX",
+        "gradientSizeY", "highlightColorHex", "highlightOpacity", "highlightBlendMode",
+        "highlightOffsetY", "highlightSize", "borderColorHex", "borderOpacity",
+        "borderBlendMode", "borderSize", "innerShadowColorHex", "innerShadowOpacity",
+        "innerShadowBlendMode", "innerShadowSize", "innerBorderWidth", "innerBorderWidthMode",
+        "innerStrokeColorHex", "innerStrokeOpacity", "innerStrokeBlendMode",
+        "outerShadowStrength", "isOuterShadowEnabled", "outerShadowColorHex",
+        "outerShadowOpacity", "outerShadowRadius", "outerShadowOffsetY",
+        "outerShadowContactRadiusScale", "outerShadowContactOpacityScale", "outerRimColorHex",
+        "outerRimOpacity", "outerRimWidth", "cornerRadiusRatio", "lightAppearance",
+        "darkAppearance"
+      ],
+      "properties": {
+        "orientation": {"enum": ["horizontal", "vertical"]},
+        "glyphScale": {"type": "number"},
+        "glyphOffsetAmount": {"type": "number"},
+        "cardScaleAmount": {"type": "number"},
+        "cardRotationAmountDegrees": {"type": "number"},
+        "cardYOffsetStep": {"type": "number"},
+        "cardXOffsetStep": {"type": "number"},
+        "maxIcons": {"type": "integer", "minimum": 0},
+        "reserve": {"type": "integer", "minimum": 0},
+        "gap": {"type": ["number", "null"]},
+        "animatesTransitions": {"type": "boolean"},
+        "animationDuration": {"type": "number"},
+        "springAmount": {"type": "number"},
+        "dampingAmount": {"type": "number"},
+        "scaleAmount": {"type": "number"},
+        "animatesRotation": {"type": "boolean"},
+        "swapAnimation": {"enum": ["motion", "fade"]},
+        "reorderAnimation": {"$ref": "#/$defs/reorderAnimation"},
+        "attentionAnimation": {"enum": ["none", "bounce", "ripple"]},
+        "showsAttentionBadge": {"type": "boolean"},
+        "attentionScope": {"enum": ["single", "all"]},
+        "attentionDuration": {"type": "number"},
+        "attentionSpringAmount": {"type": "number"},
+        "attentionDampingAmount": {"type": "number"},
+        "attentionJumpAmount": {"type": "number"},
+        "attentionScaleAmount": {"type": "number"},
+        "gradientStrength": {"type": "number"},
+        "gradientStyle": {"enum": ["linear", "radial"]},
+        "gradientBlendMode": {"$ref": "#/$defs/blendMode"},
+        "gradientAngleDegrees": {"type": "number"},
+        "gradientOffsetX": {"type": "number"},
+        "gradientOffsetY": {"type": "number"},
+        "gradientSizeX": {"type": "number"},
+        "gradientSizeY": {"type": "number"},
+        "highlightColorHex": {"$ref": "#/$defs/rgb"},
+        "highlightOpacity": {"$ref": "#/$defs/unit"},
+        "highlightBlendMode": {"$ref": "#/$defs/blendMode"},
+        "highlightOffsetY": {"type": "number"},
+        "highlightSize": {"type": "number"},
+        "borderColorHex": {"$ref": "#/$defs/rgb"},
+        "borderOpacity": {"$ref": "#/$defs/unit"},
+        "borderBlendMode": {"$ref": "#/$defs/blendMode"},
+        "borderSize": {"type": "number"},
+        "innerShadowColorHex": {"$ref": "#/$defs/rgb"},
+        "innerShadowOpacity": {"$ref": "#/$defs/unit"},
+        "innerShadowBlendMode": {"$ref": "#/$defs/blendMode"},
+        "innerShadowSize": {"type": "number"},
+        "innerBorderWidth": {"type": "number"},
+        "innerBorderWidthMode": {"enum": ["absolute", "relative"]},
+        "innerStrokeColorHex": {"anyOf": [{"$ref": "#/$defs/rgb"}, {"type": "null"}]},
+        "innerStrokeOpacity": {"$ref": "#/$defs/unit"},
+        "innerStrokeBlendMode": {"$ref": "#/$defs/blendMode"},
+        "outerShadowStrength": {"type": "number"},
+        "isOuterShadowEnabled": {"type": "boolean"},
+        "outerShadowColorHex": {"$ref": "#/$defs/rgb"},
+        "outerShadowOpacity": {"$ref": "#/$defs/unit"},
+        "outerShadowRadius": {"type": "number"},
+        "outerShadowOffsetY": {"type": "number"},
+        "outerShadowContactRadiusScale": {"type": "number"},
+        "outerShadowContactOpacityScale": {"type": "number"},
+        "outerRimColorHex": {"$ref": "#/$defs/rgb"},
+        "outerRimOpacity": {"$ref": "#/$defs/unit"},
+        "outerRimWidth": {"type": "number"},
+        "cornerRadiusRatio": {"type": "number"},
+        "lightAppearance": {"anyOf": [{"$ref": "#/$defs/appearance"}, {"type": "null"}]},
+        "darkAppearance": {"anyOf": [{"$ref": "#/$defs/appearance"}, {"type": "null"}]}
+      }
+    },
+    "appearance": {
+      "title": "BlockGroupIconAppearanceConfiguration",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gradientStrength", "gradientStyle", "gradientBlendMode", "gradientAngleDegrees",
+        "gradientOffsetX", "gradientOffsetY", "gradientSizeX", "gradientSizeY",
+        "highlightColorHex", "highlightOpacity", "highlightBlendMode", "highlightOffsetY",
+        "highlightSize", "borderColorHex", "borderOpacity", "borderBlendMode", "borderSize",
+        "innerShadowColorHex", "innerShadowOpacity", "innerShadowBlendMode", "innerShadowSize",
+        "outerShadowStrength", "isOuterShadowEnabled", "outerShadowColorHex",
+        "outerShadowOpacity", "outerShadowRadius", "outerShadowOffsetY",
+        "outerShadowContactRadiusScale", "outerShadowContactOpacityScale", "outerRimColorHex",
+        "outerRimOpacity", "outerRimWidth"
+      ],
+      "properties": {
+        "gradientStrength": {"type": "number"},
+        "gradientStyle": {"enum": ["linear", "radial"]},
+        "gradientBlendMode": {"$ref": "#/$defs/blendMode"},
+        "gradientAngleDegrees": {"type": "number"},
+        "gradientOffsetX": {"type": "number"},
+        "gradientOffsetY": {"type": "number"},
+        "gradientSizeX": {"type": "number"},
+        "gradientSizeY": {"type": "number"},
+        "highlightColorHex": {"$ref": "#/$defs/rgb"},
+        "highlightOpacity": {"$ref": "#/$defs/unit"},
+        "highlightBlendMode": {"$ref": "#/$defs/blendMode"},
+        "highlightOffsetY": {"type": "number"},
+        "highlightSize": {"type": "number"},
+        "borderColorHex": {"$ref": "#/$defs/rgb"},
+        "borderOpacity": {"$ref": "#/$defs/unit"},
+        "borderBlendMode": {"$ref": "#/$defs/blendMode"},
+        "borderSize": {"type": "number"},
+        "innerShadowColorHex": {"$ref": "#/$defs/rgb"},
+        "innerShadowOpacity": {"$ref": "#/$defs/unit"},
+        "innerShadowBlendMode": {"$ref": "#/$defs/blendMode"},
+        "innerShadowSize": {"type": "number"},
+        "outerShadowStrength": {"type": "number"},
+        "isOuterShadowEnabled": {"type": "boolean"},
+        "outerShadowColorHex": {"$ref": "#/$defs/rgb"},
+        "outerShadowOpacity": {"$ref": "#/$defs/unit"},
+        "outerShadowRadius": {"type": "number"},
+        "outerShadowOffsetY": {"type": "number"},
+        "outerShadowContactRadiusScale": {"type": "number"},
+        "outerShadowContactOpacityScale": {"type": "number"},
+        "outerRimColorHex": {"$ref": "#/$defs/rgb"},
+        "outerRimOpacity": {"$ref": "#/$defs/unit"},
+        "outerRimWidth": {"type": "number"}
+      }
+    },
+    "rgb": {"type": "integer", "minimum": 0, "maximum": 16777215},
+    "unit": {"type": "number", "minimum": 0, "maximum": 1},
+    "reorderAnimation": {
+      "title": "BlockGroupReorderAnimationConfiguration",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["isEnabled", "duration", "jumpAmount", "scaleAmount"],
+      "properties": {
+        "isEnabled": {"type": "boolean"},
+        "duration": {"type": "number"},
+        "jumpAmount": {"type": "number"},
+        "scaleAmount": {"type": "number"}
+      }
+    },
+    "blendMode": {"enum": ["normal", "softLight", "overlay", "plusLighter"]},
+    "provenance": {
+      "title": "Rex snapshot provenance v1",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion", "rexVersion", "build", "channel", "binarySha256", "assetsCarSha256",
+        "extractorRevision"
+      ],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "rexVersion": {
+          "type": "string",
+          "pattern": "\\S",
+          "not": {"pattern": "[\\u0000-\\u001F\\u007F]"}
+        },
+        "build": {"type": "string", "pattern": "^[0-9]+([.][0-9]+)*$"},
+        "channel": {"enum": ["installed", "stable", "preview", "snapshot"]},
+        "binarySha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "assetsCarSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "extractorRevision": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    }
+  }
+}

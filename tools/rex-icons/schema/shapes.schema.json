@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Velo program icon shape map v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "simpleIconsVersion", "shapes"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "simpleIconsVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"
+    },
+    "shapes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+      "additionalProperties": {
+        "oneOf": [
+          {"$ref": "#/$defs/simpleIcons"},
+          {"$ref": "#/$defs/velo"},
+          {"$ref": "#/$defs/planned"},
+          {"$ref": "#/$defs/approved"}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "extraCommands": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "not": {"pattern": "[\\u0000-\\u001F\\u007F]"}
+      }
+    },
+    "simpleIcons": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "review", "programUrl", "extraCommands"],
+      "properties": {
+        "source": {"type": "string", "pattern": "^simple-icons:[a-z0-9]+(_[a-z0-9]+)*$"},
+        "review": {"enum": ["unreviewed", "verified"]},
+        "programUrl": {"type": "string", "pattern": "^https://[a-zA-Z0-9.-]+(/[^\\s]*)?$"},
+        "extraCommands": {"$ref": "#/$defs/extraCommands"}
+      }
+    },
+    "velo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "review", "extraCommands"],
+      "properties": {
+        "source": {
+          "enum": [
+            "velo:ic_agent_antigravity", "velo:ic_agent_omp", "velo:ic_agent_openai",
+            "velo:ic_mark_amp", "velo:ic_mark_bash", "velo:ic_mark_copilot",
+            "velo:ic_mark_fish", "velo:ic_mark_kiro", "velo:ic_mark_pi"
+          ]
+        },
+        "review": {"const": "verified"},
+        "extraCommands": {"$ref": "#/$defs/extraCommands"}
+      }
+    },
+    "drawnSource": {"type": "string", "pattern": "^drawn:ic_drawn_[a-z0-9]+(_[a-z0-9]+)*$"},
+    "planned": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "review", "extraCommands"],
+      "properties": {
+        "source": {"$ref": "#/$defs/drawnSource"},
+        "review": {"const": "planned"},
+        "extraCommands": {"$ref": "#/$defs/extraCommands"}
+      }
+    },
+    "approved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "review", "extraCommands", "approval"],
+      "properties": {
+        "source": {"$ref": "#/$defs/drawnSource"},
+        "review": {"const": "approved"},
+        "extraCommands": {"$ref": "#/$defs/extraCommands"},
+        "approval": {"$ref": "#/$defs/approval"}
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issue", "sheetSha256", "pathSha256", "commentUrl"],
+      "properties": {
+        "issue": {"type": "integer", "minimum": 1},
+        "sheetSha256": {"$ref": "#/$defs/sha256"},
+        "pathSha256": {"$ref": "#/$defs/sha256"},
+        "commentUrl": {
+          "type": "string",
+          "pattern": "^https://github[.]com/yhzion/velo-android/issues/[1-9][0-9]*#issuecomment-[1-9][0-9]*$"
+        }
+      }
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}
