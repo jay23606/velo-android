@@ -427,10 +427,10 @@ class RuleWrapperOrderTest {
          * What there is now, exactly: a number that differs means the files are no longer read as they were, or a call,
          * a wrapper or an object was added or removed, and then the one who did changes the number with it.
          */
-        const val CALLS = 94
-        const val SWAPS = 360
+        const val CALLS = 95
+        const val SWAPS = 363
         const val OBJECTS = 22
-        const val OVERRIDES = 56
+        const val OVERRIDES = 57
 
         /**
          * Where a wrapper hands on a value under another name than the parameter's: what the argument is, as written (a
