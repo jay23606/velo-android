@@ -29,7 +29,6 @@ import io.github.yhzion.velo.ui.theme.ProgramLetter
 import io.github.yhzion.velo.ui.theme.TileDot
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
-import io.github.yhzion.velo.ui.theme.tileCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -89,10 +88,13 @@ class ProgramIconSheetTest {
                                         Box(Modifier.size(width.dp), contentAlignment = Alignment.Center) {
                                             if (current.view == View.Plate) {
                                                 Box(Modifier.size(geometry.width.dp, geometry.height.dp)
-                                                    .tileCard(placement.plate, geometry.radius.dp))
+                                                    .tileCard(placement.plate, geometry.radius.dp, configuration))
+                                                placement.backing?.let {
+                                                    Box(Modifier.offset(y = placement.offsetY.dp).size(placement.side.dp).markBacking(it))
+                                                }
                                             } else if (placement.resource != null) {
                                                 val side = placement.side.dp
-                                                ProgramMark(placement.copy(tint = Color.White), side, Modifier.offset(y = placement.offsetY.dp).size(side))
+                                                ProgramMark(placement.copy(tint = Color.White, gradient = null, backing = null, opacity = 1f), side, Modifier.offset(y = placement.offsetY.dp).size(side))
                                             } else {
                                                 ProgramLetter(checkNotNull(placement.monogram), Color.White, width.dp)
                                             }

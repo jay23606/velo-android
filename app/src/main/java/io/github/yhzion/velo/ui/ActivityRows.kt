@@ -135,10 +135,9 @@ internal fun ActivityRow(
             .semantics { contentDescription = description; if (row.shown) selected = true }
             .padding(start = 12.bd, end = 10.bd, top = 7.bd, bottom = 7.bd)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
-                BouncingMark(bouncesIcon(activity.badge), motion) {
-                    TabTile(tile.icon, tileConfiguration(TabTilePlace.Activity), panes = tile.panes, behind = tile.behind, dot = tile.dot, ring = tabRowFill(row.shown),
-                        tag = "tab-tile-$id", contentDescription = null, progress = tile.progress)
-                }
+                TabTile(tile.icon, tileConfiguration(TabTilePlace.Activity), panes = tile.panes, behind = tile.behind,
+                    dot = tile.dot, ring = tabRowFill(row.shown), tag = "tab-tile-$id", contentDescription = null,
+                    progress = tile.progress, attentionScale = if (bouncesIcon(activity.badge)) motion else 0f)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.bd)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // The row says the name, unless it only says again what the tile says (#150).

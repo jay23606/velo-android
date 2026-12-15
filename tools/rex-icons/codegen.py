@@ -159,6 +159,8 @@ def optical_fit(key, row):
         args.append(f"offsetY = {float(fit['offsetY'])}")
     if "detailPx" in fit:
         args.append(f"detailPx = {fit['detailPx']}")
+    if fit.get("plainFill"):
+        args.append("plainFill = true")
     if "ink" in fit:
         need(
             row["review"] == "approved" or row.get("treatment") == "tintable",

@@ -12,7 +12,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -68,5 +75,26 @@ internal fun ProgramMark(placement: PlacedIcon, side: Dp, modifier: Modifier) {
     val image = remember(resources, id, dpi, pixels, placement.aspect) {
         ProgramArtwork.read(resources, id, dpi, pixels, placement.aspect).asImageBitmap()
     }
-    Image(image, null, modifier, contentScale = ContentScale.Fit, colorFilter = placement.tint?.let { ColorFilter.tint(it) })
+    val appearance = placement.backing?.let { modifier.markBacking(it) } ?: modifier
+    val gradient = placement.gradient
+    val painted = if (gradient == null) appearance else appearance.graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+    }.drawWithCache {
+        val brush = gradient.sourceBrush(size)
+        onDrawWithContent {
+            drawContent()
+            drawRect(brush, blendMode = BlendMode.SrcIn)
+        }
+    }
+    Image(image, null, painted, contentScale = ContentScale.Fit, alpha = placement.opacity,
+        colorFilter = placement.tint?.let { ColorFilter.tint(it) })
+}
+
+/** Only the permitted foreground mask can take a gradient. Backing geometry belongs to Velo. */
+internal fun Modifier.markBacking(backing: MarkBacking) = drawWithCache {
+    val s = size.minDimension
+    onDrawBehind {
+        if (backing.round) drawCircle(backing.color, radius = 0.43f * s)
+        else drawRoundRect(backing.color, Offset(0.16f * s, 0.20f * s), Size(0.68f * s, 0.60f * s), CornerRadius(0.17f * s))
+    }
 }

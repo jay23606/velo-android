@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -36,7 +35,9 @@ import io.github.yhzion.velo.ui.icon.IconPlate
 import io.github.yhzion.velo.ui.icon.ProgramIconInfo
 import io.github.yhzion.velo.ui.icon.ProgramMark
 import io.github.yhzion.velo.ui.icon.TabTileConfiguration
-import io.github.yhzion.velo.ui.icon.brush
+import io.github.yhzion.velo.ui.icon.TileAttentionScope
+import io.github.yhzion.velo.ui.icon.tileCard
+import io.github.yhzion.velo.ui.tileAttention
 import io.github.yhzion.velo.ui.icon.cardGeometry
 import io.github.yhzion.velo.ui.icon.place
 import io.github.yhzion.velo.ui.icon.plate
@@ -175,7 +176,7 @@ fun TabTile(
     behind: List<ProgramIconInfo> = emptyList(), size: Dp = VeloTheme.sizes.tabTile,
     dot: TileDot? = icon.badge, ring: Color = VeloTheme.surface.surface, tag: String? = null,
     contentDescription: String? = tileLabel(icon, panes), stateDescription: String? = null, byFace: Boolean = false,
-    stop: Boolean = false, progress: Int? = icon.progress,
+    stop: Boolean = false, progress: Int? = icon.progress, attentionScale: Float = 0f,
 ) {
     val colors = VeloTheme.colors.sheet
     val unit = VeloTheme.sizes.unit.value
@@ -186,6 +187,8 @@ fun TabTile(
     val mono = mark.plate.monochrome
     val ringColor = if (mono) (if (configuration.darkSurface) Color(0xFF202020) else Color(0xFFEAEAEA)) else ring
     val count = panes.coerceAtLeast(1)
+    val motion = tileAttention(configuration, attentionScale)
+    val all = configuration.attentionScope == TileAttentionScope.All
     fun u(v: Float): Dp = (v * unit).dp
     fun Modifier.tagged(part: String) = if (tag != null) testTag(if (part.isEmpty()) tag else "$tag-$part") else this
     val laidOut = if (!byFace) Modifier else Modifier.layout { measurable, _ ->
@@ -195,7 +198,7 @@ fun TabTile(
         layout(u(tileFaceBounds(s).right).roundToPx(), face) { box.placeRelative(0, face - box.height) }
     }
     Box(
-        modifier.then(laidOut).size(u(tileBox(s))).tagged("")
+        modifier.then(laidOut).size(u(tileBox(s))).tagged("").then(if (all) motion else Modifier)
             .then(if (contentDescription != null) Modifier.semantics(mergeDescendants = stop) {
                 this.contentDescription = contentDescription
                 role = Role.Image
@@ -210,55 +213,58 @@ fun TabTile(
                 Modifier.offset(u(r.left), u(r.top + (s - geometry.height) / 2))
                     .size(u(geometry.width * layer.scale), u(geometry.height * layer.scale)).tagged("layer-${layer.number}")
                     .graphicsLayer { alpha = layer.alpha }
-                    .tileCard(plate, u(geometry.radius * layer.scale), layer.brightness),
+                    .tileCard(plate, u(geometry.radius * layer.scale), configuration, u(layer.scale), layer.brightness),
             )
         }
-        Box(Modifier.align(Alignment.BottomStart).size(size).tagged("face"), contentAlignment = Alignment.Center) {
-            val plate = if (progress == null || mono) mark.plate else IconPlate(colors.glass, colors.ok, null, false)
-            Box(Modifier.size(u(geometry.width), u(geometry.height)).tileCard(plate, u(geometry.radius)))
-            if (progress != null) {
-                val pie = tilePie(s)
-                Box(Modifier.size(u(pie.ring * 2)).tagged("pie").drawBehind {
-                    drawPie(if (mono) plate.ink else colors.ok, tilePieSweep(progress), u(pie.line).toPx(), u(pie.wedge).toPx())
+        // Keep the badge and pane count attached to the reporting face for either scope.
+        Box(Modifier.matchParentSize().then(if (all) Modifier else motion)) {
+            Box(Modifier.align(Alignment.BottomStart).size(size).tagged("face"), contentAlignment = Alignment.Center) {
+                val plate = if (progress == null || mono) mark.plate else IconPlate(colors.glass, colors.ok, null, false)
+                Box(Modifier.size(u(geometry.width), u(geometry.height)).tileCard(plate, u(geometry.radius), configuration, u(1f)))
+                if (progress != null) {
+                    val pie = tilePie(s)
+                    Box(Modifier.size(u(pie.ring * 2)).tagged("pie").drawBehind {
+                        drawPie(if (mono) plate.ink else colors.ok, tilePieSweep(progress), u(pie.line).toPx(), u(pie.wedge).toPx())
+                    })
+                } else if (mark.resource != null) {
+                    val side = u(mark.side)
+                    ProgramMark(mark, side, Modifier.offset(y = u(mark.offsetY)).size(side).tagged("logo"))
+                } else {
+                    ProgramLetter(checkNotNull(mark.monogram), checkNotNull(mark.tint), size, Modifier.tagged("letter"))
+                }
+            }
+            if (dot != null && configuration.showsAttentionBadge) {
+                val r = tileDotRect(s)
+                // The ring follows the surrounding UI, even for a fixed black logo on a light plate.
+                val tint = if (mono) {
+                    if (configuration.darkSurface) Color.White else Color(0xFF303030)
+                } else when (dot) {
+                    TileDot.Unread -> colors.accent
+                    TileDot.Waiting -> colors.warning
+                    TileDot.Failed -> colors.danger
+                }
+                Box(Modifier.offset(u(r.left), u(r.top)).size(u(r.width)).tagged("badge").drawBehind {
+                    drawRingedDot(tint, ringColor, u(r.width * 0.19f).toPx())
                 })
-            } else if (mark.resource != null) {
-                val side = u(mark.side)
-                ProgramMark(mark, side, Modifier.offset(y = u(mark.offsetY)).size(side).tagged("logo"))
-            } else {
-                ProgramLetter(checkNotNull(mark.monogram), checkNotNull(mark.tint), size, Modifier.tagged("letter"))
             }
-        }
-        if (dot != null && configuration.showsAttentionBadge) {
-            val r = tileDotRect(s)
-            // The ring follows the surrounding UI, even for a fixed black logo on a light plate.
-            val tint = if (mono) {
-                if (configuration.darkSurface) Color.White else Color(0xFF303030)
-            } else when (dot) {
-                TileDot.Unread -> colors.accent
-                TileDot.Waiting -> colors.warning
-                TileDot.Failed -> colors.danger
-            }
-            Box(Modifier.offset(u(r.left), u(r.top)).size(u(r.width)).tagged("badge").drawBehind {
-                drawRingedDot(tint, ringColor, u(r.width * 0.19f).toPx())
-            })
-        }
-        if (count > configuration.maxIcons) {
-            val r = tileCountRect(s, count.toString().length)
-            val font = with(density) { u(r.height * 0.75f).toSp() }
-            val line = with(density) { u(r.height).toSp() }
-            val chip = if (mono) Color(0xFF535353) else Color(0xFF464B57)
-            Box(
-                Modifier.offset(u(r.left), u(r.top)).size(u(r.width), u(r.height)).tagged("pane-count")
-                    .drawBehind {
-                        val stroke = u(1f).toPx()
-                        drawRoundRect(ringColor, Offset(-stroke, -stroke), Size(this.size.width + stroke * 2, this.size.height + stroke * 2),
-                            CornerRadius(this.size.height / 2 + stroke))
-                        drawRoundRect(chip, cornerRadius = CornerRadius(this.size.height / 2))
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("$panes", Modifier.semantics { hideFromAccessibility() }.wrapContentHeight(unbounded = true),
-                    color = Color.White, fontSize = font, lineHeight = line, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (count > configuration.maxIcons) {
+                val r = tileCountRect(s, count.toString().length)
+                val font = with(density) { u(r.height * 0.75f).toSp() }
+                val line = with(density) { u(r.height).toSp() }
+                val chip = if (mono) Color(0xFF535353) else Color(0xFF464B57)
+                Box(
+                    Modifier.offset(u(r.left), u(r.top)).size(u(r.width), u(r.height)).tagged("pane-count")
+                        .drawBehind {
+                            val stroke = u(1f).toPx()
+                            drawRoundRect(ringColor, Offset(-stroke, -stroke), Size(this.size.width + stroke * 2, this.size.height + stroke * 2),
+                                CornerRadius(this.size.height / 2 + stroke))
+                            drawRoundRect(chip, cornerRadius = CornerRadius(this.size.height / 2))
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("$panes", Modifier.semantics { hideFromAccessibility() }.wrapContentHeight(unbounded = true),
+                        color = Color.White, fontSize = font, lineHeight = line, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
         }
     }
@@ -272,18 +278,6 @@ internal fun ProgramLetter(text: String, ink: Color, size: Dp, modifier: Modifie
         text, modifier.semantics { hideFromAccessibility() }.height(letterSize).wrapContentHeight(unbounded = true),
         color = ink, maxLines = 1, fontSize = font, lineHeight = font, fontWeight = FontWeight.Bold,
     )
-}
-
-internal fun Modifier.tileCard(plate: IconPlate, radius: Dp, brightness: Float = 1f) = drawWithCache {
-    val fill = plate.brush(size)
-    val corner = CornerRadius(radius.toPx())
-    val stroke = 0.65.dp.toPx()
-    onDrawBehind {
-        drawRoundRect(fill, cornerRadius = corner)
-        drawRoundRect(Color.White.copy(alpha = 0.16f), Offset(stroke / 2, stroke / 2),
-            Size(size.width - stroke, size.height - stroke), CornerRadius(corner.x - stroke / 2), Stroke(stroke))
-        if (brightness < 1f) drawRoundRect(Color.Black.copy(alpha = 1 - brightness), cornerRadius = corner)
-    }
 }
 
 /** The progress pie in its square: a ring [line] wide on the square's edge, and a wedge of [radius] that fills [sweep] degrees from twelve o'clock. */

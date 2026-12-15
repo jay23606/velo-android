@@ -1220,10 +1220,9 @@ private fun TabRowView(
                 { TitleTicker(row.title, ticker, type.body.naturalLines(), VeloTheme.surface.text, motion) }
             } else null,
             tile = {
-                BouncingMark(connected && bouncesIcon(activity.badge), motion) {
-                    TabTile(tile.icon, tileConfiguration(TabTilePlace.Sidebar), panes = tile.panes, behind = tile.behind, dot = tile.dot, ring = tabRowFill(row.shown), tag = "tab-tile-$id",
-                        contentDescription = null, progress = tile.progress)
-                }
+                TabTile(tile.icon, tileConfiguration(TabTilePlace.Sidebar), panes = tile.panes, behind = tile.behind,
+                    dot = tile.dot, ring = tabRowFill(row.shown), tag = "tab-tile-$id", contentDescription = null,
+                    progress = tile.progress, attentionScale = if (connected && bouncesIcon(activity.badge)) motion else 0f)
             }, trailing = {
                 if (muted) Icon(Icons.AutoMirrored.Filled.VolumeOff, null,
                     Modifier.size(VeloTheme.sizes.statusIcon).testTag("tab-muted-$id"), tint = VeloTheme.surface.secondary)

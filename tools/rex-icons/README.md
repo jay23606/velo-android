@@ -121,6 +121,25 @@ a local backing with angle or ellipse and sRGB stops. Only drawings and tintable
 specify `ink`. Fixed palettes use the supplied edition on the actual backing. Check the
 complete monochrome tile, including its ring, indicator and other layers.
 
+Measure each fitted logo against the card with the same layers beneath it. Set `plainFill` only
+after a contrast failure on a fitted colour surface. This keeps the rim, contact shadow and
+a narrow edge highlight and removes the second light field. For a definition gradient under
+that treatment, a 4% opposite neutral tint separates the ink from its brightest or darkest
+patch. Recheck every density. The treatment applies to the card alone. A local `card` takes
+the place of any additional glyph backing.
+
+Check the paint separately from those optical corrections. This exports settled glyph-free
+cards on the reference surfaces at 4×, including the neutral terminal control.
+
+```sh
+VELO_CARD_CAPTURE=full gradle :app:testDebugUnitTest --rerun --tests '*ProgramCardPaintTest'
+```
+
+Use the two sizes and the [paint comparison](../../docs/superpowers/specs/2026-12-15-rex-program-icons-design.md#fidelity-checks-for-1025).
+The files in `app/build/icon-paint` are Android renders. Keep Mac captures and any masks made
+from them outside the tree. Compare RGB after compositing the offscreen replay over the same
+surface. Label live windows and offscreen results separately.
+
 Run the ordinary unit tests first. For the full optical comparison, run from the repository root.
 
 ```sh

@@ -22,7 +22,7 @@ data class ProgramIconDefinition(
 )
 
 /** Interpret the three bytes in their source gamut before converting to the sRGB drawing surface. */
-internal fun iconColor(hex: Int, isDisplayP3: Boolean = false): Color {
+internal fun iconColor(hex: Int, isDisplayP3: Boolean = false, extended: Boolean = false): Color {
     require(hex in 0..0xFFFFFF)
     if (!isDisplayP3) return Color(hex or 0xFF000000.toInt())
     return Color(
@@ -30,5 +30,5 @@ internal fun iconColor(hex: Int, isDisplayP3: Boolean = false): Color {
         (hex shr 8 and 255) / 255f,
         (hex and 255) / 255f,
         colorSpace = ColorSpaces.DisplayP3,
-    ).convert(ColorSpaces.Srgb)
+    ).convert(if (extended) ColorSpaces.ExtendedSrgb else ColorSpaces.Srgb)
 }

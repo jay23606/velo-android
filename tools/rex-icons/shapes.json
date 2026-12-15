@@ -33,7 +33,7 @@
       ],
       "conditions": "Google permits reproduction of the Android robot. Retain both supplied credits, link the license and name any changes. Use the green head as provided.",
       "treatment": "original",
-      "fit": {"sizes": [10.6, 17.5], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#ffffff"]]}, "offsetY": -0.7}
+      "fit": {"sizes": [10.6, 17.5], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#ffffff"]]}, "offsetY": -0.7, "plainFill": true}
     },
     "antigravity": {
       "source": "drawn:ic_drawn_antigravity",
@@ -216,7 +216,7 @@
       ],
       "conditions": "Use the Buck2 documentation site’s logo for buck2. Keep it intact. Include the MIT license and copyright notice with copies.",
       "treatment": "original",
-      "fit": {"sizes": [9.8, 16.4], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "offsetY": -0.95}
+      "fit": {"sizes": [9.8, 16.4], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "offsetY": -0.95, "plainFill": true}
     },
     "buildkite": {
       "source": "upstream:buildkite",
@@ -274,7 +274,7 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "6130d40fb96433bb7e1a48e5020e22d1023e9a5983a19e85cc74edcd372e55fc"
       },
-      "fit": {"sizes": [9.4, 15.85], "card": {"angle": 154, "stops": [[0.0, "#234b5a"], [0.9, "#102f40"]]}, "ink": "#60f899"}
+      "fit": {"sizes": [9.4, 15.85], "card": {"angle": 154, "stops": [[0.0, "#234b5a"], [0.9, "#102f40"]]}}
     },
     "caffeinate": {
       "source": "drawn:ic_drawn_caffeinate",
@@ -298,7 +298,7 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "a848e76aead8d7e09ea12f102a84403155739556f9540833bb23d970749ede74"
       },
-      "fit": {"sizes": [9.1, 15.35], "card": {"angle": 154, "stops": [[0.0, "#a854cd"], [0.9, "#6533b2"]]}, "ink": "#ffffff"}
+      "fit": {"sizes": [9.1, 15.35], "ink": "#ffffff"}
     },
     "clang": {
       "source": "upstream:clang",
@@ -328,7 +328,7 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "7d5fe555e0327c31409047388f1de7222d21d729c98c4263956a631502ff466d"
       },
-      "fit": {"sizes": [9.65, 15.3], "card": {"angle": 154, "stops": [[0.0, "#df633b"], [0.9, "#b43c21"]]}, "ink": "#ffffff"}
+      "fit": {"sizes": [9.65, 15.3], "card": {"angle": 154, "stops": [[0.0, "#df633b"], [0.9, "#b43c21"]]}, "ink": "#ffffff", "plainFill": true}
     },
     "cloudflare": {
       "source": "drawn:ic_drawn_cloudflare",
@@ -340,7 +340,7 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "31c3abdc84c8f8f4b35f328ae131e189a9cbe63736913f73c741c5687ed3855a"
       },
-      "fit": {"sizes": [9.55, 16.0], "card": {"angle": 154, "stops": [[0.0, "#e27827"], [0.9, "#ae410b"]]}, "ink": "#ffffff"}
+      "fit": {"sizes": [9.55, 16.0], "card": {"angle": 154, "stops": [[0.0, "#e27827"], [0.9, "#ae410b"]]}, "ink": "#ffffff", "plainFill": true}
     },
     "coder": {
       "source": "upstream:coder",
@@ -474,7 +474,7 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "925552ccda175b2e5150c121d2379975f2a38baf5932e1fb7755797a5b1d82d8"
       },
-      "fit": {"sizes": [9.5, 15.9], "card": {"angle": 154, "stops": [[0.0, "#a04fd4"], [0.9, "#712ba8"]]}, "ink": "#ffffff"}
+      "fit": {"sizes": [9.5, 15.9], "ink": "#ffffff", "plainFill": true}
     },
     "crystal": {
       "source": "drawn:ic_drawn_crystal",
@@ -519,7 +519,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_white.svg",
         "artworkSha256": "8384e1c536b2e8ffc0467603b0a6c39435cca40f3adf25119745f06694156b9f"
       },
-      "fit": {"sizes": [13.85, 22.65], "card": {"angle": 154, "stops": [[0.0, "#168b94"], [0.56, "#006b7e"], [1.0, "#085067"]]}, "detailPx": 30}
+      "fit": {"sizes": [13.85, 22.65], "card": {"angle": 154, "stops": [[0.0, "#168b94"], [0.56, "#006b7e"], [1.0, "#085067"]]}, "detailPx": 30, "plainFill": true}
     },
     "cursor": {
       "source": "upstream:cursor",
@@ -931,7 +931,7 @@
         "artworkUrl": "https://git-scm.com/images/logos/downloads/Git-Icon-White.svg",
         "artworkSha256": "4b62d3bdfe913e88de9bd9d25cf466af9d4ac759dfecc8a17d86016b35b97a6e"
       },
-      "fit": {"sizes": [10.1, 16.8], "card": {"angle": 150, "stops": [[0.0, "#ec5137"], [1.0, "#d63525"]]}, "detailPx": 16}
+      "fit": {"sizes": [10.1, 16.8], "card": {"angle": 150, "stops": [[0.0, "#ec5137"], [1.0, "#d63525"]]}, "detailPx": 16, "plainFill": true}
     },
     "gitchanges": {
       "source": "drawn:ic_drawn_gitchanges",
@@ -1128,7 +1128,7 @@
       "notices": [],
       "conditions": "The project installs this SVG as its scalable application icon under GPL version 2 or later. Preserve the original gradients, filter and proportions. Include the license, applicable notices and corresponding source for this separately licensed icon, including any conversion or modifications.",
       "treatment": "original",
-      "fit": {"sizes": [10.4, 17], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 24}
+      "fit": {"sizes": [10.4, 17], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 24, "plainFill": true}
     },
     "hugging-face": {
       "source": "drawn:ic_drawn_hugging_face",
@@ -1190,7 +1190,7 @@
       "notices": [],
       "conditions": "The Helix project’s logo-specific answer confirms MPL 2.0. Cite the designer, include the license and make the exact corresponding source available. Keep any changes to the covered file under MPL 2.0. Use solely to identify the editor, with no endorsement or transfer of branding rights.",
       "treatment": "original",
-      "fit": {"sizes": [10.8, 17.55]}
+      "fit": {"sizes": [10.8, 17.55], "plainFill": true}
     },
     "ibm-bob": {
       "source": "drawn:ic_drawn_ibm_bob",
@@ -1202,7 +1202,7 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "69ff89ab285f922612aab751c22159ee5509a1c352a45feeff5e0867c7b1e2b6"
       },
-      "fit": {"sizes": [9.38, 15.78], "card": {"angle": 154, "stops": [[0.0, "#2871df"], [0.9, "#1047b1"]]}, "ink": "#ffffff"}
+      "fit": {"sizes": [9.38, 15.78], "ink": "#ffffff"}
     },
     "inspector": {
       "source": "drawn:ic_drawn_inspector",
@@ -1254,7 +1254,7 @@
       ],
       "conditions": "Keep all three circles and their original colours. Credit Stefan Karpinski, link the original and license, and disclose changes. Use only for noncommercial purposes and license adaptations on the same terms. Commercial distributors need separate permission or must omit these marks.",
       "treatment": "original",
-      "fit": {"sizes": [11.1, 17.2], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "offsetY": -0.86}
+      "fit": {"sizes": [11.1, 17.2], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "offsetY": -0.86, "plainFill": true}
     },
     "junie": {
       "source": "upstream:junie",
@@ -1307,7 +1307,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-orangebody-whitemoons/logomark-orangebody-whitemoons.svg",
         "artworkSha256": "eb4162779b2b6a285059ba65352320d85a2ac2dec7db17cfe5e06a080498d9d3"
       },
-      "fit": {"sizes": [12.25, 20.2], "card": {"angle": 160, "stops": [[0.0, "#383946"], [1.0, "#1e222b"]]}, "detailPx": 23}
+      "fit": {"sizes": [12.25, 20.2], "card": {"angle": 160, "stops": [[0.0, "#383946"], [1.0, "#1e222b"]]}, "detailPx": 23, "plainFill": true}
     },
     "k9s": {
       "source": "upstream:k9s",
@@ -1371,7 +1371,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/67b20b1315f96d05f3192b24050635745abd3d90/scenarios/04-k-only/k-only-color.svg",
         "artworkSha256": "e3bfdae8de20c075c7c1e11c225d481466bf168aba578e7b666720161d38b404"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#282828"], [1.0, "#101010"]]}, "offsetY": -0.5}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#282828"], [1.0, "#101010"]]}, "offsetY": -0.5, "plainFill": true}
     },
     "kiro": {
       "source": "drawn:ic_drawn_kiro",
@@ -1425,7 +1425,7 @@
           "member": "Kotlin Ecosystem Logos/Kotlin/Secondary/Light/Kotlin icon.svg"
         }
       },
-      "fit": {"sizes": [9.2, 15.7]}
+      "fit": {"sizes": [9.2, 15.7], "plainFill": true}
     },
     "kube": {
       "source": "upstream:kube",
@@ -1478,7 +1478,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-dark.svg",
         "artworkSha256": "8562b3881c57b3ca1b51a20b54216b69edc9e511ada9771d1f1edb7a428fccc6"
       },
-      "fit": {"sizes": [10.7, 17.75], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "detailPx": 24}
+      "fit": {"sizes": [10.7, 17.75], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "detailPx": 24, "plainFill": true}
     },
     "llama-cpp": {
       "source": "upstream:llama-cpp",
@@ -1535,7 +1535,7 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "9e4135f33b599ecf95e4b5f67a7c319bd8023af705cd47e008b5deb4866298f8"
       },
-      "fit": {"sizes": [9.44, 15.85], "card": {"angle": 154, "stops": [[0.0, "#dfe7ff"], [0.9, "#c1d2fc"]]}, "ink": "#394675"}
+      "fit": {"sizes": [9.44, 15.85], "ink": "#394675"}
     },
     "mastra": {
       "source": "upstream:mastra",
@@ -1597,7 +1597,7 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "8ba12c607747791dcc96f2bd8b04e0db7fe84a1a5c46dbc2871bcac8c5a10b87"
       },
-      "fit": {"sizes": [9.4, 15.8], "card": {"angle": 154, "stops": [[0.0, "#dfefed"], [0.9, "#c4e2de"]]}, "ink": "#285556"}
+      "fit": {"sizes": [9.4, 15.8], "ink": "#285556"}
     },
     "mise": {
       "source": "upstream:mise",
@@ -1682,7 +1682,7 @@
       ],
       "conditions": "Bundle the MIT terms and copyright notice. Use the supplied vector path as a tintable mask only to identify moon.",
       "treatment": "tintable",
-      "fit": {"sizes": [9.3, 15.65]}
+      "fit": {"sizes": [9.3, 15.65], "plainFill": true}
     },
     "nano": {
       "source": "drawn:ic_drawn_nano",
@@ -1724,7 +1724,7 @@
       "notices": [],
       "conditions": "Credit Jason Long and link the source and CC BY 3.0 license. Use the original flat mark on a contrasting surface in colour. In monochrome display the same three paths in a single neutral ink. Disclose that change.",
       "treatment": "original",
-      "fit": {"sizes": [10.35, 16.85], "card": {"angle": 155, "stops": [[0.0, "#203343"], [1.0, "#101926"]]}, "detailPx": 10}
+      "fit": {"sizes": [10.35, 16.85], "card": {"angle": 155, "stops": [[0.0, "#203343"], [1.0, "#101926"]]}, "detailPx": 10, "plainFill": true}
     },
     "netlify": {
       "source": "upstream:netlify",
@@ -1747,7 +1747,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/netlify/cli/02cecf0c58ed0866db15af89d5b28902afedec7b/site/public/favicon.svg",
         "artworkSha256": "74373229623eef16a6c0b2aa14ac7abf1a93116ca5d449f1d030eca536c9c842"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}, "plainFill": true}
     },
     "nextflow": {
       "source": "upstream:nextflow",
@@ -1774,7 +1774,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/nextflow-io/trademark/d23659daca6162680544f84d20d56b708ead047a/nextflow-icon-white.svg",
         "artworkSha256": "4980d52f710a65c2fce1ba2d138cfb388a4d76c2c5a43fa7b5f6252d4136284c"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}, "detailPx": 18}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}, "detailPx": 18, "plainFill": true}
     },
     "nix": {
       "source": "upstream:nix",
@@ -1805,7 +1805,7 @@
         "artworkSha256": "1618d90f8bbe589b81bcce8ec3db31613fd9aea788b1746be0aa491787ea5ff9",
         "artworkUrl": "https://brand.nixos.org/logos/nixos-logomark-white-flat-minimal.svg"
       },
-      "fit": {"sizes": [8.75, 15], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}}
+      "fit": {"sizes": [8.75, 15], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "plainFill": true}
     },
     "node": {
       "source": "upstream:node",
@@ -1927,7 +1927,7 @@
       ],
       "conditions": "Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
       "treatment": "original",
-      "fit": {"sizes": [10.8, 18.0], "card": {"angle": 158, "stops": [[0.0, "#343942"], [1.0, "#191e27"]]}, "offsetY": -0.65, "detailPx": 15}
+      "fit": {"sizes": [10.8, 18.0], "card": {"angle": 158, "stops": [[0.0, "#343942"], [1.0, "#191e27"]]}, "offsetY": -0.65, "detailPx": 15, "plainFill": true}
     },
     "omp": {
       "source": "upstream:omp",
@@ -2039,7 +2039,7 @@
       ],
       "conditions": "Identify the Oxide CLI with the publisher’s original compact website icon, shown at adequate contrast. Retain the green plate and dark mark. Do not imply endorsement or affiliation.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65]}
+      "fit": {"sizes": [9.3, 15.65], "plainFill": true}
     },
     "pack": {
       "source": "drawn:ic_drawn_pack",
@@ -2051,7 +2051,7 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "dc84587e0aec1f343b93a2259e2a6ad740221520464ffda402a5919d2f2b4e83"
       },
-      "fit": {"sizes": [9.0, 15.15], "card": {"angle": 154, "stops": [[0.0, "#6570c5"], [0.9, "#38458c"]]}, "ink": "#ffffff"}
+      "fit": {"sizes": [9.0, 15.15], "ink": "#ffffff"}
     },
     "packer": {
       "source": "drawn:ic_drawn_packer",
@@ -2105,7 +2105,7 @@
       ],
       "conditions": "The Pi app distributes this three-colour logo in its application icon assets. Preserve its original palette and proportions. Include the MIT license and copyright notice with copies.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
     },
     "pixi": {
       "source": "upstream:pixi",
@@ -2189,7 +2189,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/pnpm/pnpm.io/27a5c5cf4697005459240ea80c4908f09d706c60/static/docs-assets/12.x/img/logos/pnpm-light-no-text.svg",
         "artworkSha256": "803a44f9ad010770ee3de60a629852b5aecebb7a9657a95bf777351d0f38f8eb"
       },
-      "fit": {"sizes": [9.45, 15.6], "card": {"angle": 158, "stops": [[0.0, "#36373e"], [1.0, "#22242b"]]}, "detailPx": 19}
+      "fit": {"sizes": [9.45, 15.6], "card": {"angle": 158, "stops": [[0.0, "#36373e"], [1.0, "#22242b"]]}, "detailPx": 19, "plainFill": true}
     },
     "podman": {
       "source": "upstream:podman",
@@ -2292,7 +2292,7 @@
       ],
       "conditions": "The media kit permits use with a reference back to proton.me. Keep the official Drive glyph and colours intact. Include a link to https://proton.me/ in the credits.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
     },
     "proton-pass": {
       "source": "upstream:proton-pass",
@@ -2312,7 +2312,7 @@
       ],
       "conditions": "Provide a link back to https://proton.me/ alongside the credit. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
     },
     "pulumi": {
       "source": "drawn:ic_drawn_pulumi",
@@ -2347,7 +2347,7 @@
       ],
       "conditions": "Use the unaltered PSF logo solely to identify the Python interpreter under the public nominative-use policy. Show Python® at the first prominent mention and ™ with the logo label. Keep the attribution and its clarification together.",
       "treatment": "original",
-      "fit": {"sizes": [11.25, 18], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}}
+      "fit": {"sizes": [11.25, 18], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "plainFill": true}
     },
     "railway": {
       "source": "drawn:ic_drawn_railway",
@@ -2386,7 +2386,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/rclone/rclone/ef60470c51e7256375de14f0cf7276f2b32e230a/graphics/logo/svg/logo_symbol_on_dark_mono.svg",
         "artworkSha256": "1f79798f28126cf1a0f6833a9739f774bfd131223023fa886ee922cc6bb9fc9b"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "offsetY": -0.55, "detailPx": 26}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "offsetY": -0.55, "detailPx": 26, "plainFill": true}
     },
     "redis": {
       "source": "drawn:ic_drawn_redis",
@@ -2422,7 +2422,7 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "cfde4cd75bb5a3e0c250bb4fb17692a71a963c99d45ac8e2fbd59215ac657705"
       },
-      "fit": {"sizes": [9.35, 15.65], "card": {"ellipse": [0.95, -0.1, 1.2, 1.4], "stops": [[0.0, "#f98142"], [0.43, "#d84671"], [0.71, "#9a43b3"], [1.0, "#5549ce"]]}, "offsetY": 0.2, "ink": "#ffffff"}
+      "fit": {"sizes": [9.35, 15.65], "card": {"ellipse": [0.95, -0.1, 1.2, 1.4], "stops": [[0.0, "#f98142"], [0.43, "#d84671"], [0.71, "#9a43b3"], [1.0, "#5549ce"]]}, "offsetY": 0.2, "ink": "#ffffff", "plainFill": true}
     },
     "ruby": {
       "source": "upstream:ruby",
@@ -2591,7 +2591,7 @@
           "member": "Snowflake Logo/Digital/SVG/snowflake-bug-reverse-rgb.svg"
         }
       },
-      "fit": {"sizes": [8.75, 15], "card": {"angle": 158, "stops": [[0.0, "#383838"], [1.0, "#191919"]]}}
+      "fit": {"sizes": [8.75, 15], "card": {"angle": 158, "stops": [[0.0, "#383838"], [1.0, "#191919"]]}, "plainFill": true}
     },
     "sofka": {
       "source": "drawn:ic_drawn_sofka",
@@ -2785,7 +2785,7 @@
       ],
       "conditions": "Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
     },
     "top": {
       "source": "drawn:ic_drawn_top",
@@ -2828,7 +2828,7 @@
           "member": "TURBO/turborepo/icon/dark-background/turborepo-icon-dark-background.svg"
         }
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "detailPx": 24}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "detailPx": 24, "plainFill": true}
     },
     "typst": {
       "source": "upstream:typst",
@@ -2849,7 +2849,7 @@
       "conditions": "Use the official mask icon solely to refer to the Typst compiler. Preserve the #239DAD mask colour specified by the publisher. Do not use it as Velo branding. Commercial distributors must obtain separate permission or remove the icon.",
       "treatment": "original",
       "colorHex": 2334125,
-      "fit": {"sizes": [11.9, 19.4], "card": {"angle": 158, "stops": [[0.0, "#343942"], [1.0, "#191e27"]]}}
+      "fit": {"sizes": [11.9, 19.4], "card": {"angle": 158, "stops": [[0.0, "#343942"], [1.0, "#191e27"]]}, "plainFill": true}
     },
     "unreal-engine": {
       "source": "drawn:ic_drawn_unreal_engine",
@@ -2881,7 +2881,7 @@
       ],
       "conditions": "The uv project supplies this lettermark in its documentation assets. Keep its official purple. Include the MIT license and copyright notice with copies.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}}
+      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
     },
     "vagrant": {
       "source": "drawn:ic_drawn_vagrant",
@@ -2982,7 +2982,7 @@
       "notices": [],
       "conditions": "The SVG metadata identifies its creator and the Vim license. Section I permits distribution of unmodified parts with the entire license text. Include the unmodified SVG, preserve all details and provide the source of any technical conversion.",
       "treatment": "original",
-      "fit": {"sizes": [10.3, 17.2], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 21}
+      "fit": {"sizes": [10.3, 17.2], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 21, "plainFill": true}
     },
     "vite": {
       "source": "upstream:vite",
@@ -3013,7 +3013,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-mono-light.svg",
         "artworkSha256": "0439b3084aa689d234f5db0d10bb0ab1d30a5d4c0a9841fd60298b092bfc884d"
       },
-      "fit": {"sizes": [11.25, 18.8], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 15}
+      "fit": {"sizes": [11.25, 18.8], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 15, "plainFill": true}
     },
     "vite-plus": {
       "source": "upstream:vite-plus",
@@ -3045,7 +3045,7 @@
         "artworkSha256": "c06f139ab4e9f854e4d7e2bc6eeea86faa91b3d638a6e2dc42257cdc0b708880",
         "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-mono-light.svg"
       },
-      "fit": {"sizes": [11.25, 18.8], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 17}
+      "fit": {"sizes": [11.25, 18.8], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 17, "plainFill": true}
     },
     "waypoint": {
       "source": "drawn:ic_drawn_waypoint",
@@ -3154,7 +3154,7 @@
         "artworkUrl": "https://raw.githubusercontent.com/Zsh-art/logo/17617f2f6c70c65943a48745c91d997e7561f19d/svg/white_logomark.svg",
         "artworkSha256": "11fb062063ac5f7c54603b60752eedffe5ffc1938028bae5394037248c0dcbbe"
       },
-      "fit": {"sizes": [12, 20.25], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 16}
+      "fit": {"sizes": [12, 20.25], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 16, "plainFill": true}
     }
   }
 }

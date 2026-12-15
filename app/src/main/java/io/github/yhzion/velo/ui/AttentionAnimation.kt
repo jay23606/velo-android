@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.yhzion.velo.ui.icon.TabTileConfiguration
+import io.github.yhzion.velo.ui.icon.TileAttention
 import io.github.yhzion.velo.ui.theme.rememberTitleText
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -61,44 +63,50 @@ private val WaitingMarks = setOf(TabIndicator.Waiting, TabIndicator.Permission, 
  */
 internal fun bouncesIcon(badge: TabIndicator?): Boolean = badge in BouncingMarks
 
-/** One bounce. */
-internal const val BounceMs = 700L
+private val defaultMotion = TabTileConfiguration()
+private const val BounceRestMs = 3000L
 
-/** The rest after a bounce before the next one. */
-internal const val BounceRestMs = 3000L
+/** A duration of zero or a disabled effect keeps the badge stationary. */
+private fun TabTileConfiguration.motionDuration(): Long =
+    if (animatesTransitions && attentionAnimation != TileAttention.None)
+        (attentionDuration * 1000).toLong().coerceAtLeast(0)
+    else 0L
 
-/** How far through its bounce the icon is, [elapsedMs] of motion after it started: 1 while it rests. */
-internal fun bounceProgress(elapsedMs: Long): Float {
-    val t = elapsedMs.coerceAtLeast(0) % (BounceMs + BounceRestMs)
-    return if (t < BounceMs) t / BounceMs.toFloat() else 1f
+internal fun bounceProgress(elapsedMs: Long, style: TabTileConfiguration = defaultMotion): Float {
+    val duration = style.motionDuration()
+    if (duration == 0L) return 1f
+    val t = elapsedMs.coerceAtLeast(0) % (duration + BounceRestMs)
+    return if (t < duration) t / duration.toFloat() else 1f
 }
 
-// Rex for Mac's tab icons: spring 0.12, damping 0.72, jump 0.5, scale 0.05.
-private const val BounceHeight = (0.12f * 0.35f + 0.82f) * 0.5f
-private const val Rebound = 0.12f * 0.2f + (1f - 0.72f) * 0.32f + 0.08f
-private const val Squash = 0.05f
-
-/** How high the icon is at [progress] of its bounce, as a fraction of its height: one jump and two smaller rebounds. */
-internal fun bounceLift(progress: Float): Float {
+/** The measured jump and two smaller rebounds. Ripple expands in place. */
+internal fun bounceLift(progress: Float, style: TabTileConfiguration = defaultMotion): Float {
     val p = progress.coerceIn(0f, 1f)
-    if (p >= 1f) return 0f
+    if (p >= 1f || style.attentionAnimation != TileAttention.Bounce) return 0f
+    val height = ((style.attentionSpringAmount * 0.35 + 0.82) * style.attentionJumpAmount).toFloat()
+    val rebound = (style.attentionSpringAmount * 0.2 + (1 - style.attentionDampingAmount) * 0.32 + 0.08).toFloat()
     return when {
-        p < 0.6f -> BounceHeight * sin(PI * p / 0.6f).toFloat()
-        p < 0.84f -> BounceHeight * Rebound * sin(PI * (p - 0.6f) / 0.24f).toFloat()
-        else -> BounceHeight * Rebound * Rebound * sin(PI * (p - 0.84f) / 0.16f).toFloat()
+        p < 0.6f -> height * sin(PI * p / 0.6f).toFloat()
+        p < 0.84f -> height * rebound * sin(PI * (p - 0.6f) / 0.24f).toFloat()
+        else -> height * rebound * rebound * sin(PI * (p - 0.84f) / 0.16f).toFloat()
     }
 }
 
-/**
- * How much the icon is flattened at [progress] when it lands: it is `1 + 0.55 ×` this wider and
- * `1 −` this lower. Most at the first landing, a third as much at the second.
- */
-internal fun bounceSquash(progress: Float): Float {
+/** First landing and smaller second impact. */
+internal fun bounceSquash(progress: Float, style: TabTileConfiguration = defaultMotion): Float {
     val p = progress.coerceIn(0f, 1f)
-    if (p >= 1f) return 0f
+    if (p >= 1f || style.attentionAnimation != TileAttention.Bounce) return 0f
     val first = (p - 0.6f) / 0.045f
     val second = (p - 0.84f) / 0.035f
-    return Squash * (exp(-first * first) + 0.35f * exp(-second * second))
+    return style.attentionScaleAmount.toFloat() * (exp(-first * first) + 0.35f * exp(-second * second))
+}
+
+/** A damped expansion for each wave, returning exactly to rest at both ends. */
+internal fun rippleScale(progress: Float, style: TabTileConfiguration): Float {
+    if (style.attentionAnimation != TileAttention.Ripple || progress <= 0 || progress >= 1) return 1f
+    val wave = sin(2 * PI * progress)
+    val decay = exp(-2 * style.attentionDampingAmount * progress)
+    return 1f + (style.attentionScaleAmount * wave * wave * decay).toFloat()
 }
 
 /**
@@ -170,27 +178,32 @@ internal fun rememberAnimatorScale(): Float {
     return scale
 }
 
-/**
- * A tab's icon that bounces while [bouncing]: at once, then after every rest, until it stops,
- * when it is back in its place that frame. It does not move when animations are off.
- */
+/** An unread wait or failure starts the cycle. Reading it, disconnecting, or turning
+ * off animations removes the moving layer immediately. No frames run during the rest. */
 @Composable
-internal fun BouncingMark(bouncing: Boolean, animatorScale: Float, content: @Composable () -> Unit) {
-    val progress = remember { mutableFloatStateOf(1f) }
-    val moving = bouncing && animates(animatorScale)
-    LaunchedEffect(moving, animatorScale) {
-        progress.floatValue = 1f
-        if (!moving) return@LaunchedEffect
-        val start = withFrameMillis { it }
-        while (true) withFrameMillis { now -> progress.floatValue = bounceProgress(motionMs(now - start, animatorScale)) }
+internal fun tileAttention(style: TabTileConfiguration, animatorScale: Float): Modifier {
+    val duration = style.motionDuration()
+    if (!animates(animatorScale) || duration == 0L) return Modifier
+    val progress = remember(style, animatorScale) { mutableFloatStateOf(1f) }
+    LaunchedEffect(progress) {
+        while (true) {
+            val start = withFrameMillis { it }
+            var elapsed: Long
+            do {
+                elapsed = withFrameMillis { motionMs(it - start, animatorScale) }
+                progress.floatValue = if (elapsed >= duration) 1f else bounceProgress(elapsed, style)
+            } while (elapsed < duration)
+            delay((BounceRestMs * animatorScale).toLong())
+        }
     }
-    Box(Modifier.graphicsLayer {
+    return Modifier.graphicsLayer {
         val p = progress.floatValue
-        val squash = bounceSquash(p)
-        translationY = -bounceLift(p) * size.height
-        scaleX = 1f + 0.55f * squash
-        scaleY = 1f - squash
-    }) { content() }
+        val squash = bounceSquash(p, style)
+        val ripple = rippleScale(p, style)
+        translationY = -bounceLift(p, style) * size.height
+        scaleX = ripple + 0.55f * squash
+        scaleY = ripple - squash
+    }
 }
 
 /**
