@@ -791,12 +791,26 @@ class SettingsShownSettingTest {
     @Test fun controlServerFollowsLoginBeforeTheFade() = loginAfter(1_900)
     @Test fun controlServerFollowsLoginDuringTheFade() = loginAfter(2_500)
     @Test fun controlServerFinishesScrollingAfterTheMarkExpires() = loginAfter(2_960)
+    @Test fun controlServerFollowsTheLastTransferBeforeExpiry() = loginAfter(2_976)
+    @Test fun controlServerDoesNotStartATransferOnTheExpiryFrame() = loginAfter(2_992)
     @Test fun controlServerDoesNotStartScrollingOnceTheMarkExpires() = loginAfter(3_024)
     @Test fun controlServerDoesNotFollowLoginAfterTheFade() = loginAfter(3_100)
-    @Test fun movingThePageBeforeLoginReleasesControlServer() = loginAfter(300, move = true)
+    @Test fun movingThePageBeforeLoginReleasesControlServer() = loginAfter(300, move = ManualScroll.Before)
 
-    private fun loginAfter(delay: Long, move: Boolean = false) {
-        val state = mutableStateOf<TailnetState>(TailnetState.Starting)
+    @Test fun customServerFinishesScrollingAfterTheMarkExpires() = loginAfter(2_960, custom = true)
+    @Test fun customServerFollowsTheLastTransferBeforeExpiry() = loginAfter(2_976, custom = true)
+    @Test fun customServerDoesNotStartATransferOnTheExpiryFrame() = loginAfter(2_992, custom = true)
+    @Test fun customServerDoesNotStartScrollingOnceTheMarkExpires() = loginAfter(3_024, custom = true)
+    @Test fun movingThePageBeforeSelectingACustomServerReleasesTheMark() = loginAfter(300, move = ManualScroll.Before, custom = true)
+
+    @Test fun manualScrollInterruptsTheLogOutTransfer() = loginAfter(2_960, move = ManualScroll.During)
+    @Test fun manualScrollInterruptsTheCustomServerTransfer() = loginAfter(2_960, move = ManualScroll.During, custom = true)
+
+    private enum class ManualScroll { Before, During }
+
+    private fun loginAfter(delay: Long, move: ManualScroll? = null, custom: Boolean = false) {
+        val state = mutableStateOf<TailnetState>(if (custom) TailnetState.Off else TailnetState.Starting)
+        val target = if (custom) CONTROL_SERVER else "tailscale-log-out"
         val route = settingRoute(CONTROL_SERVER)
         lateinit var session: SettingsSession
         lateinit var fake: FakeSettingsHost
@@ -808,40 +822,50 @@ class SettingsShownSettingTest {
             SettingsShellFrame(host, fake, FoldedWidth, session, height = 360)
         }
         val scroll = pageScroll("tailscale-content")
-        fullyVisible("tailscale-node", scroll)
+        fullyVisible(if (custom) "tailscale-advanced" else "tailscale-node", scroll)
         val request = session.shown
         assertNull(request.pendingTag)
         val start = scroll.axis().value()
-        if (move) scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 160f) }
+        if (move == ManualScroll.Before) scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 160f) }
         val before = scroll.axis().value()
-        if (move) assertTrue(before > start)
+        if (move == ManualScroll.Before) assertTrue(before > start)
         // Keep idling from running the entire fade before the login reaches the UI.
         compose.mainClock.autoAdvance = false
         compose.mainClock.advanceTimeBy(delay)
         compose.runOnUiThread {
-            state.value = TailnetState.Running("phone", emptyList())
-            fake.settings.tailnetControl.signedIn()
+            // Selecting a custom server adds the Field immediately, before sign-in completes.
+            if (custom) fake.settings.tailnetControl.select("https://hs.example")
+            else {
+                state.value = TailnetState.Running("phone", emptyList())
+                fake.settings.tailnetControl.signedIn()
+            }
         }
         repeat(30) { frame ->
             compose.mainClock.advanceTimeByFrame()
             compose.waitForIdle()
-            if (delay == 2_960L && frame == 5) {
+            if (delay in 2_960L..2_976L && frame == 5) {
                 // The original fade must finish while the new row is still moving.
                 assertTrue(scroll.axis().value() > before)
                 assertNull(request.tag)
+                assertNull(request.pendingTag)
                 assertEquals(0f, request.alpha)
                 val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
                 assertNull(SettingsSession.Saver.restore(saved)!!.shown.tag)
+                if (move == ManualScroll.During) {
+                    scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -1_000f) }
+                }
             }
         }
         val after = scroll.axis().value()
-        val follow = !move && delay < 3_000
-        val button = compose.onNodeWithTag("tailscale-log-out-button", true).fetchSemanticsNode()
-        assertEquals("login at $delay ms, $before -> $after", if (follow) button.size.height.toFloat() else 0f,
-            button.boundsInRoot.height, 1f)
+        // At 16 ms per frame the new row needs two frames for placement and the
+        // request. A change at 2,992 ms would first ask on the 3,024 ms expiry frame.
+        val follow = move == null && delay <= 2_976
+        val row = compose.onNodeWithTag(if (custom) "$target-row" else "$target-button", true).fetchSemanticsNode()
+        assertEquals("$target at $delay ms, $before -> $after", if (follow) row.size.height.toFloat() else 0f,
+            row.boundsInRoot.height, 1f)
         if (follow) {
             assertTrue(after > before)
-            fullyVisible("tailscale-log-out", scroll)
+            fullyVisible(target, scroll)
             assertNull(request.pendingTag)
         } else assertEquals(before, after, 1f)
         compose.mainClock.advanceTimeBy(3_200 - delay)
@@ -849,8 +873,52 @@ class SettingsShownSettingTest {
         compose.runOnIdle { assertNull("the transfer extended the mark", request.tag) }
         if (!follow) {
             compose.runOnIdle { session.go(route) }
-            fullyVisible("tailscale-log-out", scroll)
+            fullyVisible(target, scroll)
         }
+    }
+
+    @Test fun onlyAChangeOfControlServerRowTransfersTheLiveMark() {
+        val state = mutableStateOf<TailnetState>(TailnetState.Off)
+        val request = ShownSetting(CONTROL_SERVER)
+        var calls = 0
+        lateinit var fake: FakeSettingsHost
+        compose.setContent {
+            val context = LocalContext.current
+            fake = remember { FakeSettingsHost(context) }
+            val host = remember { object : SettingsHost by fake { override val tailnetState get() = state.value } }
+            VeloTheme(UiSize.Medium) {
+                CompositionLocalProvider(LocalShownSetting provides request, LocalPageScroll provides rememberPageScroll(),
+                    LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
+                    Box(CountRequests { calls++ }) {
+                        key(state.value) { DeviceSettings(host) }
+                    }
+                }
+            }
+        }
+        fun expect(row: ControlServerRow, count: Int, vararg states: TailnetState) {
+            for (next in states) {
+                compose.runOnIdle { state.value = next }
+                compose.runOnIdle {
+                    assertEquals(row, controlServerRow(fake.settings, next))
+                    assertEquals("$row, $next", count, calls)
+                    assertEquals(CONTROL_SERVER, request.tag)
+                    assertNull(request.pendingTag)
+                }
+            }
+        }
+        val advanced = arrayOf(TailnetState.Off, TailnetState.Error("offline"), TailnetState.LoggedOut,
+            TailnetState.NeedsLogin("https://login.example"))
+        val node = arrayOf(TailnetState.Starting, TailnetState.NeedsLogs, TailnetState.LockedOut("test"),
+            TailnetState.Running("phone", emptyList()))
+        expect(ControlServerRow.Advanced, 1, *advanced)
+        expect(ControlServerRow.Node, 2, *node)
+        val control = fake.settings.tailnetControl
+        compose.runOnIdle { control.signedIn() }
+        expect(ControlServerRow.LogOut, 3, *advanced, *node)
+        compose.runOnIdle { control.signedOut(control.login, control.origin); control.select("https://hs.example") }
+        expect(ControlServerRow.Field, 4, *advanced, *node)
+        compose.runOnIdle { control.signedIn() }
+        expect(ControlServerRow.Field, 4, *advanced, *node)
     }
 
     @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])

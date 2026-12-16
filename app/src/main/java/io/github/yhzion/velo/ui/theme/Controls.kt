@@ -210,7 +210,7 @@ internal fun tagged(tag: String?, part: String): Modifier = if (tag != null) Mod
  * jump is a new ask, so the same row asked for again is brought into view and marked again, even while it still is.
  */
 @Stable
-internal class ShownSetting(initial: String?) {
+internal class ShownSetting(val initial: String?) {
     var tag by mutableStateOf(initial)
         private set
     // Layout changes above a pending row can interrupt its first scroll.
@@ -271,24 +271,25 @@ internal val LocalShownSetting = staticCompositionLocalOf<ShownSetting?> { null 
 internal fun Modifier.shownSetting(tag: String?, standIn: String? = null): Modifier {
     if (tag == null) return this
     val shown = LocalShownSetting.current ?: return this
+    if (tag != shown.initial) return this
     // Only a scrollable settings page can follow a stand-in and yield to manual scrolling.
     val row = if (standIn != null && LocalPageScroll.current != null) standIn else tag
-    // Keep this row's requester attached until its scroll finishes, even if the mark fades
-    // mid-scroll. A different row or a new selection cannot inherit that work.
-    val moving = if (row != tag) remember(shown, row) { mutableStateOf(false) } else null
+    // A live mark can transfer to the setting's own row as well as to a stand-in.
+    // Keep only that transfer attached if the mark fades before the scroll finishes.
+    var transferring by remember(shown, row) { mutableStateOf(false) }
     val marked = shown.tag == tag
-    if (!marked && moving?.value != true) return this
+    if (!marked && !transferring) return this
     val mark = if (marked) Modifier.background(VeloTheme.surface.selected.copy(alpha = shown.alpha)) else Modifier
     if (marked && !shown.needsReveal(row)) return then(mark)
     // Asked once the row has its place: a request before the first layout has no rectangle to bring into view.
     val requester = remember { BringIntoViewRequester() }
     var placed by remember { mutableStateOf(false) }
     if (placed) LaunchedEffect(shown, shown.pageOffset, row) {
-        moving?.value = true
+        transferring = shown.pendingTag == null
         try {
             shown.reveal(requester, row)
         } finally {
-            moving?.value = false
+            transferring = false
         }
     }
     return this.onGloballyPositioned { if (!placed) placed = true }

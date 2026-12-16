@@ -35,6 +35,36 @@ class SettingsSearchTest {
         assertEquals(BOLD_BRIGHT, first("bold").title)
     }
 
+    @Test fun edgeFindsOnlyTheChannelAndTapKeepsItsOriginalResults() {
+        for (saved in listOf(emptyList(), listOf(ssh, web))) {
+            for (query in listOf("edg", "Edge", "Edge updates")) {
+                assertEquals(query, listOf(settingRoute("updates-channel")), find(query, saved).map { it.route })
+            }
+            assertEquals(listOf("Tap gestures", "Double tap", "Triple tap", "Switch action",
+                "Open keyboard from its button only"), find("tap", saved).map { it.title })
+        }
+    }
+
+    @Test fun compactSearchCanCrossOriginalFieldsButNotNewHeadingsAndAliases() {
+        // Take both sides of a boundary as typed, including partial words.
+        fun touching(left: String, right: String, title: String, expected: Boolean) {
+            for (end in 1..left.length) for (start in 1..right.length) {
+                val query = left.takeLast(end) + right.take(start)
+                if (query.length < 4) continue
+                assertEquals("$title for $query", expected, find(query, emptyList()).any { it.title == title })
+            }
+        }
+        touching("closed", "General", "Notify me about updates", false)
+        touching("font", "Appearance", "Font", false)
+        touching("크기", "display", "Size", false)
+        touching("closed", "About", "Notify me about updates", true)
+        touching("크기", "interface", "Size", true)
+        touching("bar", "Long", "Key bar", true)
+        touching("Tailscale", "For", "Control server", true)
+        assertEquals(listOf("Custom color"), find("HighlightcolorHue", emptyList()).map { it.title })
+        assertEquals(listOf("Key bar"), find("Keyboard›KeybarLong-press", emptyList()).map { it.title })
+    }
+
     @Test fun programIconOptionsHaveSearchableEnglishAndKoreanTitles() {
         for (query in listOf("Show colored icons", "컬러 아이콘 표시", "monochrome", "흑백")) {
             assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-icon-color"), first(query).route)

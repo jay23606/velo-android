@@ -60,7 +60,7 @@ private const val AboutWords = "About, 정보"
 
 /**
  * A setting as the search finds it: its [title] and [ko] name, the words it is looked for with ([words], English and
- * Korean), its [subtitle], the other fixed lines its page writes about it ([notes]: a caption, a hint, a warning), and
+ * Korean), [sectionWords] for the new headings, its [subtitle], other fixed lines on its page ([notes]), and
  * where it is: a [category], the page under it ([level]) and its row ([tag]; null for a page itself, opened at its
  * top). [needs] says what the row waits for with these settings while the node is in its state, null while it is on
  * its page; the search then names that and goes there. A setting [perRemote] is each saved remote's own: the search
@@ -71,7 +71,7 @@ internal class SettingEntry(
     val tag: String? = null, val words: String = "", val subtitle: String? = null,
     val needs: (Settings, TailnetState) -> Prerequisite? = { _, _ -> null }, val perRemote: PerRemote? = null,
     val notes: List<String> = emptyList(),
-    section: String? = null, subsection: String? = null,
+    section: String? = null, subsection: String? = null, val sectionWords: String? = null,
     val formerCategory: String? = when (category) {
         Workspace -> WorkspaceWords
         Terminal -> "$AppearanceWords, 터미널"
@@ -150,27 +150,27 @@ private fun alertKind(kind: PaneAlertKind, ko: String): List<SettingEntry> {
 
 /** Every setting the search finds, in the order of the pages. */
 internal val SettingsCatalog: List<SettingEntry> = listOf(
-    SettingEntry("Size", "크기", Workspace, tag = "appearance-size", formerCategory = AppearanceWords, words = "display, interface size, ui size, scale, 화면 크기, 인터페이스", section = "Appearance"),
+    SettingEntry("Size", "크기", Workspace, tag = "appearance-size", formerCategory = AppearanceWords, sectionWords = "display", words = "interface size, ui size, scale, 화면 크기, 인터페이스", section = "Appearance"),
     SettingEntry("Rail position", "레일 위치", Workspace, tag = "workspace-rail-position", subtitle = RailCaption,
-        words = "layout, 도구 막대, rail, sidebar, left, right, dynamic, 레일, 사이드바, 왼쪽, 오른쪽", section = "Toolbar"),
-    SettingEntry("Switch action", "전환 동작", Workspace, tag = "workspace-rail-switch-action", subtitle = SwitchCaption, words = "layout, 도구 막대, rail, shake, double tap, hold, long press, 길게 누르기, 사이드바 버튼, 레일, 흔들기",
+        sectionWords = "layout, 도구 막대", words = "rail, sidebar, left, right, dynamic, 레일, 사이드바, 왼쪽, 오른쪽", section = "Toolbar"),
+    SettingEntry("Switch action", "전환 동작", Workspace, tag = "workspace-rail-switch-action", subtitle = SwitchCaption, sectionWords = "layout, 도구 막대", words = "rail, shake, double tap, hold, long press, 길게 누르기, 사이드바 버튼, 레일, 흔들기",
         needs = until(railDynamic) { it.railPosition == RailPosition.Dynamic }, section = "Toolbar"),
     SettingEntry("Show colored icons", "컬러 아이콘 표시", Workspace, SettingsLevel.CustomizeTabs, tag = "appearance-icon-color",
-        formerCategory = AppearanceWords, words = "$WorkspaceWords, 탭 사용자화, 도구 막대, program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백", section = "Toolbar", subsection = "Tab icons"),
+        formerCategory = AppearanceWords, sectionWords = "$WorkspaceWords, 탭 사용자화, 도구 막대", words = "program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백", section = "Toolbar", subsection = "Tab icons"),
     SettingEntry("Shell icon color", "셸 아이콘 색상", Workspace, SettingsLevel.CustomizeTabs, tag = "appearance-shell-theme",
-        formerCategory = AppearanceWords, words = "$WorkspaceWords, 탭 사용자화, 도구 막대, program icons, terminal, default artwork, text color, accent color, shell icon theme, 셸 아이콘 테마, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색", section = "Toolbar", subsection = "Tab icons"),
-    SettingEntry("Overview", "전체 보기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-overview", subtitle = OverviewCaption, words = "layout, 탭 사용자화, 도구 막대, overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드", section = "Toolbar", subsection = "Tab behavior"),
-    SettingEntry("Session on last tab closed", "마지막 탭 닫기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-last-tab", subtitle = LastTabCaption, words = "tabs & splits, 탭 사용자화, 도구 막대, close tab, session, closing last tab, 탭 닫기", section = "Toolbar", subsection = "Closing tabs"),
-    SettingEntry("Pane style", "패널 스타일", Workspace, tag = "appearance-pane-style", formerCategory = AppearanceWords, words = "display, padding, compact, comfortable, 패널, 페인, 여백", section = "Panes"),
-    SettingEntry("Highlight color", "강조 색", Workspace, SettingsLevel.Highlight, formerCategory = AppearanceWords, words = "display, 패널, accent, active pane, colour, 활성 패널, 색상, 하이라이트", section = "Panes"),
+        formerCategory = AppearanceWords, sectionWords = "$WorkspaceWords, 탭 사용자화, 도구 막대", words = "program icons, terminal, default artwork, text color, accent color, shell icon theme, 셸 아이콘 테마, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색", section = "Toolbar", subsection = "Tab icons"),
+    SettingEntry("Overview", "전체 보기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-overview", subtitle = OverviewCaption, sectionWords = "layout, 탭 사용자화, 도구 막대", words = "overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드", section = "Toolbar", subsection = "Tab behavior"),
+    SettingEntry("Session on last tab closed", "마지막 탭 닫기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-last-tab", subtitle = LastTabCaption, sectionWords = "tabs & splits, 탭 사용자화, 도구 막대", words = "close tab, session, closing last tab, 탭 닫기", section = "Toolbar", subsection = "Closing tabs"),
+    SettingEntry("Pane style", "패널 스타일", Workspace, tag = "appearance-pane-style", formerCategory = AppearanceWords, sectionWords = "display", words = "padding, compact, comfortable, 패널, 페인, 여백", section = "Panes"),
+    SettingEntry("Highlight color", "강조 색", Workspace, SettingsLevel.Highlight, formerCategory = AppearanceWords, sectionWords = "display, 패널", words = "accent, active pane, colour, 활성 패널, 색상, 하이라이트", section = "Panes"),
     SettingEntry("Custom color", "사용자 지정 색", Workspace, SettingsLevel.Highlight, "appearance-highlight-picker",
-        formerCategory = AppearanceWords, words = "display, 패널, custom, highlight, color picker, saturation, brightness, 사용자 지정, 색상 선택",
+        formerCategory = AppearanceWords, sectionWords = "display, 패널", words = "custom, highlight, color picker, saturation, brightness, 사용자 지정, 색상 선택",
         notes = listOf("Hue", "Hex", HighlightLowContrastNote), needs = until(customHighlight) { it.paneHighlight.isCustom }, section = "Panes"),
     SettingEntry("Balance splits after opening or closing", "분할 균형 맞추기", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-auto-balance", subtitle = BalanceCaption,
-        words = "tabs & splits, 패널 사용자화, 분할 및 포커스, split, balance, panes, 자동, 분할, 균형", section = "Panes", subsection = "Splits & focus"),
-    SettingEntry("Minimized windows", "최소화된 창", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-minimized", words = "layout, 패널 사용자화, 플로팅 창, capsule, corner, minimize, 캡슐, 모서리, 위치, 최소화", section = "Panes", subsection = "Floating windows"),
+        sectionWords = "tabs & splits, 패널 사용자화, 분할 및 포커스", words = "split, balance, panes, 자동, 분할, 균형", section = "Panes", subsection = "Splits & focus"),
+    SettingEntry("Minimized windows", "최소화된 창", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-minimized", sectionWords = "layout, 패널 사용자화, 플로팅 창", words = "capsule, corner, minimize, 캡슐, 모서리, 위치, 최소화", section = "Panes", subsection = "Floating windows"),
     SettingEntry("Undo Close lasts", "닫기 되돌리기 시간", Workspace, tag = "workspace-undo-close",
-        words = "tabs & splits, undo, restore, reopen, 되돌리기, 실행 취소, 복원", section = "Undo Close"),
+        sectionWords = "tabs & splits", words = "undo, restore, reopen, 되돌리기, 실행 취소, 복원", section = "Undo Close"),
 
     SettingEntry("Font", "글꼴", Terminal, SettingsLevel.Font, words = "terminal font, typeface, 폰트, 서체, 터미널 글꼴", section = "Typography"),
     SettingEntry(ImportFont, "글꼴 가져오기", Terminal, SettingsLevel.Font, "font-import-button", words = "ttf, otf, ttc, 폰트 가져오기", section = "Typography"),
@@ -192,7 +192,7 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Smooth movement", "부드러운 이동", Terminal, SettingsLevel.Cursor, "appearance-cursor-smooth",
         subtitle = CURSOR_SMOOTH_LINE, words = "cursor, animation, glide, reduce motion, 커서, 애니메이션"),
     SettingEntry(REMOTE_PROGRAM_COPY, "프로그램의 클립보드 복사 허용", Terminal, tag = "remotes-program-copy", subtitle = REMOTE_PROGRAM_COPY_LINE,
-        formerCategory = RemotesWords, words = "권한, 터미널, clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE), section = "Permissions"),
+        formerCategory = RemotesWords, sectionWords = "권한, 터미널", words = "clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE), section = "Permissions"),
 
     SettingEntry("Key bar", "키 바", Keyboard, SettingsLevel.KeyBar, "keyboard-layout", words = "keys, extra keys, toolbar, 키바, 단축키",
         notes = listOf(OneRowHint, TwoRowsStartHint, TwoRowsHint)),
@@ -284,7 +284,7 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
         perRemote = PerRemote.Ssh, notes = listOf(HOST_KEY_FORGET_TEXT)),
 
     SettingEntry("Keep screen on while using Velo", "화면 켜짐 유지", About, tag = "workspace-keep-screen-on",
-        formerCategory = WorkspaceWords, words = "phone, 이 기기, screen on, sleep, timeout, display, 화면, 절전", section = "This device"),
+        formerCategory = WorkspaceWords, sectionWords = "phone, 이 기기", words = "screen on, sleep, timeout, display, 화면, 절전", section = "This device"),
     SettingEntry("Updates", "업데이트", About, SettingsLevel.Updates, words = "update, upgrade, new version, 새 버전"),
     SettingEntry("Check for updates automatically", "업데이트 자동 확인", About, SettingsLevel.Updates, "updates-auto-check",
         subtitle = AUTO_CHECK_LINE, words = "update, automatic, 자동"),
@@ -324,6 +324,17 @@ private val oldPageCategories = buildMap {
 private val oldPlaces = oldPageCategories.mapValues { (level, names) -> "${names.first()} › ${level.title}" }
 private val oldCategories = oldPageCategories.values.flatten().map { it.lowercase() }.toSet()
 
+private fun String.compact() = lowercase().replace(" ", "")
+
+// A space-free query can continue from an old page title into its notes ("Keybar Joy").
+// Keep the original field order. New headings and aliases are searched separately so
+// a subtitle ending in "closed" followed by "General" cannot supply "edge".
+private val compactCatalog = SettingsCatalog.associateWith { entry ->
+    val place = oldPlaces[entry.level] ?: entry.formerCategory?.substringBefore(',') ?: entry.category.title
+    val fields = listOfNotNull(entry.title, entry.ko, entry.words, entry.subtitle, place) + entry.notes
+    fields.joinToString("") { it.compact() }
+}
+
 // A complete old breadcrumb names the page and its children in catalog order.
 // Match it as a unit: a word in another heading (e.g. Terminal in Font size)
 // does not make that setting a child of Terminal font.
@@ -335,7 +346,7 @@ private val oldPagePaths = buildMap {
         val names = if (level == SettingsLevel.Font) listOf(level.title, "터미널 글꼴", page.title, page.ko)
             else listOf(level.title, page.ko)
         for (category in categories) for (name in names) {
-            put("$category›$name".lowercase().replace(" ", ""), entries)
+            put("$category›$name".compact(), entries)
         }
     }
 }
@@ -387,8 +398,8 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
     val oldPath = compact?.substringBefore('›') in oldCategories
     val remoteTokens = if (oldPath) words.split(' ').filter { it.isNotEmpty() } else tokens
     val found = mutableListOf<Pair<Int, SettingsHit>>()
-    fun offerRemote(title: String, ko: String, others: List<String?>, hit: () -> SettingsHit) {
-        score(words, remoteTokens, title, ko, others.filterNotNull(), joinKorean = !oldPath)?.let { found += it to hit() }
+    fun offerRemote(title: String, ko: String, others: List<String>, joined: String, hit: () -> SettingsHit) {
+        score(words, remoteTokens, title, ko, others, joined, joinKorean = !oldPath)?.let { found += it to hit() }
     }
     for (entry in searchable) {
         // A complete path fixes the catalog results, but can also be a saved remote's name.
@@ -402,12 +413,10 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
             Notifications -> "알림"
             else -> entry.formerCategory
         } else entry.formerCategory
-        // In the original fields a page was followed immediately by its notes, so
-        // a space-free match can continue across that boundary ("Keybar Joy").
-        val oldPlace = if (oldPath) oldPlaces[entry.level] else null
+        val joined = compactCatalog[entry].orEmpty()
         val others = if (oldPath && entry.perRemote != null)
-            listOf(entry.words, entry.subtitle, RemotesWords.substringBefore(',')) + entry.notes
-        else listOf(entry.words, entry.subtitle, if (path) entry.path else entry.place, category, oldPlace) + entry.notes
+            listOfNotNull(entry.words, entry.subtitle, RemotesWords.substringBefore(',')) + entry.notes
+        else listOfNotNull(entry.words, entry.sectionWords, entry.subtitle, if (path) entry.path else entry.place, category) + entry.notes
         val remotes = when (entry.perRemote) {
             null -> null
             PerRemote.Any -> saved
@@ -415,16 +424,16 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
         }
         when {
             remotes == null -> {
-                val rank = score(words, tokens, entry.title, entry.ko, others.filterNotNull())
+                val rank = score(words, tokens, entry.title, entry.ko, others, joined)
                 if (rank != null || entry in partial) found += (rank ?: PathScore) to entry.hit(settings, tailnet)
             }
-            remotes.isEmpty() -> offerRemote(entry.title, entry.ko, others) {
+            remotes.isEmpty() -> offerRemote(entry.title, entry.ko, others, joined) {
                 val hint = if (entry.perRemote == PerRemote.Ssh) "In an SSH remote's details" else "In a saved remote's details"
                 SettingsHit(keyOf(entry.title), entry.title, Remotes.title, hint, settingRoute("remotes-add-remote-row"))
             }
             else -> for (remote in remotes) {
                 val name = remoteName(remote)
-                offerRemote(entry.title, entry.ko, others + name) {
+                offerRemote(entry.title, entry.ko, others + name, joined + name.compact()) {
                     SettingsHit(keyOf(entry.title) + "@" + remote.id, entry.title, "${Remotes.title} › $name", null,
                         SettingsRoute(Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id, setting = entry.tag))
                 }
@@ -433,7 +442,8 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
     }
     for (remote in saved) {
         val name = remoteName(remote)
-        offerRemote(name, "", listOf(remote.url, "remote, host, server, 원격, 서버")) {
+        val others = listOf(remote.url, "remote, host, server, 원격, 서버")
+        offerRemote(name, "", others, name.compact() + others.joinToString("") { it.compact() }) {
             SettingsHit("remote@" + remote.id, name, Remotes.title, null, SettingsRoute(Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id))
         }
     }
@@ -447,13 +457,16 @@ private fun keyOf(title: String) = title.lowercase().replace(Regex("[^a-z0-9]+")
 
 /**
  * How well [words] name a setting called [title] and, in Korean, [ko], whose [others] are its other words; null when
- * they do not. Either name that is the words comes first, then one that starts with them, then one holding them.
+ * they do not. Only [joined] allows a compact match to span fields. Either exact name comes first, then a prefix, then a substring.
  */
-private fun score(words: String, tokens: List<String>, title: String, ko: String, others: List<String>, joinKorean: Boolean = true): Int? {
+private fun score(
+    words: String, tokens: List<String>, title: String, ko: String, others: List<String>, joined: String, joinKorean: Boolean = true,
+): Int? {
     val names = listOf(title.lowercase(), ko.lowercase()).filter { it.isNotEmpty() }
     val fields = names + others.map { it.lowercase() }
     val all = fields.joinToString(" ")
-    if (!tokens.all { it in all } && words.replace(" ", "") !in all.replace(" ", "")) {
+    val compact = words.replace(" ", "")
+    if (!tokens.all { it in all } && compact !in joined && fields.none { compact in it.replace(" ", "") }) {
         if (!joinKorean) return null
         // Korean names can include English words (SSH 키). A joined token must still
         // come from one field. Rank the original names and words below.
