@@ -405,15 +405,16 @@ private val detailControls = buildMap {
         val entry = detailTitles.getValue(title.compact())
         for (label in labels) {
             val field = label.removePrefix("$title ")
-            put((title + field).compact(), entry)
-            put((entry.ko + field).compact(), entry)
+            put("$title $field".lowercase(), entry)
+            put("${entry.ko} $field".lowercase(), entry)
         }
     }
     group("Proxy", proxyFields)
     group(TAB_STARTS_TITLE, TabStart.Kind.entries.map(::tabStartKindLabel))
     group(SshDetail.HostKey.label, listOf(FORGET))
-    put(JUMP_HOST.compact(), detailTitles.getValue("Jump hosts".compact()))
+    put(JUMP_HOST.lowercase(), detailTitles.getValue("Jump hosts".compact()))
 }
+private val compactControls = detailControls.mapKeys { it.key.compact() }
 
 // A term can come from any field of the same row. The location and the
 // host are already accounted for, so neither can supply a missing word.
@@ -480,7 +481,7 @@ private class HostMatch(
     val title = detailTitles[phrase]
     // A field can fix a whole host's boundary. Leave compact-only aliases
     // to the usual longest-name and keyword ranking.
-    val exact = title ?: if (wholeName) detailControls[phrase] else null
+    val exact = title ?: if (wholeName) compactControls[phrase] else null
     val rows = term.detailRows().ifEmpty { setOfNotNull(exact) }
     val startsWithTitle = detailTitles.keys.any(phrase::startsWith)
 }
@@ -501,6 +502,9 @@ private class HostMatch(
 private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
     val plain = '›' !in text
     if (saved.isEmpty() || (' ' !in text && plain)) return null
+    // "Proxy port" searches all eligible hosts even if one is named "port".
+    // Keep word boundaries here: "Hostkey Forget" can name the host "Forget".
+    if (plain && text.lowercase().replace(detailBoundary, " ") in detailControls) return null
     val labels = saved.groupBy(::remoteName)
     val folded = saved.groupBy { remoteName(it).lowercase() }
     val joined = saved.groupBy { remoteName(it).compact() }

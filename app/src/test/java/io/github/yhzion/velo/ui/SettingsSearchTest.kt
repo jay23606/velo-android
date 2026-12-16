@@ -521,6 +521,51 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun automaticWebHostNamesCannotTakeTheLastWordOfAProxyField() {
+        for (name in listOf("host", "port", "username")) {
+            inBothOrders(ssh, web.copy(label = "", url = "https://$name.example")) { saved ->
+                val lab = saved.single { it.label == "Lab" }
+                val other = saved.single { it.label == name }
+                for (query in listOf("Proxy $name", "proxy $name", "Proxy  $name", "프록시 $name")) {
+                    val proxy = find(query, saved).filter { it.title == "Proxy" }
+                    assertEquals(query, listOf(lab.id), proxy.map { it.route.remoteId })
+                    assertEquals(query, "remote-details-advanced", proxy.single().route.setting)
+                    val fallback = find(query, listOf(other)).single { it.title == "Proxy" }
+                    assertEquals(query, settingRoute("remotes-add-remote-row"), fallback.route)
+                }
+                for (query in listOf("$name › Proxy", "Proxy › $name", "Remote Hosts › $name › Proxy")) {
+                    assertTrue(query, find(query, saved).none { it.route.remoteId != null || it.route.setting == "remotes-add-remote-row" })
+                }
+            }
+        }
+    }
+
+    @Test fun aStandaloneControlKeepsAllEligibleHostsEvenWhenPartOfItNamesOne() {
+        fun checkControl(title: String, vararg controls: String) {
+            for (control in controls) {
+                for (name in listOf(control.substringBeforeLast(' '), control.substringAfterLast(' '))) {
+                    val sshHosts = listOf(ssh, ssh2.copy(label = name))
+                    val expected = if (title == TAB_STARTS_TITLE) sshHosts + web else sshHosts
+                    val hits = find(control, sshHosts + web).filter { it.title == title }
+                    assertEquals("$control ($name)", expected.map { it.id }, hits.map { it.route.remoteId })
+                    val literal = find(control, sshHosts + web.copy(label = control))
+                    assertTrue(control, literal.any { it.route.remoteId == web.id && it.route.setting == null })
+                }
+            }
+        }
+        checkControl("Proxy", "Proxy port", "프록시 username")
+        checkControl("Jump hosts", "Jump host", "점프 호스트")
+        checkControl("New Tab with", "New Tab with Shell", "새 탭 시작 명령 Command")
+        checkControl("Host key", "Host key Forget", "호스트 키 Forget")
+    }
+
+    @Test fun aJoinedTitleFollowedByAHostNameStillTargetsThatHost() {
+        inBothOrders(ssh, ssh2.copy(label = "Forget"), web.copy(label = "Shell")) { saved ->
+            assertDetail(saved, "Forget", "Hostkey Forget", "Host key", "remote-details-host-key")
+            assertDetail(saved, "Shell", "NewTab with Shell", TAB_STARTS_TITLE, "remote-details-tab-starts")
+        }
+    }
+
     @Test fun completeEditorLabelsKeepTheHostBeforeTheFieldInEitherLanguage() {
         fun checkFields(title: String, tag: String, vararg fields: String) {
             for (field in fields) {
