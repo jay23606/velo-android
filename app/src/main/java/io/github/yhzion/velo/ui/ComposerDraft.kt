@@ -50,37 +50,53 @@ internal const val FILE_TOO_LARGE = "Choose a file of 8 MiB or less."
 internal const val PROVIDER_STALLED = "The file provider stopped returning data."
 
 /** SIZE can be absent or wrong. Never store more than the limit; probe one byte past it for EOF. */
-internal fun readComposerBytes(input: InputStream, reportedSize: Long?): ByteArray {
-    val limit = 8 * 1024 * 1024
-    fun tooLarge(): Nothing = throw IOException(FILE_TOO_LARGE)
-    if (reportedSize != null && reportedSize > limit) tooLarge()
-    var bytes = ByteArray(reportedSize?.takeIf { it >= 0 }?.toInt() ?: DEFAULT_BUFFER_SIZE)
+internal fun readComposerBytes(input: InputStream, reportedSize: Long?): ByteArray =
+    readBounded(input, reportedSize, COMPOSER_LIMIT) { IOException(FILE_TOO_LARGE) }
+
+/** The most one composer attachment holds. */
+internal const val COMPOSER_LIMIT = 8 * 1024 * 1024
+
+/**
+ * Reads [input] to its end without trusting SIZE, which can be absent or wrong: it keeps at most
+ * [limit] bytes, and one more is [tooLarge]. [progress] hears, on the reading thread, how many bytes it holds so far.
+ */
+internal fun readBounded(
+    input: InputStream, reportedSize: Long?, limit: Int, progress: (Int) -> Unit = {}, tooLarge: () -> IOException,
+): ByteArray {
+    if (reportedSize != null && reportedSize > limit) throw tooLarge()
+    val least = DEFAULT_BUFFER_SIZE.coerceAtMost(limit)
+    var bytes = ByteArray(reportedSize?.takeIf { it >= 0 }?.coerceAtMost(limit.toLong())?.toInt() ?: least)
     var used = 0
     while (true) {
         if (used == bytes.size) {
             val next = input.read()
             if (next < 0) return bytes
-            if (used == limit) tooLarge()
-            bytes = bytes.copyOf((used * 2).coerceIn(DEFAULT_BUFFER_SIZE, limit))
+            if (used == limit) throw tooLarge()
+            bytes = bytes.copyOf((used * 2).coerceIn(least, limit))
             bytes[used++] = next.toByte()
         } else {
             val n = input.read(bytes, used, bytes.size - used)
             if (n < 0) return bytes.copyOf(used)
             if (n == 0) throw IOException(PROVIDER_STALLED)
             used += n
+            progress(used)
         }
     }
 }
 
-/** What the attach control's menu does: open the document picker for [mime], or take a failed load away. */
-internal enum class AttachAction(val mime: String?) { Image("image/*"), File("*/*"), Remove(null) }
+/**
+ * What the attach control's menu does: open the system photo picker, or the document picker for any file,
+ * or take a failed load away.
+ */
+internal enum class AttachAction { Image, File, Remove }
 
 /**
  * The attach control's menu. A draft holds several attachments, so choosing again adds one;
- * each attachment has its own Remove. Remove is here only for a load that failed ([ComposerDraft.removable]).
+ * each attachment has its own Remove. Where a device has no system photo picker, AndroidX opens the
+ * document picker for images instead (#1057). Remove is here only for a load that failed ([ComposerDraft.removable]).
  */
 internal fun attachMenu(removable: Boolean): List<MenuItem<AttachAction>> = listOfNotNull(
-    MenuItem(AttachAction.Image, "Image…"),
+    MenuItem(AttachAction.Image, "Photo Library…"),
     MenuItem(AttachAction.File, "File…"),
     if (removable) MenuItem(AttachAction.Remove, "Remove") else null,
 )
@@ -101,6 +117,8 @@ internal class ComposerDraft {
     var attachments by mutableStateOf<List<ComposerAttachment>>(emptyList())
         private set
     var loading by mutableStateOf(false)
+    /** The file [loading] after a pick, as its provider named it; null until the name is read, and once the load ended. */
+    var pendingName by mutableStateOf<String?>(null)
     var loadError by mutableStateOf<String?>(null)
     var stale by mutableStateOf(false)
         private set

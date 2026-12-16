@@ -2,7 +2,7 @@ package io.github.yhzion.velo.core
 
 import android.view.Surface
 
-/** JNI bridge to libvelocore.so (Zig). sendComposer is worker-only. */
+/** JNI bridge to libvelocore.so (Zig). sendComposer and shellUpload are worker-only. */
 object VeloCore {
     init {
         System.loadLibrary("velocore")
@@ -107,6 +107,22 @@ object VeloCore {
     @JvmStatic external fun invalidateComposer(core: Long)
     /** The files one after another, then the text, with Return after it when [submit] is set: "OK", or "<error> <files sent> <file that failed, -1 for none>". */
     @JvmStatic external fun sendComposer(core: Long, epoch: Long, session: String, block: String, text: String, names: Array<String>, data: Array<ByteArray>, submit: Boolean): String?
+    /**
+     * A token for one upload to the working directory of a shell's terminal (#1057), with its progress at 0; 0 while another upload's worker runs (one at a time). Take it with [composerTarget] before the upload begins.
+     */
+    @JvmStatic external fun shellUploadStart(core: Long): Long
+    /** Bytes of the current upload's archive the socket took so far. */
+    @JvmStatic external fun shellUploadSent(core: Long): Long
+    /** Ends the upload of [token]: nothing more is asked of the server for it and no path is typed. Another token's upload goes on. */
+    @JvmStatic external fun shellUploadCancel(core: Long, token: Long)
+    /**
+     * Worker-only, blocking, while it holds [core] alive: [archive] (one USTAR item named [name], of [entries] headers and [size] bytes of file content) goes into the working directory of the shell of the
+     * focused pane [block] of [session], under that name and over nothing, and then its quoted path is typed there without Enter. [epoch] is what [composerTarget] gave when the upload began and [token]
+     * what [shellUploadStart] gave. Answers `{"status":"ok","path":…}` (path typed), `{"status":"saved","path":…}` (published, typing not confirmed: show where it is, never retry) or
+     * `{"status":"error","code":…}` (nothing published; a code such as Canceled, TargetChanged, FileExists, Unsupported, Timeout, or another to show a generic message for), or null when the publish's
+     * outcome is unknown: never retry on null.
+     */
+    @JvmStatic external fun shellUpload(core: Long, epoch: Long, session: String, block: String, token: Long, name: String, archive: ByteArray, entries: Int, size: Int): String?
     @JvmStatic external fun key(core: Long, block: String, keyCode: Int, metaState: Int, unicode: Int, action: Int)
     @JvmStatic external fun sendText(core: Long, block: String, text: String): Boolean
     @JvmStatic external fun paste(core: Long, block: String, text: String, confirmed: Boolean): Boolean

@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -62,7 +65,9 @@ import io.github.yhzion.velo.ui.theme.glass
 import io.github.yhzion.velo.ui.theme.saidBy
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -73,7 +78,8 @@ internal class ComposerTarget(val conn: HostConnection, val session: String, val
 /** How long the dialog shows the check and "Sent" after a confirmed send, before it closes by itself. */
 internal const val SENT_SHOWN_MS = 900L
 
-private fun ContentResolver.loadDocument(uri: Uri): ComposerAttachment {
+/** The name and size [uri]'s provider announces, or an error saying which it did not give. */
+private fun ContentResolver.documentName(uri: Uri): Pair<String, Long?> {
     if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw IOException("Choose a document from the file picker.")
     val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
     val (name, size) = query(uri, columns, null, null, null)?.use { cursor ->
@@ -84,8 +90,17 @@ private fun ContentResolver.loadDocument(uri: Uri): ComposerAttachment {
         name to size
     } ?: throw IOException("The file provider did not return a name.")
     if (!usableAttachmentName(name)) throw IOException("Choose a file with a valid name (up to 255 bytes).")
-    val bytes = openInputStream(uri)?.use { readComposerBytes(it, size) } ?: throw IOException("Could not open the selected file.")
-    return ComposerAttachment(name, bytes)
+    return name to size
+}
+
+private fun ContentResolver.readDocument(uri: Uri, size: Long?): ByteArray =
+    openInputStream(uri)?.use { readComposerBytes(it, size) } ?: throw IOException("Could not open the selected file.")
+
+/** The document [uri] as an attachment. [onName], on the reading thread, hears its name before its bytes are read. */
+internal fun ContentResolver.loadDocument(uri: Uri, onName: (String) -> Unit = {}): ComposerAttachment {
+    val (name, size) = documentName(uri)
+    onName(name)
+    return ComposerAttachment(name, readDocument(uri, size))
 }
 
 /**
@@ -96,7 +111,11 @@ private fun ContentResolver.loadDocument(uri: Uri): ComposerAttachment {
  * buttons' row is fixed under the scroll, so Cancel and Send stay on the screen in any window.
  */
 @Composable
-internal fun ComposerDialog(target: ComposerTarget, notificationPending: Boolean, isCurrent: () -> Boolean, onClose: () -> Unit) {
+internal fun ComposerDialog(
+    target: ComposerTarget, notificationPending: Boolean, isCurrent: () -> Boolean, onClose: () -> Unit,
+    /** The photo library's picker. A test puts the document picker AndroidX uses where a device has no photo picker. */
+    photoPicker: ActivityResultContract<PickVisualMediaRequest, Uri?> = ActivityResultContracts.PickVisualMedia(),
+) {
     val draft = remember(target) { ComposerDraft() }
     val fieldFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { fieldFocus.requestFocus() }
@@ -105,33 +124,66 @@ internal fun ComposerDialog(target: ComposerTarget, notificationPending: Boolean
     val current = isCurrent()
     if (!current) SideEffect { draft.invalidate() }
     val editable = draft.editable && current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val main = remember { Handler(Looper.getMainLooper()) }
+    fun picked(uri: Uri?) {
         if (!isCurrent()) draft.invalidate()
         if (uri == null || !draft.editable) {
             draft.loading = false
         } else {
             // Read on selection, never as a side effect of Send. Cancel/disposal cannot dispatch a late result.
-            draft.removeLoadError()
-            scope.launch {
-                try {
-                    val file = runInterruptible(Dispatchers.IO) { context.contentResolver.loadDocument(uri) }
-                    draft.attach(file)
+            draft.loading = true
+            // Set on main only. A read that has not returned after READ_LIMIT_MS ends as unreadable whether or not
+            // it ever returns, and its late result is dropped: the row would hold Send off for good.
+            var settled = false
+            fun settle(result: Result<ComposerAttachment>?) {
+                if (settled) return
+                settled = true
+                draft.pendingName = null
+                draft.loading = false
+                if (!draft.editable) return
+                val failure = result?.exceptionOrNull()
+                if (result == null || failure != null) draft.loadError = failure?.localizedMessage ?: "Could not read the file."
+                else {
+                    if (!isCurrent()) draft.invalidate()
+                    draft.removeLoadError()
+                    draft.attach(result.getOrThrow())
+                }
+            }
+            lateinit var reader: Job
+            reader = scope.launch(start = CoroutineStart.LAZY) {
+                val limit = Runnable {
+                    settle(null)
+                    reader.cancel()
+                }
+                main.postDelayed(limit, READ_LIMIT_MS)
+                val result = try {
+                    Result.success(runInterruptible(Dispatchers.IO) {
+                        context.contentResolver.loadDocument(uri) { name -> main.post { if (!settled) draft.pendingName = name } }
+                    })
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    draft.loadError = e.localizedMessage ?: "Could not read the file."
+                    Result.failure(e)
                 } finally {
-                    draft.loading = false
+                    main.removeCallbacks(limit)
                 }
+                settle(result)
             }
+            reader.start()
         }
     }
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), ::picked)
+    // AndroidX falls back to Open Document on devices without a system photo picker.
+    val photos = rememberLauncherForActivityResult(photoPicker, ::picked)
     fun attach(action: AttachAction) {
         if (!isCurrent()) return
-        val mime = action.mime ?: return draft.removeLoadError()
+        if (action == AttachAction.Remove) return draft.removeLoadError()
         if (draft.editable && !draft.loading) {
             draft.loading = true
-            try { picker.launch(arrayOf(mime)) } catch (_: ActivityNotFoundException) {
+            try {
+                if (action == AttachAction.Image) photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                else files.launch(arrayOf("*/*"))
+            } catch (_: ActivityNotFoundException) {
                 draft.loading = false
                 draft.loadError = "No document picker is available."
             }
@@ -223,8 +275,8 @@ internal fun ComposerDialog(target: ComposerTarget, notificationPending: Boolean
 
 /**
  * The draft's attachments, one row each with its name and its own Remove, then "Attach…".
- * A tap on "Attach…" opens its menu ([attachMenu]): an image or any file from the document
- * picker, which is added after the others, and Remove for a load that failed.
+ * A tap on "Attach…" offers the photo library or files. Each selection is added after the others.
+ * A picked file has a row of its own while it is read (#1057), so what is still loading is seen, and Send stays off.
  */
 @Composable
 internal fun AttachControl(draft: ComposerDraft, enabled: Boolean, onAction: (AttachAction) -> Unit) {
@@ -246,6 +298,18 @@ internal fun AttachControl(draft: ComposerDraft, enabled: Boolean, onAction: (At
                 RowIconButton(Icons.Default.Close, "Remove ${file.name}", { draft.removeAttachment(file) }, enabled = enabled)
             }
         }
+        if (draft.loading) {
+            val description = draft.pendingName?.let { "Loading $it" } ?: "Loading…"
+            Row(
+                Modifier.fillMaxWidth().glass().heightIn(min = s.control).padding(horizontal = s.rowPadding)
+                    .semantics(mergeDescendants = true) { contentDescription = description; liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.spacedBy(s.rowGap), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(Modifier.size(s.iconSmall), color = c.secondary, strokeWidth = s.edge)
+                Text(draft.pendingName?.let { "Loading $it…" } ?: "Loading…", Modifier.weight(1f).saidBy(description),
+                    style = VeloTheme.type.bodyStrong, color = c.onGlass, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Box {
             Row(
                 Modifier.fillMaxWidth().glass().clickable(enabled = enabled, role = Role.Button) { menu = true }
@@ -253,7 +317,7 @@ internal fun AttachControl(draft: ComposerDraft, enabled: Boolean, onAction: (At
                 horizontalArrangement = Arrangement.spacedBy(s.rowGap), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Default.AttachFile, null, Modifier.size(s.iconSmall), tint = color)
-                Text(if (draft.loading) "Loading…" else "Attach…", Modifier.weight(1f), style = VeloTheme.type.bodyStrong,
+                Text("Attach…", Modifier.weight(1f), style = VeloTheme.type.bodyStrong,
                     color = color, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
             }
             VeloMenu(menu && enabled, onDismissRequest = { menu = false }) {

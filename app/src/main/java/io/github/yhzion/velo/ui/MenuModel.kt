@@ -409,6 +409,8 @@ data class PaletteUnits(
     val canClearTerminal: Boolean = false,
     /** The server's terminals can be reset, which `Reset Terminal` asks the server for. A server that cannot is not offered it (#647). */
     val canResetTerminal: Boolean = false,
+    /** The connected server takes uploads to a pane's shell folder, which `Upload to Shell Folder…` needs ([UiState.canUploadToShellFolder], #1057). */
+    val canUploadToShellFolder: Boolean = false,
 )
 
 sealed interface PaletteAction {
@@ -453,6 +455,8 @@ sealed interface PaletteAction {
     /** Upload a photo, or any file, from the document picker to the focused pane's host and type its path there (#656). */
     data object InsertPhoto : PaletteAction
     data object InsertFile : PaletteAction
+    /** Send files or folders to the focused pane's shell folder and type each path there (#1057). */
+    data object UploadToShellFolder : PaletteAction
     /** Move the focused pane's viewport over its local history; the program gets no key. */
     data class Jump(val to: PaneJump) : PaletteAction
     /** Open copy mode on the focused pane, as its menu's Copy mode does. */
@@ -488,10 +492,12 @@ const val RenameTabCommand = "Rename Tab…"
 /** Rex for iOS's names for the same commands. */
 const val InsertPhotoCommand = "Insert Photo…"
 const val InsertFileCommand = "Insert File…"
+/** The palette's item that sends files and folders to the focused pane's shell folder (#1057). */
+const val UploadToShellFolderCommand = "Upload to Shell Folder…"
 /** The type an insert command asks the document picker for: an image for Insert Photo…, any document for Insert File…; null for any other command. */
 internal fun insertMime(action: PaletteAction): String? = when (action) {
-    PaletteAction.InsertPhoto -> AttachAction.Image.mime
-    PaletteAction.InsertFile -> AttachAction.File.mime
+    PaletteAction.InsertPhoto -> "image/*"
+    PaletteAction.InsertFile -> "*/*"
     else -> null
 }
 /** Rex for macOS's names for the same commands (`client.prompt.previous`, `client.prompt.next`, `client.scroll.top`, `client.scroll.bottom`). */
@@ -519,7 +525,8 @@ const val ResetTerminalConfirm = "Reset"
  * places visited has such an entry. `Forward Port…` follows the text size: like a pane's split
  * commands it needs a connected remote, and one whose server has tunnel blocks ([PaletteUnits.tunnels]):
  * a connected remote whose server has none does not list it. Clear Terminal and Reset Terminal
- * are each listed only if the server's terminal creator advertises the corresponding method.
+ * are each listed only if the server's terminal creator advertises the corresponding method, and
+ * `Upload to Shell Folder…` only where the server takes shell-folder uploads ([PaletteUnits.canUploadToShellFolder]).
  */
 fun paletteItems(u: PaletteUnits): List<MenuItem<PaletteAction>> {
     val session = u.connected && u.session
@@ -570,6 +577,7 @@ fun paletteItems(u: PaletteUnits): List<MenuItem<PaletteAction>> {
         MenuItem(PaletteAction.CopyMode, "Copy Mode", pane),
         MenuItem(PaletteAction.InsertPhoto, InsertPhotoCommand, pane),
         MenuItem(PaletteAction.InsertFile, InsertFileCommand, pane),
+        if (u.canUploadToShellFolder) MenuItem(PaletteAction.UploadToShellFolder, UploadToShellFolderCommand, pane) else null,
         MenuItem(PaletteAction.RenamePane, RenamePaneCommand, pane),
         MenuItem(PaletteAction.CopyPaneId, CopyPaneIdCommand, pane),
         MenuItem(PaletteAction.TextLarger, "Text Size Larger", shownPane),

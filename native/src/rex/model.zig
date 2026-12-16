@@ -461,6 +461,10 @@ pub const UiState = struct {
     /// The server's terminal creator gives its blocks `reset` (`block_creator.list`), so Reset
     /// Terminal is offered (#647); false until it says so, and while not connected.
     can_reset_terminal: bool = false,
+    /// The server makes `com.superlogical.fs` blocks and runs on Linux, so an archive can go
+    /// into the working directory of a shell's terminal (`ShellUpload`); false until its
+    /// `block_creator.list` and `server.version` say so, and while not connected (#1057).
+    can_upload_to_shell_folder: bool = false,
     /// The close request currently offered on this connection, or zero.
     undo_close_id: u64 = 0,
     /// The last close sent, once no close answer is outstanding.
@@ -505,7 +509,7 @@ pub fn leadBlock(w: *const Window) ?*const Block {
 }
 
 /// The JSON Kotlin consumes (app/src/main/java/io/github/yhzion/velo/core/UiState.kt):
-/// {status, server, account, canTransferWindow, canNewFloating, canClearTerminal, canResetTerminal, undoCloseAvailable, undoCloseId, settledCloseId, confirmedCloseId, balanceNoticeId, serverVersion, controlApiRevision,
+/// {status, server, account, canTransferWindow, canNewFloating, canClearTerminal, canResetTerminal, canUploadToShellFolder, undoCloseAvailable, undoCloseId, settledCloseId, confirmedCloseId, balanceNoticeId, serverVersion, controlApiRevision,
 ///  forwards:[{block,host,port,localPort,connections}], sessions:[{id,label,tabs:[{id,label,icon?,glyph,panes,active,minimized,block,title,program,cwd,
 ///  activity,since?,progress?,others?,otherGlyphs?,layout?,zoomed?,floating?,floatingLayouts?}]}], session, windows:[{id,label,icon?,glyph,
 ///  layout,zoomed,minimized, floating:[{block,x,y,w,h,layer?,box?}], floatingLayouts?:[{layer,layout}]}], window, focused,
@@ -608,6 +612,8 @@ fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4
     try jw.write(state.can_clear_terminal);
     try jw.objectField("canResetTerminal");
     try jw.write(state.can_reset_terminal);
+    try jw.objectField("canUploadToShellFolder");
+    try jw.write(state.can_upload_to_shell_folder);
     try jw.objectField("undoCloseAvailable");
     try jw.write(state.undo_close_id != 0);
     try jw.objectField("undoCloseId");

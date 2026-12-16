@@ -105,4 +105,21 @@ class ComposerFilesTest {
         assertTrue(others.isNotEmpty())
         for (action in others) assertNull("$action", insertMime(action))
     }
+
+    /** `Upload to Shell Folder…` (#1057) is listed only where the server takes it, after the inserts, and needs the focused pane of a connected remote. */
+    @Test fun uploadToShellFolderIsListedOnlyWhereTheServerTakesIt() {
+        val live = PaletteUnits(saved = emptyList(), removable = true, connected = true, session = true, tab = true, pane = true,
+            paneCount = 1, floating = false, zoomed = false)
+        fun listed(u: PaletteUnits) = paletteItems(u).filter { it.action == PaletteAction.UploadToShellFolder }
+        assertTrue(listed(live).isEmpty())
+        val taken = live.copy(canUploadToShellFolder = true)
+        assertEquals(listOf(MenuItem(PaletteAction.UploadToShellFolder, UploadToShellFolderCommand)), listed(taken))
+        // Right after Insert File…, which the inserts' test finds without it.
+        val items = paletteItems(taken)
+        assertEquals(PaletteAction.InsertFile, items[items.indexOfFirst { it.action == PaletteAction.UploadToShellFolder } - 1].action)
+        for (missing in listOf(taken.copy(connected = false), taken.copy(pane = false, paneCount = 0), taken.copy(tab = false), taken.copy(session = false))) {
+            assertEquals(missing.toString(), listOf(MenuItem(PaletteAction.UploadToShellFolder, UploadToShellFolderCommand, enabled = false)), listed(missing))
+        }
+        assertNull(insertMime(PaletteAction.UploadToShellFolder))
+    }
 }

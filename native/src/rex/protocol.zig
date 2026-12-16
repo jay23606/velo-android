@@ -82,6 +82,8 @@ pub const methods = struct {
     pub const terminalInput = "com.superlogical.terminal.input";
     pub const uploadBegin = "com.superlogical.terminal.upload_begin";
     pub const downloadBegin = "com.superlogical.terminal.download_begin";
+    /// Takes `fsUploadBegin`, on a `com.superlogical.fs` block (`newFsBlock`): an archive for a directory (#1057).
+    pub const fsUploadBegin = "com.superlogical.fs.upload_begin";
     pub const attach = "session.attach";
     pub const newBlock = "session.new_block";
     pub const listBlocks = "session.list_blocks";
@@ -897,6 +899,36 @@ pub fn terminalHasMethod(payload: json.Value, method: []const u8) bool {
     return false;
 }
 
+/// The creator whose blocks copy files between the server's machine and this phone, and its
+/// one flavor (#1057). A server started with `--no-fs` lists neither.
+pub const fs_creator = "com.superlogical.fs";
+pub const fs_flavor = "com.superlogical.fs.fs";
+
+/// Whether a `block_creator.list` answer says the server makes `com.superlogical.fs.fs`
+/// blocks whose `upload_begin` a client can call (`creators[].api.methods`). False for an
+/// answer that does not: a server without the creator (`--no-fs`).
+pub fn fsUploadOffered(payload: json.Value) bool {
+    for (model.items(model.get(payload, "creators"))) |creator| {
+        const name = model.str(model.get(creator, "name")) orelse continue;
+        if (!std.mem.eql(u8, name, fs_creator)) continue;
+        const method = model.get(model.get(model.get(creator, "api") orelse .null, "methods") orelse .null, "upload_begin") orelse return false;
+        if (method != .object) return false;
+        for (model.items(model.get(creator, "flavors"))) |flavor| {
+            const full = model.str(model.get(flavor, "flavor")) orelse continue;
+            if (std.mem.eql(u8, full, fs_flavor)) return true;
+        }
+        return false;
+    }
+    return false;
+}
+
+/// Whether `server.version`'s `platform` is a Linux one, such as `linux_amd64` or
+/// `linux_arm64`: the only machines the upload's helper runs on (#1057).
+pub fn linuxPlatform(platform: []const u8) bool {
+    if (!std.mem.startsWith(u8, platform, "linux")) return false;
+    return platform.len == 5 or platform[5] == '_';
+}
+
 pub fn focusWindow(gpa: Allocator, session: Id, window: Id) Allocator.Error![]u8 {
     var b: Builder = .init(gpa);
     defer b.deinit();
@@ -1025,6 +1057,81 @@ pub fn uploadBegin(gpa: Allocator, session: Id, block: Id, random: [16]u8, name:
     b.begin();
     b.field("ref", id);
     b.field("name", name);
+    b.fieldValue("size", size);
+    b.end();
+    b.end();
+    return b.finish();
+}
+
+/// `session.new_block` of a `com.superlogical.fs.fs` block whose relative paths resolve
+/// against `cwd` (`fsUploadOffered`). Detached: no window shows it.
+pub fn newFsBlock(gpa: Allocator, session: Id, cwd: []const u8) Allocator.Error![]u8 {
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    b.begin();
+    b.field("session_id", session);
+    b.field("flavor", fs_flavor);
+    b.field("label", helper_label);
+    b.key("options");
+    b.begin();
+    b.field("working_dir", cwd);
+    b.end();
+    b.end();
+    return b.finish();
+}
+
+/// What a block Velo makes for an upload is called, in the session's list of blocks.
+pub const helper_label = "Velo upload";
+
+/// `session.new_block` of a detached terminal that runs `command` directly, with no shell
+/// (`shell` `none`), in `cwd`, and stays open once the program ends so its one answer
+/// can be read. Nothing is typed into it and no window shows it.
+pub fn newHelper(gpa: Allocator, session: Id, cwd: []const u8, command: []const []const u8) Allocator.Error![]u8 {
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    b.begin();
+    b.field("session_id", session);
+    b.field("flavor", shell_flavor);
+    b.field("label", helper_label);
+    b.key("options");
+    b.begin();
+    b.field("shell", "none");
+    b.key("command");
+    b.beginArray();
+    for (command) |argument| b.string(argument);
+    b.endArray();
+    b.field("cwd", cwd);
+    b.fieldValue("login", false);
+    b.key("exit");
+    b.begin();
+    b.fieldValue("on_completion", false);
+    b.fieldValue("quick_exit_threshold_ms", 0);
+    b.end();
+    b.end();
+    b.end();
+    return b.finish();
+}
+
+/// `com.superlogical.fs.upload_begin`: a tar of `entries` regular files and directories with
+/// `size` bytes of file content, one top-level entry (`roots` 1), for the existing directory
+/// `path`. Its single use ticket goes to `rex.data.bytes.v1` at `/api/data`.
+pub fn fsUploadBegin(gpa: Allocator, session: Id, block: Id, random: [16]u8, path: []const u8, entries: usize, size: usize) Allocator.Error![]u8 {
+    var uuid = random;
+    uuid[6] = (uuid[6] & 0x0f) | 0x40;
+    uuid[8] = (uuid[8] & 0x3f) | 0x80;
+    var ref: [43]u8 = undefined;
+    const id = std.fmt.bufPrint(&ref, "upload:{x}-{x}-{x}-{x}-{x}", .{ uuid[0..4], uuid[4..6], uuid[6..8], uuid[8..10], uuid[10..16] }) catch unreachable;
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    b.begin();
+    b.field("session_id", session);
+    b.field("block_id", block);
+    b.key("args");
+    b.begin();
+    b.field("ref", id);
+    b.field("path", path);
+    b.fieldValue("roots", 1);
+    b.fieldValue("entries", entries);
     b.fieldValue("size", size);
     b.end();
     b.end();
@@ -1297,6 +1404,26 @@ pub fn terminalFormat(gpa: Allocator, session: Id, block: Id, max_bytes: u32, ar
         b.end();
         b.end();
     }
+    b.end();
+    b.end();
+    return b.finish();
+}
+
+/// `com.superlogical.terminal.format` of a helper's text: its scrollback and screen as
+/// plain text, line ends trimmed and wrapped lines joined, up to `max_bytes` of it. The
+/// helper's one answer line comes back whole, however narrow the terminal.
+pub fn helperFormat(gpa: Allocator, session: Id, block: Id, max_bytes: u32) Allocator.Error![]u8 {
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    b.begin();
+    b.field("session_id", session);
+    b.field("block_id", block);
+    b.key("args");
+    b.begin();
+    b.field("format", "text");
+    b.fieldValue("trim", true);
+    b.fieldValue("unwrap", true);
+    b.fieldValue("max_bytes", max_bytes);
     b.end();
     b.end();
     return b.finish();

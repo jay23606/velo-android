@@ -249,8 +249,17 @@ internal fun Workspace(
     val openConfirm = confirm
     DisposableEffect(openConfirm) { onDispose { openConfirm?.end() } }
     var composer by remember { mutableStateOf<ComposerTarget?>(null) }
+    // Upload to Shell Folder… of the palette (#1057): the focused pane it was chosen for, taken as Compose takes it.
+    var shellUpload by remember { mutableStateOf<ShellUploadTarget?>(null) }
+    fun openShellUpload(session: String, block: String) {
+        if (notification?.canUsePane() == false || shellUpload != null || composer != null || app.active !== conn || app.removed != null ||
+            !conn.state.showsComposerPane(session, block)) return
+        val epoch = conn.composerTarget(session, block)
+        if (epoch == 0L) conn.error = "The pane is no longer available. Reopen the command here."
+        else shellUpload = ShellUploadTarget(conn, session, block, epoch, composerTargetLabel(app.activeRemote?.label, conn.state))
+    }
     fun openComposer(session: String, block: String) {
-        if (notification?.canUsePane() != false && composer == null && app.active === conn && app.removed == null && conn.state.showsComposerPane(session, block)) {
+        if (notification?.canUsePane() != false && composer == null && shellUpload == null && app.active === conn && app.removed == null && conn.state.showsComposerPane(session, block)) {
             val epoch = conn.composerTarget(session, block)
             if (epoch != 0L) {
                 launches.draftOpened()
@@ -305,7 +314,7 @@ internal fun Workspace(
     // opens at once, one to the remote's loopback asks with the forward question, as a tap on one does, and a file
     // of the remote or a mail link asks first too (#791). The file dialogs are questions as well: a request that comes
     // while the question before an app package or a download's dialog waits is answered `busy` (#791).
-    val callbackScreen by rememberUpdatedState(!settingsOpen && !palette && confirm == null && composer == null && !overview.isOpen)
+    val callbackScreen by rememberUpdatedState(!settingsOpen && !palette && confirm == null && composer == null && shellUpload == null && !overview.isOpen)
     val urlOpens = remember(conn) {
         UrlOpens(question = { linkQuestionOnScreen(linkQuestion, forwardPort) }, ask = { linkQuestion = it },
             files = RexFileOpener { block, path, why, done -> files.open(conn, block, path, why = why, done = done) },
@@ -819,6 +828,14 @@ internal fun Workspace(
                 notification?.canUsePane() != false && app.active === target.conn && app.removed == null &&
                     target.conn.state.showsComposerPane(target.session, target.block)
             }, onClose = { if (composer === target) composer = null })
+        }
+    }
+    shellUpload?.let { target ->
+        key(target) {
+            ShellUploadDialog(target, isCurrent = {
+                notification?.canUsePane() != false && app.active === target.conn && app.removed == null &&
+                    target.conn.state.showsComposerPane(target.session, target.block)
+            }, onClose = { if (shellUpload === target) shellUpload = null })
         }
     }
 
@@ -1718,6 +1735,7 @@ internal fun Workspace(
             tabStarts = activeRemote?.let { app.store.tabStarts(it.id) }.orEmpty(),
             canClearTerminal = live.canClearTerminal,
             canResetTerminal = live.canResetTerminal,
+            canUploadToShellFolder = connected && state.canUploadToShellFolder,
         )
         fun textSize(scale: (Float) -> Float) { pane?.let { conn.textSize(it, scale) } }
         fun runAcrossRemote(action: PaletteAction) = runAcrossRemoteAction(
@@ -1793,6 +1811,7 @@ internal fun Workspace(
                 PaletteAction.ClosePane -> pane?.let(::askToClosePane)
                 PaletteAction.UndoClose -> undo?.let(::undoClose)
                 PaletteAction.InsertPhoto, PaletteAction.InsertFile -> insert(insertMime(action), session, pane)
+                PaletteAction.UploadToShellFolder -> session?.let { s -> pane?.let { openShellUpload(s, it) } }
                 is PaletteAction.Jump -> pane?.let { conn.jump(it, action.to) }
                 PaletteAction.CopyMode -> pane?.let { copyModeFor = it }
                 PaletteAction.TextLarger -> textSize { it * HostConnection.TEXT_SIZE_STEP }
