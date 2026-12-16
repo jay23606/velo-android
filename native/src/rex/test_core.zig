@@ -24772,3 +24772,832 @@ test "Core: a minimized pane's local view and its row say the same of its record
     try testing.expect(model.get(try blockOf(&recorder, a, "block:m"), "resume") == null);
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }
+
+// ------------------------------------------- upload to a shell's folder (#1057)
+
+const shell_mod = @import("ShellUpload.zig");
+
+/// How the server's `/api/data` end answers one `com.superlogical.fs` upload after the tar's
+/// EOF, as measured (`ShellUpload.zig`): `ok` the empty binary frame and close 1000;
+/// `refused` the empty frame and close 4006 ("the tar broke a rule"); `nonempty` a frame
+/// with bytes and close 1000; `dropped` nothing; `hold` nothing until `release`, the client
+/// left waiting for it.
+const ShellMode = enum { ok, refused, nonempty, dropped, hold };
+
+/// Plays the server for shell uploads: each dial gets one end of a socket pair, and a thread
+/// on the other end takes one upload. `received` holds each tar that arrived whole,
+/// `tickets` each HELLO. The core's own control connection is held unanswered until
+/// `release`, so the link the test set up stays as it was.
+const ShellFake = struct {
+    lock: pane.Lock = .{},
+    mode: ShellMode = .ok,
+    released: bool = false,
+    uploads: usize = 0,
+    received: std.ArrayList([]u8) = .empty,
+    tickets: std.ArrayList([]u8) = .empty,
+    threads: std.ArrayList(std.Thread) = .empty,
+
+    fn net(self: *ShellFake) core_mod.Net {
+        return .{ .dialer = .{ .ctx = self, .dial = dial } };
+    }
+
+    fn dial(ctx: ?*anyopaque, _: []const u8, _: u16, _: u32) anyerror!?std.posix.fd_t {
+        const self: *ShellFake = @ptrCast(@alignCast(ctx.?));
+        self.lock.lock();
+        defer self.lock.unlock();
+        const fds = try socketPair();
+        try self.threads.append(testing.allocator, try std.Thread.spawn(.{}, serve, .{ self, fds[1] }));
+        return fds[0];
+    }
+
+    fn serve(self: *ShellFake, fd: std.posix.fd_t) void {
+        defer _ = std.c.close(fd);
+        self.take(fd) catch {};
+    }
+
+    fn take(self: *ShellFake, fd: std.posix.fd_t) !void {
+        var wire: RexWire = .{ .fd = fd };
+        while (std.mem.find(u8, wire.buf[0..wire.len], "\r\n\r\n") == null) try wire.fill();
+        const head_len = std.mem.find(u8, wire.buf[0..wire.len], "\r\n\r\n").? + 4;
+        if (!std.mem.startsWith(u8, wire.buf[0..head_len], "GET /api/data ")) {
+            self.lock.lock();
+            defer self.lock.unlock();
+            while (!self.released) self.lock.wait();
+            return;
+        }
+        const mode = blk: {
+            self.lock.lock();
+            defer self.lock.unlock();
+            self.uploads += 1;
+            break :blk self.mode;
+        };
+        var key: []const u8 = "";
+        var lines = std.mem.splitSequence(u8, wire.buf[0..head_len], "\r\n");
+        while (lines.next()) |line| {
+            const name = "Sec-WebSocket-Key:";
+            if (std.ascii.startsWithIgnoreCase(line, name)) key = std.mem.trim(u8, line[name.len..], " ");
+        }
+        var accept: [28]u8 = undefined;
+        ws_mod.acceptKey(key, &accept);
+        wire.drop(head_len);
+        var response: [256]u8 = undefined;
+        try wire.writeAll(try std.fmt.bufPrint(&response, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n" ++
+            "Connection: Upgrade\r\nSec-WebSocket-Accept: {s}\r\nSec-WebSocket-Protocol: rex.data.bytes.v1\r\n\r\n", .{&accept}));
+        var frame: [4096]u8 = undefined;
+        const hello = try wire.frame(&frame); // HELLO and the ticket
+        {
+            self.lock.lock();
+            defer self.lock.unlock();
+            try self.tickets.append(testing.allocator, try testing.allocator.dupe(u8, hello));
+        }
+        const zero8 = "\x00\x00\x00\x00\x00\x00\x00\x00";
+        try wire.writeAll("\x82\x20\x81" ++ zero8 ++ zero8 ++ "\x00\x00\x00" ++ "\x60\xea\x00\x00" ++ "\x01\x00\x00\x00\x00\x00\x00\x00");
+        if (mode == .hold) {
+            self.lock.lock();
+            defer self.lock.unlock();
+            while (!self.released) self.lock.wait();
+            return;
+        }
+        var bytes: std.ArrayList(u8) = .empty;
+        defer bytes.deinit(testing.allocator);
+        while (true) {
+            const chunk = try wire.frame(&frame);
+            if (chunk.len == 0) break; // EOF
+            try bytes.appendSlice(testing.allocator, chunk);
+        }
+        {
+            self.lock.lock();
+            defer self.lock.unlock();
+            try self.received.append(testing.allocator, try bytes.toOwnedSlice(testing.allocator));
+        }
+        switch (mode) {
+            .ok => try wire.writeAll("\x82\x00" ++ "\x88\x02\x03\xe8"),
+            .refused => try wire.writeAll("\x82\x00" ++ "\x88\x02\x0f\xa6"),
+            .nonempty => try wire.writeAll("\x82\x01x" ++ "\x88\x02\x03\xe8"),
+            else => {},
+        }
+    }
+
+    fn uploadCount(self: *ShellFake) usize {
+        self.lock.lock();
+        defer self.lock.unlock();
+        return self.uploads;
+    }
+
+    fn release(self: *ShellFake) void {
+        self.lock.lock();
+        defer self.lock.unlock();
+        self.released = true;
+        self.lock.signal();
+    }
+
+    fn deinit(self: *ShellFake) void {
+        self.release();
+        for (self.threads.items) |t| t.join();
+        self.threads.deinit(testing.allocator);
+        for (self.received.items) |b| testing.allocator.free(b);
+        self.received.deinit(testing.allocator);
+        for (self.tickets.items) |t| testing.allocator.free(t);
+        self.tickets.deinit(testing.allocator);
+    }
+};
+
+/// A core of `withTerminal` whose uploads dial `fake`, whose control connection reached the
+/// fake's address (tickets are kept with it), on a Linux server that makes fs blocks: the
+/// state says so.
+fn shellCore(recorder: *Recorder, fake: *ShellFake) !*Core {
+    const core = try withTerminalAtRevision(recorder, me, 18);
+    core.lock.lock();
+    defer core.lock.unlock();
+    core.gpa.free(core.server);
+    core.server = try core.gpa.dupe(u8, "http://rex.test:4000");
+    if (core.reached) |old| core.gpa.free(old);
+    core.reached = try core.gpa.dupe(u8, "http://rex.test:4000");
+    core.net = fake.net();
+    core.server_platform = try core.gpa.dupe(u8, "linux_amd64");
+    core.fs_upload_offered = true;
+    core.can_upload_to_shell_folder = true;
+    return core;
+}
+
+const shell_cwd = "/home/me/proj";
+const shell_name = "photo.jpg";
+const shell_path = shell_cwd ++ "/" ++ shell_name;
+const shell_bytes = "jpeg bytes";
+
+/// What the shell's terminal says of itself while it is the target (`terminal.process`).
+const shell_process = "{\"last_exit\":null,\"child\":{\"pid\":7,\"name\":\"bash\",\"cwd\":\"" ++ shell_cwd ++ "\"},\"foreground\":{\"pid\":7,\"name\":\"bash\",\"cwd\":\"" ++ shell_cwd ++ "\"},\"home\":\"/home/me\"}";
+/// Another program in front of the same shell.
+const shell_busy = "{\"last_exit\":null,\"child\":{\"pid\":7,\"name\":\"bash\",\"cwd\":\"" ++ shell_cwd ++ "\"},\"foreground\":{\"pid\":9,\"name\":\"ssh\",\"cwd\":\"" ++ shell_cwd ++ "\"},\"home\":\"/home/me\"}";
+/// The shell, elsewhere since.
+const shell_moved = "{\"last_exit\":null,\"child\":{\"pid\":7,\"name\":\"bash\",\"cwd\":\"/home/me/other\"},\"foreground\":{\"pid\":7,\"name\":\"bash\",\"cwd\":\"/home/me/other\"},\"home\":\"/home/me\"}";
+/// A terminal started with a command, in front of itself.
+const shell_command = "{\"last_exit\":null,\"child\":{\"pid\":7,\"name\":\"python3\",\"cwd\":\"" ++ shell_cwd ++ "\"},\"foreground\":{\"pid\":7,\"name\":\"python3\",\"cwd\":\"" ++ shell_cwd ++ "\"}}";
+
+/// The tar of `name` with `data`, as the app builds one: a USTAR header, the content to its block, two end blocks.
+fn shellTar(gpa: std.mem.Allocator, name: []const u8, data: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    const at = out.items.len;
+    try out.appendNTimes(gpa, 0, 512);
+    const header = out.items[at..][0..512];
+    @memcpy(header[0..name.len], name);
+    _ = try std.fmt.bufPrint(header[100..108], "{o:0>7}\x00", .{@as(u32, 0o644)});
+    _ = try std.fmt.bufPrint(header[108..116], "{o:0>7}\x00", .{@as(u32, 1000)});
+    _ = try std.fmt.bufPrint(header[116..124], "{o:0>7}\x00", .{@as(u32, 1000)});
+    _ = try std.fmt.bufPrint(header[124..136], "{o:0>11}\x00", .{data.len});
+    @memset(header[136..148], '0');
+    header[147] = 0;
+    header[156] = '0';
+    @memcpy(header[257..265], "ustar\x0000");
+    var sum: usize = 0;
+    for (header, 0..) |byte, i| sum += if (i >= 148 and i < 156) ' ' else byte;
+    _ = try std.fmt.bufPrint(header[148..155], "{o:0>6}", .{sum});
+    header[155] = 0;
+    if (data.len != 0) {
+        try out.appendSlice(gpa, data);
+        try out.appendNTimes(gpa, 0, (512 - data.len % 512) % 512);
+    }
+    try out.appendNTimes(gpa, 0, 1024);
+    return out.toOwnedSlice(gpa);
+}
+
+/// The helper's one answer as the terminal shows it: `content` of "VELO1:" and base64 of `text`.
+fn shellLine(gpa: std.mem.Allocator, text: []const u8) ![]u8 {
+    const enc = std.base64.standard.Encoder;
+    const encoded = try gpa.alloc(u8, enc.calcSize(text.len));
+    defer gpa.free(encoded);
+    _ = enc.encode(encoded, text);
+    return std.fmt.allocPrint(gpa, "{{\"content\":\"VELO1:{s}\"}}", .{encoded});
+}
+
+/// This fixture provides the control replies by hand. Take the guarded frame just as the
+/// real writer does, then record it alongside the ordinary requests for the assertions.
+fn recordShellEffect(core: *Core) !bool {
+    core.lock.lock();
+    defer core.lock.unlock();
+    const frame = core.takeShellEffectFrame() orelse return false;
+    errdefer core.gpa.free(frame);
+    try core.outbox.append(core.gpa, frame);
+    return true;
+}
+
+fn waitShellEffect(core: *Core) !void {
+    for (0..400) |_| {
+        if (try recordShellEffect(core)) return;
+        try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+    }
+    return error.NoShellEffect;
+}
+
+/// Answers the ask of `method` on its way, which must hold `part`, with `payload`.
+fn shellStep(core: *Core, method: []const u8, part: []const u8, payload: []const u8) !void {
+    if (std.mem.eql(u8, part, "\"publish\"") or std.mem.eql(u8, method, protocol.methods.terminalWrite)) try waitShellEffect(core);
+    const id = try waitAsk(core, method);
+    try expectQueued(core, method, part);
+    try answer(core, id, payload);
+}
+
+/// Queued requests of `method` whose text holds `part`.
+fn shellQueued(core: *Core, method: []const u8, part: []const u8) usize {
+    core.lock.lock();
+    defer core.lock.unlock();
+    var buf: [64]u8 = undefined;
+    const wanted = std.fmt.bufPrint(&buf, "\"method\":\"{s}\"", .{method}) catch unreachable;
+    var n: usize = 0;
+    for (core.outbox.items) |text| {
+        if (std.mem.find(u8, text, wanted) != null and std.mem.find(u8, text, part) != null) n += 1;
+    }
+    return n;
+}
+
+/// The shell's terminal answers `terminal.process` with `process`.
+fn shellAnswerTarget(core: *Core, process: []const u8) !void {
+    try shellStep(core, protocol.methods.terminalProcess, "\"block_id\":\"" ++ term_block ++ "\"", process);
+}
+
+/// The server makes the helper `block` for `op`, its text answers `line`, and the block closes.
+fn shellAnswerHelper(core: *Core, block: []const u8, op: []const u8, line: []const u8) !void {
+    const made = try std.fmt.allocPrint(testing.allocator, "{{\"block_id\":\"{s}\",\"revision\":1}}", .{block});
+    defer testing.allocator.free(made);
+    try shellStep(core, protocol.methods.newBlock, op, made);
+    const id = try std.fmt.allocPrint(testing.allocator, "\"block_id\":\"{s}\"", .{block});
+    defer testing.allocator.free(id);
+    try shellStep(core, protocol.methods.terminalFormat, id, line);
+    try shellStep(core, protocol.methods.closeBlock, id, "{}");
+}
+
+/// The fs block is made, and its `upload_begin` answered with a ticket for `path`: the stage
+/// the core asked for, unless a test names another place.
+fn shellAnswerBegin(core: *Core, path: ?[]const u8) !void {
+    try shellStep(core, protocol.methods.newBlock, "\"com.superlogical.fs.fs\"", "{\"block_id\":\"block:f1\",\"revision\":1}");
+    const id = try waitAsk(core, protocol.methods.fsUploadBegin);
+    const asked = try lastQueued(core, protocol.methods.fsUploadBegin);
+    defer testing.allocator.free(asked);
+    const prefix = shell_cwd ++ "/" ++ shell_mod.stage_prefix;
+    const start = (std.mem.find(u8, asked, "\"path\":\"") orelse return error.NoStage) + 8;
+    const end = std.mem.findScalarPos(u8, asked, start, '"') orelse return error.NoStage;
+    const stage = asked[start..end];
+    // The stage is a private name under the shell's directory, and the counts are the app's.
+    if (!std.mem.startsWith(u8, stage, prefix) or stage.len != prefix.len + 32) return error.BadStage;
+    for (stage[prefix.len..]) |byte| if (!std.ascii.isDigit(byte) and !(byte >= 'a' and byte <= 'f')) return error.BadStage;
+    for ([_][]const u8{ "\"roots\":1", "\"entries\":1", "\"size\":10", "\"ref\":\"upload:" }) |part| if (std.mem.find(u8, asked, part) == null) return error.BadBegin;
+    const text = try std.fmt.allocPrint(testing.allocator, "{{\"ticket\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"expires_in_ms\":60000,\"path\":\"{s}\"}}", .{path orelse stage});
+    defer testing.allocator.free(text);
+    try answer(core, id, text);
+}
+
+/// The end of an upload that left its stage: the fs block closes, and the clean helper runs and closes.
+fn shellAnswerTidy(core: *Core, clean: bool) !void {
+    try shellStep(core, protocol.methods.closeBlock, "\"block_id\":\"block:f1\"", "{}");
+    if (!clean) return;
+    const line = try shellLine(testing.allocator, "{\"status\": \"ok\"}");
+    defer testing.allocator.free(line);
+    try shellAnswerHelper(core, "block:h3", "\"clean\"", line);
+}
+
+const ShellWorker = struct {
+    archive: []const u8,
+    token: u64,
+    /// Zero: `composerTarget` when the worker starts.
+    epoch: u64 = 0,
+    answer: ?[]u8 = null,
+
+    fn run(w: *ShellWorker, core: *Core) void {
+        const epoch = if (w.epoch != 0) w.epoch else core.composerTarget("session:a", term_block, false);
+        w.answer = core.shellUpload(epoch, "session:a", term_block, w.token, shell_name, w.archive, 1, shell_bytes.len) catch null;
+    }
+};
+
+/// Starts the upload of `archive` on a worker with a fresh token; the token for a cancel.
+fn shellStart(worker: *ShellWorker, core: *Core, archive: []const u8) !struct { thread: std.Thread, token: u64 } {
+    worker.* = .{ .archive = archive, .token = core.shellUploadStart() };
+    try testing.expect(worker.token != 0);
+    return .{ .thread = try std.Thread.spawn(.{}, ShellWorker.run, .{ worker, core }), .token = worker.token };
+}
+
+test "shell upload: offered by a Linux server whose creators name the fs upload, in either order, and by nothing else" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const with_fs = "{\"creators\":[{\"name\":\"com.superlogical.fs\",\"flavors\":[{\"name\":\"fs\",\"flavor\":\"com.superlogical.fs.fs\"}],\"api\":{\"methods\":{\"upload_begin\":{},\"download_begin\":{}}}}]}";
+    const no_fs = "{\"creators\":[{\"name\":\"com.superlogical.terminal\",\"flavors\":[{\"name\":\"shell\",\"flavor\":\"com.superlogical.terminal.shell\"}],\"api\":{\"methods\":{}}}]}";
+    const bootstrap = "{\"attach_all\":{\"sessions\":[{\"session_id\":\"session:a\",\"label\":\"a\"}]}}";
+    try testing.expectEqual(false, (try recorder.lastValue(a, "canUploadToShellFolder")).bool);
+    // The platform first, then the creators: offered once both said so.
+    try answer(core, try requestId(core, protocol.methods.serverVersion, ""), "{\"rex_version\":\"1.0.1\",\"platform\":\"linux_amd64\",\"commit\":\"c\",\"api_revision\":31}");
+    try testing.expectEqual(false, (try recorder.lastValue(a, "canUploadToShellFolder")).bool);
+    try answer(core, try requestId(core, protocol.methods.listCreators, ""), with_fs);
+    try testing.expectEqual(true, (try recorder.lastValue(a, "canUploadToShellFolder")).bool);
+    // A link's end forgets both answers.
+    core.lock.lock();
+    core.linkEnded();
+    core.lock.unlock();
+    try receiveFmt(core, "{{\"type\":\"welcome\",\"protocol\":\"rex.control.v1\",\"client\":{{\"id\":\"" ++ me ++ "\",\"reconnect_token\":\"\"}},\"api_revision\":18}}", .{});
+    try answer(core, registerBootstrap(core), bootstrap);
+    try testing.expectEqual(false, (try recorder.lastValue(a, "canUploadToShellFolder")).bool);
+    // A server started with --no-fs, whatever its platform.
+    try answer(core, try requestId(core, protocol.methods.listCreators, ""), no_fs);
+    try answer(core, try requestId(core, protocol.methods.serverVersion, ""), "{\"rex_version\":\"1.0.1\",\"platform\":\"linux_arm64\",\"commit\":\"c\",\"api_revision\":31}");
+    try testing.expectEqual(false, (try recorder.lastValue(a, "canUploadToShellFolder")).bool);
+    core.lock.lock();
+    core.linkEnded();
+    core.lock.unlock();
+    try receiveFmt(core, "{{\"type\":\"welcome\",\"protocol\":\"rex.control.v1\",\"client\":{{\"id\":\"" ++ me ++ "\",\"reconnect_token\":\"\"}},\"api_revision\":18}}", .{});
+    try answer(core, registerBootstrap(core), bootstrap);
+    // The creators of a server on another system.
+    try answer(core, try requestId(core, protocol.methods.listCreators, ""), with_fs);
+    try answer(core, try requestId(core, protocol.methods.serverVersion, ""), "{\"rex_version\":\"1.0.1\",\"platform\":\"darwin_arm64\",\"commit\":\"c\",\"api_revision\":31}");
+    try testing.expectEqual(false, (try recorder.lastValue(a, "canUploadToShellFolder")).bool);
+    try testing.expectEqual(@as(usize, 0), recorder.errorCount());
+    try testing.expect(protocol.linuxPlatform("linux_amd64"));
+    try testing.expect(protocol.linuxPlatform("linux_arm64"));
+    try testing.expect(!protocol.linuxPlatform("darwin_arm64"));
+    try testing.expect(!protocol.linuxPlatform("windows_x86_64"));
+    try testing.expect(!protocol.linuxPlatform(""));
+    try testing.expect(!protocol.fsUploadOffered(try std.json.parseFromSliceLeaky(std.json.Value, a, no_fs, .{})));
+    try testing.expect(protocol.fsUploadOffered(try std.json.parseFromSliceLeaky(std.json.Value, a, with_fs, .{})));
+    try testing.expect(!protocol.fsUploadOffered(try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":[{\"name\":\"com.superlogical.fs\",\"flavors\":[{\"flavor\":\"com.superlogical.fs.fs\"}],\"api\":{\"methods\":{\"download_begin\":{}}}}]}", .{})));
+}
+
+test "shell upload: staged by the helper, sent to the fs block, published under its name, its path typed, every block closed" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: ShellWorker = undefined;
+    const started = try shellStart(&worker, core, archive);
+    {
+        defer started.thread.join();
+        const made = try shellLine(gpa, "{\"status\": \"ok\"}");
+        defer gpa.free(made);
+        try shellAnswerTarget(core, shell_process);
+        // The helper runs python3 directly with the fixed script, and each argument its own.
+        try shellStep(core, protocol.methods.newBlock, "\"mkdir\"", "{\"block_id\":\"block:h1\",\"revision\":1}");
+        try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.newBlock, "\"shell\":\"none\""));
+        try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.newBlock, "\"/usr/bin/python3\",\"-I\",\"-S\",\"-c\",\"import os, sys, json, base64, ctypes, errno, stat"));
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, shell_mod.helper_program ++ " -"));
+        try shellStep(core, protocol.methods.terminalFormat, "\"block_id\":\"block:h1\"", made);
+        try shellStep(core, protocol.methods.closeBlock, "\"block_id\":\"block:h1\"", "{}");
+        try shellAnswerBegin(core, null);
+        try shellAnswerTarget(core, shell_process);
+        const published = try shellLine(gpa, "{\"path\": \"" ++ shell_path ++ "\", \"status\": \"ok\"}");
+        defer gpa.free(published);
+        try shellAnswerHelper(core, "block:h2", "\"publish\"", published);
+        try shellAnswerTarget(core, shell_process);
+        // Typed as one write: quoted, a space after, no Enter; confirmed by its byte count.
+        try shellStep(core, protocol.methods.terminalWrite, "\"block_id\":\"" ++ term_block ++ "\",\"args\":{\"data\":\"'" ++ shell_path ++ "' \"}", "{\"bytes_written\":26}");
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.terminalWrite, "\\r"));
+        try shellStep(core, protocol.methods.closeBlock, "\"block_id\":\"block:f1\"", "{}");
+    }
+    const answer_text = worker.answer orelse return error.NoAnswer;
+    defer gpa.free(answer_text);
+    try testing.expectEqualStrings("{\"status\":\"ok\",\"path\":\"" ++ shell_path ++ "\"}", answer_text);
+    try testing.expectEqual(@as(usize, 1), fake.uploadCount());
+    try testing.expectEqualStrings(archive, fake.received.items[0]);
+    // The ticket went to the stream's HELLO, and the progress counts the archive's bytes.
+    try testing.expectEqual(@as(usize, 17), fake.tickets.items[0].len);
+    try testing.expectEqual(@as(u8, 1), fake.tickets.items[0][0]);
+    try testing.expectEqual(archive.len, core.shellUploadSent());
+    // The publish took the stage: no clean helper. Nothing is pending, and the next start is another token.
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+    try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
+    try testing.expectEqual(started.token + 1, core.shellUploadStart());
+    try testing.expectEqual(@as(usize, 0), recorder.errorCount());
+}
+
+/// Through the tar and its confirmation: the target, the mkdir helper, the fs block and its
+/// ticket, then the target measured again (`second`).
+fn shellThroughTar(core: *Core, second: []const u8) !void {
+    const line = try shellLine(testing.allocator, "{\"status\": \"ok\"}");
+    defer testing.allocator.free(line);
+    try shellAnswerTarget(core, shell_process);
+    try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
+    try shellAnswerBegin(core, null);
+    try shellAnswerTarget(core, second);
+}
+
+/// The publish helper's answer that says where the item is.
+fn shellPublished() ![]u8 {
+    return shellLine(testing.allocator, "{\"path\": \"" ++ shell_path ++ "\", \"status\": \"ok\"}");
+}
+
+test "shell upload: a name that is taken publishes nothing, types nothing, and says FileExists" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: ShellWorker = undefined;
+    const started = try shellStart(&worker, core, archive);
+    {
+        defer started.thread.join();
+        try shellThroughTar(core, shell_process);
+        const exists = try shellLine(gpa, "{\"code\": \"FileExists\", \"status\": \"error\"}");
+        defer gpa.free(exists);
+        try shellAnswerHelper(core, "block:h2", "\"publish\"", exists);
+        // The helper removed this upload's copy itself: the fs block closes, and no clean helper runs.
+        try shellAnswerTidy(core, false);
+    }
+    const answer_text = worker.answer orelse return error.NoAnswer;
+    defer gpa.free(answer_text);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"FileExists\"}", answer_text);
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.terminalWrite, shell_path));
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+}
+
+test "shell upload: an upload_begin answer that names anywhere but the stage sends no tar and publishes nothing" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: ShellWorker = undefined;
+    const started = try shellStart(&worker, core, archive);
+    {
+        defer started.thread.join();
+        const line = try shellLine(gpa, "{\"status\": \"ok\"}");
+        defer gpa.free(line);
+        try shellAnswerTarget(core, shell_process);
+        try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
+        // The server's answer names the shell's directory itself: the tar would go beside the stage.
+        try shellAnswerBegin(core, shell_cwd);
+        // The stage was made: it goes, and the fs block closes.
+        try shellAnswerTidy(core, true);
+    }
+    const answer_text = worker.answer orelse return error.NoAnswer;
+    defer gpa.free(answer_text);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"BadAnswer\"}", answer_text);
+    try testing.expectEqual(@as(usize, 0), fake.uploadCount());
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"publish\""));
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+}
+
+test "shell upload: a stream the server does not confirm with the empty frame and close 1000 publishes nothing" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    const cases = [_]struct { mode: ShellMode, code: []const u8 }{
+        .{ .mode = .refused, .code = "ServerRefused" }, // 4006: the tar broke a rule, nothing written
+        .{ .mode = .nonempty, .code = "UploadFailed" }, // bytes after EOF: not the ack
+        .{ .mode = .dropped, .code = "UploadFailed" }, // no ack at all
+    };
+    for (cases) |case| {
+        var fake: ShellFake = .{ .mode = case.mode };
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            const line = try shellLine(gpa, "{\"status\": \"ok\"}");
+            defer gpa.free(line);
+            try shellAnswerTarget(core, shell_process);
+            try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
+            try shellAnswerBegin(core, null);
+            // Not confirmed: nothing is measured again or published, and the stage goes.
+            try shellAnswerTidy(core, true);
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        const wanted = try std.fmt.allocPrint(gpa, "{{\"status\":\"error\",\"code\":\"{s}\"}}", .{case.code});
+        defer gpa.free(wanted);
+        try testing.expectEqualStrings(wanted, answer_text);
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"publish\""));
+    }
+}
+
+test "shell upload: a publish helper whose answer confirms nothing leaves the outcome unknown: null, and no path" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    // Published, it says, without where; and a place that is not the item at its name in the measured directory.
+    for ([_][]const u8{ "{\"status\": \"ok\"}", "{\"path\": \"/elsewhere/photo.jpg\", \"status\": \"ok\"}" }) |text| {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            try shellThroughTar(core, shell_process);
+            const line = try shellLine(gpa, text);
+            defer gpa.free(line);
+            try shellAnswerHelper(core, "block:h2", "\"publish\"", line);
+            try shellAnswerTidy(core, true);
+        }
+        try testing.expectEqual(@as(?[]u8, null), worker.answer);
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.terminalWrite, shell_path));
+    }
+}
+
+test "shell upload: a cancel while the tar goes ends it Canceled, publishes nothing, and still tidies on the same connection" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{ .mode = .hold };
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: ShellWorker = undefined;
+    const started = try shellStart(&worker, core, archive);
+    {
+        defer started.thread.join();
+        const line = try shellLine(gpa, "{\"status\": \"ok\"}");
+        defer gpa.free(line);
+        try shellAnswerTarget(core, shell_process);
+        try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
+        try shellAnswerBegin(core, null);
+        // The stream is open and the tar went; the server has not answered it.
+        for (0..400) |_| {
+            if (fake.uploadCount() == 1) break;
+            try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+        } else return error.NoStream;
+        core.shellUploadCancel(started.token);
+        // The cancel ends the upload, not its tidying: the fs block closes and the clean helper runs.
+        try shellAnswerTidy(core, true);
+    }
+    const answer_text = worker.answer orelse return error.NoAnswer;
+    defer gpa.free(answer_text);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Canceled\"}", answer_text);
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"publish\""));
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.terminalWrite, shell_path));
+    try testing.expect(core.shellUploadSent() <= archive.len);
+    // The token is spent: another start is another token, and this one stays canceled.
+    try testing.expectEqual(started.token + 1, core.shellUploadStart());
+}
+
+test "shell upload: the pane moving on before the publish publishes nothing, and after it the path is not typed" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    // Before the publish: the wait for the second measurement lets the pane change (a focus move).
+    {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            const line = try shellLine(gpa, "{\"status\": \"ok\"}");
+            defer gpa.free(line);
+            try shellAnswerTarget(core, shell_process);
+            try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
+            try shellAnswerBegin(core, null);
+            const measuring = try waitAsk(core, protocol.methods.terminalProcess);
+            core.invalidateComposer();
+            try answer(core, measuring, shell_process);
+            try shellAnswerTidy(core, true);
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"TargetChanged\"}", answer_text);
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"publish\""));
+    }
+    // After the publish: published, and heard of as such, with nothing typed.
+    {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            try shellThroughTar(core, shell_process);
+            const published = try shellPublished();
+            defer gpa.free(published);
+            try shellAnswerHelper(core, "block:h2", "\"publish\"", published);
+            const measuring = try waitAsk(core, protocol.methods.terminalProcess);
+            core.invalidateComposer();
+            try answer(core, measuring, shell_process);
+            try shellAnswerTidy(core, false);
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        try testing.expectEqualStrings("{\"status\":\"saved\",\"path\":\"" ++ shell_path ++ "\"}", answer_text);
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.terminalWrite, shell_path));
+    }
+}
+
+test "shell upload: a shell that left its directory publishes nothing, and after the publish the path stays untyped" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            try shellThroughTar(core, shell_moved);
+            try shellAnswerTidy(core, true);
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"TargetChanged\"}", answer_text);
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"publish\""));
+    }
+    {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            try shellThroughTar(core, shell_process);
+            const published = try shellPublished();
+            defer gpa.free(published);
+            try shellAnswerHelper(core, "block:h2", "\"publish\"", published);
+            try shellAnswerTarget(core, shell_moved);
+            try shellAnswerTidy(core, false);
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        try testing.expectEqualStrings("{\"status\":\"saved\",\"path\":\"" ++ shell_path ++ "\"}", answer_text);
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.terminalWrite, shell_path));
+    }
+}
+
+test "shell upload: a terminal with a program in front, or one started with a command, is no target: nothing is made" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    for ([_][]const u8{ shell_busy, shell_command, "{\"child\":null}" }) |process| {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            try shellAnswerTarget(core, process);
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"TargetChanged\"}", answer_text);
+        try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.newBlock));
+        try testing.expectEqual(@as(usize, 0), fake.uploadCount());
+    }
+}
+
+test "shell upload: a stale token, a cancel before the start, a server that cannot and a bad archive ask nothing" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    const other_archive = try shellTar(gpa, "other.jpg", shell_bytes);
+    defer gpa.free(other_archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    const epoch = core.composerTarget("session:a", term_block, false);
+    try testing.expect(epoch != 0);
+    const process_requests = queued(core, protocol.methods.terminalProcess);
+    // A token that was never started.
+    const stale = (try core.shellUpload(epoch, "session:a", term_block, 99, shell_name, archive, 1, 10)).?;
+    defer gpa.free(stale);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Canceled\"}", stale);
+    // Started, then canceled before anything: Canceled.
+    const token = core.shellUploadStart();
+    core.shellUploadCancel(token);
+    const spent = (try core.shellUpload(epoch, "session:a", term_block, token, shell_name, archive, 1, 10)).?;
+    defer gpa.free(spent);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Canceled\"}", spent);
+    // The server cannot: no fs blocks, or not Linux.
+    const capable = core.shellUploadStart();
+    core.lock.lock();
+    core.can_upload_to_shell_folder = false;
+    core.lock.unlock();
+    const cannot = (try core.shellUpload(epoch, "session:a", term_block, capable, shell_name, archive, 1, 10)).?;
+    defer gpa.free(cannot);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Unsupported\"}", cannot);
+    core.lock.lock();
+    core.can_upload_to_shell_folder = true;
+    core.lock.unlock();
+    // The archive is not the item: its first entry is another name.
+    const next = core.shellUploadStart();
+    const bad = (try core.shellUpload(epoch, "session:a", term_block, next, shell_name, other_archive, 1, 10)).?;
+    defer gpa.free(bad);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"BadArchive\"}", bad);
+    // A pane that moved on is no target either.
+    core.invalidateComposer();
+    const moved_on = core.shellUploadStart();
+    const moved = (try core.shellUpload(epoch, "session:a", term_block, moved_on, shell_name, archive, 1, 10)).?;
+    defer gpa.free(moved);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"TargetChanged\"}", moved);
+    try testing.expectEqual(process_requests, queued(core, protocol.methods.terminalProcess));
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.newBlock));
+    try testing.expectEqual(@as(usize, 0), fake.uploadCount());
+}
+
+test "shell upload: a server with no helper, or a stage it cannot make, publishes nothing" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    // No /usr/bin/python3: the server cannot start the helper (`internal`).
+    {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            try shellAnswerTarget(core, shell_process);
+            const made = try waitAsk(core, protocol.methods.newBlock);
+            try expectQueued(core, protocol.methods.newBlock, "\"mkdir\"");
+            try answerError(core, made, "internal");
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Unsupported\"}", answer_text);
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "com.superlogical.fs.fs"));
+    }
+    // The helper cannot make the stage: nothing is uploaded, and nothing needs cleaning.
+    {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            try shellAnswerTarget(core, shell_process);
+            const refused = try shellLine(gpa, "{\"code\": \"StageNotMade\", \"status\": \"error\"}");
+            defer gpa.free(refused);
+            try shellAnswerHelper(core, "block:h1", "\"mkdir\"", refused);
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"HelperFailed\"}", answer_text);
+        try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.fsUploadBegin));
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+        try testing.expectEqual(@as(usize, 0), fake.uploadCount());
+    }
+}

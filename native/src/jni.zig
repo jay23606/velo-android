@@ -520,6 +520,56 @@ fn composerAnswer(env: Env, err: anyerror, progress: core_mod.Core.ComposerProgr
     return jni.newString(gpa, env, answer);
 }
 
+const shell_upload = @import("rex/ShellUpload.zig");
+
+/// shellUploadStart(core: Long): Long
+/// A token for the next upload to a shell's folder (`Core.shellUploadStart`), 0 while another one's worker runs.
+export fn Java_io_github_yhzion_velo_core_VeloCore_shellUploadStart(_: Env, _: c.jclass, core: c.jlong) callconv(.c) c.jlong {
+    const self = handleFrom(core) orelse return 0;
+    return @bitCast(self.core.shellUploadStart());
+}
+
+/// shellUploadSent(core: Long): Long
+/// Bytes of the current upload's archive the socket took so far.
+export fn Java_io_github_yhzion_velo_core_VeloCore_shellUploadSent(_: Env, _: c.jclass, core: c.jlong) callconv(.c) c.jlong {
+    const self = handleFrom(core) orelse return 0;
+    return @bitCast(self.core.shellUploadSent());
+}
+
+/// shellUploadCancel(core: Long, token: Long)
+export fn Java_io_github_yhzion_velo_core_VeloCore_shellUploadCancel(_: Env, _: c.jclass, core: c.jlong, token: c.jlong) callconv(.c) void {
+    const self = handleFrom(core) orelse return;
+    self.core.shellUploadCancel(@bitCast(token));
+}
+
+/// shellUpload(core, epoch, session, block, token, name, archive: ByteArray, entries: Int, size: Int): String?
+/// Blocking on the caller's worker (`Core.shellUpload`): the archive goes into the shell's folder under its name,
+/// over nothing, and its quoted path is typed there without Enter. The JSON the core answers, or null when the
+/// outcome is not known or no answer could be made: never retried for null.
+export fn Java_io_github_yhzion_velo_core_VeloCore_shellUpload(env: Env, _: c.jclass, core: c.jlong, epoch: c.jlong, session: c.jstring, block: c.jstring, token: c.jlong, name: c.jstring, archive: c.jbyteArray, entries: c.jint, size: c.jint) callconv(.c) c.jstring {
+    const self = handleFrom(core) orelse return null;
+    const s = Text.init(env, session) orelse return null;
+    defer s.deinit();
+    const b = Text.init(env, block) orelse return null;
+    defer b.deinit();
+    const n = Text.init(env, name) orelse return null;
+    defer n.deinit();
+    if (archive == null or entries < 0 or size < 0) return null;
+    const len = env.*.*.GetArrayLength.?(env, archive);
+    if (len < 0 or len > shell_upload.max_bytes) {
+        const too_large = (shell_upload.Answer{ .status = .@"error", .code = "FileTooLarge" }).json(gpa) catch return null;
+        defer gpa.free(too_large);
+        return jni.newString(gpa, env, too_large);
+    }
+    const copy = gpa.alloc(u8, @intCast(len)) catch return null;
+    defer gpa.free(copy);
+    if (len != 0) env.*.*.GetByteArrayRegion.?(env, archive, 0, len, @ptrCast(copy.ptr));
+    if (jni.clearException(env)) return null;
+    const answer = (self.core.shellUpload(@bitCast(epoch), s.bytes, b.bytes, @bitCast(token), n.bytes, copy, @intCast(entries), @intCast(size)) catch return null) orelse return null;
+    defer gpa.free(answer);
+    return jni.newString(gpa, env, answer);
+}
+
 /// downloadGeneration(core: Long): Long
 /// What a download started now passes on: a `downloadCancel` after this ends it.
 export fn Java_io_github_yhzion_velo_core_VeloCore_downloadGeneration(_: Env, _: c.jclass, core: c.jlong) callconv(.c) c.jlong {

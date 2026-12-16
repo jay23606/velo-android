@@ -22,6 +22,7 @@ const balance = @import("Balance.zig");
 const float_move = @import("FloatMove.zig");
 const float_resize = @import("FloatResize.zig");
 const upload = @import("Upload.zig");
+const shell_upload = @import("ShellUpload.zig");
 const download = @import("Download.zig");
 const tunnel = @import("Tunnel.zig");
 const url_open = @import("UrlOpen.zig");
@@ -1309,6 +1310,90 @@ const Composer = struct {
     }
 };
 
+/// One upload to the folder of a shell's terminal, on its worker's stack while it runs
+/// (`Core.shellUpload`). The app's cancel reaches it under Core.lock (`stop`); no pointer
+/// to it is kept once the call ends. Its blocks' ids are owned.
+const ShellUploadOp = struct {
+    core: *Core,
+    session: []const u8,
+    block: []const u8,
+    generation: u64,
+    link_epoch: u64,
+    link_lost: bool = false,
+    /// Set by `shellUploadCancel`: the asks in flight end at once, and the tar stops.
+    stop: bool = false,
+    stage_name: [shell_upload.stage_prefix.len + shell_upload.hex_len]u8 = undefined,
+    marker: [shell_upload.hex_len]u8 = undefined,
+    /// The directory the stage is in, once measured. Owned.
+    cwd: ?[]u8 = null,
+    /// The mkdir helper, fs block, publish helper and clean helper, until they close.
+    blocks: [4]?[]u8 = .{ null, null, null, null },
+    /// The stage may exist and needs cleanup on this link.
+    stage_made: bool = false,
+    /// A publish or terminal write still owned by the worker, until the writer takes it.
+    effect_frame: ?[]u8 = null,
+    writing_path: bool = false,
+    publish_started: bool = false,
+
+    fn onLink(op: *const ShellUploadOp) bool {
+        return !op.link_lost and !op.core.quit and op.core.ready and op.link_epoch == op.core.epoch;
+    }
+
+    fn checkTarget(op: *const ShellUploadOp) error{ Canceled, TargetChanged }!void {
+        if (op.stop) return error.Canceled;
+        if (!op.onLink() or op.generation != op.core.composerGeneration(op.session, op.block)) return error.TargetChanged;
+    }
+
+    fn checkEffect(op: *const ShellUploadOp) error{ Canceled, TargetChanged, Busy }!void {
+        try op.checkTarget();
+        if (op.writing_path and op.effect_frame != null) {
+            const entry = op.core.shownEntry(op.block) orelse return error.TargetChanged;
+            if (entry.write_inflight or entry.input.items.len != 0) return error.Busy;
+        }
+    }
+
+    fn active(ctx: *anyopaque) bool {
+        const op: *ShellUploadOp = @ptrCast(@alignCast(ctx));
+        const self = op.core;
+        self.lock.lock();
+        defer self.lock.unlock();
+        op.checkTarget() catch return false;
+        return true;
+    }
+
+    fn sent(ctx: *anyopaque, n: usize) void {
+        const op: *ShellUploadOp = @ptrCast(@alignCast(ctx));
+        op.core.shell_upload_sent.store(n, .release);
+    }
+
+    fn remember(self: *ShellUploadOp, gpa: Allocator, block: []const u8) Allocator.Error!void {
+        const copy = try gpa.dupe(u8, block);
+        for (&self.blocks) |*slot| if (slot.* == null) {
+            slot.* = copy;
+            return;
+        };
+        gpa.free(copy);
+        return error.OutOfMemory;
+    }
+
+    fn forget(self: *ShellUploadOp, gpa: Allocator, block: []const u8) void {
+        for (&self.blocks) |*slot| if (slot.*) |kept| {
+            if (std.mem.eql(u8, kept, block)) {
+                gpa.free(kept);
+                slot.* = null;
+                return;
+            }
+        };
+    }
+
+    fn freeBlocks(self: *ShellUploadOp, gpa: Allocator) void {
+        for (&self.blocks) |*slot| if (slot.*) |kept| {
+            gpa.free(kept);
+            slot.* = null;
+        };
+    }
+};
+
 /// A `download_begin` waiting for its answer. Lives on the asking thread's stack and is reached
 /// only through `Core.download`, under Core.lock.
 const DownloadOp = struct {
@@ -1809,6 +1894,22 @@ pub const Core = struct {
     next_id: u64 = 1,
     composer_gen: u64 = 1,
     composer: ?*Composer = null,
+    /// The upload to the folder of a shell's terminal that runs now, if any ([ShellUploadOp]):
+    /// its worker holds the core until it ends, and no other upload or composer send starts
+    /// meanwhile. Under `lock`.
+    shell_upload: ?*ShellUploadOp = null,
+    /// The token of the upload the app started last (`shellUploadStart`); 0 before the first.
+    shell_upload_token: u64 = 0,
+    /// Whether that token was canceled (`shellUploadCancel`): its upload types no path.
+    shell_upload_canceled: bool = false,
+    /// Bytes of the current upload's archive the socket took so far (`shellUploadSent`).
+    shell_upload_sent: std.atomic.Value(usize) = .init(0),
+    /// The server's `block_creator.list` names the `com.superlogical.fs` creator with
+    /// `upload_begin` (#1057); a server started with `--no-fs` names none.
+    fs_upload_offered: bool = false,
+    /// That, and the server runs on Linux (`server.version`): an archive can go into the
+    /// folder of a shell's terminal (`shellUpload`).
+    can_upload_to_shell_folder: bool = false,
     /// An event arrived before the bootstrap response: read the state again after it.
     refresh_pending: bool = false,
     /// When the last control message arrived.
@@ -4206,14 +4307,14 @@ pub const Core = struct {
         const generation = self.composerGeneration(session, block);
         if (require_paste and generation != 0) {
             const entry = self.entries.get(block).?;
-            if (self.composer != null or entry.write_inflight or entry.input.items.len != 0 or !pasteMode(entry)) return 0;
+            if (self.composer != null or self.shell_upload != null or entry.write_inflight or entry.input.items.len != 0 or !pasteMode(entry)) return 0;
         }
         return generation;
     }
 
     fn invalidateComposerLocked(self: *Core) void {
         self.composer_gen += 1;
-        if (self.composer != null) self.lock.signal();
+        if (self.composer != null or self.shell_upload != null) self.lock.signal();
     }
 
     pub fn invalidateComposer(self: *Core) void {
@@ -4784,7 +4885,7 @@ pub const Core = struct {
         // Nothing is written yet: the app may say so, unlike a TargetChanged that ends a write's wait.
         if (generation == 0 or generation != self.composerGeneration(session, block)) return error.TargetChangedBeforeWrite;
         const entry = self.entries.get(block).?;
-        if (self.composer != null or entry.write_inflight or entry.input.items.len != 0) return error.InputBusy;
+        if (self.composer != null or self.shell_upload != null or entry.write_inflight or entry.input.items.len != 0) return error.InputBusy;
         var op: Composer = .{ .core = self, .generation = generation, .session = session, .block = block };
         self.composer = &op;
         defer {
@@ -4896,6 +4997,375 @@ pub const Core = struct {
             return null;
         }
         return frame;
+    }
+
+    // ------------------------------------------------- upload to a shell's folder (#1057)
+
+    /// How long a helper may take to its one answer, and how often its text is read meanwhile.
+    const shell_helper_wait_ms: i64 = 10_000;
+    const shell_helper_poll_ms: u32 = 50;
+    const shell_helper_format_max: u32 = 64 * 1024;
+    /// A request that only tidies up (a block's close) waits no longer than this.
+    const shell_tidy_wait_ms: i64 = 1_000;
+
+    const ShellError = error{ OutOfMemory, Canceled, TargetChanged, FileExists, Unsupported, NoHelper, Timeout, Busy, NotConnected, BadFileName, FileTooLarge, TooManyEntries, ServerRefused, UploadFailed, HelperFailed, BadAnswer, BadArchive, BadChecksum, NotUstar, CountMismatch, SizeMismatch, NotOneItem, NoSpaceLeft };
+
+    /// Whether an archive can go into a shell's folder on this server: it makes fs blocks
+    /// and runs on Linux. Both answers must have come; a link's end forgets both (#626).
+    fn refreshShellUploadLocked(self: *Core) void {
+        const can = self.fs_upload_offered and protocol.linuxPlatform(self.server_platform);
+        if (can == self.can_upload_to_shell_folder) return;
+        self.can_upload_to_shell_folder = can;
+        self.dirty = true;
+    }
+
+    /// A fresh token for an upload (`shellUpload`), with its progress at 0. Zero, and
+    /// nothing changed, while another upload's worker runs: one at a time.
+    pub fn shellUploadStart(self: *Core) u64 {
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (self.shell_upload != null) return 0;
+        self.shell_upload_token += 1;
+        self.shell_upload_canceled = false;
+        self.shell_upload_sent.store(0, .release);
+        return self.shell_upload_token;
+    }
+
+    /// Bytes of the current upload's archive the socket took so far.
+    pub fn shellUploadSent(self: *Core) u64 {
+        return self.shell_upload_sent.load(.acquire);
+    }
+
+    /// Cancels this token before the writer takes its next effect. A publish already sent
+    /// may have completed; cancellation never starts a second publish or types its path.
+    pub fn shellUploadCancel(self: *Core, token: u64) void {
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (token == 0 or token != self.shell_upload_token) return;
+        self.shell_upload_canceled = true;
+        if (self.shell_upload) |op| op.stop = true;
+        self.lock.signal();
+    }
+
+    /// Blocking, on an app worker: `archive`, one item named `name`, goes into the working
+    /// directory of the shell of the terminal `block` of the focused pane of `session`, under
+    /// that name and over nothing, and then its quoted path is typed there without Enter.
+    /// The server's own upload replaces names that exist, so the tar goes to a private stage
+    /// first and a helper moves it into place with a step that fails when the name is taken
+    /// (`FileExists`: what was there stays). Before the tar, before the publish and before
+    /// the typing, the terminal is measured afresh (`terminal.process`): the same known
+    /// shell, in front, in the same directory, or nothing more happens (`TargetChanged`).
+    /// Answers as the app reads it (`shell_upload.Answer`): `ok` typed the path, `saved`
+    /// published it but did not confirm typing it, `error` says that nothing was published
+    /// and why, and null when the publish's outcome is not known (the helper was asked and
+    /// its answer did not come, or confirms nothing): never a path then, and never retried
+    /// here. The caller holds the core alive and supplies immutable arguments until return.
+    /// No network I/O takes the core lock or runs on the UI thread.
+    pub fn shellUpload(self: *Core, epoch: u64, session: []const u8, block: []const u8, token: u64, name: []const u8, archive: []const u8, entries: usize, size: usize) Allocator.Error!?[]u8 {
+        // Everything about the archive is checked before anything is asked.
+        shell_upload.checkArchive(archive, name, entries, size) catch |err| return self.shellRefusal(err);
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (token == 0 or token != self.shell_upload_token or self.shell_upload_canceled) return self.shellRefusal(error.Canceled);
+        if (!self.ready or !self.can_upload_to_shell_folder) return self.shellRefusal(error.Unsupported);
+        if (self.composer != null or self.shell_upload != null) return self.shellRefusal(error.Busy);
+        if (epoch == 0 or epoch != self.composerGeneration(session, block)) return self.shellRefusal(error.TargetChanged);
+        var op: ShellUploadOp = .{ .core = self, .session = session, .block = block, .generation = epoch, .link_epoch = self.epoch };
+        var random: [16]u8 = undefined;
+        self.io.random(&random);
+        op.stage_name = shell_upload.stageName(random);
+        self.io.random(&random);
+        op.marker = shell_upload.marker(random);
+        self.shell_upload = &op;
+        defer {
+            self.shell_upload = null;
+            op.freeBlocks(self.gpa);
+            if (op.cwd) |cwd| self.gpa.free(cwd);
+        }
+        return self.shellRun(&op, session, block, name, archive, entries, size) catch |err| self.shellRefusal(err);
+    }
+
+    /// The error `err` as the app reads it: a code, and no message, so no path or ticket
+    /// travels in it.
+    fn shellRefusal(self: *Core, err: anyerror) Allocator.Error!?[]u8 {
+        const code: []const u8 = switch (err) {
+            error.Canceled => "Canceled",
+            error.TargetChanged => "TargetChanged",
+            error.FileExists => "FileExists",
+            error.Unsupported, error.NoHelper => "Unsupported",
+            error.Timeout => "Timeout",
+            error.Busy => "Busy",
+            error.NotConnected => "NotConnected",
+            error.BadFileName => "BadFileName",
+            error.FileTooLarge => "FileTooLarge",
+            error.TooManyEntries => "TooManyEntries",
+            error.ServerRefused => "ServerRefused",
+            error.UploadFailed => "UploadFailed",
+            error.HelperFailed => "HelperFailed",
+            error.BadAnswer => "BadAnswer",
+            error.BadArchive, error.BadChecksum, error.NotUstar, error.CountMismatch, error.SizeMismatch, error.NotOneItem => "BadArchive",
+            error.OutOfMemory => return error.OutOfMemory,
+            else => "Failed",
+        };
+        return try (shell_upload.Answer{ .status = .@"error", .code = code }).json(self.gpa);
+    }
+
+    /// Guard the two effects that must not sit in the ordinary, unguarded outbox.
+    fn shellEffect(self: *Core, asked: *Ask, op: *ShellUploadOp, method: []const u8, payload: []u8, writing_path: bool) ShellError!void {
+        defer self.gpa.free(payload);
+        try op.checkTarget();
+        asked.deinit(self.gpa);
+        asked.id = self.next_id;
+        self.next_id += 1;
+        try self.pending.put(self.gpa, asked.id, .{ .ask = asked });
+        defer _ = self.pending.remove(asked.id);
+        op.writing_path = writing_path;
+        op.effect_frame = try protocol.request(self.gpa, asked.id, method, payload);
+        defer if (op.effect_frame) |frame| {
+            self.gpa.free(frame);
+            op.effect_frame = null;
+        };
+        self.lock.signal();
+        const deadline = ds.nowMs(self.io) + ticket_wait_ms;
+        while (!asked.done) {
+            try op.checkEffect();
+            const remaining = deadline - ds.nowMs(self.io);
+            if (remaining <= 0) return error.Timeout;
+            ds.timedWait(&self.lock, @intCast(remaining));
+        }
+    }
+
+    /// The last local check before the writer takes a publish or terminal write. Under `lock`.
+    pub fn takeShellEffectFrame(self: *Core) ?[]u8 {
+        const op = self.shell_upload orelse return null;
+        const frame = op.effect_frame orelse return null;
+        op.checkEffect() catch {
+            self.lock.signal();
+            return null;
+        };
+        op.effect_frame = null;
+        if (!op.writing_path) op.publish_started = true;
+        return frame;
+    }
+
+    /// The answer `text` as JSON, its strings copied out of it (the text goes with its ask).
+    fn shellPayload(a: Allocator, text: ?[]const u8) ShellError!json.Value {
+        const bytes = text orelse return error.BadAnswer;
+        return json.parseFromSliceLeaky(json.Value, a, bytes, .{ .allocate = .alloc_always }) catch return error.BadAnswer;
+    }
+
+    /// The terminal `block` as it is now: a known shell in front, in its directory, or no
+    /// target. Asked of the server afresh each time.
+    fn shellTarget(self: *Core, asked: *Ask, a: Allocator, op: *ShellUploadOp, session: []const u8, block: []const u8) ShellError!shell_upload.Target {
+        try op.checkTarget();
+        try self.ask(asked, protocol.methods.terminalProcess, try protocol.blockCall(self.gpa, session, block), &op.stop, ticket_wait_ms);
+        if (asked.code != null) return error.ServerRefused;
+        return shell_upload.target(try shellPayload(a, asked.payload)) orelse error.TargetChanged;
+    }
+
+    /// The block a `session.new_block` answer made. Null when the server has no such flavor
+    /// (`not_found`): a server without the creator.
+    fn shellMadeBlock(asked: *Ask, a: Allocator) ShellError!?[]const u8 {
+        if (asked.code) |code| return if (std.mem.eql(u8, code, "not_found")) null else error.ServerRefused;
+        return model.str(model.get(try shellPayload(a, asked.payload), "block_id")) orelse error.BadAnswer;
+    }
+
+    /// Runs `kind` of the helper in a fresh detached terminal in `cwd`, reads its one answer
+    /// and closes the terminal. Its answer's strings are from `a`. A publish uses the
+    /// guarded writer slot; once the frame goes out, the helper's reply is the only proof.
+    fn shellHelper(self: *Core, asked: *Ask, a: Allocator, op: *ShellUploadOp, session: []const u8, kind: shell_upload.Op, cwd: []const u8, name: ?[]const u8) ShellError!shell_upload.Reply {
+        if (!op.onLink()) return error.NotConnected;
+        if (kind != .clean) try op.checkTarget();
+        var buffer: [shell_upload.command_len][]const u8 = undefined;
+        const argv = shell_upload.command(&buffer, kind, cwd, &op.stage_name, &op.marker, name);
+        const payload = try protocol.newHelper(self.gpa, session, cwd, argv);
+        if (kind == .publish) {
+            try self.shellEffect(asked, op, protocol.methods.newBlock, payload, false);
+        } else {
+            try self.ask(asked, protocol.methods.newBlock, payload, if (kind == .clean) null else &op.stop, ticket_wait_ms);
+        }
+        if (asked.code) |code| {
+            // Not found (no such terminal flavor), or the program could not be started
+            // (`internal`, such as no /usr/bin/python3): this server has no helper.
+            if (std.mem.eql(u8, code, "not_found") or std.mem.eql(u8, code, "internal")) return error.NoHelper;
+            return error.ServerRefused;
+        }
+        const helper = model.str(model.get(try shellPayload(a, asked.payload), "block_id")) orelse return error.BadAnswer;
+        try op.remember(self.gpa, helper);
+        defer self.shellClose(asked, op, session, helper) catch {};
+        const deadline = ds.nowMs(self.io) + shell_helper_wait_ms;
+        const reply: shell_upload.Reply = reading: {
+            while (true) {
+                if (!op.onLink()) return error.NotConnected;
+                if (kind != .clean and op.stop) return error.Canceled;
+                const remaining = deadline - ds.nowMs(self.io);
+                if (remaining <= 0) return error.Timeout;
+                try self.ask(asked, protocol.methods.terminalFormat, try protocol.helperFormat(self.gpa, session, helper, shell_helper_format_max), if (kind == .clean) null else &op.stop, @min(remaining, ticket_wait_ms));
+                if (asked.code == null) {
+                    const value = try shellPayload(a, asked.payload);
+                    // With an `id` the text was cut short: more of it is on the server.
+                    if (model.get(value, "id") == null) {
+                        switch (shell_upload.parseReply(model.str(model.get(value, "content")) orelse "", a)) {
+                            .invalid => {}, // Nothing written yet: read again.
+                            else => |found| break :reading found,
+                        }
+                    }
+                }
+                ds.timedWait(&self.lock, shell_helper_poll_ms);
+            }
+        };
+        return reply;
+    }
+
+    /// Closes a block an upload made, finally: no undo holds it. It stays in `op.blocks`
+    /// for the tidy when the server did not confirm it.
+    fn shellClose(self: *Core, asked: *Ask, op: *ShellUploadOp, session: []const u8, block: []const u8) !void {
+        if (!op.onLink()) return;
+        self.ask(asked, protocol.methods.closeBlock, try protocol.closeBlock(self.gpa, session, block), null, shell_tidy_wait_ms) catch return;
+        // A block the server no longer has is as closed.
+        if (asked.code) |code| if (!std.mem.eql(u8, code, "not_found")) return;
+        op.forget(self.gpa, block);
+    }
+
+    /// At the end of an upload, on every exit while the link is up: the blocks it made
+    /// close first (a helper still running ends with its block), then the stage goes when
+    /// it was made and the publish did not take it. The tidy is not the upload's: a cancel
+    /// ends the upload, not its tidying, on the same connection. What the link can no
+    /// longer reach stays on the server: nothing of it is asked for on a later link.
+    fn shellTidy(self: *Core, asked: *Ask, op: *ShellUploadOp, session: []const u8) void {
+        for (op.blocks) |slot| if (slot) |kept| self.shellClose(asked, op, session, kept) catch {};
+        if (!op.stage_made or !op.onLink()) return;
+        var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
+        defer arena_state.deinit();
+        _ = self.shellHelper(asked, arena_state.allocator(), op, session, .clean, op.cwd.?, null) catch {};
+    }
+
+    /// The upload itself, with `lock` held (let go while the tar goes). See `shellUpload`.
+    fn shellRun(self: *Core, op: *ShellUploadOp, session: []const u8, block: []const u8, name: []const u8, archive: []const u8, entries: usize, size: usize) ShellError!?[]u8 {
+        var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
+        defer arena_state.deinit();
+        const a = arena_state.allocator();
+        var asked: Ask = .{};
+        defer asked.deinit(self.gpa);
+        defer self.shellTidy(&asked, op, session);
+
+        // The target as it is now.
+        const first = try self.shellTarget(&asked, a, op, session, block);
+        try op.checkTarget();
+        var path_buf: [std.fs.max_path_bytes + 256]u8 = undefined;
+        const published = try shell_upload.publishedPath(&path_buf, first.cwd, name);
+        if (!shell_upload.plainPath(published)) return error.BadFileName;
+        op.cwd = try self.gpa.dupe(u8, first.cwd);
+        // The stage: private, marked as this upload's, made by the helper in that directory.
+        // Asked for before it is made, so a helper that does not answer leaves it to tidy.
+        op.stage_made = true;
+        const made = self.shellHelper(&asked, a, op, session, .mkdir, first.cwd, null) catch |err| {
+            if (err == error.NoHelper or err == error.ServerRefused) op.stage_made = false;
+            return err;
+        };
+        switch (made) {
+            .ok => |found| if (found != null) return error.BadAnswer,
+            .refused => |code| {
+                op.stage_made = false;
+                if (std.mem.eql(u8, code, "TargetChanged")) return error.TargetChanged;
+                if (std.mem.eql(u8, code, "Unsupported")) return error.Unsupported;
+                return error.HelperFailed;
+            },
+            .invalid => return error.BadAnswer,
+        }
+        var stage_buf: [std.fs.max_path_bytes + shell_upload.stage_prefix.len + shell_upload.hex_len]u8 = undefined;
+        const stage_path = try shell_upload.publishedPath(&stage_buf, first.cwd, op.stage_name[0..]);
+
+        // The fs block, and its ticket for exactly the stage.
+        try op.checkTarget();
+        try self.ask(&asked, protocol.methods.newBlock, try protocol.newFsBlock(self.gpa, session, first.cwd), &op.stop, ticket_wait_ms);
+        const fs_block = (try shellMadeBlock(&asked, a)) orelse return error.Unsupported;
+        try op.remember(self.gpa, fs_block);
+        try op.checkTarget();
+        var random: [16]u8 = undefined;
+        self.io.random(&random);
+        try self.ask(&asked, protocol.methods.fsUploadBegin, try protocol.fsUploadBegin(self.gpa, session, fs_block, random, stage_path, entries, size), &op.stop, ticket_wait_ms);
+        try op.checkTarget();
+        if (asked.code != null) return error.ServerRefused;
+        // The answer must name a live ticket and the stage, and nothing else: the tar is
+        // sent to no other place.
+        const begun = shell_upload.begun(try shellPayload(a, asked.payload), stage_path) orelse return error.BadAnswer;
+        var issued: Issued = .{ .address = asked.address orelse return error.Canceled };
+        asked.address = null;
+        defer issued.deinit(self.gpa);
+        @memcpy(issued.text[0..begun.ticket.len], begun.ticket);
+        issued.len = begun.ticket.len;
+
+        // Use the address that issued the ticket. The worker holds the upload slot,
+        // but lets the control connection and the UI run while the archive goes.
+        self.lock.unlock();
+        const sent = shell_upload.send(self.gpa, self.io, issued.address.?, self.net, issued.ticket().?, archive, .{ .ctx = op, .active = ShellUploadOp.active, .sent = ShellUploadOp.sent });
+        self.lock.lock();
+        try op.checkTarget();
+        sent catch |err| return switch (err) {
+            error.Canceled => error.Canceled,
+            error.Timeout => error.Timeout,
+            error.UploadRefused => error.ServerRefused,
+            error.OutOfMemory => error.OutOfMemory,
+            else => error.UploadFailed,
+        };
+
+        // Measured again before anything is published: the same shell, in the same
+        // directory, still in front; and the pane the app chose, not canceled. The wait
+        // above let the lock go, so this is looked at again, under it, before the publish
+        // is queued.
+        const again = try self.shellTarget(&asked, a, op, session, block);
+        if (!first.matches(again)) return error.TargetChanged;
+        try op.checkTarget();
+
+        // The publish. From the moment the helper is asked for, an answer that does not
+        // come, or confirms nothing, leaves the outcome unknown (null): never a path, and
+        // never a retry.
+        const reply = self.shellHelper(&asked, a, op, session, .publish, first.cwd, name) catch |err| {
+            if (op.publish_started) return null;
+            return err;
+        };
+        const path = switch (reply) {
+            .ok => |found| found orelse return null,
+            .refused => |code| {
+                // FileExists: the helper removed this upload's copy; the entry there stays.
+                if (std.mem.eql(u8, code, "FileExists")) {
+                    op.stage_made = false;
+                    return error.FileExists;
+                }
+                if (std.mem.eql(u8, code, "TargetChanged")) return error.TargetChanged;
+                if (std.mem.eql(u8, code, "Unsupported")) return error.Unsupported;
+                if (std.mem.eql(u8, code, "StageMissing") or std.mem.eql(u8, code, "StageNotOurs") or
+                    std.mem.eql(u8, code, "BadName") or std.mem.eql(u8, code, "PublishFailed")) return error.HelperFailed;
+                return null;
+            },
+            .invalid => return null,
+        };
+        // Only the item, at its name, in the measured directory is typed: a path the
+        // helper confirms elsewhere is not vouched for.
+        if (!shell_upload.plainPath(path) or !std.mem.eql(u8, path, published)) return null;
+        op.stage_made = false;
+        // Published. Whatever ends the typing now, the app hears where it is.
+        const typed = self.shellType(&asked, a, op, session, block, first, path);
+        return try (shell_upload.Answer{ .status = if (typed) .ok else .saved, .path = path }).json(self.gpa);
+    }
+
+    /// Types the quoted `path` into the terminal, without Enter, while the pane is still
+    /// the one the app chose and its shell the one measured: the generation, a fresh
+    /// `terminal.process`, nothing queued to type, and no cancel. False unless the server
+    /// confirms every byte.
+    fn shellType(self: *Core, asked: *Ask, a: Allocator, op: *ShellUploadOp, session: []const u8, block: []const u8, first: shell_upload.Target, path: []const u8) bool {
+        const now = self.shellTarget(asked, a, op, session, block) catch return false;
+        if (!first.matches(now)) return false;
+        op.checkTarget() catch return false;
+        const entry = self.shownEntry(block) orelse return false;
+        if (entry.write_inflight or entry.input.items.len != 0) return false;
+        const text = shell_upload.shellQuote(self.gpa, path, first.name) catch return false;
+        defer self.gpa.free(text);
+        self.shellEffect(asked, op, protocol.methods.terminalWrite, protocol.terminalWrite(self.gpa, session, block, text) catch return false, true) catch return false;
+        const value = shellPayload(a, asked.payload) catch return false;
+        const written = model.get(value, "bytes_written") orelse return false;
+        return written == .integer and written.integer == @as(i64, @intCast(text.len));
     }
 
     // ------------------------------------------------------------ host delivery
@@ -5023,6 +5493,7 @@ pub const Core = struct {
             .can_new_floating = self.ready and self.new_layer_offered == true,
             .can_clear_terminal = self.ready and self.can_clear_terminal,
             .can_reset_terminal = self.ready and self.can_reset_terminal,
+            .can_upload_to_shell_folder = self.ready and self.can_upload_to_shell_folder,
             .confirmed_close_id = self.last_close_confirmed,
             .balance_notice_id = self.balance_notice,
             .undo_close_id = self.undoCloseId(),
@@ -5665,7 +6136,7 @@ pub const Core = struct {
         while (true) {
             self.lock.lock();
             while (self.link_up and self.outbox.items.len == 0) {
-                if (self.takeComposerFrame()) |frame| {
+                if (self.takeComposerFrame() orelse self.takeShellEffectFrame()) |frame| {
                     self.lock.unlock();
                     defer gpa.free(frame);
                     ws.sendText(frame) catch {
@@ -5806,6 +6277,8 @@ pub const Core = struct {
         self.can_clear_terminal = false;
         self.can_reset_terminal = false;
         self.resume_records_offered = false;
+        self.fs_upload_offered = false;
+        self.can_upload_to_shell_folder = false;
         self.forgetAllFloating();
         self.clearDockTab();
         self.forgetMove();
@@ -6781,6 +7254,7 @@ pub const Core = struct {
                     self.server_api_revision = build.api_revision;
                     self.dirty = true;
                 }
+                self.refreshShellUploadLocked();
             },
             .server_status => {
                 // An older server without the method leaves the machine unknown (#855).
@@ -6792,6 +7266,8 @@ pub const Core = struct {
                 const clear = err == null and protocol.terminalHasMethod(payload orelse .null, "clear");
                 const reset = err == null and protocol.terminalHasMethod(payload orelse .null, "reset");
                 const offered = err == null and protocol.terminalHasMethod(payload orelse .null, "program_resume_records");
+                self.fs_upload_offered = err == null and protocol.fsUploadOffered(payload orelse .null);
+                self.refreshShellUploadLocked();
                 if (self.can_clear_terminal == clear and self.can_reset_terminal == reset and self.resume_records_offered == offered) return;
                 const drawn = self.can_clear_terminal != clear or self.can_reset_terminal != reset;
                 self.can_clear_terminal = clear;
@@ -7154,6 +7630,8 @@ pub const Core = struct {
         self.can_clear_terminal = false;
         self.can_reset_terminal = false;
         self.resume_records_offered = false;
+        self.fs_upload_offered = false;
+        self.can_upload_to_shell_folder = false;
         _ = self.sendRequest(protocol.methods.listCreators, &.{}, .creators);
         // Diagnostics never hold up bootstrap or turn an unavailable method into a connection error.
         _ = self.sendRequest(protocol.methods.serverVersion, &.{}, .server_version);
@@ -9770,6 +10248,7 @@ pub const Core = struct {
     /// The control connection ended. Called with `lock` held; also a test seam for a
     /// dropped link.
     pub fn linkEnded(self: *Core) void {
+        if (self.shell_upload) |op| op.link_lost = true;
         self.invalidateComposerLocked();
         // A request that another thread waits for ends: no answer comes on a new link.
         self.lock.signal();

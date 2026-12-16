@@ -36,6 +36,11 @@ data class UiState(
     val canClearTerminal: Boolean = false,
     /** The server's terminals can be reset (`block_creator.list` names `reset`), so the palette offers Reset Terminal (#647). */
     val canResetTerminal: Boolean = false,
+    /**
+     * The server makes `com.superlogical.fs` blocks (`block_creator.list`) and runs on Linux, so an archive can go into the working directory of a shell's
+     * terminal (`VeloCore.shellUpload`, #1057); false until both are known, and while not connected.
+     */
+    val canUploadToShellFolder: Boolean = false,
     /** True while Undo Close can ask the server for what a person closed last back (#631): the server holds it still, on this connection. */
     val undoCloseAvailable: Boolean = false,
     val undoCloseId: Long = 0,
@@ -156,6 +161,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
         var canNewFloating = base?.canNewFloating
         var canClearTerminal = base?.canClearTerminal
         var canResetTerminal = base?.canResetTerminal
+        var canUploadToShellFolder = base?.canUploadToShellFolder
         var undoCloseAvailable = base?.undoCloseAvailable
         var undoCloseId = base?.undoCloseId
         var settledCloseId = base?.settledCloseId
@@ -189,6 +195,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
                 "canNewFloating" -> canNewFloating = decodeBooleanElement(descriptor, i)
                 "canClearTerminal" -> canClearTerminal = decodeBooleanElement(descriptor, i)
                 "canResetTerminal" -> canResetTerminal = decodeBooleanElement(descriptor, i)
+                "canUploadToShellFolder" -> canUploadToShellFolder = decodeBooleanElement(descriptor, i)
                 "undoCloseAvailable" -> undoCloseAvailable = decodeBooleanElement(descriptor, i)
                 "undoCloseId" -> undoCloseId = decodeLongElement(descriptor, i)
                 "settledCloseId" -> settledCloseId = decodeLongElement(descriptor, i)
@@ -221,6 +228,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
             canNewFloating = requireNotNull(canNewFloating),
             canClearTerminal = requireNotNull(canClearTerminal),
             canResetTerminal = requireNotNull(canResetTerminal),
+            canUploadToShellFolder = requireNotNull(canUploadToShellFolder),
             undoCloseAvailable = requireNotNull(undoCloseAvailable),
             undoCloseId = requireNotNull(undoCloseId),
             settledCloseId = requireNotNull(settledCloseId),
@@ -245,6 +253,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
         private val scalarMask = listOf("status", "server", "account", "session", "window", "focused", "forwards", "canTransferWindow", "canNewFloating",
             "canClearTerminal",
             "canResetTerminal",
+            "canUploadToShellFolder",
             "undoCloseAvailable",
             "undoCloseId",
             "settledCloseId",

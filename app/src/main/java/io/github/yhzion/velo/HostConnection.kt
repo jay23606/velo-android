@@ -45,6 +45,7 @@ import io.github.yhzion.velo.ui.RemoteFileAnswer
 import io.github.yhzion.velo.ui.PromptAnswer
 import io.github.yhzion.velo.ui.PromptLink
 import io.github.yhzion.velo.ui.ScriptPrompt
+import io.github.yhzion.velo.ui.ShellUploadOutcome
 import io.github.yhzion.velo.ui.TerminalLink
 import io.github.yhzion.velo.ui.ActionLink
 import io.github.yhzion.velo.ui.ActionOutcome
@@ -52,7 +53,9 @@ import io.github.yhzion.velo.ui.ActionRequest
 import io.github.yhzion.velo.ui.UrlOpenLink
 import io.github.yhzion.velo.ui.UrlOpenOutcome
 import io.github.yhzion.velo.ui.UrlOpenRequest
+import io.github.yhzion.velo.ui.UPLOAD_LIMIT
 import io.github.yhzion.velo.ui.panePaddingDp
+import io.github.yhzion.velo.ui.shellUploadResult
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
@@ -298,14 +301,17 @@ open class HostConnection(
     internal var composerRunning = false
         private set
     /**
-     * The upload toast's text while a clipboard file ([io.github.yhzion.velo.ui.pasteClipboardFile]) or a
-     * palette Insert File… or Insert Photo… ([io.github.yhzion.velo.ui.insertDocument]) is read and sent;
+     * The upload toast's text while a clipboard file ([io.github.yhzion.velo.ui.pasteClipboardFile]), a
+     * palette Insert File… or Insert Photo… ([io.github.yhzion.velo.ui.insertDocument]) or an item of
+     * Upload to Shell Folder… ([io.github.yhzion.velo.ui.ShellUploadQueue]) is read and sent;
      * null hides it. Main thread. It is set before [composerRunning], so it also refuses a second Paste or
      * Insert during the read.
      */
     internal var uploading: String? by mutableStateOf(null)
     /** The paste or insert that owns [uploading]; a step of any other does nothing. Main thread. */
     internal var uploadOwner: Any? = null
+    /** The token of the shell-folder upload whose worker holds the core ([shellUpload]); null while none does. Main thread. */
+    private var shellToken: Long? = null
     // Owned on main, as composerRunning: a download thread holds the core until it ends.
     private var downloadRunning = false
     // Owned on main, as composerRunning: threads that open, close or sweep forwards hold the core.
@@ -669,6 +675,63 @@ open class HostConnection(
             return reject(ComposerFailure("Not enough memory to start the send.", wroteNothing = true))
         }
         return true
+    }
+
+    /**
+     * A fresh token for the next archive to a shell folder ([shellUpload]); the core also puts its
+     * count of bytes sent back to zero. Main thread. Null when the core is gone or shows no session,
+     * or when the core gives no token (0).
+     */
+    internal fun shellUploadStart(): Long? = if (destroyed || parked) null else VeloCore.shellUploadStart(core).takeIf { it != 0L }
+
+    /** How many bytes of the archive under way ([shellUpload]) the transport took. Main thread. */
+    internal fun shellUploadSent(): Long = if (destroyed) 0L else VeloCore.shellUploadSent(core)
+
+    /**
+     * Ends the upload started under [token], and no other: the core forgets that token, so the step
+     * of it that comes next publishes nothing and types no path. Main thread, and only while that
+     * upload's worker holds the core ([shellUpload]); after [destroy] nothing is asked of the core.
+     */
+    internal fun cancelShellUpload(token: Long) {
+        if (!destroyed && shellToken == token) VeloCore.shellUploadCancel(core, token)
+    }
+
+    /**
+     * One archive to the shell folder of [block] (#1057): the core publishes it under [name] in that
+     * pane's current shell folder, replacing nothing that is there, and types its path into the pane.
+     * Main-thread API. [token] is [shellUploadStart]'s, for this archive alone. [done] runs once on
+     * main with [ShellUploadOutcome.Unconfirmed] when nothing was confirmed; nothing here sends an
+     * archive again by itself. As a composer send, the worker holds the core ([composerRunning]) until
+     * it ends, and after [destroy] the answer is never confirmed.
+     */
+    internal fun shellUpload(
+        session: String, block: String, epoch: Long, token: Long, name: String, archive: ByteArray, entries: Int, size: Int,
+        done: (ShellUploadOutcome) -> Unit,
+    ) {
+        fun refuse(code: String) = done(ShellUploadOutcome.Refused(code))
+        // These checks run before the core is called: nothing of the archive has been sent.
+        if (epoch == 0L || destroyed || parked) return refuse("TargetChanged")
+        if (composerRunning) return refuse("Busy")
+        if (archive.size > UPLOAD_LIMIT) return refuse("TooLarge")
+        composerRunning = true
+        shellToken = token
+        val worker = Runnable {
+            val answer = runCatching { VeloCore.shellUpload(core, epoch, session, block, token, name, archive, entries, size) }.getOrNull()
+            main.post {
+                composerRunning = false
+                shellToken = null
+                if (destroyed && idle()) destroyCore()
+                // The core went with the connection: whether the archive reached the folder is not known.
+                done(if (destroyed) ShellUploadOutcome.Unconfirmed else HostConnection.shellUploadResult(answer))
+            }
+        }
+        try {
+            Thread(worker, "shell-upload").start()
+        } catch (_: OutOfMemoryError) {
+            composerRunning = false
+            shellToken = null
+            refuse("NoMemory")
+        }
     }
 
     // Pane views keep the connection they were made with, so their teardown may arrive after

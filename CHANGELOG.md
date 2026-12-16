@@ -4,6 +4,11 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- Compose opens the phone’s photo library directly and shows when the selected photo is still loading.
+- On supported Linux remotes, upload files or folders to the current shell folder without replacing existing items. Each upload shows progress and can be canceled.
+
 ### Changed
 
 - Discovered servers in the sidebar start collapsed, with a count beside Found on tailnet.

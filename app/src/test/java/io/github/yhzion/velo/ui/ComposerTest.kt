@@ -133,10 +133,13 @@ class ComposerTest {
     @Test fun theAttachMenuRemovesAFailedLoadAndEachFileHasItsOwnRemoveButNotWhileItIsSent() {
         val draft = ComposerDraft().apply { text = "note" }
         assertEquals(listOf(AttachAction.Image, AttachAction.File), attachMenu(draft.removable).map { it.action })
+        // The photo library is the system photo picker; a file is any document (#1057).
+        assertEquals(listOf("Photo Library…", "File…"), attachMenu(draft.removable).map { it.label })
         // A failed load blocks Send: the menu must offer the way out.
         draft.loadError = "Choose a file of 8 MiB or less."
         assertFalse(draft.beginSend(true))
         assertEquals(listOf(AttachAction.Image, AttachAction.File, AttachAction.Remove), attachMenu(draft.removable).map { it.action })
+        assertEquals(listOf("Photo Library…", "File…", "Remove"), attachMenu(draft.removable).map { it.label })
         draft.removeLoadError()
         assertFalse(draft.removable)
         val file = ComposerAttachment("a.png", byteArrayOf(1))
