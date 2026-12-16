@@ -53,6 +53,8 @@ class UnitTestReadsOnPathsTest {
         "ClipboardFileTest.kt" to setOf("../x"),
         // A name a downloaded file must not keep.
         "RemoteFilesTest.kt" to setOf(".."),
+        // An upload archive must reject the parent directory as an entry name.
+        "ShellUploadArchiveTest.kt" to setOf(".."),
         // A release whose sha256 is not a hash: the installer must refuse it.
         "UpdateInstallerTest.kt" to setOf("../other"),
     )
