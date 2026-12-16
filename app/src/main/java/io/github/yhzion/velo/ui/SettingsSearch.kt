@@ -380,9 +380,11 @@ private val oldPagePaths = buildMap {
     }
 }
 
-// Resolve the host before filtering for SSH. Otherwise an unsupported setting
-// can fall through to another saved host with the same space-free spelling.
-private class RemoteQuery(val hosts: List<Remote>, val setting: SettingEntry?)
+// A location alone is still a search. A non-null set of rows binds the
+// search to these hosts, even when no row survives the protocol check.
+private class RemoteQuery(
+    val hosts: List<Remote>, val rows: Set<SettingEntry>? = null, val exact: SettingEntry? = null,
+)
 
 private val details = SettingsCatalog.filter { it.perRemote != null }
 private val detailTitles = buildMap {
@@ -391,90 +393,148 @@ private val detailTitles = buildMap {
         put(entry.ko.compact(), entry)
     }
 }
-private val maxDetailWords = details.flatMap { listOf(it.title, it.ko) }.maxOf { title -> title.count { it == ' ' } + 1 }
 
-// A phrase from one field or whole keywords of one detail can stand alone.
-// Fragments scattered through the notes aren't enough to overrule a host.
-private val detailFields = details.flatMap { entry ->
-    listOfNotNull(entry.title, entry.ko, entry.words, entry.subtitle) + entry.notes
-}.map { it.compact() }.distinct()
+// A term can come from any field of the same row. The location and the
+// host are already accounted for, so neither can supply a missing word.
+private val detailFields = details.associateWith { entry ->
+    (listOfNotNull(entry.title, entry.ko, entry.words, entry.sectionWords, entry.subtitle) + entry.notes)
+        .map { it.compact() }
+}
 private val detailKeywords = details.map { entry ->
     "${entry.title} ${entry.ko} ${entry.words}".lowercase().split(' ', ',').toSet()
 }
 
-private fun String.matchesDetail(): Boolean {
+private fun String.detailRows(): Set<SettingEntry> {
     val phrase = compact()
-    if (detailFields.any { phrase in it }) return true
-    val terms = split(' ').filter { it.isNotEmpty() }
-    return detailKeywords.any { it.containsAll(terms) }
+    val terms = lowercase().split(' ').filter { it.isNotEmpty() }
+    return details.filterTo(mutableSetOf()) { entry ->
+        val fields = detailFields.getValue(entry)
+        fields.any { phrase in it } || terms.all { term -> fields.any { term in it } }
+    }
 }
 
-private val remoteCategories = (RemotesWords.split(", ") + Remotes.title).map { it.lowercase() }
+// A self-contained field phrase or whole keywords ("Host key fingerprint")
+// can be a general search even with a saved host named after one of its words.
+private fun String.standaloneDetail(host: String): Boolean {
+    val phrase = compact()
+    if (details.any { it.namesDestination(phrase) }) return true
+    if (detailFields.values.any { fields -> fields.any { phrase in it } }) return true
+    val terms = lowercase().split(' ').filter { it.isNotEmpty() }
+    if (detailKeywords.any { it.containsAll(terms) }) return true
+
+    // "SSH Jump hosts" already describes Jump hosts. A label "Hosts"
+    // cannot take the last word of that title away from the general search.
+    val name = host.compact()
+    return detailTitles.any { (title, row) ->
+        title.length > name.length &&
+            (title.startsWith(name) && phrase.startsWith(title) || title.endsWith(name) && phrase.endsWith(title)) &&
+            row in detailRows()
+    }
+}
+
+private val remoteCategories = RemotesWords.split(", ") + Remotes.title
 private val compactCategories = remoteCategories.map { it.compact() }
 private val categoryPattern = remoteCategories.joinToString("|") { it.split(' ').joinToString(" *", transform = Regex::escape) }
-private val categoryStart = Regex("^(?:$categoryPattern)(?: *› *| +)")
-private val categoryEnd = Regex("(?:› *| +)(?:$categoryPattern)$")
+private val categoryStart = Regex("^(?:$categoryPattern)(?: *› *| +)", RegexOption.IGNORE_CASE)
+private val categoryEnd = Regex("(?: *› *| +)(?:$categoryPattern)$", RegexOption.IGNORE_CASE)
 private val detailBoundary = Regex(" *› *| +")
+// A heading can also stand alone ("Saved › Proxy") or follow the category.
+private val remoteHeadings = SettingsCatalog.filter { it.category == Remotes }
+    .flatMap { it.place.compact().split('›').drop(1) }.toSet()
 
 private fun String.afterCategory() = categoryStart.find(this)?.let { substring(it.range.last + 1) }
-private fun String.beforeCategory() = categoryEnd.find(this)?.let { substring(0, it.range.first).trimEnd() }
+private fun String.beforeCategory() = categoryEnd.find(this)?.let { substring(0, it.range.first) }
 
-private fun remoteQuery(words: String, saved: List<Remote>): RemoteQuery? {
-    if (saved.isEmpty() || (' ' !in words && '›' !in words)) return null
-    val labels = saved.groupBy { remoteName(it).lowercase() }
-    if (words in labels) return null
+private fun String.continuesWord(typed: String): Boolean {
+    val label = replace(detailBoundary, " ")
+    return label.startsWith(typed, ignoreCase = true) && label.getOrNull(typed.length)?.isLetterOrDigit() == true
+}
 
-    // A category and a field need no host. Don't let a saved "Remote" claim
-    // the first word of "Remote Hosts", even while the field is being typed.
-    val searches = listOfNotNull(words, words.afterCategory(), words.beforeCategory())
+private class HostMatch(
+    val name: String, val hosts: List<Remote>, location: String, term: String, val arrow: Boolean, val reversed: Boolean,
+) {
+    val wholeToken = '›' in name && name in location.split(' ')
+    val rows = term.detailRows()
+    val exact = detailTitles[term.compact()]
+    val startsWithTitle = detailTitles.keys.any(term.compact()::startsWith)
+}
+
+/**
+ * Resolve a host independently of protocol.
+ *
+ * 1. Browse a complete name or category › name without splitting it, even
+ *    when it contains a chevron or ends in a setting title. A category plus
+ *    a field alone stays a general search, with matching hosts still visible.
+ * 2. Keep an unbroken host token ("Remote›Lab") intact. Otherwise a
+ *    chevron separates whole segments before any split on spaces. Never
+ *    use another host for a missing or unsupported detail.
+ * 3. A word boundary requires a real detail match. Preserve name prefixes
+ *    while typing. Prefer literal spelling, then case and space aliases,
+ *    a complete title, a title-led phrase and finally host-first on ties.
+ */
+private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
+    if (saved.isEmpty() || (' ' !in text && '›' !in text)) return null
+    val labels = saved.groupBy(::remoteName)
+    val folded = saved.groupBy { remoteName(it).lowercase() }
+    val joined = saved.groupBy { remoteName(it).compact() }
+    fun lookup(name: String) = labels[name] ?: folded[name.lowercase()] ?: joined[name.compact()]
+
+    if (text.lowercase() in folded) return null
+    val start = categoryStart.find(text)?.range
+    val end = categoryEnd.find(text)?.range
+    val locations = listOfNotNull(start?.let { text.substring(it.last + 1) }, end?.let { text.substring(0, it.first) })
+    val searches = listOf(text) + locations
     if (searches.any { it.compact() in detailTitles || it.compact() in compactCategories }) return null
+    for (location in locations) lookup(location)?.let { return RemoteQuery(it) }
 
-    var literal: RemoteQuery? = null
-    var alias: RemoteQuery? = null
-    var partial: String? = null
-    fun consider(name: String, entry: SettingEntry?) {
-        val hosts = labels[name]
-        when {
-            hosts != null && entry != null -> if (literal == null) literal = RemoteQuery(hosts, entry)
-            hosts != null -> if (name.length > (partial?.length ?: 0)) partial = name
-            entry != null && alias == null -> {
-                val compact = name.compact()
-                val matching = saved.filter { remoteName(it).compact() == compact }
-                if (matching.isNotEmpty()) alias = RemoteQuery(matching, entry)
-            }
+    val matches = mutableListOf<HostMatch>()
+    var explicit = false
+    fun consider(location: String, term: String, arrow: Boolean, reversed: Boolean) {
+        if ('›' in term || term.isEmpty() || term.compact() in compactCategories) return
+        if (location.compact() in compactCategories) return
+        if (arrow && location.compact().substringAfterLast('›') !in remoteHeadings && term.compact() !in remoteHeadings) {
+            explicit = true
+        }
+        val names = listOfNotNull(location, location.afterCategory(), if (reversed) location.beforeCategory() else null)
+        for (name in names) {
+            val hosts = lookup(name) ?: continue
+            if (arrow) explicit = true
+            val match = HostMatch(name, hosts, location, term, arrow, reversed)
+            if (match.rows.isNotEmpty()) matches += match
         }
     }
+    for (gap in detailBoundary.findAll(text)) {
+        // Neither "Remote" nor "Hosts" can consume half of the category.
+        if (start != null && gap.range.last < start.last || end != null && gap.range.first > end.first) continue
+        val left = text.substring(0, gap.range.first)
+        val right = text.substring(gap.range.last + 1)
+        val arrow = '›' in gap.value
+        consider(left, right, arrow, false)
+        consider(right, left, arrow, true)
+    }
 
-    // A space or a chevron can separate a title from its location. Leave
-    // separators inside the host intact. Prefer the whole location before
-    // trying a category, and host first when both directions are literal.
-    fun match(location: String, title: String, titleFirst: Boolean) {
-        if ('›' in title || title.isEmpty()) return
-        val term = title.compact()
-        if (term in compactCategories) return
-        val entry = detailTitles[term]
-        if (entry == null && !title.matchesDetail()) return
-        consider(location, entry)
-        location.afterCategory()?.let { consider(it, entry) }
-        if (titleFirst) location.beforeCategory()?.let { consider(it, entry) }
+    // Resolve each end independently: a shorter host cannot take a word
+    // from a longer literal name just because that word is a title too.
+    val boundary = compareBy<HostMatch> { it.name.lowercase() !in folded }
+        .thenByDescending { it.wholeToken }.thenByDescending { it.arrow }
+    val candidates = matches.groupBy { it.reversed }.values.map { direction ->
+        direction.minWith(boundary.thenByDescending { it.name.length })
     }
-    val gaps = detailBoundary.findAll(words).map { it.range }.toList()
-    for (gap in gaps.takeLast(maxDetailWords)) {
-        match(words.substring(0, gap.first), words.substring(gap.last + 1), false)
+    val best = candidates.minWithOrNull(boundary.thenBy { it.name !in labels }
+        .thenBy { it.exact == null }.thenByDescending { it.startsWithTitle }.thenBy { it.reversed })
+
+    // "Lab Prox" can still be "Lab Proxy East". After an explicit
+    // separator keep an unfinished word in a label such as "Lab › Nor…".
+    for (q in searches) {
+        val prefix = q.compact()
+        if (joined.keys.none { it.startsWith(prefix) }) continue
+        if (best?.arrow != true) return null
+        val typed = q.replace(detailBoundary, " ")
+        if (best.exact == null && labels.keys.any { it.compact().startsWith(prefix) && it.continuesWord(typed) }) return null
     }
-    for (gap in gaps.take(maxDetailWords)) {
-        match(words.substring(gap.last + 1), words.substring(0, gap.first), true)
-    }
-    // A complete title identifies a destination. A keyword or title fragment
-    // can't take a prefix away from a longer host or a general field search.
-    literal?.let { return it }
-    alias?.let { return it }
-    val name = partial ?: return null
-    for (text in searches) {
-        val prefix = text.compact()
-        if (text.matchesDetail() || labels.keys.any { it.compact().startsWith(prefix) }) return null
-    }
-    return RemoteQuery(labels.getValue(name), null)
+    if (best == null) return if (explicit) RemoteQuery(emptyList(), emptySet()) else null
+    if (!best.arrow && best.exact == null && searches.any { it.standaloneDetail(best.name) }) return null
+    return RemoteQuery(best.hosts, best.rows, best.exact)
 }
 
 /** The setting whose row is [tag] (the page's own, not a saved remote's); null for a tag no setting has. */
@@ -508,7 +568,8 @@ private fun SettingEntry.hit(settings: Settings, tailnet: TailnetState): Setting
  * for each remote in [saved], and none is chosen for the person when there is none.
  */
 internal fun searchSettings(query: String, settings: Settings, saved: List<Remote>, tailnet: TailnetState): List<SettingsHit> {
-    val words = query.trim().lowercase()
+    val text = query.trim()
+    val words = text.lowercase()
     if (words.isEmpty()) return emptyList()
     val path = '›' in words
     val compact = if (path) words.replace(" ", "") else null
@@ -525,17 +586,31 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
     // the original word boundaries too: "Remotes›SSH" was a single search term.
     val oldPath = compact?.substringBefore('›') in oldCategories
     val remoteTokens = if (oldPath) words.split(' ').filter { it.isNotEmpty() } else tokens
-    val named = if (oldPath) null else remoteQuery(words, saved)
-    val candidates = named?.hosts ?: saved
+    // A second chevron can separate a host from a detail even under "원격".
+    val named = if (oldPath && words.count { it == '›' } == 1) null else remoteQuery(text, saved)
+    val scoped = named?.takeIf { it.rows != null }
+    val candidates = when {
+        named == null -> saved
+        scoped != null -> scoped.hosts
+        else -> {
+            // Keep longer matching locations while browsing. A shorter name
+            // cannot supply half the caption and a detail the other half.
+            val caption = remoteName(named.hosts.first()).compact()
+            saved.filter {
+                val name = remoteName(it).compact()
+                it in named.hosts || name != caption && caption in name
+            }
+        }
+    }
     val ssh = candidates.filter { isSshLocator(it.url) }
     // A named SSH row cannot be satisfied by a web host's keywords or by Add Remote.
-    val hosts = if (named?.setting?.perRemote == PerRemote.Ssh) ssh else candidates
+    val hosts = if (scoped?.exact?.perRemote == PerRemote.Ssh) ssh else candidates
     val found = mutableListOf<Pair<Int, SettingsHit>>()
     fun offerRemote(
         title: String, ko: String, others: List<String>, joined: String, exact: Boolean = false,
-        namedDetail: Boolean = false, hit: () -> SettingsHit,
+        scopedRank: Int? = null, hit: () -> SettingsHit,
     ) {
-        val rank = if (namedDetail) DestinationScore else score(words, remoteTokens, title, ko, others, joined, exact, joinKorean = !oldPath)
+        val rank = scopedRank ?: score(words, remoteTokens, title, ko, others, joined, exact, joinKorean = !oldPath)
         if (rank != null) found += rank to hit()
     }
     for (entry in searchable) {
@@ -565,6 +640,7 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
                 val rank = score(words, tokens, entry.title, entry.ko, others, joined, exact)
                 if (rank != null || entry in partial) found += (rank ?: PathScore) to entry.hit(settings, tailnet)
             }
+            named?.rows != null && entry !in named.rows -> continue
             remotes.isEmpty() && named != null -> continue
             remotes.isEmpty() -> offerRemote(entry.title, entry.ko, others, joined, exact) {
                 val hint = if (entry.perRemote == PerRemote.Ssh) "In an SSH remote's details" else "In a saved remote's details"
@@ -572,14 +648,22 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
             }
             else -> for (remote in remotes) {
                 val name = remoteName(remote)
-                offerRemote(entry.title, entry.ko, others + name, joined + name.compact(), exact, namedDetail = named?.setting == entry) {
+                val rank = when {
+                    named == null -> null
+                    scoped != null && (scoped.exact == null || scoped.exact == entry) -> DestinationScore
+                    scoped == null && remote in named.hosts && entry == details.first() -> DestinationScore
+                    else -> null
+                }
+                offerRemote(entry.title, entry.ko, others + name, joined + name.compact(), exact, rank) {
                     SettingsHit(keyOf(entry.title) + "@" + remote.id, entry.title, "${Remotes.title} › $name", null,
                         SettingsRoute(Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id, setting = entry.tag))
                 }
             }
         }
     }
-    for (remote in hosts) {
+    // A bare name keeps its page. Break case-insensitive ties by spelling.
+    val pages = if (scoped != null) emptyList() else saved.sortedBy { remoteName(it) != text }
+    for (remote in pages) {
         val name = remoteName(remote)
         val others = listOf(remote.url, "remote, host, server, 원격, 서버")
         offerRemote(name, "", others, name.compact() + others.joinToString("") { it.compact() }) {
