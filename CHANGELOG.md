@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.46.0 - 2026-12-16
+
 ### Added
 
 - Open Rex session and tab links on this phone, or copy one from a session or tab menu to share it.
