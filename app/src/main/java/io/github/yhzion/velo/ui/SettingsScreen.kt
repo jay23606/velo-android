@@ -112,13 +112,14 @@ internal fun TailscaleScreen(host: SettingsHost, onBack: () -> Unit) {
 
 /** The destinations in the settings list and the summary shown on a phone. */
 internal enum class SettingsCategory(val title: String, val id: String, @DrawableRes val icon: Int, val summary: String) {
-    Appearance("Appearance", "appearance", R.drawable.ic_category_appearance, "Size, highlight color, font, cursor"),
-    Workspace("Workspace", "workspace", R.drawable.ic_category_workspace, "Overview, rail, closing tabs, screen on"),
+    // Keep the saved category names and navigation tags independent of the labels.
+    Workspace("Interface", "workspace", R.drawable.ic_category_workspace, "Size, toolbar, tabs, panes, Undo Close"),
+    Terminal("Terminal", "terminal", R.drawable.ic_drawn_terminal, "Font, colors, cursor, permissions"),
     Keyboard("Keyboard", "keyboard", R.drawable.ic_category_keyboard, "Key bar, macros, key feel, tap gestures"),
     Notifications("Notifications", "notifications", R.drawable.ic_category_notifications, "Alerts, sounds, background"),
-    Remotes("Remotes", "remotes", R.drawable.ic_category_remotes, "Tailscale, SSH key, saved remotes, remote control"),
-    // About's line is the installed version and the release found ([aboutSummary]).
-    About("About", "about", R.drawable.ic_category_about, ""),
+    Remotes("Remote Hosts", "remotes", R.drawable.ic_category_remotes, "Tailscale, SSH key, saved remotes"),
+    // General's line is the installed version and the release found ([aboutSummary]).
+    About("General", "about", R.drawable.ic_category_about, ""),
 }
 
 /**
@@ -126,8 +127,9 @@ internal enum class SettingsCategory(val title: String, val id: String, @Drawabl
  * by the remote ([remoteName]).
  */
 internal enum class SettingsLevel(val title: String, val category: SettingsCategory) {
-    Highlight("Highlight color", SettingsCategory.Appearance), Font("Terminal font", SettingsCategory.Appearance),
-    Cursor("Cursor", SettingsCategory.Appearance),
+    CustomizeTabs("Customize tabs", SettingsCategory.Workspace), CustomizePanes("Customize panes", SettingsCategory.Workspace),
+    Highlight("Highlight color", SettingsCategory.Workspace), Font("Terminal font", SettingsCategory.Terminal),
+    Cursor("Cursor", SettingsCategory.Terminal),
     KeyBar("Key bar", SettingsCategory.Keyboard), Macros("Macros", SettingsCategory.Keyboard),
     KeyFeel("Key feel & sounds", SettingsCategory.Keyboard), TapGestures("Tap gestures", SettingsCategory.Keyboard),
     AlertTypes("Alert types", SettingsCategory.Notifications),
@@ -137,14 +139,14 @@ internal enum class SettingsLevel(val title: String, val category: SettingsCateg
     License("License", SettingsCategory.About),
 }
 
-/** About's line in the categories: the installed version, and the newer release found, if any. */
+/** General's line in the categories: the installed version, and the newer release found, if any. */
 internal fun aboutSummary(version: String, available: String?): String =
     "Version $version" + (available?.let { " · $it available" } ?: "")
 
 /**
  * Where the settings open: a [category], a [level] under it, the [license] a license page shows, the saved remote
  * ([remoteId]) its details show. Without a category, the folded screen shows the categories and the unfolded one
- * Appearance.
+ * Interface.
  */
 internal data class SettingsRoute(
     val category: SettingsCategory? = null,
@@ -161,7 +163,7 @@ internal data class SettingsRoute(
 )
 
 /**
- * Where the settings open as the [opening]th: at the Remotes page while the details of the ssh remote just added are [offer]ed and
+ * Where the settings open as the [opening]th: at the Remote Hosts page while the details of the ssh remote just added are [offer]ed and
  * the remote was added in this opening, since the connection screen of that remote took the place of the settings and they are made
  * again where it was added; else at the page of the settings [link] ([rexSettingsRoute]), or at the categories. An offer of an
  * earlier opening is not this one's: a link that came after it, while the connection screen was up, is the newer request.
@@ -249,12 +251,12 @@ internal fun SettingsPanel(
     val listWidth = settingsListWidth(windowSize.width, windowSize.height)
     val expanded = listWidth != null
     // Unfolded, a category is always shown; folding the screen goes on showing it rather than the categories.
-    val category = session.category ?: SettingsCategory.Appearance.takeIf { expanded || session.wasExpanded }
+    val category = session.category ?: SettingsCategory.Workspace.takeIf { expanded || session.wasExpanded }
     SideEffect {
         if (!expanded && category != null) session.keep(category)
         session.wasExpanded = expanded
     }
-    val shown = category ?: SettingsCategory.Appearance
+    val shown = category ?: SettingsCategory.Workspace
     val licensed = session.license?.takeIf { session.level == SettingsLevel.License }?.let { findLicense(it, catalog) }
     val remote = session.remoteId?.let { id -> host.saved.firstOrNull { it.id == id } }
     // A license that is no longer listed falls back to the list, and a saved remote that is gone to the remotes.
@@ -494,12 +496,7 @@ private fun ScrollPage(expanded: Boolean, modifier: Modifier, content: @Composab
     }
 }
 
-/**
- * What the [page] shows. A page under a category that has no layout of its own yet shows the page that holds its
- * rows, which reads where it is from the [LocalSettingsSession]: Workspace and Appearance's Highlight color and Cursor
- * are Appearance's ([AppearanceSettings]), the key bar, macros, key feel and tap gestures the Keyboard page's, Alert
- * types the Notifications page's. A saved remote's details are the host's ([SettingsHost.RemoteDetails]).
- */
+/** A subpage and its parent share the same session across both widths. */
 @Composable
 private fun PageContent(host: SettingsHost, session: SettingsSession, page: OpenPage) {
     when (page.level) {
@@ -510,9 +507,13 @@ private fun PageContent(host: SettingsHost, session: SettingsSession, page: Open
         SettingsLevel.KeyBar, SettingsLevel.Macros, SettingsLevel.KeyFeel, SettingsLevel.TapGestures -> KeyboardSettings(host.settings, host.typingSounds)
         SettingsLevel.AlertTypes -> NotificationSettings(host)
         SettingsLevel.RemoteDetails -> host.RemoteDetails(page.remote!!, onDismiss = page.back!!)
-        SettingsLevel.Highlight, SettingsLevel.Cursor, SettingsLevel.Font, null -> when (page.category) {
-            SettingsCategory.Appearance, SettingsCategory.Workspace ->
-                AppearanceSettings(host, openFont = { session.openLevel(SettingsLevel.Font) })
+        SettingsLevel.CustomizeTabs -> CustomizeTabs(host.settings)
+        SettingsLevel.CustomizePanes -> CustomizePanes(host)
+        SettingsLevel.Cursor -> CursorSettings(host)
+        SettingsLevel.Highlight -> PaneHighlightSettings(host.settings)
+        SettingsLevel.Font, null -> when (page.category) {
+            SettingsCategory.Terminal -> TerminalSettings(host)
+            SettingsCategory.Workspace -> InterfaceSettings(host, session)
             SettingsCategory.Keyboard -> KeyboardSettings(host.settings, host.typingSounds)
             SettingsCategory.Notifications -> NotificationSettings(host)
             SettingsCategory.Remotes -> RemoteSettings(host, openDevice = { session.openLevel(SettingsLevel.Device) },

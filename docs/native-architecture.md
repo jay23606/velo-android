@@ -144,6 +144,9 @@ never from fonts.
 
 ### Program icons
 
+[Interface › Toolbar › Customize tabs › Tab icons](settings-design.md#program-icons) controls
+how the phone colours the icons. The core still identifies the program independently.
+
 Each session tab, selected window and block (including a minimized terminal) carries
 `glyph`, a program catalog ID or JSON `null`. Both views of a tab use the same lead.
 The optional `icon` string still names the program as reported. A terminal running
@@ -181,7 +184,8 @@ a script can update the group even when the process name is unchanged.
   `native/src/sys/tailnet.zig`), one per process, with its login kept in the app's files.
   The sidebar shows the configurable node name (`Settings.tailnetName`, falling back to
   “This Device” only when blank) above the remote list, with its address and state.
-  Tap it to rename the node, pick its **Sidebar icon** (`Settings.deviceIcon`, parsed by
+  Tap it or open Settings › Remote Hosts › This device › Tailscale to rename the node,
+  pick its **Sidebar icon** (`Settings.deviceIcon`, parsed by
   `native/src/sidebar/RemoteIcon.zig`, default Phone), or change on/off, login and logout controls.
 - **Remotes** are the computers that run Rex. The list (`{id, label, url, icon}`) lives on the
   phone only (`HostStore`, private SharedPreferences), in saved order, which **Move Up**,
@@ -208,8 +212,10 @@ a script can update the group even when the process name is unchanged.
   connection with a test prefix starts without attaching any session; it checks the server's
   list and attaches only the sessions matching its prefix and the ones it created itself.
 
-Settings → Appearance changes interface sizing and pane presentation, not the terminal palette.
-Velo's interface uses a dark palette independently of the system's appearance.
+[Interface](settings-design.md#interface) controls UI size under Appearance and pane padding and
+highlight color under Panes. The app keeps its dark palette regardless of Android appearance.
+The server supplies each pane's terminal palette. [Terminal › Colors](settings-design.md#colors)
+controls text contrast and bold rendering. Fonts and line height belong to Terminal › Typography.
 
 **Pane menu → Compose…** pins a draft to the original host, session and focused pane. Send
 types text without adding Enter. It accepts several documents or images, each up to 8 MiB, from
@@ -266,8 +272,8 @@ not enough). A forward takes its block back (`session.own_block`, after `session
 when its session is not one the core is attached to) before its next stream when the link
 was lost, its session was detached (a fence), or a stream was refused as not the owner's.
 
-A forward stays until it is stopped in Settings > Remotes, where each saved remote lists
-its forwards. One whose block or session is gone on the remote (a stream answered
+Each host lists its forwards under [Settings › Remote Hosts › Saved](settings-design.md#saved).
+Use Stop forwarding on the selected host to end a forward. One whose block or session is gone on the remote (a stream answered
 `not_found`) is made again by the next tap on its link, on the same port: the phone's
 listener sets `SO_REUSEADDR`, not `SO_REUSEPORT`, so connections in TIME_WAIT do not keep
 the port, while another listener still does. While one runs, the background service keeps the process (and its relays)
@@ -299,7 +305,7 @@ a preview: moving a card into view alone does not grant it ownership of the term
 
 The workspace has a black background, rounded pane cards, and a vertical rail (`WorkspaceRail` in
 `ui/Rail.kt`) placed at the right edge by default or at the left edge according to
-**Rail position** (Left, Right, or Dynamic; see [Settings design](settings-design.md)). Per-pane
+[Interface › Toolbar › Rail position](settings-design.md#toolbar) (Left, Right or Dynamic). Per-pane
 actions are available from the “…” button and from the pane's long-press menu. See [Design tokens](design-tokens.md).
 
 `WorkspaceRow` (`ui/Workspace.kt`) lays the row out left to right in any layout direction (its
@@ -371,7 +377,7 @@ tailnet, **Add Remote…**, and a **Filter** field at the bottom.
   empty filter, a **New Session** button appears (while filtering hides all sessions, it shows
   "No matching tab").
 - **Reordering sessions and remotes** (`native/src/sidebar/Reorder.zig`, `ReorderNative`): each
-  session header's `…` menu and each remote row's `…` menu (also Settings → Remotes → Saved and
+  session header's `…` menu and each remote row's `…` menu (also Settings › Remote Hosts › Saved and
   screen-reader custom actions) offer **Move Up** and **Move Down** (greyed out at the ends; a
   session's need its remote connected, a remote's work offline too); when Activity and the filter
   are off and the group has at least two rows (and the remote is connected, for sessions), a
@@ -383,9 +389,9 @@ tailnet, **Add Remote…**, and a **Filter** field at the bottom.
   reader, the list scrolls the moved row into view only when it is outside the view (`keepInView`)
   and keeps the screen reader's focus on it; a drag does not use this rule.
 - **Icons** (`native/src/sidebar/RemoteIcon.zig`, `RemoteIconNative`): each remote's `…` menu (in
-  the sidebar and Settings → Remotes) has **Change Icon…** to pick from the 12 icons (default
+  the sidebar and Settings › Remote Hosts › Saved) has **Change Icon…** to pick from the 12 icons (default
   Laptop, stored in `Remote.icon`); This Device's icon (default Phone, stored in
-  `Settings.deviceIcon`) is picked from **Sidebar icon** on This Device's screen. The core also gives
+  `Settings.deviceIcon`) is picked from **Sidebar icon** on the Tailscale page. The core also gives
   the picker's grid (`gridRows`, `gridColumns`, `gridPlace`), so a screen reader hears 3 rows of 4
   columns and each icon's row and column.
 

@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Settings › Workspace › Tabs & splits › Undo Close lasts (#793): the row after Session on last tab closed, with Rex's range and a
+ * Settings › Interface › Undo Close › Undo Close lasts (#793): with Rex's range and a
  * minute picked until the person picks another. Each pick is kept, and every remote's core hears it
  * (`setting{undoCloseSecs}`), with 0 for Off.
  */
@@ -75,9 +75,9 @@ class UndoCloseLastsSettingTest {
         compose.onNodeWithTag("workspace-undo-close-row").performScrollTo()
         val label = compose.onNodeWithTag("workspace-undo-close-label", useUnmergedTree = true)
         assertEquals("Undo Close lasts", label.fetchSemanticsNode().config[ShownText])
-        // Right after Session on last tab closed, and before Balance splits: read with the three rows on the screen together.
-        fun top(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
-        assertTrue(top("workspace-last-tab-row") < top("workspace-undo-close-row") && top("workspace-undo-close-row") < top("workspace-auto-balance-row"))
+        // Undo covers both tabs and panes, so it stays on the parent page.
+        compose.onNodeWithTag("workspace-last-tab-row").assertDoesNotExist()
+        compose.onNodeWithTag("workspace-auto-balance-row").assertDoesNotExist()
         // Rex's range, each said in words, and a minute picked until the person picks another.
         open(UndoCloseLasts.Minute)
         for (lasts in UndoCloseLasts.entries) option(lasts).performScrollTo().assertContentDescriptionEquals(lasts.label)

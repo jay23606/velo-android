@@ -70,7 +70,7 @@ class SettingsShownSettingTest {
                     LocalReorderRules provides FakeReorderRules(),
                 ) {
                     OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Appearance, setting = setting))
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Workspace, setting = setting))
                     }
                 }
             }
@@ -282,7 +282,7 @@ class SettingsShownSettingTest {
                 assertVisible(visible)
             }
         }
-        for (entry in SettingsCatalog) {
+        for (entry in SettingsCatalog + SettingsNavigationEntries) {
             val id = when (entry.perRemote) {
                 PerRemote.Any -> web.id
                 PerRemote.Ssh -> lab.id

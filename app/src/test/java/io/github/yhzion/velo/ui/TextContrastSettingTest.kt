@@ -55,7 +55,7 @@ class TextContrastSettingTest {
             val layer = remember { OverlayLayer() }
             VeloTheme(UiSize.Medium) {
                 OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                    SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Appearance))
+                    SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal))
                 }
             }
         }

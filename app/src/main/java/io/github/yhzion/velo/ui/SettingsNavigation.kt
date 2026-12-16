@@ -60,12 +60,12 @@ internal fun settingsListWidth(width: Dp, height: Dp): Dp? {
     }
 }
 
-/** What the categories show: the [selected] one (beside its page), About's line and its update [dot]. */
+/** What the categories show: the [selected] one (beside its page), General's line and its update [dot]. */
 internal class SettingsNavState(val width: Dp, val selected: SettingsCategory?, val about: String, val dot: Boolean, val onSelect: (SettingsCategory) -> Unit)
 
 /**
  * In the two-pane layout a filled row and an end chevron locate the current page. The other
- * chevrons and the summaries appear only when the list occupies the screen. About's summary
+ * chevrons and the summaries appear only when the list occupies the screen. General's summary
  * already announces its update there, so the dot speaks only beside the page (#979).
  */
 @Composable

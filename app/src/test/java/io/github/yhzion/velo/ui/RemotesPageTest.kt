@@ -115,7 +115,7 @@ private class RemotesHost(val fake: FakeSettingsHost, initial: List<Remote>) : S
 }
 
 /**
- * The Remotes page of the settings (#922): a tap on a saved remote opens its own details by its id, whatever was
+ * The Remote Hosts page of the settings (#922): a tap on a saved remote opens its own details by its id, whatever was
  * reordered, removed or added before; the quick menu keeps its actions; Add Remote… keeps what was typed through a fold
  * and asks before it drops it, and offers the details of an ssh remote it added; a forwarded port is stopped after a
  * question; and the touch targets stay 48 dp tall at the smallest interface size.
@@ -195,6 +195,24 @@ class RemotesPageTest {
         compose.waitForIdle()
         title().assertTextEquals("Gamma")
         compose.onNodeWithTag("probe-id").assertTextEquals("c")
+    }
+
+    @Test fun anOpenMenuFollowsTheHostIdThroughRenameAndNeverTransfersToAReplacement() {
+        val renamed = beta.copy(label = "New name")
+        val replacement = Remote("d", "Beta", "ssh://me@other.example")
+        show(listOf(alpha, beta), at = UnfoldedWidth)
+        compose.onNodeWithTag("saved-remote-menu-Beta").performScrollTo().performClick()
+        compose.runOnIdle { host.list.value = listOf(replacement, alpha, renamed) }
+        compose.onNodeWithTag("remote-menu-disconnect").performClick()
+        assertEquals(listOf(beta.id), host.disconnected)
+
+        compose.onNodeWithTag("saved-remote-menu-New name").performScrollTo().performClick()
+        compose.onNodeWithTag("remote-menu-disconnect").assertExists()
+        compose.runOnIdle { host.list.value = listOf(alpha, replacement.copy(label = renamed.label)) }
+        compose.onNodeWithTag("remote-menu-disconnect").assertDoesNotExist()
+        open(renamed.label)
+        compose.onNodeWithTag("probe-id").assertTextEquals(replacement.id)
+        assertEquals(listOf(beta.id), host.disconnected)
     }
 
     @Test fun addRemoteKeepsWhatWasTypedWhenTheScreenFoldsAndUnfolds() {
@@ -324,9 +342,9 @@ class RemotesPageTest {
         assertEquals(listOf("a" to "blk-1"), host.stopped)
     }
 
-    @Test fun theProgramCopyRowPointsToTheLinkSettingsOfEachRemote() {
+    @Test fun theGlobalClipboardPermissionIsAbsentFromRemoteHosts() {
         show()
-        compose.onNodeWithTag("remotes-program-copy-note").performScrollTo().assertTextEquals(REMOTE_PROGRAM_COPY_NOTE)
+        compose.onNodeWithTag("remotes-program-copy-row").assertDoesNotExist()
     }
 
     /** [content] at the smallest interface size, where a size that follows it falls under 48 dp unless it has a floor. */
@@ -494,7 +512,7 @@ class RemotesPageTest {
         compose.onNodeWithTag("remotes-added-details", useUnmergedTree = true).assertDoesNotExist()
         compose.runOnIdle { connecting = false; restarted = true }
         compose.waitForIdle()
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
         compose.onNodeWithTag("remotes-added-details-label", useUnmergedTree = true).assertTextEquals(addedRemoteCommand(host.saved.last()))
         compose.onNodeWithTag("remotes-added-details", useUnmergedTree = true).performScrollTo().performClick()
         compose.waitForIdle()
@@ -675,7 +693,8 @@ class RemotesPageTest {
                 }
             }
         }
-        compose.waitForIdle()
+        // The import action appears only after the key list has finished loading on Dispatchers.IO.
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("ssh-import-key-button").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("ssh-import-key-button").performScrollTo().performClick()
         compose.waitUntil(10_000) { form.problem != null }
         compose.waitUntil(10_000) { !form.busy }

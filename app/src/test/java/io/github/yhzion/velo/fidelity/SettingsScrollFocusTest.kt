@@ -20,7 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -30,6 +33,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -40,6 +44,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.requestFocus
 import io.github.yhzion.velo.ui.SettingsCategory
 import io.github.yhzion.velo.ui.SettingsLevel
 import io.github.yhzion.velo.ui.SilenceNote
@@ -84,7 +89,7 @@ import org.robolectric.annotation.GraphicsMode
  * without checking `isImportantForAccessibility`. A standalone `Text` hidden with only
  * `semantics { hideFromAccessibility() }` (not inside a focusable or merging control) keeps its
  * `text` on the `AccessibilityNodeInfo`, so TalkBack focuses the whole scrollable page wrapper
- * (`settings-detail` / `appearance-content`), places it last out of traversal order, and scrolls
+ * (`settings-detail` / `workspace-content`), places it last out of traversal order, and scrolls
  * the page to the bottom when moving forward from it.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -135,7 +140,7 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
-    @Test fun openingAppearanceFollowsReadingOrder() {
+    @Test fun interfaceItsEditorsAndTerminalFollowReadingOrder() {
         lateinit var view: View
         compose.setContent {
             view = LocalView.current
@@ -156,15 +161,15 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         }
         compose.waitForIdle()
         if (width == ScanWidth.Phone) {
-            compose.onNodeWithTag("settings-nav-appearance").performClick()
+            compose.onNodeWithTag("settings-nav-workspace").performClick()
             compose.waitForIdle()
         }
         val scrollNodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
-        assertTrue("Appearance has a vertical scroll container", scrollNodes.isNotEmpty())
+        assertTrue("Interface has a vertical scroll container", scrollNodes.isNotEmpty())
         val detailScroll = scrollNodes.last()
         val axis = detailScroll.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)!!
         // Auxiliary regression guard: Robolectric has no TalkBack service to trigger auto-scroll, so this check alone would not fail for #336.
-        assertEquals("Appearance opens scrolled to the top at $width", 0f, axis.value(), 0.01f)
+        assertEquals("Interface opens scrolled to the top at $width", 0f, axis.value(), 0.01f)
 
         val badScrollChildren = compose.runOnIdle { scrollChildrenWithSpeakingDescendants(view) }
         assertTrue("No ScrollView child is a TalkBack focus stop at $width:\n${badScrollChildren.joinToString("\n")}", badScrollChildren.isEmpty())
@@ -172,7 +177,7 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         val order = compose.runOnIdle { readingOrder(view) }
         // Auxiliary regression guard: Compose already omits non-screenReaderFocusable wrappers from traversalBefore, so Robolectric alone would not fail here for #336.
         assertFalse("settings-detail is never in the reading order", "settings-detail" in order)
-        assertFalse("appearance-content is never in the reading order", "appearance-content" in order)
+        assertFalse("workspace-content is never in the reading order", "workspace-content" in order)
         val expected = if (width == ScanWidth.Phone) {
             listOf(
                 "settings-back",
@@ -194,19 +199,31 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         if (width == ScanWidth.Phone) {
             assertEquals("Back is the very first stop on phone", "settings-back", order.first())
         }
-        assertHidden(view, mapOf("appearance-font-size-label" to "Font size", "appearance-font-size-value" to "13"))
+        fun ordered(vararg stops: String) {
+            val actual = compose.runOnIdle { readingOrder(view) }
+            assertEquals("Reading order at $width in $actual", stops.toList(), actual.filter { it in stops })
+        }
+        fun back() = compose.onNodeWithTag("settings-back").performClick()
+        ordered("workspace-rail-position-label", "workspace-rail-switch-action-menu", "workspace-customize-tabs-row",
+            "appearance-pane-style-label", "appearance-highlight-row", "workspace-customize-panes-row", "workspace-undo-close-menu")
+        assertHidden(view, mapOf("workspace-rail-switch-action-label" to "Switch action"))
+
+        compose.onNodeWithTag("workspace-customize-tabs-row").performClick()
+        ordered("appearance-icons-header", "appearance-icon-color-menu", "appearance-shell-theme-menu",
+            "workspace-overview-label", "workspace-last-tab-label")
+        back()
         compose.onNodeWithTag("appearance-highlight-row").performClick()
         assertHidden(view, mapOf("appearance-highlight-value" to "Accent"))
-        if (width == ScanWidth.Phone) repeat(2) { compose.onNodeWithTag("settings-back").performClick() }
-        compose.onNodeWithTag("settings-nav-workspace").performClick()
-        val workspaceOrder = compose.runOnIdle { readingOrder(view) }
-        // Layout rows precede Minimized windows in reading order.
-        val railLabel = workspaceOrder.indexOf("workspace-rail-position-label")
-        val switchAction = workspaceOrder.indexOf("workspace-rail-switch-action-menu")
-        val minimized = workspaceOrder.indexOf("workspace-minimized-menu")
-        assertTrue("Rail position ($railLabel) -> Switch action ($switchAction) -> Minimized windows ($minimized) in $workspaceOrder",
-            railLabel in 0 until switchAction && switchAction < minimized)
-        assertHidden(view, mapOf("workspace-rail-switch-action-label" to "Switch action", "workspace-minimized-label" to "Minimized windows"))
+        back()
+        compose.onNodeWithTag("workspace-customize-panes-row").performClick()
+        ordered("workspace-splits-header", "workspace-auto-balance-row", "workspace-floating-header", "workspace-minimized-menu")
+        assertHidden(view, mapOf("workspace-minimized-label" to "Minimized windows"))
+
+        if (width == ScanWidth.Phone) repeat(2) { back() }
+        compose.onNodeWithTag("settings-nav-terminal").performClick()
+        ordered("appearance-terminal-header", "appearance-font-row", "appearance-font-size-slider", "appearance-line-height-slider",
+            "appearance-text-contrast-row", "appearance-bold-bright-menu", "appearance-cursor-row", "remotes-program-copy-row")
+        assertHidden(view, mapOf("appearance-font-size-label" to "Font size", "appearance-font-size-value" to "13"))
     }
 
     // Keep the original all-scene scan at the board sizes. Also sweep Settings at the two actual Fold sizes,
@@ -215,8 +232,9 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
     @Test fun theSettingsScenesOpenTheirOwnPagesWithoutExtraFocusStops() {
         foldSize()
         val titles = mapOf(
-            "appearance" to "Appearance", "workspace" to "Workspace", "keyboard" to "Keyboard",
-            "notif" to "Notifications", "remotes" to "Remotes", "about" to "About",
+            "interface" to "Interface", "terminal" to "Terminal", "keyboard" to "Keyboard",
+            "customize-tabs" to "Customize tabs", "customize-panes" to "Customize panes",
+            "notif" to "Notifications", "remotes" to "Remote Hosts", "about" to "General",
             "highlight" to "Highlight color", "cursor" to "Cursor", "font" to "Terminal font",
             "keybar" to "Key bar", "keyboard-one-row" to "Key bar", "macros" to "Macros",
             "keyfeel" to "Key feel & sounds", "tap-gestures" to "Tap gestures", "alert-types" to "Alert types",
@@ -236,15 +254,19 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
             scene = name
             val id = name.removePrefix("settings-")
             val title = when {
-                id == "home" || id == "search" -> if (width == ScanWidth.Phone) "Settings" else "Appearance"
+                id == "home" || id == "search" -> if (width == ScanWidth.Phone) "Settings" else "Interface"
                 id.startsWith("typing-") -> "Key feel & sounds"
-                id.startsWith("rail-") -> "Workspace"
-                id == "add-remote" -> "Remotes"
+                id.startsWith("rail-") -> "Interface"
+                id == "add-remote" -> "Remote Hosts"
                 else -> titles.getValue(id)
             }
             compose.onNodeWithTag("settings-page-title", true).assertTextEquals(title).assertIsDisplayed()
             when (id) {
                 "search" -> compose.onNodeWithTag("settings-search-hit-cursor").assertHasClickAction().assertIsDisplayed()
+                "interface" -> compose.onNodeWithTag("workspace-customize-tabs-row").assertHasClickAction().assertIsDisplayed()
+                "terminal" -> compose.onNodeWithTag("appearance-font-row").assertHasClickAction().assertIsDisplayed()
+                "customize-tabs" -> segment("workspace-overview-grid-option").assertIsDisplayed().assertIsSelected()
+                "customize-panes" -> compose.onNodeWithTag("workspace-minimized-menu").assertHasClickAction().assertIsDisplayed()
                 "remote-details" -> {
                     compose.awaitHostKeyRow()
                     compose.onNodeWithTag("remote-details-diagnostics-group", true).assertIsDisplayed()
@@ -307,37 +329,49 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         if (width == ScanWidth.Phone) "w393dp-h852dp-420dpi" else "w900dp-h760dp-420dpi",
     )
 
-    @Test fun theLongestRailChoiceAndTheScrollingAppearanceTitleFitTheirPages() {
+    @Test fun theLongestRailChoiceAndBothTopPagesFitTheirBudgets() {
         foldSize()
-        val cover = width == ScanWidth.Phone
-        val name = if (cover) "settings-rail-no-sensor" else "settings-appearance"
-        compose.setContent { SettingsScenes.getValue(name)() }
-        fun bounds(tag: String) = compose.onNodeWithTag(tag, true).getUnclippedBoundsInRoot()
-        if (cover) {
-            val height = bounds("workspace-content").height.value
-            assertTrue("Workspace: $height dp", height <= 700f)
-            val label = bounds("workspace-rail-switch-action-label")
-            val menu = bounds("workspace-rail-switch-action-menu")
-            assertTrue("$label beside $menu", label.right <= menu.left && label.bottom > menu.top && menu.bottom > label.top)
-        } else {
-            val viewport = bounds("settings-detail").height
-            val content = bounds("appearance-content").bottom - bounds("settings-page-title").top
-            val end = bounds("appearance-icons-group").bottom
-            val margin = bounds("appearance-content").bottom - end
-            assertEquals("Appearance bottom inset", 24f, margin.value, .5f)
-            // Retain the original budget through Terminal, then allow one header and two menu rows.
-            val icons = end - bounds("appearance-terminal-group").bottom
-            assertTrue("Appearance: $content including $icons in $viewport", content - icons <= viewport * 1.1f)
-            assertTrue("Program icons: $icons", icons in 96.dp..166.dp)
-            for (tag in listOf("appearance-icon-color-menu", "appearance-shell-theme-menu")) {
-                compose.onNodeWithTag(tag, true).performScrollTo().assertIsDisplayed().assertHasClickAction()
+        var scene by mutableStateOf("settings-rail-no-sensor")
+        compose.setContent {
+            CompositionLocalProvider(LocalMenusShut provides true) {
+                key(scene) { SettingsScenes.getValue(scene)() }
             }
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, true).getUnclippedBoundsInRoot()
+        fun checkPage(tag: String, last: String) {
+            val page = bounds(tag)
+            val margin = page.bottom - bounds(last).bottom
+            assertEquals("$tag bottom inset", 24f, margin.value, .5f)
+            if (width == ScanWidth.Phone) {
+                println("$tag at 393dp Medium: ${page.height}")
+                assertTrue("$tag: ${page.height}", page.height <= 720.dp)
+            } else {
+                val viewport = bounds("settings-detail").height
+                val content = page.bottom - bounds("settings-page-title").top
+                assertTrue("$tag with scrolling title: $content in $viewport", content <= viewport * 1.1f)
+            }
+        }
+        compose.onNodeWithTag("workspace-rail-switch-action-menu").assertTextEquals("Hold sidebar button")
+        val label = bounds("workspace-rail-switch-action-label")
+        val menu = bounds("workspace-rail-switch-action-menu")
+        assertTrue("$label beside $menu", label.right <= menu.left && label.bottom > menu.top && menu.bottom > label.top)
+        checkPage("workspace-content", "workspace-undo-group")
+        scene = "settings-terminal"
+        checkPage("terminal-content", "remotes-program-copy-note")
+        scene = "settings-customize-tabs"
+        // The icon controls keep their original budget for one header and two menu rows.
+        val icons = bounds("appearance-icons-group").bottom - bounds("appearance-icons-header").top
+        assertTrue("Tab icons: $icons", icons in 96.dp..166.dp)
+        for (tag in listOf("appearance-icon-color-menu", "appearance-shell-theme-menu")) {
+            compose.onNodeWithTag(tag, true).performScrollTo().assertIsDisplayed().assertHasClickAction()
         }
     }
 
     @Test fun smallNavigationRowsOpenTheirPageAndBackReturnsToTheParent() {
         foldSize()
+        lateinit var inputMode: InputModeManager
         compose.setContent {
+            inputMode = LocalInputModeManager.current
             val context = LocalContext.current
             val host = remember { FakeSettingsHost(context) }
             VeloTheme(UiSize.Small) {
@@ -349,13 +383,20 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         }
         fun open(tag: String) {
             val row = compose.onNodeWithTag(tag, true).performScrollTo().assertIsDisplayed().assertHasClickAction()
-            val height = row.getUnclippedBoundsInRoot().height
+            val bounds = row.getUnclippedBoundsInRoot()
             // Subtracting two large dp coordinates can turn exactly 126 px into 47.999985 dp.
-            with(compose.density) { assertTrue("$tag is $height tall", height.roundToPx() >= 48.dp.roundToPx()) }
-            row.performClick()
+            with(compose.density) {
+                val min = 48.dp.roundToPx()
+                assertTrue("$tag in $bounds", bounds.height.roundToPx() >= min && (bounds.right - bounds.left).roundToPx() >= min)
+            }
+            // A click on the previous row or Back can put the window back in touch mode.
+            compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+            row.requestFocus()
+            row.assertIsFocused().performClick()
         }
         fun page(title: String) = compose.onNodeWithTag("settings-page-title", true).assertTextEquals(title).assertIsDisplayed()
         val rows = mapOf(
+            SettingsLevel.CustomizeTabs to "workspace-customize-tabs", SettingsLevel.CustomizePanes to "workspace-customize-panes",
             SettingsLevel.Highlight to "appearance-highlight", SettingsLevel.Font to "appearance-font",
             SettingsLevel.Cursor to "appearance-cursor", SettingsLevel.KeyBar to "keyboard-key-bar-nav",
             SettingsLevel.Macros to "keyboard-macros-nav", SettingsLevel.KeyFeel to "keyboard-key-feel-nav",

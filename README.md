@@ -32,13 +32,13 @@ Turn on the eye in the sidebar to list the busy and finished tabs of every remot
 Long-press a tab in the sidebar, or open a pane's menu, to **Mark as Unread** as a local reminder or **Mark as Read** to clear its dot without opening it.
 
 Choose which panes notify you when a task finishes, needs a reply or fails, and tap the notification to return to that pane. Choose **Mute** in a tab's or pane's menu to silence notifications and sounds for that tab's current and future panes while keeping its marks in the sidebar and activity list; **Unmute** sits in the same place.
-In Settings → Notifications, turn on **Terminal notifications** to see messages from programs in the shown session. Expand a notification to see its remote, session and tab. With **Activity sound** on, a program's message plays a sound only when its notification posts and its pane is not visible in the foreground. A bell can ring without posting a notification; with **Notification** on, it marks the tab unless you are viewing the pane in the foreground. In the background, sound requires Android to allow the channel.
+In **Settings → Notifications → Program activity → Alert types**, turn on **Notification** under **Terminal notifications** to see messages from programs in the shown session. Expand a notification to see its remote, session and tab. With **Activity sound** on, a program's message plays a sound only when its notification posts and its pane is not visible in the foreground. A bell can ring without posting a notification; with **Notification** on, it marks the tab unless you are viewing the pane in the foreground. In the background, sound requires Android to allow the channel.
 
 A coding agent can also open its own pane for a job and close it when the job is done. Rex's agent skill gives Claude Code and Codex the commands; Velo draws the panes as they come and go.
 
 ## Open what the terminal printed
 
-Tap a `localhost` or `127.0.0.1` address that a server printed. Velo asks first, forwards that port from the Rex server to the phone, and opens the page in your browser. While the forward is open, other apps on the phone can reach that port too. Stop it in **Settings → Remotes**.
+Tap a `localhost` or `127.0.0.1` address that a server printed. Velo asks first, forwards that port from the Rex server to the phone, and opens the page in your browser. While the forward is open, other apps on the phone can reach that port too. Stop it in **Settings → Remote Hosts → Saved**.
 
 When a server never prints its address, choose **Forward Port…** in the pane's menu (tap the rail's `…` or the pane's handle) or in the command palette. With a complete port list, Velo shows up to eight local listeners and their programs. Tap a listener, or enter a port number. If the list is incomplete or unavailable, enter the port manually. Confirm the port before Velo forwards it.
 
@@ -62,12 +62,12 @@ Rex keeps the split, so you pick the direction that suits the way you hold the p
 ## Also in Velo
 
 - A key bar above the on-screen keyboard holds keys such as Ctrl, Esc, Tab and the arrows. Keyboard settings add Space, Shift+Tab, Delete, Paste and an Arrows key that sends all four arrows like a joystick.
-- Double-tap Ctrl, Alt or Shift to lock it; tap it once to release it. Macro keys use their own modifiers and interrupt a double tap. To select panes without opening the keyboard, enable **Keyboard › Typing › Open keyboard from its button only**.
+- Double-tap Ctrl, Alt or Shift to lock it; tap it once to release it. Macro keys use their own modifiers and interrupt a double tap. To select panes without opening the keyboard, enable **Settings → Keyboard → Software keyboard → Open keyboard from its button only**.
 - Paste sends an image or file copied in another app to the remote and types its path into the pane.
 - The sidebar lists the sessions and tabs of several Rex servers. Tap a remote row to fold or unfold its sessions (or select it when nothing is listed or an SSH login waits for an answer), and tap **New Session** under an empty connected remote. A folded remote or session stays folded, also after Velo restarts, until you unfold it. Reorder sessions and saved remotes from each row's `…` menu (**Move Up** / **Move Down**, which keep the moved row on screen) or by long-pressing and dragging.
-- **Disconnect** in a remote's `…` menu (the sidebar or Settings → Remotes) closes the connection and keeps the remote, its sessions and your sign-in. Nothing is sent to it until you choose **Connect** in the same menu; its row stays, greyed, and a shortcut or a notification that points to it offers Connect ([disconnect a server](docs/connect.md#disconnect-a-server)).
+- **Disconnect** in a remote's `…` menu (the sidebar or Settings → Remote Hosts → Saved) closes the connection and keeps the remote, its sessions and your sign-in. Nothing is sent to it until you choose **Connect** in the same menu; its row stays, greyed, and a shortcut or a notification that points to it offers Connect ([disconnect a server](docs/connect.md#disconnect-a-server)).
 - If the phone loses its network, disconnected panes say **No network** and their scrollback stays readable. Remotes waiting to retry connect again as soon as a network returns, even on a LAN without Internet.
-- Pick an icon for each remote (**Change Icon…** in its `…` menu) or for This Device (**Sidebar icon** under Settings → Remotes → This Device → Tailscale).
+- Pick an icon for each remote (**Change Icon…** in its `…` menu) or for This Device (**Sidebar icon** under Settings → Remote Hosts → This device → Tailscale).
 - Closed a pane, tab or session by mistake? **Undo Close** brings it back with its programs still running: in the notice over the panes right after the close, in the command palette, or with **Ctrl+Shift+Z**. The palette and shortcut also work after closing the last session or returning from This Device, while the same connection still holds the close (about a minute). **Close Other Tabs** and **Close Other Panes** cannot be undone when they close more than one tab or pane.
 - The command palette searches sessions and tabs across connected remotes as you type, finding several words in any order, offers **New Session on ›** to pick a remote, and with a hardware keyboard moves focus or full screen to any pane.
 - **Previous place** and **Next place** in the palette, or **Ctrl+Shift+,** and **Ctrl+Shift+.** with a hardware keyboard, step back and forward through the tabs, sessions and remotes you opened, also from a notification's tap. A place you open after going back drops the way forward; the list lasts while Velo is running.
@@ -87,7 +87,7 @@ You need a 64-bit ARM phone running Android 11 or later, and a Rex server you ca
 
 You can also add a server by its `https://` or `ssh://` address, or scan its QR code. Velo does not encrypt `http://`: use it only to a server on your tailnet. The [connection guide](docs/connect.md) covers Tailscale, addresses, SSH, sockets, QR codes and privacy.
 
-Velo checks for updates in **Settings → About → Updates** and verifies each APK's digest, package, version and signing certificate before installation. On Android 12 and later, tapping **Install update** normally needs no second confirmation. [Update the app](docs/updates.md) covers the Stable, Preview and Edge channels and moving from v2.9.17 or earlier.
+Velo checks for updates in **Settings → General → App version → Updates** and verifies each APK's digest, package, version and signing certificate before installation. On Android 12 and later, tapping **Install update** normally needs no second confirmation. [Update the app](docs/updates.md) covers the Stable, Preview and Edge channels and moving from v2.9.17 or earlier.
 
 ## Build from source
 
@@ -103,7 +103,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## License
 
-Velo's original code and assets are licensed under the [MIT License](LICENSE). Third-party components in the source tree and APK retain their own licenses and terms; see [NOTICE](NOTICE) and the license texts in [licenses/](licenses/). The app shows the same texts offline under **Settings → About → Open source licenses**.
+Velo's original code and assets are licensed under the [MIT License](LICENSE). Third-party components in the source tree and APK retain their own licenses and terms; see [NOTICE](NOTICE) and the license texts in [licenses/](licenses/). The app shows the same texts offline under **Settings → General → About → Open source licenses**.
 
 ## Acknowledgements
 

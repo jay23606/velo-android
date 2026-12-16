@@ -151,15 +151,24 @@ internal class SettingsSession(start: SettingsRoute, generation: Int) {
         val Saver = listSaver<SettingsSession, Any?>(
             save = { listOf(it.category?.name, it.level?.name, it.license, it.remoteId, it.query, it.generation) },
             restore = { saved ->
-                SettingsSession(
-                    SettingsRoute(
-                        category = (saved[0] as String?)?.let(SettingsCategory::valueOf),
-                        level = (saved[1] as String?)?.let(SettingsLevel::valueOf),
-                        license = saved[2] as String?,
-                        remoteId = saved[3] as String?,
-                    ),
-                    saved[5] as Int,
-                ).apply { query = saved[4] as String }
+                // These are the original enum names, independent of the labels in the sidebar.
+                // A surviving level knows its current parent, even if the saved category is gone.
+                val category = when (val name = saved.getOrNull(0)) {
+                    "Appearance" -> SettingsCategory.Workspace
+                    else -> SettingsCategory.entries.find { it.name == name }
+                }
+                val level = SettingsLevel.entries.find { it.name == saved.getOrNull(1) }
+                val license = (saved.getOrNull(2) as? String)?.takeIf { level == SettingsLevel.License && it.isNotBlank() }
+                val remote = (saved.getOrNull(3) as? String)?.takeIf { level == SettingsLevel.RemoteDetails && it.isNotBlank() }
+                val page = when (level) {
+                    SettingsLevel.License -> if (license != null) level else SettingsLevel.Licenses
+                    SettingsLevel.RemoteDetails -> level.takeIf { remote != null }
+                    else -> level
+                }
+                val route = SettingsRoute(level?.category ?: category, page, license, remoteId = remote)
+                SettingsSession(route, saved.getOrNull(5) as? Int ?: 0).apply {
+                    query = saved.getOrNull(4) as? String ?: ""
+                }
             },
         )
     }

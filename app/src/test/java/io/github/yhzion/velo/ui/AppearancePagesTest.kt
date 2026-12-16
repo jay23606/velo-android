@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.TerminalFont
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
@@ -46,25 +47,30 @@ class AppearancePagesTest {
     private lateinit var session: SettingsSession
     private val pushes = mutableListOf<Pair<String, Any>>()
 
-    private fun show() {
+    private val padding = mutableListOf<Float>()
+
+    private fun show(category: SettingsCategory = SettingsCategory.Workspace) {
         val host = object : SettingsHost by fake {
+            override fun pushDisplay() { padding += panePaddingDp(fake.settings.paneStyle) }
             override fun pushSetting(key: String, value: Any) { pushes += key to value }
             override fun focusedPaneText() = PaneText(34f, IntSize(840, 1230))
         }
         compose.setContent {
-            session = rememberSettingsSession(SettingsRoute(SettingsCategory.Appearance))
+            session = rememberSettingsSession(SettingsRoute(category))
             SettingsShellFrame(host, fake, width, session)
         }
     }
 
     private fun tag(name: String) = compose.onNodeWithTag(name, useUnmergedTree = true)
 
-    private fun spacing(page: String, first: String, vararg others: String) {
-        fun height(group: String) = tag("$page-$group-header").getUnclippedBoundsInRoot().let { it.bottom - it.top }
+    private fun checkPage(page: String, endTag: String, first: String, vararg others: String) {
+        fun height(group: String) = tag("$group-header").getUnclippedBoundsInRoot().height
         for (group in others) assertEquals(group, 8f, (height(group) - height(first)).value, .5f)
-        val end = tag("$page-content").getUnclippedBoundsInRoot().bottom
-        val last = tag("$page-${others.last()}-group").getUnclippedBoundsInRoot().bottom
-        assertEquals("$page bottom margin", 24f, (end - last).value, .5f)
+        val content = tag("$page-content").getUnclippedBoundsInRoot()
+        val last = tag(endTag).getUnclippedBoundsInRoot().bottom
+        assertEquals("$page bottom margin", 24f, (content.bottom - last).value, .5f)
+        println("$page at 393dp Medium: ${content.height}")
+        assertTrue("$page $content", content.height <= 720.dp)
     }
 
     private fun uncut(options: String, names: List<String>) {
@@ -85,60 +91,89 @@ class AppearancePagesTest {
             println("$name: $label beside $end")
             assertTrue(name, label.right <= end.left && label.top < end.bottom && label.bottom > end.top)
         }
-        for (part in listOf("font-size-row", "line-height-row", "font-sample", "text-contrast-row", "bold-bright-row", "bold-bright-menu")) {
-            println("$part: ${tag("appearance-$part").getUnclippedBoundsInRoot()}")
+        compose.runOnIdle {
+            fake.settings.saveRailSwitchAction(RailSwitchAction.LongPressSidebar)
+            fake.settings.saveRailPosition(RailPosition.Dynamic)
         }
-        val appearance = tag("appearance-content").getUnclippedBoundsInRoot()
-        println("Appearance ${appearance.bottom - appearance.top} $appearance")
-        spacing("appearance", "interface", "terminal", "icons")
-        // Keep the original Display and Terminal height budget. At cover width, the new
-        // section adds only a group header, two single-line rows and their divider.
-        val icons = tag("appearance-icons-group").getUnclippedBoundsInRoot().bottom -
-            tag("appearance-terminal-group").getUnclippedBoundsInRoot().bottom
-        assertTrue("Program icons $icons", icons <= 166.dp)
+        checkPage("workspace", "workspace-undo-group", "appearance-interface", "workspace-layout", "workspace-panes", "workspace-undo")
+        tag("workspace-rail-switch-action-row").assertIsDisplayed()
+        beside("appearance-size")
+        beside("appearance-pane-style")
+        beside("workspace-rail-position")
+        uncut("workspace-undo-close-menu", listOf(fake.settings.undoCloseLasts.label))
+        tag("workspace-overview-row").assertDoesNotExist()
+        tag("workspace-minimized-row").assertDoesNotExist()
+        tag("workspace-keep-screen-on-row").assertDoesNotExist()
+        tag("workspace-customize-tabs-row").performClick()
         beside("appearance-icon-color", "menu")
         beside("appearance-shell-theme", "menu")
         uncut("appearance-icon-color-menu", listOf(fake.settings.tabIconColorMode.label))
         uncut("appearance-shell-theme-menu", listOf(fake.settings.shellIconTheme.label))
-        beside("appearance-bold-bright", "menu")
-        uncut("appearance-bold-bright-menu", listOf(fake.settings.boldBright.label))
-        tag("appearance-font-grid").assertExists()
-        tag("workspace-overview-row").assertDoesNotExist()
-        beside("appearance-size")
-        beside("appearance-pane-style")
-        beside("appearance-font-size", "slider")
-        beside("appearance-line-height", "slider")
-        compose.runOnIdle { session.select(SettingsCategory.Workspace) }
-        compose.runOnIdle { fake.settings.saveRailPosition(RailPosition.Dynamic) }
-        tag("workspace-rail-switch-action-row").assertIsDisplayed()
-        val workspace = tag("workspace-content").getUnclippedBoundsInRoot()
-        println("Workspace ${workspace.bottom - workspace.top} $workspace")
-        spacing("workspace", "layout", "tabs", "device")
-        uncut("workspace-last-tab-options", LastTabClose.entries.map { it.label })
-        uncut("workspace-undo-close-menu", listOf(fake.settings.undoCloseLasts.label))
         beside("workspace-overview")
-        beside("workspace-rail-position")
-        beside("workspace-minimized", "menu")
         beside("workspace-last-tab")
-        assertTrue("Appearance $appearance", appearance.bottom - appearance.top - icons <= 720.dp)
-        assertTrue("Workspace $workspace", workspace.bottom - workspace.top <= 700.dp)
+        uncut("workspace-last-tab-options", LastTabClose.entries.map { it.label })
         compose.onNodeWithContentDescription("Grid").performClick()
         compose.onNode(isSelectable() and hasContentDescription("Keep")).assertIsSelected()
         compose.onNode(isSelectable() and hasContentDescription("Close")).performClick()
-        val kept = fake.settings.keepScreenOn
-        tag("workspace-keep-screen-on-row").performClick()
-        assertEquals(!kept, fake.settings.keepScreenOn)
         assertEquals(OverviewLayout.Grid, fake.settings.overviewLayout)
         assertEquals(LastTabClose.CloseSession, fake.settings.lastTabClose)
+        tag("settings-back").performClick()
+        tag("workspace-customize-panes-row").performClick()
+        beside("workspace-minimized", "menu")
+        tag("workspace-auto-balance-row").assertIsDisplayed()
+        tag("settings-back").performClick()
+        tag("settings-page-title").assertTextEquals("Interface")
+        compose.runOnIdle { session.select(SettingsCategory.About) }
+        val kept = fake.settings.keepScreenOn
+        tag("workspace-keep-screen-on-row").performScrollTo().performClick()
+        assertEquals(!kept, fake.settings.keepScreenOn)
+        compose.runOnIdle {
+            fake.settings.saveCursorStyle(CursorStyle.Underline)
+            fake.settings.saveFont(TerminalFont.bundled.maxBy { it.label.length })
+            fake.settings.saveBoldBright(BoldBright.Light)
+            session.select(SettingsCategory.Terminal)
+        }
+        checkPage("terminal", "remotes-program-copy-note", "appearance-terminal", "terminal-colors", "remotes-control")
+        // Device and imported font names can be longer than any of the bundled families.
+        compose.runOnIdle { fake.settings.saveFont(fake.settings.font.copy(label = "Monospace Extended ".repeat(7))) }
+        tag("appearance-font-value").assertTextEquals(fake.settings.font.label)
+        checkPage("terminal", "remotes-program-copy-note", "appearance-terminal", "terminal-colors", "remotes-control")
+        beside("appearance-bold-bright", "menu")
+        uncut("appearance-bold-bright-menu", listOf(fake.settings.boldBright.label))
+        tag("appearance-font-grid").assertExists()
+        beside("appearance-font-size", "slider")
+        beside("appearance-line-height", "slider")
+        assertTrue(pushes.isEmpty())
+        assertTrue(padding.isEmpty())
+    }
+
+    @Test fun theExistingPaneStylePushesPaddingAndAllFourCornersRemainLocal() {
+        show()
+        assertTrue(padding.isEmpty())
+        for (style in listOf("compact", "comfortable")) {
+            compose.onNode(isSelectable() and hasAnyDescendant(hasTestTag("appearance-pane-style-$style")), true).performClick()
+            assertEquals(style, fake.settings.paneStyle)
+        }
+        assertEquals(listOf(6f, 10f), padding)
+        tag("workspace-customize-panes-row").performClick()
+        assertTrue(BalanceNoticeText.contains("Customize panes"))
+        assertNull(fake.settings.capsuleCorner)
+        for (corner in listOf(DefaultCapsuleCorner) + CapsuleCorner.entries.filter { it != DefaultCapsuleCorner }) {
+            tag("workspace-minimized-menu").performClick()
+            compose.onNode(isSelectable() and hasText(corner.label)).performClick()
+            if (corner == DefaultCapsuleCorner) assertNull(fake.settings.capsuleCorner)
+            else assertEquals(corner, fake.settings.capsuleCorner)
+        }
+        assertTrue(pushes.isEmpty())
     }
 
     @Test fun theFontSizeTrackHoldsStillAcrossNineAndTenAtTheWrappingBoundary() {
         var scale by mutableFloatStateOf(1.5f)
         compose.setContent {
-            val route = rememberSettingsSession(SettingsRoute(SettingsCategory.Appearance))
+            val route = rememberSettingsSession(SettingsRoute(SettingsCategory.Terminal))
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale), LocalSettingsSession provides route) {
                 VeloTheme(UiSize.Medium) {
-                    Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) { AppearanceSettings(fake) {} }
+                    Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) { TerminalSettings(fake) }
                 }
             }
         }
@@ -162,10 +197,10 @@ class AppearancePagesTest {
     @Test fun bothSlidersUseTheWholeLineAtDoubleTextSize() {
         var size by mutableStateOf(UiSize.Medium)
         compose.setContent {
-            val route = rememberSettingsSession(SettingsRoute(SettingsCategory.Appearance))
+            val route = rememberSettingsSession(SettingsRoute(SettingsCategory.Terminal))
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f), LocalSettingsSession provides route) {
                 VeloTheme(size) {
-                    Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) { AppearanceSettings(fake) {} }
+                    Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) { TerminalSettings(fake) }
                 }
             }
         }
@@ -190,7 +225,10 @@ class AppearancePagesTest {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                 VeloTheme(UiSize.Medium) {
-                    Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) { WorkspaceSettings(fake) }
+                    Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) {
+                        InterfaceSettings(fake, rememberSettingsSession())
+                        CustomizeTabs(fake.settings)
+                    }
                 }
             }
         }
@@ -201,7 +239,10 @@ class AppearancePagesTest {
     @Test fun theSmallWorkspaceChoicesKeepFullTouchTargets() {
         compose.setContent {
             VeloTheme(UiSize.Small) {
-                Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) { WorkspaceSettings(fake) }
+                Column(Modifier.width(361.dp).verticalScroll(rememberScrollState())) {
+                    InterfaceSettings(fake, rememberSettingsSession())
+                    CustomizeTabs(fake.settings)
+                }
             }
         }
         tag("workspace-undo-close-menu").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
@@ -218,6 +259,8 @@ class AppearancePagesTest {
 
     @Test fun iconMenusStayLocalAndKeepBothChoicesAfterFolding() {
         show()
+        tag("workspace-customize-tabs-row").performClick()
+        compose.onNodeWithContentDescription("Grid").performClick()
         tag("appearance-icon-color-menu").performScrollTo().performClick()
         tag("appearance-icon-color-activePanes").performClick()
         tag("appearance-shell-theme-menu").performScrollTo().performClick()
@@ -225,6 +268,7 @@ class AppearancePagesTest {
         assertTrue(pushes.isEmpty())
         for (w in listOf(UnfoldedWidth, FoldedWidth)) {
             compose.runOnIdle { width = w }
+            compose.onNode(isSelectable() and hasContentDescription("Grid")).assertIsSelected()
             tag("appearance-icon-color-menu").performScrollTo().assertIsDisplayed()
             tag("appearance-shell-theme-menu").performScrollTo().assertIsDisplayed()
             uncut("appearance-icon-color-menu", listOf("For active panes"))
@@ -238,7 +282,7 @@ class AppearancePagesTest {
     @Test fun openingCursorSendsNothingAndChangingMotionPushesTheEffectiveSwitch() {
         val resolver = fake.context.contentResolver
         Global.putFloat(resolver, Global.ANIMATOR_DURATION_SCALE, 1f)
-        show()
+        show(SettingsCategory.Terminal)
         tag("appearance-cursor-row").performClick()
         tag("appearance-cursor-smooth-row").assertIsOn()
         assertTrue(pushes.isEmpty())
@@ -252,6 +296,7 @@ class AppearancePagesTest {
         tag("appearance-cursor-smooth-row").performSemanticsAction(SemanticsActions.RequestFocus)
         tag("appearance-cursor-smooth-row").pressEscape()
         tag("appearance-cursor-row").assertIsDisplayed()
+        tag("settings-page-title").assertTextEquals("Terminal")
     }
 
     @Test fun anUnfinishedHexSurvivesFoldingAndLeavingAndBlackIsAnnounced() {
@@ -298,7 +343,7 @@ class AppearancePagesTest {
 
     @Test fun aFailedFontPreviewSaysWhyInsteadOfAnnouncingASample() {
         fake.settings.saveFont(TerminalFont("missing", "Lost", true, assets = listOf("missing.ttf")))
-        show()
+        show(SettingsCategory.Terminal)
         val node = tag("appearance-font-sample").assertContentDescriptionEquals("Velo couldn't load the preview of Lost.")
         assertEquals(LiveRegionMode.Polite, node.fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
     }

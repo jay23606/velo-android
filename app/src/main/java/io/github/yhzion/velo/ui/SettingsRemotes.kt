@@ -55,7 +55,6 @@ import io.github.yhzion.velo.ui.theme.MenuDivider
 import io.github.yhzion.velo.ui.theme.MenuItem
 import io.github.yhzion.velo.ui.theme.RowIconButton
 import io.github.yhzion.velo.ui.theme.Status
-import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.VeloDialog
 import io.github.yhzion.velo.ui.theme.VeloMenu
 import io.github.yhzion.velo.ui.theme.VeloTheme
@@ -115,20 +114,7 @@ fun cardFingerprint(key: SshKey): String {
 internal fun remotesDotStatus(state: TailnetState, paused: Boolean): Status? =
     if (state == TailnetState.Off) null else tailnetChip(state, paused).status
 
-internal const val REMOTE_CONTROL_GROUP = "Remote control"
-internal const val REMOTE_PROGRAM_COPY = "Programs may copy to this phone"
-/** What the switch lets a program on a remote do: copy to the phone's clipboard, from the pane on screen only (#650). */
-internal const val REMOTE_PROGRAM_COPY_LINE =
-    "A program such as tmux or Neovim that copies in the pane you're looking at puts the text on this phone's clipboard."
-
-/**
- * Remotes (canvas SetRemotes block): This Device's Tailscale node and the phone's SSH key, each a
- * row that opens its page, then the saved remotes with their menus and forwarded ports, and Add
- * Remote… as the group's last row (owner decision: a row, not a button). Remote control follows
- * with the switch that lets programs copy to the phone's clipboard (#650), off until the person
- * turns it on. Opening links from Rex moved to each saved remote's details (#557), where #546's
- * one switch for every remote had been.
- */
+/** Remote Hosts keeps device networking, the phone key and each saved host’s own permissions. */
 @Composable
 internal fun RemoteSettings(host: SettingsHost, openDevice: () -> Unit, openSshKey: () -> Unit) {
     val opened = LocalSettingsOpen.current
@@ -219,17 +205,6 @@ internal fun RemoteSettings(host: SettingsHost, openDevice: () -> Unit, openSshK
         Text(if (host.checksUpdates) SAVED_NOTE_CHECKING else SAVED_NOTE_NOT_CHECKING,
             Modifier.fillMaxWidth().testTag("remotes-saved-note").padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.space.s8),
             style = VeloTheme.type.caption, color = c.secondary)
-        // What programs on a remote may do on this phone (#650): nothing until the person turns it on.
-        // Opening links from Rex is each saved remote's own switch, in its details (#557).
-        GroupHeader(REMOTE_CONTROL_GROUP, Modifier.testTag("remotes-control-header"))
-        GroupCard(Modifier.testTag("remotes-control-group")) {
-            SwitchRow(REMOTE_PROGRAM_COPY, host.settings.programCopy, { on ->
-                host.settings.saveProgramCopy(on)
-                host.pushSetting("programCopy", on)
-            }, subtitle = REMOTE_PROGRAM_COPY_LINE, tag = "remotes-program-copy", paragraph = true)
-        }
-        Text(REMOTE_PROGRAM_COPY_NOTE, Modifier.fillMaxWidth().testTag("remotes-program-copy-note").padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.space.s8),
-            style = VeloTheme.type.caption, color = c.secondary)
     }
     if (draft.open) {
         AddRemoteDialog(add = { label, url, route -> host.addRemote(label, url, route, session?.generation ?: 0) }, onDismiss = { draft.open = false }, saved = host.saved, tailnetState = state, draft = draft)
@@ -273,9 +248,6 @@ internal fun stopForwardTitle(label: String) = "Stop forwarding $label?"
 
 /** What stopping a forwarded port costs. */
 internal const val STOP_FORWARD_NOTE = "Programs on this phone that use the port lose it. The remote can forward it again."
-
-/** What the Remote control group says of where the other remote-driven setting is. */
-internal const val REMOTE_PROGRAM_COPY_NOTE = "Each remote has its own Links and questions from Rex switch, in its details."
 
 /**
  * A row that opens a page: its icon, its name over a [line] about it, what [trailing] adds, and a

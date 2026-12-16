@@ -193,7 +193,7 @@ class ReadOnceTest {
     }
 
     @Test fun theMinimizedWindowsMenuSaysItsDescriptionOnce() {
-        scene("settings-rail-right")
+        scene("settings-customize-panes")
         assertEquals(listOf("Minimized windows: Bottom left"), said("workspace-minimized-menu"))
         assertStillActs("workspace-minimized-menu", Role.DropdownList)
     }
@@ -220,17 +220,23 @@ class ReadOnceTest {
     }
 
     @Test fun theBoldColourMenuSaysTheLabelAndChoiceOnce() {
-        scene("settings-appearance")
+        scene("settings-terminal")
         assertMenuRowSaysItsLabelOnce("appearance-bold-bright", "Bold text uses bright colors: Off", "Off")
     }
 
     @Test fun theUndoDurationMenuSaysTheLabelAndChoiceOnce() {
-        scene("settings-workspace")
+        scene("settings-interface")
         assertMenuRowSaysItsLabelOnce("workspace-undo-close", "Undo Close lasts: 1 minute", "1 minute")
     }
 
+    @Test fun theTabIconMenusSayEachLabelAndChoiceOnce() {
+        scene("settings-customize-tabs")
+        assertEquals(listOf(listOf("Show colored icons: Always")), rowStops("appearance-icon-color"))
+        assertEquals(listOf(listOf("Shell icon color: Default artwork")), rowStops("appearance-shell-theme"))
+    }
+
     @Test fun theMinimizedWindowsRowSaysItsLabelOnce() {
-        scene("settings-rail-right")
+        scene("settings-customize-panes")
         assertMenuRowSaysItsLabelOnce("workspace-minimized", "Minimized windows: Bottom left", "Bottom left")
     }
 
@@ -316,7 +322,7 @@ class ReadOnceTest {
     // #204: the highlight colour's swatches, four to a row, say their places in reading order.
 
     @Test fun theHighlightSwatchesSayTheirPlacesInOrder() {
-        scene("settings-appearance")
+        scene("settings-interface")
         compose.onNodeWithTag("appearance-highlight-row").performClick()
         val swatches = listOf("Accent", "Blue", "Green", "Yellow", "Cyan", "Magenta", "Text", "Custom")
         val group = compose.onNodeWithTag("appearance-highlight-swatches").performScrollTo().fetchSemanticsNode().id
@@ -386,7 +392,7 @@ class ReadOnceTest {
     // #230: the Highlight color row's value is said by the chosen swatch alone.
 
     @Test fun theHighlightColorIsSaidOnce() {
-        scene("settings-appearance")
+        scene("settings-interface")
         compose.onNodeWithTag("appearance-highlight-row").performClick()
         compose.onNodeWithTag("appearance-highlight-swatches").performScrollTo()
         val stops = compose.runOnIdle { Speech.focusableNodes(view).map { it.second } }
@@ -404,12 +410,12 @@ class ReadOnceTest {
     }
 
     @Test fun theFontSizeRowSaysItsValueOnce() {
-        scene("settings-appearance")
+        scene("settings-terminal")
         assertSliderRowSaysItsValueOnce("appearance-font-size", "Font size", listOf("Font size", "13"))
     }
 
     @Test fun theLineHeightRowSaysItsValueOnce() {
-        scene("settings-appearance")
+        scene("settings-terminal")
         assertSliderRowSaysItsValueOnce("appearance-line-height", "Line height", listOf("Line height", "1.0×"))
     }
 
@@ -428,9 +434,9 @@ class ReadOnceTest {
         assertEquals("$value is said once, among $stops", 1, stops.count { value in it })
     }
 
-    // #167: About's Updates row says the release by its text, and no state says it again.
+    // #167: General's Updates row says the release by its text, and no state says it again.
 
-    @Test fun aboutsUpdatesRowSaysTheReleaseOnce() {
+    @Test fun theUpdatesRowInGeneralSaysTheReleaseOnce() {
         scene("settings-about")
         assertEquals(listOf("Updates", "2.10.1 available"), said("about-updates-row"))
         assertEquals(null, stateOf("about-updates-row"))

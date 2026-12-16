@@ -25,7 +25,7 @@ def credits(shapes, resources):
         "Velo is noncommercial. Review the individual terms before redistribution.",
         "Each work retains its terms, including any share-alike requirements.",
         "Find the full credits, license texts and available source files offline",
-        "under Settings > About > Open source licenses > Artwork > Program and",
+        "under Settings > General > About > Open source licenses > Artwork > Program and",
         "Tailscale logos. Search that list for the name of the artwork.",
     ]
     for key, entries in sorted(resources.items()):

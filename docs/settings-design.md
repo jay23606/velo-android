@@ -1,14 +1,14 @@
 # Settings design
 
-Velo's settings have six categories: Appearance, Workspace, Keyboard, Notifications, Remotes, and About. Changes apply immediately unless a dialog asks for confirmation. The measurements below describe Compose layout, not physical screen pixels. See [Design tokens](design-tokens.md) for colors, typography, and reusable components.
+Settings lists six categories in this order, [Interface](#interface), [Terminal](#terminal), [Keyboard](#keyboard), [Notifications](#notifications), [Remote Hosts](#remote-hosts) and [General](#general). Changes apply immediately unless a dialog asks for confirmation. The measurements below describe Compose layout, not physical screen pixels. See [Design tokens](design-tokens.md) for colors, typography, and reusable components.
 
 ## Panel and navigation
 
-Settings opens over the current screen and respects safe areas. With both window dimensions at least 600dp and room for both columns, the category list and the open page scroll separately. Appearance opens first. Tapping outside the sheet closes it. In a smaller window, or when larger text leaves too little space for the page, the list and page take turns. The compact header leaves at least one touch target for scrolling when two targets fit vertically. In very short windows a long page title can end in an ellipsis between the Back and Close buttons. Changing category leaves its subpage. Back goes up one level or closes settings at the top. Close Settings always closes the whole panel.
+Settings opens over the current screen and respects safe areas. With both window dimensions at least 600dp and room for both columns, the category list and the open page scroll separately. Interface opens first unless a route selects another page. Tapping outside the sheet closes it. In a smaller window, or when larger text leaves too little space for the page, the list and page take turns. The compact header leaves at least one touch target for scrolling when two targets fit vertically. In very short windows a long page title can end in an ellipsis between the Back and Close buttons. Changing category leaves its subpage. Back goes up one level or closes settings at the top. Close Settings always closes the whole panel.
 
 The sizes below refer to Medium. The original SetNav and Set* boards predate the current controls.
 
-- **Categories.** A 20dp line icon and the name share a single row. The selected page uses the sidebar's selected fill, a semibold label, and a trailing chevron. The keyboard focus outline moves separately. About's update dot continues to signal an unread update.
+- **Categories.** A 20dp line icon and the name share a single row. The selected page uses the sidebar's selected fill, a semibold label, and a trailing chevron. The keyboard focus outline moves separately. General's update dot continues to signal an unread update.
 - **One column.** The list includes a short description and a disclosure chevron on every row. The page header has a back button and a close button. It grows with a wrapping title. The page has 16dp side margins.
 - **Two columns.** The sheet has 8dp outer margins and an 820dp width limit. The sidebar starts at 236dp. `settingsListWidth` measures the widest selected title and its symbols, including the update dot. It reserves room in the detail column for switch labels and color choices. Changing categories keeps the divider still. The page has 24dp side margins.
 
@@ -18,9 +18,11 @@ The opaque surface is `sheet` (the redesign's settings: chrome's fill with the s
 
 **Search** uses the same field as the main sidebar. It sits above the categories in both layouts. `SettingsSearch` matches English and Korean names, synonyms, captions, fixed hints and locations, ranking exact names first. Results replace the categories, not the open detail on the wide sheet. A hidden choice explains what it needs: **Switch action** goes to **Rail position** until it is Dynamic. Remote settings appear per eligible saved remote (SSH only for routes and host keys), or point to **Add Remote…** when none qualifies. A remote name or address opens that remote's details.
 
-A result or `rex://settings` link opens the destination before scrolling. `Modifier.shownSetting` brings the named row into view and briefly marks it, even on a repeat jump. A page-only jump requests the top instead. Old Appearance links to window behavior now reach Workspace. An incoming link waits for open overlays. Escape dismisses the top overlay first, then clears a visible search, goes up a page, returns from a folded category to Home, or closes Settings.
+A result or `rex://settings` link opens the destination before scrolling. `Modifier.shownSetting` brings the named row into view and briefly marks it, even on a repeat jump. A page-only jump requests the top instead. The old workspace link opens Interface. Legacy row tags follow their controls. For example, `appearance-capsule-corner` reaches Minimized windows and `appearance-keep-screen-on` reaches General › This device. An incoming link waits for open overlays. Escape dismisses the top overlay first, then clears a visible search, goes up a page, returns from a folded category to Home, or closes Settings.
 
-`SettingsSession` owns the category, level, license and remote IDs, search and pending jumps above the layout split. Its saver restores the route, query and link generation on activity recreation. The same detail composition moves across the fold; the Tailscale control-server draft, for example, stays with the page. Manual navigation preserves page scroll positions. Session slots keep the Add Remote draft, custom hex text, SSH key form and update controller across page changes. The session scope lets key work and downloads continue off-page, not beyond closing Settings. Slots are not restored by the route saver.
+`SettingsSession` owns the category, level, license and remote IDs, search and pending jumps above the layout split. Its saver restores the route, query and link generation on activity recreation. The saved names `Workspace`, `Remotes` and `About` identify Interface, Remote Hosts and General. An old `Appearance` category restores to Interface. A recognized subpage takes precedence, so Terminal font and Cursor restore under Terminal while Highlight color restores under Interface.
+
+The same detail composition moves across the fold. The Tailscale control-server draft, for example, stays with the page. Manual navigation preserves page scroll positions. Session slots keep the Add Remote draft, custom hex text, SSH key form and update controller across page changes. The session scope lets key work and downloads continue off-page, not beyond closing Settings. Slots are not restored by the route saver.
 
 ## Shared controls
 
@@ -46,18 +48,21 @@ Every radio target is at least 48dp in both directions. Extra hit space stays ou
 
 The [concentric corner guidance](https://developer.apple.com/videos/play/wwdc2025/356/) describes the geometry. Android documents the [percentage shape](https://developer.android.com/reference/kotlin/androidx/compose/foundation/shape/package-summary) and [minimum touch targets](https://developer.android.com/develop/ui/compose/accessibility/api-defaults). `SegmentGeometryTest` covers pixel rounding and fitting. `ControlsEdgesTest` samples points around the rendered arcs and checks keyboard focus.
 
-## Appearance
+## Interface
 
-- **Display** holds Size, Pane style and the Highlight color page. **Size** changes interface typography and spacing; **Pane style** selects Comfortable (default) or Compact.
-- **Highlight color** shows the selected color and a picture of two panes, the left one with the edge. The swatches sit four to a row, or two or one when the labels need the space. The presets are Accent (default), Blue, Green, Yellow, Cyan, Magenta, and Text. **Custom** remembers its last color, even after a preset is selected. The saturation and brightness area, hue slider, and hex field apply changes immediately. Hex accepts six digits with or without `#`; low contrast against black produces a warning rather than rejecting the color.
-- **Terminal** starts with **Font**, which shows the current family and opens **Terminal font**. **Font size** accepts integers 8–24, with a default of 13. The slider saves the value as it moves and sends the final size to the terminal at the end of the gesture. The preview chooses a sample that fits in two lines at the actual cell size, leaving the next slider in place as line height changes.
-- **Line height** sets the spacing from 0.9 to 1.5 times normal (default 1.0).
-- **Improve text contrast** is on by default, under Terminal after Line height. Text whose color contrasts with its cell's background by less than 4.5 to 1 (WCAG 2.2, level AA) is lightened or darkened, whichever change is smaller, until it reads. The background is unchanged, and text that already reads is drawn as the program chose it. The rule is the core's (`native/src/term/Contrast.zig`, setting `textContrast`).
-- **Bold text uses bright colors** offers Off (default), Always, In light themes and In dark themes.
+**Appearance › Size** changes interface typography and spacing. The [terminal font size](#typography) has its own control.
 
-### Program icons
+### Toolbar
 
-**Show colored icons** and **Shell icon color** are searchable menus below Terminal. Both
+**Rail position** puts the workspace rail on the Left, the Right (default) or Dynamic, which keeps the side it was last moved to; choosing Dynamic from Left or Right keeps the rail on the side it was on. In Dynamic a **Switch action** row picks what moves it: Double tap rail (default), Hold sidebar button or Shake. Without a motion sensor Shake is listed but disabled with "No motion sensor on this phone", and a saved Shake shows as Double tap rail and stays saved. Choosing Left or Right hides **Switch action** without erasing the saved action, and the saved side stays until Dynamic is chosen again, which saves the side the rail is on then; these preferences stay on this phone only. The command palette offers only the move to the other side (**Move Rail to Left** or **Move Rail to Right**), flipping a fixed position to the opposite fixed side and changing only the saved side in Dynamic. The core (`native/src/input/RailSide.zig`) decides the side in use, what a flip saves, the side saved as the position changes, which switch action is active or shown, whether a picked action is saved, and why an action cannot be picked. The app asks which motion sensor the device has off the main thread at start-up; until the answer comes, the core counts a sensor as present, so a saved Shake shows as Shake.
+
+**Customize tabs** opens a page with three groups. **Tab icons** holds the two [program icon menus](#program-icons). **Tab behavior › Overview** arranges tab previews in a Row or Grid. **Closing tabs** controls what happens to the session when its last tab closes.
+
+**Session on last tab closed** is **Keep** (default: the session stays, with no tabs) or **Close**. With Close, closing a session's only tab (from the sidebar, a tab menu, the pane menu, the palette or the overview) first asks the session's question, which counts the tabs that end as the state is while it shows: a tab another device adds meanwhile makes it two, and confirming closes the session. A tab whose program ends never closes its session. This preference stays on this phone only.
+
+#### Program icons
+
+**Show colored icons** and **Shell icon color** are under Interface › Toolbar › Customize tabs › Tab icons. Both
 are local to the device. They apply immediately to every connected remote and survive an app
 restart. The activity supplies the available width and height before opening the Settings
 dialog. Folding or unfolding keeps the current settings page and its selections.
@@ -75,32 +80,58 @@ Shell group, including the generic terminal and the shell utilities. Bash, fish 
 Nushell keeps its supplied artwork, with the selected colour on the rim. Neutral
 mode takes priority over both overrides. See [the catalog](../tools/rex-icons/README.md).
 
-The existing theme covers tint and palette. Layout reserves four layers and adds a count
+Layout reserves four layers and adds a count
 for larger groups. Android's system animation scale governs motion. OS notification icons
 are separate from the tab artwork.
 
-### Cursor
+### Panes
 
-**Terminal** ends with a summary that opens **Cursor** (#906).
+**Pane style** selects Comfortable (default) or Compact and updates pane padding. **Highlight color** and **Customize panes** each open directly from Panes. Back from either page returns to Interface.
 
-- **Cursor style** picks Block (default), Bar, or Underline: the cursor's shape where a program asks for none. A program that asks for a shape, like Vim's insert bar, still gets it unless **Force style** (off by default) is on. A change shows in every pane on the next frame.
-- **Thickness** sets a fraction of the cell or leaves it at Default. **Rounded corners** starts off. **Smooth movement** starts on; Reduce Motion suppresses the glide without erasing that choice. The page observes the system animator scale and sends the effective cursor setting again when it changes.
+**Highlight color** shows the selected color and a picture of two panes, the left one with the edge. The swatches sit four to a row, or two or one when the labels need the space. The presets are Accent (default), Blue, Green, Yellow, Cyan, Magenta, and Text. **Custom** remembers its last color, even after a preset is selected. The saturation and brightness area, hue slider, and hex field apply changes immediately. Hex accepts six digits with or without `#`; low contrast against black produces a warning rather than rejecting the color.
 
-### Terminal font
+**Customize panes** groups two choices.
+
+- **Splits & focus › Balance splits after opening or closing** is off by default. On, a split or a pane close made on this phone is followed by **Balance Splits** for that tab once the server shows the new layout. A split, close or divider drag made on another device, and a divider dragged on this phone, are left as they are. When that balance evens out a split that came with a ratio of its own, as another device's `rex split --ratio` makes one, a notice says so and how to keep such a ratio: turn this setting off.
+- **Floating windows › Minimized windows** puts the minimized capsules in a corner: **Top left**, **Top right**, **Bottom left** (default) or **Bottom right**; the palette offers **Move Minimized Windows** to each corner. This choice stays on this phone only.
+
+### Undo Close
+
+**Undo Close lasts** is **Off**, **30 seconds**, **1 minute** (default), **2 minutes** or **5 minutes**, Rex's range. Each core asks the server to hold a close for that time, so **Undo Close** can be asked for as long as the server keeps the close: the notice after a close stays as long as the close is held, with its Undo Close, and the command stays in the command palette and on its shortcut until the hold ends. A Rex server with control API revision below 33 (the stable 1.0.1 is one; Rex 1.0.2-preview.1 is not) knows only a hold of one minute: there **2 minutes** and **5 minutes** hold a close for a minute, and **30 seconds** holds it for 30 seconds. With **Off** a close shows no notice, **Undo Close** is not in the command palette, and the request asks the server for no hold. This preference is sent to every core (`setting{undoCloseSecs}`); a close already held keeps the time it was sent with.
+
+## Terminal
+
+### Typography
+
+**Font** shows the current family and opens **Terminal font**. **Font size** accepts integers 8–24, with a default of 13. The slider saves the value as it moves and sends the final size to the terminal at the end of the gesture. The preview chooses a sample that fits in two lines at the actual cell size, leaving the next slider in place as line height changes.
+
+**Line height** sets the spacing from 0.9 to 1.5 times normal (default 1.0).
+
+#### Terminal font
 
 Search matches font names by case-insensitive substring; **Monospaced** and **All fonts** filter without changing the selected font. The sample can wrap. It scrolls with the **Import font…** action and results, even in a short window with the keyboard open or enlarged Android text. Select a TTF, OTF, or TTC file in the Android picker. A successful import clears the search, chooses the appropriate filter, and applies the first imported font. A failure shows an error without changing the selection. A sample of the chosen font comes before **Import font…**. The list groups fonts as **Built-in**, **On this device**, and **Imported**, each name in its own font; a note under it says when it draws Korean or was imported. The selected row has a background and check. Loading disables selection and import, and the empty state changes from **Loading fonts…** to **No matching fonts** once loading finishes.
 
 **Text style** chooses Normal or a separate bold, italic or bold italic face. Clear the search to see all matching rows again. Imports are limited to 32 MiB. Deleting an imported font asks for confirmation. Velo removes the file, clears style overrides that use it and restores JetBrains Mono if the normal face came from that file. It sends any changed selection to the terminal.
 
-## Workspace
+### Colors
 
-**Layout** holds Overview (Row or Grid), Rail position, the conditional Switch action and Minimized windows. **Tabs & splits** holds the last-tab, undo and balance choices. **Phone** holds the screen switch.
-- **Minimized windows** puts the minimized capsules in a corner: **Top left**, **Top right**, **Bottom left** (default) or **Bottom right**; the palette offers **Move Minimized Windows** to each corner. This choice stays on this phone only.
-- **Keep screen on while using Velo** is off by default, and changes the current activity's screen-on behavior.
-- **Session on last tab closed** is **Keep** (default: the session stays, with no tabs) or **Close**. With Close, closing a session's only tab (from the sidebar, a tab menu, the pane menu, the palette or the overview) first asks the session's question, which counts the tabs that end as the state is while it shows: a tab another device adds meanwhile makes it two, and confirming closes the session. A tab whose program ends never closes its session. This preference stays on this phone only.
-- **Undo Close lasts** is **Off**, **30 seconds**, **1 minute** (default), **2 minutes** or **5 minutes**, Rex's range. Each core asks the server to hold a close for that time, so **Undo Close** can be asked for as long as the server keeps the close: the notice after a close stays as long as the close is held, with its Undo Close, and the command stays in the command palette and on its shortcut until the hold ends. A Rex server with control API revision below 33 (the stable 1.0.1 is one; Rex 1.0.2-preview.1 is not) knows only a hold of one minute: there **2 minutes** and **5 minutes** hold a close for a minute, and **30 seconds** holds it for 30 seconds. With **Off** a close shows no notice, **Undo Close** is not in the command palette, and the request asks the server for no hold. This preference is sent to every core (`setting{undoCloseSecs}`); a close already held keeps the time it was sent with.
-- **Balance splits after opening or closing** is off by default. On, a split or a pane close made on this phone is followed by **Balance Splits** for that tab once the server shows the new layout. A split, close or divider drag made on another device, and a divider dragged on this phone, are left as they are. When that balance evens out a split that came with a ratio of its own, as another device's `rex split --ratio` makes one, a notice says so and how to keep such a ratio: turn this setting off.
-- **Rail position** puts the workspace rail on the Left, the Right (default) or Dynamic, which keeps the side it was last moved to; choosing Dynamic from Left or Right keeps the rail on the side it was on. In Dynamic a **Switch action** row picks what moves it: Double tap rail (default), Hold sidebar button or Shake. Without a motion sensor Shake is listed but disabled with "No motion sensor on this device", and a saved Shake shows as Double tap rail and stays saved. Choosing Left or Right hides **Switch action** without erasing the saved action, and the saved side stays until Dynamic is chosen again, which saves the side the rail is on then; these preferences stay on this phone only. The command palette offers only the move to the other side (**Move Rail to Left** or **Move Rail to Right**), flipping a fixed position to the opposite fixed side and changing only the saved side in Dynamic. The core (`native/src/input/RailSide.zig`) decides the side in use, what a flip saves, the side saved as the position changes, which switch action is active or shown, whether a picked action is saved, and why an action cannot be picked. The app asks which motion sensor the device has off the main thread at start-up; until the answer comes, the core counts a sensor as present, so a saved Shake shows as Shake.
+The server supplies the terminal palette for each pane. These controls affect how Velo renders terminal text. The surrounding app stays dark.
+
+- **Improve text contrast** is on by default. Text whose color contrasts with its cell's background by less than 4.5 to 1 (WCAG 2.2, level AA) is lightened or darkened, whichever change is smaller, until it reads. The background is unchanged, and text that already reads is drawn as the program chose it. The rule is the core's (`native/src/term/Contrast.zig`, setting `textContrast`).
+- **Bold text uses bright colors** offers Off (default), Always, In light themes and In dark themes.
+
+### Cursor
+
+Tap the **Cursor** summary between Colors and Permissions to open the editor (#906).
+
+- **Cursor style** picks Block (default), Bar, or Underline: the cursor's shape where a program asks for none. A program that asks for a shape, like Vim's insert bar, still gets it unless **Force style** (off by default) is on. A change shows in every pane on the next frame.
+- **Thickness** sets a fraction of the cell or leaves it at Default. **Rounded corners** starts off. **Smooth movement** starts on; Reduce Motion suppresses the glide without erasing that choice. The page observes the system animator scale and sends the effective cursor setting again when it changes.
+
+### Permissions
+
+**Programs may copy to this phone** is off by default. This switch applies to all connections and allows writes to the phone clipboard only. On, a program that copies in the pane on screen and focused, such as tmux or Neovim with OSC 52, puts the text on the phone's clipboard (`clipboard_written`, rules in `native/src/rex/PaneEvents.zig`). A copy in another pane, tab, session or remote changes nothing, not even a large copy of the focused pane that is still being read, and a large copy is written only when it was read to its end. Velo writes nothing while it is not in front, such as under another app or a system dialog. Android 13 and later show their own notice of the copy.
+
+Each saved remote has its own **Links and questions from Rex** switch under [Remote Hosts › Saved](#saved) › Details › Automation.
 
 ## Keyboard
 
@@ -184,6 +215,8 @@ The saved keys: `keyBar` (the one row, comma-separated; the first start is `/`, 
 
 ## Notifications
 
+**Program activity** groups the notification and sound controls with the Alert types page. **Background** holds the connection switch and the conditional Battery row.
+
 - **Show background notifications** is on by default. If Android blocks an enabled alert type, Velo offers the permission prompt or a link to the appropriate app or channel setting. It rechecks when that flow ends.
 - **Play activity sounds** is on by default. Volume ranges from 0% to 200%, with a 100% default. Turning off all activity sounds hides the slider but preserves per-kind choices. Preview and playback are subject to system sound mode, Do Not Disturb, and channel settings.
 - **Activity sound volume** changes in 10% steps and saves when the adjustment finishes. A note explains silence at zero or when the phone suppresses sound.
@@ -193,7 +226,7 @@ The saved keys: `keyBar` (the one row, comma-separated; the first start is `/`, 
 
 **Alert types**, under Program activity, opens this page. A disabled master blocks only its own controls without overwriting the saved choices. Android notification restrictions can also block notices. A banner explains the restriction and **Change** goes back to the relevant setting.
 
-Each alert kind is a group headed by its name and colour, with separate **Background notification** and **Activity sound** switches. For **Terminal notifications**, the first switch says **Notification** because desktop notices can also post in the foreground. The per-kind picker, a small menu beside the sound's switch, appears when that sound is enabled and offers Attention, Warning, Error, Success, Ready, and Loading; a pick plays it. **Background** shows the battery as **Unrestricted** with a check, or a row that asks Android to allow background running.
+Each alert kind is a group headed by its name and colour, with separate **Background notification** and **Activity sound** switches. For **Terminal notifications**, the first switch says **Notification** because desktop notices can also post in the foreground. The per-kind picker beside the sound switch is enabled when both the global and per-kind sounds are on. It offers Attention, Warning, Error, Success, Ready, and Loading; a pick plays it. **Background** shows the battery as **Unrestricted** with a check, or a row that asks Android to allow background running.
 
 | Alert kind | Notification / sound defaults | Sound preset |
 | --- | --- | --- |
@@ -203,15 +236,26 @@ Each alert kind is a group headed by its name and colour, with separate **Backgr
 | Work started | Off / off | Loading |
 | Terminal notifications | Off / off | Ready |
 
-## Remotes
+## Remote Hosts
 
-Tap a saved row or choose **Details** (**SSH details** for an SSH remote) to open **Remote Details**, titled with that remote’s name. **Diagnostics** covers server and connection history. **Security & route** appears for SSH; **Forget** asks before removing a host key and saved passwords. **Automation** holds link permissions and **New Tab with**, which rejects blank entries. The sidebar still opens a popover. Back returns from the Settings page to Remotes.
+### This device
 
+**Tailscale** controls Velo's optional embedded node, which defaults to off. Its row shows the node's state with a coloured dot. The page's card shows the state on a chip and the node's switch, whose line says what turning it off does, or why the node is paused or failed. **This node** shows the name with **Rename**, the **Sidebar icon** with **Change** (opening the 12-icon picker from `native/src/sidebar/RemoteIcon.zig`, default Phone), and, when connected, the addresses, each with a copy button. Login opens a browser; if none can open the URL it can be copied. Renaming the node or logging out requires confirmation because these actions interrupt connections. Other devices are managed in the [Tailscale admin console](https://console.tailscale.com/admin/machines).
 
-- **This device → Tailscale** controls Velo's optional embedded node, which defaults to off. Its row shows the node's state with a coloured dot. The page's card shows the state on a chip and the node's switch, whose line says what turning it off does, or why the node is paused or failed. **This node** shows the name with **Rename**, the **Sidebar icon** with **Change** (opening the 12-icon picker from `native/src/sidebar/RemoteIcon.zig`, default Phone), and, when connected, the addresses, each with a copy button. Login opens a browser; if none can open the URL it can be copied. Renaming the node or logging out requires confirmation because these actions interrupt connections. Other devices are managed in the [Tailscale admin console](https://console.tailscale.com/admin/machines).
-  On the sign-in card, **Advanced → Control server** selects a self-hosted server. Once signed in, **This node** shows its host read-only and **Other devices** names it instead of linking to Tailscale's admin console. Changing servers requires logging out.
-  **Log out** appears whenever a sign-in is kept, even with the switch off. If the control server cannot be reached, the sign-in and switch choice stay as they were.
-  Under the sign-in button, before the first login too, the card has **Send logs to Tailscale**, off by default. Turned on, the node starts again with its sign-in kept and sends Tailscale's logs and the tailnet's network flow logs to Tailscale, which a tailnet with network flow logging requires. Where such a tailnet turned the node away, this card, the start screen and the screen that adds a server say so beside **Turn on**, which turns the switch on.
+On the sign-in card, **Advanced → Control server** selects a self-hosted server. Once signed in, **This node** shows its host read-only and **Other devices** names it instead of linking to Tailscale's admin console. Changing servers requires logging out.
+
+**Log out** appears whenever a sign-in is kept, even with the switch off. If the control server cannot be reached, the sign-in and switch choice stay as they were.
+
+Under the sign-in button, before the first login too, the card has **Send logs to Tailscale**, off by default. Turned on, the node starts again with its sign-in kept and sends Tailscale's logs and the tailnet's network flow logs to Tailscale, which a tailnet with network flow logging requires. Where such a tailnet turned the node away, this card, the start screen and the screen that adds a server say so beside **Turn on**, which turns the switch on.
+
+### SSH
+
+**SSH key**, whose row shows the key's type and fingerprint, opens a separate subpage for the phone's SSH identity. Its card shows the type, fingerprint and line, **Copy install command**, **Copy**, and **Share**. Each imported key shows **Remove**; a tap on it copies its line or copies or shares its install command. **Import key…** is the imported group's last row and says why an import or removal failed. **Replace key…** says under it what it costs.
+
+### Saved
+
+Tap a saved row or choose **Details** (**SSH details** for an SSH remote). The page title is the saved name or, if blank, the address. **Diagnostics** covers server and connection history. **Security & route** appears for SSH; **Forget** asks before removing a host key and saved passwords. **Automation** holds link permissions and **New Tab with**, which rejects blank entries. The sidebar still opens a popover. Back from the details page returns to Remote Hosts.
+
 - **Saved** lists each remote's icon, name and address in saved order, which **Move Up**, **Move Down** and the sidebar's drag change, with **Add Remote…** as the group's last row. The menu is bound to that remote's identity, not the active connection. **Rename…** trims the name and leaves the original intact if canceled. **Change Icon…** opens the 12-icon picker (default Laptop, stored on this phone only). **Move Up** and **Move Down** reorder the saved list on this phone (`native/src/sidebar/Reorder.zig`, greyed out at the ends). **Remove Remote…** confirms removal from this phone without deleting server sessions.
 - A saved remote whose Rex server is older than the latest Stable has a third line under its address: a caution dot and `Rex 1.0.0 · 1.0.1 available`, with `(last seen …)` for a remote not connected, read as one item. A server on Stable's commit is never older, whatever version it says; otherwise `major.minor.patch` decide, and a preview of the same or a later version is not older (`native/src/rex/ServerVersion.zig`). A row whose server is current or not known keeps its look and height. A note under the group says when the latest Stable is read ([Update the app](updates.md)). The remote's **Details** shows the server's version, the **Latest Stable**, and the server's own API revision from `server.version`; for a remote not connected, what its server said when last connected, and when the link to it went down. An older server gets a note on how to update it on that device: in the Rex app on a Mac (a server whose platform is `darwin`, so a Mac server installed without the app gets the same note), else by Rex's install guide. Velo has no update button: Rex cannot update a server from another device.
 - The remote's **Details** also lists **New Tab with**: shells (such as `fish` or `wsl.exe`) and command lines (such as `npm run dev`) the person adds with a name, moves up or down and removes, kept on this phone by the remote's id and removed with the remote (#672). A tab's menu then offers **New Tab with…** first, which lists them, and the palette has **New Tab with: name** after New Tab; a new tab of the same session runs the entry where New Tab would start. Without entries neither shows anything new.
@@ -222,33 +266,39 @@ Tap a saved row or choose **Details** (**SSH details** for an SSH remote) to ope
 - **Last connection ended** shows the time and reason for the most recent disconnect in this app process. For a MagicDNS destination, an unavailable built-in node's state at that time appears separately; this does not identify the route or the cause.
 - **Add Remote…** accepts a label and an address typed as a hostname, URL, SSH login, or local socket path; the address takes the keys first, and a box under the fields shows the examples `https://rex.example.ts.net` and `ssh://user@rex.example.ts.net`. The QR button sits in the address field. QR codes must hold valid HTTPS URLs; scanning fills the address but does not save the remote until Add is confirmed. Invalid addresses, rejected codes, and duplicates use separate messages. If camera permission is denied, enter the address manually or open Android settings.
   The dialog asks before discarding changes. After adding an SSH remote, Velo offers to open its details for route setup.
-- **SSH key**, whose row shows the key's type and fingerprint, opens a separate subpage for the phone's SSH identity. Its card shows the type, fingerprint and line, **Copy install command**, **Copy**, and **Share**. Each imported key shows **Remove**; a tap on it copies its line or copies or shares its install command. **Import key…** is the imported group's last row and says why an import or removal failed. **Replace key…** says under it what it costs.
 - **Links and questions from Rex** (the saved remote's switch, in its **Details**, #557) is off by default for each remote. On, the `rex open` command on that remote opens `http` and `https` links on the phone (`client.url.open`, rules in `native/src/rex/UrlOpen.zig`), as a tap on a link in the terminal does: in the browser, or in the app the phone uses for that link, such as a store page. Every other link is refused, and so are a link-local address (`169.254.x.x`, `fe80::`) and a link with a character that turns the direction of text. A localhost link goes through the same **Forward port N?** question as a tap on one in the terminal, and only for the remote on screen. A `file:` link of the remote, as `rex open report.pdf` sends it, downloads the file as a tap on such a link does and opens the copy in the app the phone uses for its type; a `mailto:` link opens the mail app as written. Each asks first, because another app comes to the front for a link the person did not tap (#791); the file needs the remote on screen, as a forward does, and asks again before an app package, as a tap does. One link opens in three seconds for a remote, and a request that comes sooner is refused. On, a Rex action that calls `rex.ui.pick` or `rex.ui.input` also shows its question in the command palette (`native/src/rex/Prompt.zig`); it takes no key until the person touches it. On too, a Rex action shows one of this remote's sessions on the phone, as a tap in the sidebar does, and opens or closes the keyboard of the terminal on screen (`native/src/rex/Actions.zig`, #803); marks or mutes one of its tabs as the tab menu's items do, steps back and forward through the places visited on the phone and scrolls the pane on screen as the palette's commands do, starts a tab with a saved shell, and disconnects a saved host, on this phone or another, as Disconnect does (#804). Off, Velo answers this remote's requests and questions as not supported. A remote saved while the one switch of #546 was on keeps it on; the one switch is gone.
   - Limits: the rules read the link and ask no name server. A private address (`10.x`, `172.16.x` to `172.31.x`, `192.168.x`) opens as a web link without a question, and so does a name that DNS resolves to the phone's own loopback, such as `127.0.0.1.nip.io`. A page cannot read what such a link returns, but the request is made.
-- **Remote control → Programs may copy to this phone** is off by default. On, a program that copies in the pane on screen and focused, such as tmux or Neovim with OSC 52, puts the text on the phone's clipboard (`clipboard_written`, rules in `native/src/rex/PaneEvents.zig`). A copy in another pane, tab, session or remote changes nothing, not even a large copy of the focused pane that is still being read, and a large copy is written only when it was read to its end. Velo writes nothing while it is not in front, such as under another app or a system dialog. Android 13 and later show their own notice of the copy.
 
-## About
+## General
 
-About opens with Velo's card: its mark, name, version, and what it is. The app name, `versionName`, and `longVersionCode` come from Android's `PackageManager`. **Updates** opens a subpage for channel selection, automatic checks, background update notifications, and manual checks. Updates compare Android version codes, not tag strings. After an APK download passes verification, installation is a separate action. Android 11 asks for confirmation; Android 12 and later usually install without another prompt.
+### App version
 
-**Source code on GitHub** opens the repository.
+Velo's card shows the mark, name, version and a short description. The app name, `versionName`, and `longVersionCode` come from Android's `PackageManager`. **Updates** opens a subpage for channel selection, automatic checks, background update notifications, and manual checks. Updates compare Android version codes, not tag strings. After an APK download passes verification, installation is a separate action. Android 11 asks for confirmation; Android 12 and later usually install without another prompt.
 
-**Copy version info** copies the app version and build and each saved remote's Rex version in sidebar order. **Copy debug info** adds the device model, Android version, negotiated control API revision and last connection error. Both number the remotes rather than copying names or addresses. Errors use fixed descriptions, not server messages.
-
-### Updates
+#### Updates
 
 - **Check for updates automatically** is on by default. When Velo comes to the foreground, it checks the selected channel if the last successful check is at least 12 hours old; starting the app checks whatever the interval says. The check runs in the background and never blocks the interface. A failure is silent and waits 15 minutes before the next foreground attempt.
 - **Notify me about updates** is off by default and independent of automatic checks. It schedules a periodic background check that posts an Android notification for a new release.
 - Every successful check, whether automatic, background, or manual, remembers the newest eligible release it found. A check that started earlier never replaces the result of one that started later. Changing the channel forgets what the previous channel found and saw.
-- While that release is newer than the installed build, About's **Updates** row shows "X.Y.Z available" until it is installed. The raised dot (`AttentionBadge`) appears on that row, on the sidebar's Settings gear, and on the start screen's **Settings** link until the Updates page has shown the release. While the release is newer than the installed build, the sidebar's toolbar also holds an **Update Velo** button before the settings capsule, which opens the Updates page at once and goes when the release is installed.
+- While that release is newer than the installed build, the **Updates** row under App version shows "X.Y.Z available" until it is installed. The raised dot (`AttentionBadge`) appears on that row, on the sidebar's Settings gear, and on the start screen's **Settings** link until the Updates page has shown the release. While the release is newer than the installed build, the sidebar's toolbar also holds an **Update Velo** button before the settings capsule, which opens the Updates page at once and goes when the release is installed.
 - Opening the page checks GitHub Releases. When a newer release exists, the page starts with "Velo X.Y.Z", "You have A.B.C", and **What's new**, followed by **Download update** or **Install update** and **Full release notes on GitHub**. Below that come the installed version, the channel and switches, and the check status with **Check for updates**.
 - During download, the status line shows a percentage when the size is known, then **Verifying**. For an unknown size it shows MB received instead. **Cancel** stops the download. Failures use the error color. Blocked update notifications have a link to Android settings.
 - When the installed version code exceeds the latest release on the chosen channel, the page explains that Android does not downgrade in place. Equal versions need no download.
 - **What's new** lists every eligible release newer than the installed build, newest first, with a small version heading when there are several. Each release shows its New (Added), Changed, Fixed, Removed, and Security sections. The items come from the `<!-- velo-changes -->` … `<!-- /velo-changes -->` block of the release body, as plain text: links keep only their text, at most 12 items per release, each cut to 200 characters. A release without the block adds nothing; with none, the list is absent.
 
-### Open source licenses
+### This device
 
-**Open source licenses**, beside Updates, lists Velo's own MIT license, the full NOTICE, and the third-party software the APK ships, grouped as Velo, Terminal core, Networking, Android, Fonts, and Artwork (program logos and the separate Tailscale sign-in vector). Each row shows the version under the name and the license as a badge. A row opens a page with its badges, a **Project home** link, and the bundled license and notice texts as selectable JetBrains Mono text on the same raised surface as a group. The texts are the files `copyNotices` packages under `assets/notices/`, so the page works offline. Long notices such as the NDK's load a block at a time. **Go modules** lists each linked module; a module opens its own page, and Back returns to the module list. The list is the manifest in `OpenSourceLicenses.kt`; its unit test checks that every listed text exists under `licenses/` and that every file there is listed or is a byte-identical copy of a listed one.
+**Keep screen on while using Velo** is off by default. Turning it on keeps the screen awake while the activity is visible.
+
+### About
+
+**Source code on GitHub** opens the repository.
+
+**Copy version info** copies the app version and build and each saved remote's Rex version in sidebar order. **Copy debug info** adds the device model, Android version, negotiated control API revision and last connection error. Both number the remotes rather than copying names or addresses. Errors use fixed descriptions, not server messages.
+
+#### Open source licenses
+
+**Open source licenses** lists Velo's own MIT license, the full NOTICE, and the third-party software the APK ships, grouped as Velo, Terminal core, Networking, Android, Fonts, and Artwork (program logos and the separate Tailscale sign-in vector). Each row shows the version under the name and the license as a badge. A row opens a page with its badges, a **Project home** link, and the bundled license and notice texts as selectable JetBrains Mono text on the same raised surface as a group. The texts are the files `copyNotices` packages under `assets/notices/`, so the page works offline. Long notices such as the NDK's load a block at a time. **Go modules** lists each linked module; a module opens its own page, and Back returns to the module list. The list is the manifest in `OpenSourceLicenses.kt`; its unit test checks that every listed text exists under `licenses/` and that every file there is listed or is a byte-identical copy of a listed one.
 
 Under **Artwork**, open **Program and Tailscale logos** and search for a program or a
 license. Each published edition lists the title, creator, license and source links, required
@@ -264,21 +314,31 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 | Area | Keys |
 | --- | --- |
-| Display and Highlight color | `uiSize`, `paneStyle`, `paneHighlight`, `paneHighlightCustom` |
-| Program icons | `tabIconColorMode`, `shellIconTheme` |
-| Terminal and Terminal font | `font`, `fontBoldFace`, `fontItalicFace`, `fontBoldItalicFace`, `fontSize`, `lineHeightScale`, `textContrast`, `boldBright` |
-| Cursor | `cursorStyle`, `forceCursorStyle`, `cursorThickness`, `cursorRounded`, `cursorSmooth` |
-| Workspace | `overviewLayout`, `railPosition`, `railSwitchAction`, `railOnLeft`, `capsuleCorner`, `lastTabClose`, `undoCloseLasts`, `autoBalanceSplits`, `keepScreenOn` |
+| Interface › Appearance | `uiSize` |
+| Interface › Toolbar | `railPosition`, `railSwitchAction`, `railOnLeft` |
+| Interface › Toolbar › Customize tabs | `tabIconColorMode`, `shellIconTheme`, `overviewLayout`, `lastTabClose` |
+| Interface › Panes | `paneStyle` |
+| Interface › Panes › Highlight color | `paneHighlight`, `paneHighlightCustom` |
+| Interface › Panes › Customize panes | `autoBalanceSplits`, `capsuleCorner` |
+| Interface › Undo Close | `undoCloseLasts` |
+| Terminal › Typography | `fontSize`, `lineHeightScale` |
+| Terminal › Typography › Terminal font | `font`, `fontBoldFace`, `fontItalicFace`, `fontBoldItalicFace` |
+| Terminal › Colors | `textContrast`, `boldBright` |
+| Terminal › Cursor | `cursorStyle`, `forceCursorStyle`, `cursorThickness`, `cursorRounded`, `cursorSmooth` |
+| Terminal › Permissions | `programCopy` |
+| General › This device | `keepScreenOn` |
 | Sidebar state | `sidebarDocked`, `foldedRemotes`, `foldedSessions` |
-| Key bar and Macros | `keyBar`, `keyBarOrdered`, `keyBarGrid`, `twoRowWidth`, `keyBarSurface` (absent for device default, otherwise `on` or `off`), `keyMacros` (JSON) |
-| Joystick | `joystickDelay`, `joystickVerticalInterval`, `joystickHorizontalInterval` |
-| Software keyboard and Key feel & sounds | `keepKeyboard`, `keyboardButtonOnly`, `haptics`, `keySounds`, `keySound`, `keySoundVolume` |
-| Tap gestures | `tapGestures`, `doubleTapKey`, `tripleTapKey` |
-| Program activity and Background | `activityNotices`, `activitySounds`, `activityVolume`, `stayConnected`, `backgroundAsked` |
-| Alert types | `hiddenActivityStatuses`, `mutedActivityStatuses`, `terminalNotice`, `terminalSound`, `activitySound.<PaneAlertKind>` (Blocked, Done, Error, Working or Terminal) |
+| Keyboard › Bar & shortcuts | `keyBar`, `keyBarOrdered`, `keyBarGrid`, `twoRowWidth`, `keyBarSurface` (absent for device default, otherwise `on` or `off`), `keyMacros` (JSON) |
+| Keyboard › Bar & shortcuts › Key bar › Joystick | `joystickDelay`, `joystickVerticalInterval`, `joystickHorizontalInterval` |
+| Keyboard › Software keyboard | `keepKeyboard`, `keyboardButtonOnly` |
+| Keyboard › Software keyboard › Key feel & sounds | `haptics`, `keySounds`, `keySound`, `keySoundVolume` |
+| Keyboard › Gestures › Tap gestures | `tapGestures`, `doubleTapKey`, `tripleTapKey` |
+| Notifications › Program activity | `activityNotices`, `activitySounds`, `activityVolume` |
+| Notifications › Background | `stayConnected`, `backgroundAsked` |
+| Notifications › Program activity › Alert types | `hiddenActivityStatuses`, `mutedActivityStatuses`, `terminalNotice`, `terminalSound`, `activitySound.<PaneAlertKind>` (Blocked, Done, Error, Working or Terminal) |
 | Pane alert state | `paneSubscriptions`, `activityRoutes` |
-| Tailscale | `tailnet`, `tailnetSendLogs`, `tailnetName`, `deviceIcon`, `tailnetRan`, `tailnetControlUrl`, `tailnetControlLocked` (initially inherited from `tailnetRan`), `tailnetMagicDnsSuffix`, `tailnetJoined` |
-| Remotes | `programCopy`, `remotes`, `active`, `openLinks:<id>`, `tabStarts:<id>`, `sshRoute:<login>` |
+| Remote Hosts › This device › Tailscale | `tailnet`, `tailnetSendLogs`, `tailnetName`, `deviceIcon`, `tailnetRan`, `tailnetControlUrl`, `tailnetControlLocked` (initially inherited from `tailnetRan`), `tailnetMagicDnsSuffix`, `tailnetJoined` |
+| Remote Hosts › Saved | `remotes`, `active`, `openLinks:<id>`, `tabStarts:<id>`, `sshRoute:<login>` |
 | Connection and activity state | `pairingRemoteId`, `token:<host>`, `session:<host>`, `activityRead:<host>`, `manualUnread:<host>`, `mutedTabs:<host>` |
 | Debug only | `debugFencePrefix` |
 
@@ -286,12 +346,133 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 | Other store | Keys |
 | --- | --- |
-| `velo-ssh` (phone and imported keys) | `ssh:public`, `ssh:identity`, `ssh:imported`, `ssh:imported:<id>`, `ssh:imported-public:<id>`, `ssh:imported-comment:<id>` |
-| `velo-ssh` (saved logins and trust) | `ssh:password:<target>`, `ssh:password-hostkey:<target>`, `ssh:hostkey:<hostPort>` |
-| `rex_servers` | `stable`, `stableRead`, `stableTried`, `seen:<remote>` |
-| `notification_permission` | `asked` records a permission request, not Android's answer |
-| `app_updates` | `channel`, `automatic`, `enabled` (background notices), `generation`, `lastCheck`, `lastNotice`, `availableTag`, `availableCode`, `checkStarted`, `seen`, `apiBlockedUntil`, `apiSeenBy`, `announced.<Channel>` |
+| Remote Hosts › SSH › SSH key (`velo-ssh`) | `ssh:public`, `ssh:identity`, `ssh:imported`, `ssh:imported:<id>`, `ssh:imported-public:<id>`, `ssh:imported-comment:<id>` |
+| Remote Hosts › Saved, logins and trust (`velo-ssh`) | `ssh:password:<target>`, `ssh:password-hostkey:<target>`, `ssh:hostkey:<hostPort>` |
+| Remote Hosts › Saved, server version state (`rex_servers`) | `stable`, `stableRead`, `stableTried`, `seen:<remote>` |
+| Android notification prompt (`notification_permission`) | `asked` records a permission request, not Android's answer |
+| General › App version › Updates (`app_updates`) | `channel`, `automatic`, `enabled` (background notices), `generation`, `lastCheck`, `lastNotice`, `availableTag`, `availableCode`, `checkStarted`, `seen`, `apiBlockedUntil`, `apiSeenBy`, `announced.<Channel>` |
 
+## Settings migration table (#1068)
+
+The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 79 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
+
+- **Baseline (93)** includes Appearance 19, Workspace 8, Keyboard 20, Notifications 20, Remotes 18 and About 8.
+- **Current catalog (93)** includes Interface 13, Terminal 14, Keyboard 20, Notifications 20, Remote Hosts 17 and General 9.
+- **Additions since baseline.** No catalog entries were added through `0ae1b91f`. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
+
+Each line in the third column pairs a search title with its normal jump tag or a page top. Several titles share a destination. Paths include section headings. Only the [subpages](#page-routes-and-actions-outside-the-catalog) add a Back step. The [preference keys](#preference-keys) stay in their existing stores, with `velo` as the default. Terminal choices apply across this phone's connections.
+
+| Baseline group | Current destination | Search title → row or page | Scope and preference family | Migration issue |
+| --- | --- | --- | --- | --- |
+| Appearance › Display | Interface › Appearance | Size → `appearance-size` | Phone, `uiSize` | #1085 |
+| Appearance › Display | Interface › Panes | Pane style → `appearance-pane-style` | Phone and terminal padding, `paneStyle` | #1085 |
+| Appearance › Display | Interface › Panes › Highlight color | Highlight color → `Highlight` top<br>Custom color → `appearance-highlight-picker` | Phone, `paneHighlight`, `paneHighlightCustom` | #1085 |
+| Appearance › Program icons | Interface › Toolbar › Customize tabs › Tab icons | Show colored icons → `appearance-icon-color`<br>Shell icon color → `appearance-shell-theme` | Phone, `tabIconColorMode`, `shellIconTheme` | #1082 |
+| Appearance › Terminal | Terminal › Typography | Font → `Font` top<br>Import font… → `font-import-button`<br>Text style → `font-slot` | Terminal faces, `font`, `fontBoldFace`, `fontItalicFace`, `fontBoldItalicFace` and imported files | #1078 |
+| Appearance › Terminal | Terminal › Typography | Font size → `appearance-font-size`<br>Line height → `appearance-line-height` | Terminal metrics, `fontSize`, `lineHeightScale` | #1078 |
+| Appearance › Terminal | Terminal › Colors | Improve text contrast → `appearance-text-contrast`<br>Bold text uses bright colors → `appearance-bold-bright` | Terminal rendering, `textContrast`, `boldBright` | #1079 |
+| Appearance › Terminal | Terminal › Cursor | Cursor → `appearance-cursor-style`<br>Cursor style → `appearance-cursor-style`<br>Force style → `appearance-force-cursor-style`<br>Thickness → `appearance-cursor-thickness`<br>Rounded corners → `appearance-cursor-rounded`<br>Smooth movement → `appearance-cursor-smooth` | Terminal rendering, `cursorStyle`, `forceCursorStyle`, `cursorThickness`, `cursorRounded`, `cursorSmooth` | #1080 |
+| Workspace › Layout | Interface › Toolbar › Customize tabs › Tab behavior | Overview → `workspace-overview` | Phone, `overviewLayout` | #1082 |
+| Workspace › Layout | Interface › Toolbar | Rail position → `workspace-rail-position`<br>Switch action → `workspace-rail-switch-action` | Phone, `railPosition`, `railSwitchAction`, `railOnLeft` | #1084 |
+| Workspace › Layout | Interface › Panes › Customize panes › Floating windows | Minimized windows → `workspace-minimized` | Phone, `capsuleCorner` | #1083 |
+| Workspace › Tabs & splits | Interface › Toolbar › Customize tabs › Closing tabs | Session on last tab closed → `workspace-last-tab` | This phone's close policy, `lastTabClose` | #1082 |
+| Workspace › Tabs & splits | Interface › Undo Close | Undo Close lasts → `workspace-undo-close` | Tabs and panes, `undoCloseLasts` | #1084 |
+| Workspace › Tabs & splits | Interface › Panes › Customize panes › Splits & focus | Balance splits after opening or closing → `workspace-auto-balance` | Splits changed on this phone, `autoBalanceSplits` | #1083 |
+| Workspace › Phone | General › This device | Keep screen on while using Velo → `workspace-keep-screen-on` | Phone activity, `keepScreenOn` | #1086 |
+| Keyboard › Bar & shortcuts | Keyboard › Bar & shortcuts | Key bar → `keyboard-layout`<br>Layout → `keyboard-layout`<br>Split one row again → `keyboard-split-again`<br>Draw keys on their own surface → `keyboard-bar-surface` | Phone, `keyBar`, `keyBarOrdered`, `keyBarGrid`, `twoRowWidth`, `keyBarSurface` | Keep |
+| Keyboard › Bar & shortcuts | Keyboard › Bar & shortcuts | Joystick → `keyboard-joystick-delay`<br>Repeat delay → `keyboard-joystick-delay`<br>Up and Down → `keyboard-joystick-vertical`<br>Left and Right → `keyboard-joystick-horizontal` | Phone, `joystickDelay`, `joystickVerticalInterval`, `joystickHorizontalInterval` | Keep |
+| Keyboard › Bar & shortcuts | Keyboard › Bar & shortcuts | Macros → `Macros` top<br>Create macro… → `keyboard-create-macro-row` | Phone, `keyMacros` | Keep |
+| Keyboard › Software keyboard | Keyboard › Software keyboard | Open keyboard when a session connects → `keyboard-keep-open`<br>Open keyboard from its button only → `keyboard-button-only` | Phone, `keepKeyboard`, `keyboardButtonOnly` | Keep |
+| Keyboard › Software keyboard | Keyboard › Software keyboard | Key feel & sounds → `KeyFeel` top<br>Key feel → `keyboard-feel`<br>Haptic feedback → `keyboard-haptics`<br>Key sounds → `keyboard-key-sounds`<br>Volume → `keyboard-volume` | Phone, `keySound`, `haptics`, `keySounds`, `keySoundVolume` | Keep |
+| Keyboard › Gestures | Keyboard › Gestures | Tap gestures → `keyboard-tap-gestures`<br>Double tap → `keyboard-double-tap`<br>Triple tap → `keyboard-triple-tap` | Phone, `tapGestures`, `doubleTapKey`, `tripleTapKey` | Keep |
+| Notifications › Program activity | Notifications › Program activity | Show background notifications → `notifications-background`<br>Play activity sounds → `notifications-sounds`<br>Activity sound volume → `notifications-volume`<br>Alert types → `AlertTypes` top | Phone, `activityNotices`, `activitySounds`, `activityVolume` and Android permission | Keep |
+| Notifications › Program activity | Notifications › Program activity | Needs your response → `alert-needs-response`<br>Background notification, Needs your response → `alert-needs-response-notification`<br>Activity sound, Needs your response → `alert-needs-response-sound` | Phone, `hiddenActivityStatuses`, `mutedActivityStatuses`, `activitySound.Blocked` | Keep |
+| Notifications › Program activity | Notifications › Program activity | Work completed → `alert-work-completed`<br>Background notification, Work completed → `alert-work-completed-notification`<br>Activity sound, Work completed → `alert-work-completed-sound` | Phone, `hiddenActivityStatuses`, `mutedActivityStatuses`, `activitySound.Done` | Keep |
+| Notifications › Program activity | Notifications › Program activity | Work failed → `alert-work-failed`<br>Background notification, Work failed → `alert-work-failed-notification`<br>Activity sound, Work failed → `alert-work-failed-sound` | Phone, `hiddenActivityStatuses`, `mutedActivityStatuses`, `activitySound.Error` | Keep |
+| Notifications › Program activity | Notifications › Program activity | Work started → `alert-work-started`<br>Background notification, Work started → `alert-work-started-notification`<br>Activity sound, Work started → `alert-work-started-sound` | Phone, `hiddenActivityStatuses`, `mutedActivityStatuses`, `activitySound.Working` | Keep |
+| Notifications › Program activity | Notifications › Program activity | Terminal notifications → `alert-terminal-notification`<br>Activity sound, Terminal notifications → `alert-terminal-sound` | Phone, `terminalNotice`, `terminalSound`, `activitySound.Terminal` | Keep |
+| Notifications › Background | Notifications › Background | Stay connected in the background → `notifications-stay-connected`<br>Battery → `notifications-battery-row` | Phone, `stayConnected` and Android battery settings | Keep |
+| Remotes › This device | Remote Hosts › This device › Tailscale | Tailscale → `Device` top<br>Connect through Velo's own Tailscale node → `tailscale-node`<br>Control server → `tailscale-control-server`<br>Log out → `tailscale-log-out` | Phone client, `tailnet`, `tailnetControlUrl`, `tailnetControlLocked` and node state | #1087 |
+| Remotes › This device | Remote Hosts › This device › Tailscale | Send logs to Tailscale → `tailscale-send-logs`<br>Node name → `tailscale-name`<br>Sidebar icon → `tailscale-icon` | Phone client, `tailnetSendLogs`, `tailnetName`, `deviceIcon` | #1087 |
+| Remotes › SSH | Remote Hosts › SSH | SSH key → `SshKey` top<br>Import key… → `ssh-import-key`<br>Replace key… → `ssh-replace-key` | Phone identity and imported keys, `velo-ssh` | #1087 |
+| Remotes › Saved | Remote Hosts › Saved | Add Remote… → `remotes-add-remote-row` | Phone's saved list, `remotes` | #1087 |
+| Remotes › Saved | Remote Hosts › Saved | Links and questions from Rex → `remote-details-open-links`<br>New Tab with → `remote-details-tab-starts` | Per saved ID, `openLinks:<id>`, `tabStarts:<id>` | #1087 |
+| Remotes › Saved | Remote Hosts › Saved | Proxy → `remote-details-advanced`<br>Add jump host → `remote-details-advanced`<br>Jump hosts → `remote-details-advanced` | Per SSH login, `sshRoute:<login>` | #1087 |
+| Remotes › Saved | Remote Hosts › Saved | Host key → `remote-details-host-key` | Per SSH host and port, `velo-ssh` key `ssh:hostkey:<hostPort>` | #1087 |
+| Remotes › Remote control | Terminal › Permissions | Programs may copy to this phone → `remotes-program-copy` | All remotes, `programCopy` (off by default, writes only) | #1081 |
+| About | General › App version › Updates | Updates → `Updates` top<br>Check for updates automatically → `updates-auto-check`<br>Notify me about updates → `updates-notify`<br>Channel → `updates-channel` | Phone, `app_updates` keys `automatic`, `enabled`, `channel` and release state | #1086 |
+| About | General › About | Open source licenses → `Licenses` top<br>Source code on GitHub → `about-source`<br>Copy version info → `about-copy-version`<br>Copy debug info → `about-copy-debug` | Bundled notices, browser and redacted reports, no preference | #1086 |
+
+### Page routes and actions outside the catalog
+
+`SettingsLevel` has 16 values, the 14 original subpages plus Customize tabs and Customize panes. The middle column names the navigation control on the parent page. Search may jump past it to an individual row. `SettingsSession.Saver` also carries the category, license ID, remote ID, query and link generation.
+
+| Level | Parent control or dynamic row | Current location and behavior |
+| --- | --- | --- |
+| `CustomizeTabs` | `workspace-customize-tabs` | Interface › Toolbar. Tab icons, Tab behavior and Closing tabs share a single page. |
+| `CustomizePanes` | `workspace-customize-panes` | Interface › Panes. Splits & focus and Floating windows share a single page. |
+| `Highlight` | `appearance-highlight` | Interface › Panes › Highlight color. Active pane swatches, preview, hue, saturation, brightness and the hex draft. |
+| `Font` | `appearance-font` | Terminal › Typography › Terminal font. Font search, filters, sample, face selection, Android file picker and imported font deletion. |
+| `Cursor` | `appearance-cursor` | Terminal › Cursor. The summary and the system motion override. |
+| `KeyBar` | `keyboard-key-bar-nav` | Keyboard › Bar & shortcuts › Key bar. One- and two-row editing, adding, moving and removing keys and the reset confirmation. |
+| `Macros` | `keyboard-macros-nav` | Keyboard › Bar & shortcuts › Macros. Edit or delete saved macros, add text or key combinations and reorder or remove steps. The creation row disables at the limit. |
+| `KeyFeel` | `keyboard-key-feel-nav` | Keyboard › Software keyboard › Key feel & sounds. Presets, Try your key feel and the disabled volume state when sounds are off. |
+| `TapGestures` | `keyboard-tap-gestures-nav` | Keyboard › Gestures › Tap gestures. Key menus and the Enter warning. |
+| `AlertTypes` | `notifications-alert-types-nav` | Notifications › Program activity › Alert types. Sound menus and previews, disabled states and Change links. The parent holds the Android notification and battery links. |
+| `Device` | `remotes-tailscale-row` | Remote Hosts › This device › Tailscale. Login, Advanced, connection diagnostics, log and lock recovery, rename, icon selection, address copy and admin console. |
+| `SshKey` | `remotes-ssh-key-row` | Remote Hosts › SSH › SSH key. Phone and imported keys, public key and install command copy/share, removal and replacement confirmation. |
+| `RemoteDetails` | `saved-remote-open-<name>` | Remote Hosts › Saved. Resolve by `remoteId`, including the post-add SSH setup offer. A missing ID returns to the saved list. |
+| `Updates` | `about-updates` | General › App version › Updates. Manual check, release notes, download, cancel, install and Android notification settings. The sidebar shortcut opens this page. |
+| `Licenses` | `about-licenses` | General › About › Open source licenses. Group search and access to bundled licenses and notices. |
+| `License` | `license-row-<id>` | General › About › Open source licenses. Nested collection search, Project home, selectable text and Back to the parent collection. A missing ID falls back to the list. |
+
+### Placement exceptions and conditional destinations
+
+- **Toolbar.** Rail position and Switch action appear directly under Toolbar. Customize tabs contains the two icon menus, Row/Grid overview and last-tab policy. Undo Close also covers panes, so it belongs directly on Interface. General › This device holds the screen-on switch.
+- **Panes.** Customize panes holds only split balancing and the four minimized-window corners. Highlight color is a sibling editor. Pane style changes Comfortable/Compact spacing and Highlight color sets the active edge. Mac Pane material and Reflect highlighted edges have no Velo entry. Customize tabs and Customize panes are peer pages under Interface.
+- **Keyboard.** All 20 entries remain in their Android groups. The key bar and macros stay together, and Key sounds stays under Key feel & sounds. Mac Shortcuts and Developer contribute no entries.
+- **Permissions.** Terminal › Permissions contains the global program-to-phone clipboard write switch and its explanation. The switch grants no clipboard read access. Links and questions from Rex stays per remote.
+
+| Conditional search title | When the normal row is unavailable |
+| --- | --- |
+| Switch action | Jump to `workspace-rail-position` until Dynamic is selected. Without a motion sensor, Double tap rail substitutes for Shake without overwriting the saved action. |
+| Custom color | Jump to `appearance-highlight-custom` until Custom is selected. |
+| Split one row again | Jump to `keyboard-layout` until a two-row grid has been edited. Then show the two-row editor. |
+| Double tap, Triple tap | Jump to `keyboard-tap-gestures` until gestures are on. |
+| Activity sound volume | Jump to `notifications-sounds` until activity sounds are on. |
+| Battery | Jump to `notifications-stay-connected` until background connection is on. |
+| Log out | Jump to `tailscale-node` until the control server is locked by login. |
+| Control server | Keep `tailscale-control-server` on the custom server row if present. Otherwise mark Log out when locked, Advanced when login is offered or the node switch in other states. |
+
+**Saved hosts.** Name and address matches open the matching ID's details. Expand the two per-ID entries for every saved host and the four SSH entries for SSH hosts only. If none qualifies, show the requirement and jump to `remotes-add-remote-row`. These dynamic matches add no catalog titles. Preserve the Add Remote draft, QR scan and SSH route offer. Keep Rename, Change Icon, Move Up, Move Down, Details or SSH details, Disconnect or Connect, and Remove in menu order.
+
+Keep connection and version diagnostics, forwarded ports and Stop forwarding bound to the selected host. Preserve adding, moving and removing saved shell or command entries. SSH details also retain route editing and Forget actions for the server socket, password and host key. Forgetting a host key asks before clearing the key and passwords for that host and port.
+
+## Maintaining the Rex for Mac comparison
+
+Use the last reviewed build as the starting point for each new Mac release. Keep the comparison manual and separate from the app and offline tests.
+
+1. Record the date, installed Rex version and build, macOS version, channel if known and Velo commit. Keep the [Mac Settings reference](https://www.superlogical.com/rex/docs/reference/mac-settings), [Mac release notes](https://www.superlogical.com/rex/changelog?platform=mac) and live observations in separate columns. Record the build each source covers. Mark the comparison incomplete if the app is unavailable.
+2. Note the original window, page, search and selection privately for restoration. Leave preferences alone, omit personal values from the record and stop if the user intervenes. Capture the unfiltered sidebar in order, including section breaks.
+3. Enter each sidebar name in **Search Settings**. **Filter Shortcuts** searches only the shortcuts editor. Scroll through overlapping pages, deduplicating complete results by area, section, title and detail. Record the unique count and displayed total for each query. Filter by area only when those counts match. If they still differ at the end, mark that query incomplete and leave possible omissions unresolved.
+4. Match complete results against the previous build and reference in both directions by area, section and setting name or documented anchor. Preserve root-level settings and sections with no individual anchors. Check the destination title and actual controls for each difference. Walk the pages for unindexed controls. Record visible rows, search-only matches, dynamic actions and owner reports separately. Restore the original page, search, selection and main window when safe.
+5. For each difference, record the source, build, condition and evidence. Classify additions, moves, renames, removals and changes in behavior or defaults separately. Investigate a possible rename before declaring a removal. Check deep links independently against [RexLinks](../app/src/main/java/io/github/yhzion/velo/ui/RexLinks.kt). A documentation anchor alone cannot establish an app URL.
+6. Record one decision per difference. Move an existing control, investigate separately or leave it unchanged. Give the Velo route and tag or a reason for exclusion, the owning preference and scope, a test and an existing issue where applicable. Classify coverage as covered, partial, candidate, Android-specific alternative, desktop/server only or needs evidence. Update navigation, search, links, instructions and tests together for a move. Keep behavior changes out of placement work.
+
+### Worked example from build 2422
+
+The [#1068 inspection](https://github.com/yhzion/velo-android/issues/1068) on 2026-12-16 compared Rex for Mac 1.0.1 build 2422 on macOS 27.2.1 with Velo `91ef9b10`. The channel was unrecorded. The reference was unversioned and the [1.0.1-preview.3 notes](https://www.superlogical.com/rex/changelog#mac-1.0.1-preview.3) covered build 2420. The counts below describe that review only.
+
+| Evidence | Decision for Velo |
+| --- | --- |
+| The reference had nine areas, 56 named subsections and 150 setting anchors. All 150 names matched search. The app had ten areas, including Shortcuts. | Record the additional area separately. A search match alone leaves visibility and behavior unverified. |
+| Shortcuts included a binding editor and Global actions such as Toggle Visibility and Toggle Quick Terminal. Search also described Configuration actions. | Exclude dynamic actions from preference counts. Leave the Android key bar and macros under Keyboard. Investigate hardware bindings separately. |
+| Pane material was visible under Appearance. Reflect highlighted edges appeared only in search under Appearance Effects. Minimum size grouped Padding X and Padding Y. | Record the grouped labels together. Keep Velo's spacing and active edge color under Interface › Panes. Investigate material and reflection separately. |
+| The owner reported typing sounds in Developer. Neither the page nor search reproduced the option on this build. | Recheck conditions on a later build. Keep Keyboard › Software keyboard › Key feel & sounds › Key sounds (`keyboard-key-sounds`, device `keySounds`, [TypingSettingsTest](../app/src/test/java/io/github/yhzion/velo/ui/TypingSettingsTest.kt)). |
+| Import Theme had a section without an individual setting anchor. | Preserve the section in the comparison. Leave theme import outside the move table. |
+| The earlier release comparison identified Default folder for new sessions. Velo's New Tab with saves shells and commands per remote. | Leave `remote-details-tab-starts` in the saved host's details. [TabStartStoreTest](../app/src/test/java/io/github/yhzion/velo/TabStartStoreTest.kt) covers the per-ID store. A working directory requires separate evaluation. |
+| Bold text uses bright colors already existed in Velo. | Move `appearance-bold-bright` to Terminal › Colors (#1079), keeping `boldBright` across connections. Check the route in `SettingsSearchReachTest`. |
+| Velo connects to servers and offers a global program-to-phone clipboard write switch. | Keep pairing research in #1058 and clipboard reads in #1059. Move only the existing write permission (#1081). [RemoteControlSettingTest](../app/src/test/java/io/github/yhzion/velo/ui/RemoteControlSettingTest.kt) distinguishes it from per-host automation. |
 
 ## Android boundaries
 
@@ -299,9 +480,9 @@ Velo owns its settings, previews, and links to system flows. Android owns permis
 
 ## Source files
 
-- [Search](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt), [session](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSession.kt), [Workspace](../app/src/main/java/io/github/yhzion/velo/ui/SettingsWorkspace.kt), [Macros](../app/src/main/java/io/github/yhzion/velo/ui/MacroEditor.kt), [Remote Details](../app/src/main/java/io/github/yhzion/velo/ui/SshDetails.kt)
+- [Search](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt), [session](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSession.kt), [Interface](../app/src/main/java/io/github/yhzion/velo/ui/SettingsWorkspace.kt), [Terminal](../app/src/main/java/io/github/yhzion/velo/ui/SettingsTerminal.kt), [Macros](../app/src/main/java/io/github/yhzion/velo/ui/MacroEditor.kt), [Remote Details](../app/src/main/java/io/github/yhzion/velo/ui/SshDetails.kt)
 
-- [Settings shell](../app/src/main/java/io/github/yhzion/velo/ui/SettingsScreen.kt), [category navigation](../app/src/main/java/io/github/yhzion/velo/ui/SettingsNavigation.kt), [adaptive rows](../app/src/main/java/io/github/yhzion/velo/ui/theme/SettingLine.kt), [segmented choices](../app/src/main/java/io/github/yhzion/velo/ui/theme/Segmented.kt), [what the pages read and change](../app/src/main/java/io/github/yhzion/velo/ui/SettingsHost.kt), [Appearance](../app/src/main/java/io/github/yhzion/velo/ui/SettingsAppearance.kt), [Keyboard](../app/src/main/java/io/github/yhzion/velo/ui/SettingsKeyboard.kt), [Notifications](../app/src/main/java/io/github/yhzion/velo/ui/SettingsNotifications.kt), [Remotes](../app/src/main/java/io/github/yhzion/velo/ui/SettingsRemotes.kt), [Tailscale](../app/src/main/java/io/github/yhzion/velo/ui/SettingsTailscale.kt), [SSH key](../app/src/main/java/io/github/yhzion/velo/ui/SshKeySettings.kt), [About](../app/src/main/java/io/github/yhzion/velo/ui/SettingsAbout.kt), [terminal font picker](../app/src/main/java/io/github/yhzion/velo/ui/TerminalFontPicker.kt), [background settings](../app/src/main/java/io/github/yhzion/velo/ui/BackgroundSettings.kt), [updates](../app/src/main/java/io/github/yhzion/velo/ui/AppUpdateSettings.kt), [open source licenses](../app/src/main/java/io/github/yhzion/velo/ui/LicenseSettings.kt) and [their manifest](../app/src/main/java/io/github/yhzion/velo/OpenSourceLicenses.kt)
+- [Settings shell](../app/src/main/java/io/github/yhzion/velo/ui/SettingsScreen.kt), [category navigation](../app/src/main/java/io/github/yhzion/velo/ui/SettingsNavigation.kt), [adaptive rows](../app/src/main/java/io/github/yhzion/velo/ui/theme/SettingLine.kt), [segmented choices](../app/src/main/java/io/github/yhzion/velo/ui/theme/Segmented.kt), [what the pages read and change](../app/src/main/java/io/github/yhzion/velo/ui/SettingsHost.kt), [Size and pane appearance](../app/src/main/java/io/github/yhzion/velo/ui/SettingsAppearance.kt), [Keyboard](../app/src/main/java/io/github/yhzion/velo/ui/SettingsKeyboard.kt), [Notifications](../app/src/main/java/io/github/yhzion/velo/ui/SettingsNotifications.kt), [Remote Hosts](../app/src/main/java/io/github/yhzion/velo/ui/SettingsRemotes.kt), [Tailscale](../app/src/main/java/io/github/yhzion/velo/ui/SettingsTailscale.kt), [SSH key](../app/src/main/java/io/github/yhzion/velo/ui/SshKeySettings.kt), [General](../app/src/main/java/io/github/yhzion/velo/ui/SettingsAbout.kt), [terminal font picker](../app/src/main/java/io/github/yhzion/velo/ui/TerminalFontPicker.kt), [background settings](../app/src/main/java/io/github/yhzion/velo/ui/BackgroundSettings.kt), [updates](../app/src/main/java/io/github/yhzion/velo/ui/AppUpdateSettings.kt), [open source licenses](../app/src/main/java/io/github/yhzion/velo/ui/LicenseSettings.kt) and [their manifest](../app/src/main/java/io/github/yhzion/velo/OpenSourceLicenses.kt)
 - [Preferences](../app/src/main/java/io/github/yhzion/velo/Settings.kt), [key bar](../app/src/main/java/io/github/yhzion/velo/ui/KeyBar.kt), [key bar editors](../app/src/main/java/io/github/yhzion/velo/ui/KeyBarEditor.kt), [key layout rules](../app/src/main/java/io/github/yhzion/velo/ui/KeyLayoutRules.kt), [key layout core](../native/src/input/KeyLayout.zig), [key feel](../app/src/main/java/io/github/yhzion/velo/ui/KeyFeel.kt), [key feel core](../native/src/input/KeyFeel.zig), [key stroke core](../native/src/input/KeyStroke.zig), [key icons](../app/src/main/java/io/github/yhzion/velo/ui/KeyIcons.kt), [tap gestures](../app/src/main/java/io/github/yhzion/velo/ui/TapGestures.kt)
 - [Rail position setting](../app/src/main/java/io/github/yhzion/velo/ui/RailPositionSetting.kt), [rail JNI bridge](../app/src/main/java/io/github/yhzion/velo/RailNative.kt), [rail side rules](../native/src/input/RailSide.zig), [double-tap wrapper](../app/src/main/java/io/github/yhzion/velo/ui/RailTap.kt), [double-tap detector](../native/src/input/DoubleTap.zig), [shake wrapper](../app/src/main/java/io/github/yhzion/velo/ui/RailShake.kt), [shake detector](../native/src/input/RailShake.zig), [shake sensor thread](../native/src/sys/shake.zig)
 - [Remote dialogs](../app/src/main/java/io/github/yhzion/velo/ui/HostDialogs.kt), [dialog components](../app/src/main/java/io/github/yhzion/velo/ui/Dialogs.kt), [address input](../app/src/main/java/io/github/yhzion/velo/ui/RemoteAddressInput.kt), [remote icons](../app/src/main/java/io/github/yhzion/velo/ui/RemoteIcons.kt), [icon JNI bridge](../app/src/main/java/io/github/yhzion/velo/RemoteIconNative.kt), [icon catalog](../native/src/sidebar/RemoteIcon.zig), [reorder wrapper](../app/src/main/java/io/github/yhzion/velo/ui/Reorder.kt), [reorder JNI bridge](../app/src/main/java/io/github/yhzion/velo/ReorderNative.kt), [reorder rules](../native/src/sidebar/Reorder.zig)

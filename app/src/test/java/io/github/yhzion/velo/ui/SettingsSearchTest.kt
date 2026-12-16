@@ -24,9 +24,9 @@ class SettingsSearchTest {
         assertEquals(SettingsRoute(SettingsCategory.Workspace, setting = "workspace-undo-close"), first("undo").route)
         assertEquals("Undo Close lasts", first("undo").title)
         assertEquals(SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyBar, setting = "keyboard-joystick-delay"), first("joystick").route)
-        assertEquals(SettingsRoute(SettingsCategory.Remotes, setting = "remotes-program-copy"), first("clipboard").route)
+        assertEquals(SettingsRoute(SettingsCategory.Terminal, setting = "remotes-program-copy"), first("clipboard").route)
         assertEquals("Cursor", first("cursor").title)
-        assertEquals(SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Cursor, setting = "appearance-cursor-style"), first("cursor").route)
+        assertEquals(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Cursor, setting = "appearance-cursor-style"), first("cursor").route)
         assertEquals(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, setting = "remote-details-advanced", remoteId = "r1"),
             first("proxy", listOf(ssh)).route)
         assertEquals("Line height", first("line height").title)
@@ -35,10 +35,10 @@ class SettingsSearchTest {
 
     @Test fun programIconOptionsHaveSearchableEnglishAndKoreanTitles() {
         for (query in listOf("Show colored icons", "컬러 아이콘 표시", "monochrome", "흑백")) {
-            assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-icon-color"), first(query).route)
+            assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-icon-color"), first(query).route)
         }
         for (query in listOf("Shell icon color", "셸 아이콘 색상", "Shell icon theme", "셸 아이콘 테마", "default artwork", "테마 색상")) {
-            assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-shell-theme"), first(query).route)
+            assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-shell-theme"), first(query).route)
         }
     }
 
@@ -47,27 +47,43 @@ class SettingsSearchTest {
         assertEquals("keyboard-joystick-delay", first("조이스틱").route.setting)
         assertEquals("remotes-program-copy", first("클립보드").route.setting)
         assertEquals(SettingsLevel.Cursor, first("커서").route.level)
-        assertEquals(SettingsLevel.Font, first("글꼴").route.level)
         assertEquals(SettingsLevel.KeyFeel, first("키 감").route.level)
         assertEquals("remote-details-advanced", first("프록시", listOf(ssh)).route.setting)
     }
 
-    @Test fun aHiddenRowIsFoundWithWhatItWaitsForAndGoesThere() {
-        settings.saveRailPosition(RailPosition.Right)
-        val hidden = first("switch action")
-        assertEquals("Shown when Rail position is Dynamic", hidden.hint)
-        assertEquals(SettingsRoute(SettingsCategory.Workspace, setting = "workspace-rail-position"), hidden.route)
+    @Test fun theEnglishAndKoreanSearchesOpenTheEditorsAndRowsNamedByRexLinks() {
+        for (query in listOf("Font", "글꼴")) {
+            assertEquals(query, SettingsRoute(SettingsLevel.Font.category, SettingsLevel.Font), first(query).route)
+        }
+        for (query in listOf("Thickness", "커서 두께")) {
+            assertEquals(query, SettingsRoute(SettingsLevel.Cursor.category, SettingsLevel.Cursor, setting = "appearance-cursor-thickness"),
+                first(query).route)
+        }
+        for (query in listOf("closing last tab", "마지막 탭 닫기")) {
+            assertEquals(query, settingRoute("workspace-last-tab"), first(query).route)
+        }
+    }
 
-        settings.saveRailPosition(RailPosition.Dynamic)
-        val shown = first("switch action")
-        assertNull(shown.hint)
-        assertEquals("workspace-rail-switch-action", shown.route.setting)
+    @Test fun aHiddenRowIsFoundWithWhatItWaitsForAndGoesThere() {
+        for (query in listOf("switch action", "전환 동작")) {
+            settings.saveRailPosition(RailPosition.Right)
+            val hidden = first(query)
+            assertEquals(query, "Switch action", hidden.title)
+            assertEquals(query, "Shown when Rail position is Dynamic", hidden.hint)
+            assertEquals(query, settingRoute("workspace-rail-position"), hidden.route)
+
+            settings.saveRailPosition(RailPosition.Dynamic)
+            val shown = first(query)
+            assertEquals(query, hidden.title, shown.title)
+            assertNull(query, shown.hint)
+            assertEquals(query, settingRoute("workspace-rail-switch-action"), shown.route)
+        }
     }
 
     @Test fun aRemotesOwnSettingIsListedForEachRemoteThatHasItAndForNoneWithoutOne() {
         val proxies = find("proxy", listOf(ssh, web, ssh2)).filter { it.title == "Proxy" }
         assertEquals(listOf("r1", "r2"), proxies.map { it.route.remoteId })
-        assertEquals(listOf("Remotes › Lab", "Remotes › ssh://me@build.example"), proxies.map { it.place })
+        assertEquals(listOf("Remote Hosts › Lab", "Remote Hosts › ssh://me@build.example"), proxies.map { it.place })
 
         val none = find("proxy", listOf(web)).single { it.title == "Proxy" }
         assertEquals("In an SSH remote's details", none.hint)
@@ -131,8 +147,8 @@ class SettingsSearchTest {
         assertEquals("remote-details-open-links", first("mute its tabs", listOf(ssh)).route.setting)
         assertEquals("tailscale-name", first("node name").route.setting)
         assertEquals("tailscale-icon", first("sidebar icon").route.setting)
-        assertEquals(SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Font, setting = "font-import-button"), first("Import font…").route)
-        assertEquals(SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Font, setting = "font-slot"), first("text style").route)
+        assertEquals(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font, setting = "font-import-button"), first("Import font…").route)
+        assertEquals(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font, setting = "font-slot"), first("text style").route)
         assertEquals(SettingsLevel.SshKey, first("authorized_keys").route.level)
     }
 
@@ -162,9 +178,9 @@ class SettingsSearchTest {
         val hidden = first("hue")
         assertEquals("Custom color", hidden.title)
         assertEquals("Shown when Custom is chosen", hidden.hint)
-        assertEquals(SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Highlight, setting = "appearance-highlight-custom"), hidden.route)
+        assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight, setting = "appearance-highlight-custom"), hidden.route)
         settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
-        assertEquals(SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Highlight, setting = "appearance-highlight-picker"), first("hard to see").route)
+        assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight, setting = "appearance-highlight-picker"), first("hard to see").route)
         assertEquals("remote-details-advanced", first("proxy username", listOf(ssh)).route.setting)
         assertEquals(CONTROL_SERVER, first("log out before").route.setting)
         assertEquals("tailscale-node", first("paused while velo").route.setting)
@@ -194,13 +210,48 @@ class SettingsSearchTest {
         for (entry in SettingsCatalog) if (entry.tag == null) assertTrue(entry.title, entry.level != null)
     }
 
-    @Test fun aRowNamedByTheTagItHadBeforeItMovedGoesToWorkspace() {
-        assertEquals(SettingsRoute(SettingsCategory.Workspace, setting = "workspace-minimized"),
-            SettingsRoute(SettingsCategory.Appearance, setting = "appearance-capsule-corner").resolved())
-        assertEquals(SettingsRoute(SettingsCategory.Workspace, setting = "workspace-keep-screen-on"),
-            SettingsRoute(SettingsCategory.Appearance, setting = "appearance-keep-screen-on").resolved())
-        assertEquals("workspace-minimized", SettingsSession(SettingsRoute(setting = "appearance-minimized"), 0).shown.tag)
+    @Test fun theOldCapsuleTagsAndBothSearchesReachMinimizedWindows() {
+        val minimized = settingRoute("workspace-minimized")
+        val oldRoutes = listOf(
+            SettingsRoute(SettingsCategory.Workspace, setting = "appearance-capsule-corner"),
+            SettingsRoute(setting = "appearance-minimized"),
+        )
+        for (route in oldRoutes) {
+            val session = SettingsSession(route, 0)
+            assertEquals(route.setting, minimized, SettingsRoute(session.category, session.level, setting = session.shown.tag))
+        }
+        for (query in listOf("capsule", "캡슐")) {
+            assertEquals(query, minimized, first(query).route)
+        }
+    }
+
+    @Test fun formerCategoriesAndCurrentHeadingsFindOneResultPerControl() {
+        val cases = mapOf(
+            "Appearance Typography 글꼴 크기" to "appearance-font-size",
+            "Appearance Colors 텍스트 대비" to "appearance-text-contrast",
+            "Appearance Tab icons 흑백" to "appearance-icon-color",
+            "Workspace Toolbar 레일 위치" to "workspace-rail-position",
+            "Workspace Tab behavior 전체 보기" to "workspace-overview",
+            "Workspace Closing tabs 마지막 탭" to "workspace-last-tab",
+            "Workspace Floating windows 캡슐" to "workspace-minimized",
+            "Workspace Splits focus 분할" to "workspace-auto-balance",
+            "Workspace This device 화면 켜짐" to "workspace-keep-screen-on",
+            "About App version 업데이트 자동" to "updates-auto-check",
+            "Remotes Permissions 클립보드" to "remotes-program-copy",
+            "Remotes SSH 키 교체" to "ssh-replace-key",
+        )
+        for ((query, tag) in cases) assertEquals(query, settingRoute(tag), find(query, emptyList()).single().route)
+        for ((words, level) in listOf("탭 사용자화" to SettingsLevel.CustomizeTabs, "패널 사용자화" to SettingsLevel.CustomizePanes)) {
+            assertEquals(level, first(words).route.level)
+            assertEquals(level, first(level.title).route.level)
+        }
+        assertEquals(settingRoute("workspace-auto-balance"), SettingsRoute(setting = "appearance-auto-balance").resolved())
+    }
+
+    @Test fun aRowOrPageOverridesAnOutdatedCategory() {
+        assertEquals(SettingsRoute(SettingsCategory.About, setting = "workspace-keep-screen-on"),
+            SettingsRoute(SettingsCategory.Workspace, setting = "appearance-keep-screen-on").resolved())
         // A page's own category wins over the one the route names.
-        assertEquals(SettingsCategory.Keyboard, SettingsRoute(SettingsCategory.Appearance, SettingsLevel.KeyBar).resolved().category)
+        assertEquals(SettingsCategory.Keyboard, SettingsRoute(SettingsCategory.Workspace, SettingsLevel.KeyBar).resolved().category)
     }
 }

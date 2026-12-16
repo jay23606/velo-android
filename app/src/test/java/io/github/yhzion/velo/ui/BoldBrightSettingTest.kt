@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Appearance › Terminal › Bold text uses bright colors (#908): Off until the person chooses, kept, and each of the
+ * Terminal › Bold text uses bright colors (#908): Off until the person chooses, kept, and each of the
  * four choices is handed to [SettingsHost.pushSetting] as the core's `boldBright` string.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -56,7 +56,7 @@ class BoldBrightSettingTest {
             CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
                 VeloTheme(UiSize.Medium) {
                     OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Appearance))
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal))
                     }
                 }
             }

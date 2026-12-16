@@ -23,10 +23,10 @@ import io.github.yhzion.velo.SendLogsExplanation
 import io.github.yhzion.velo.core.Remote
 import io.github.yhzion.velo.core.isSshLocator
 import io.github.yhzion.velo.ui.SettingsCategory.About
-import io.github.yhzion.velo.ui.SettingsCategory.Appearance
 import io.github.yhzion.velo.ui.SettingsCategory.Keyboard
 import io.github.yhzion.velo.ui.SettingsCategory.Notifications
 import io.github.yhzion.velo.ui.SettingsCategory.Remotes
+import io.github.yhzion.velo.ui.SettingsCategory.Terminal
 import io.github.yhzion.velo.ui.SettingsCategory.Workspace
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.SearchField
@@ -65,7 +65,28 @@ internal class SettingEntry(
     val tag: String? = null, val words: String = "", val subtitle: String? = null,
     val needs: (Settings, TailnetState) -> Prerequisite? = { _, _ -> null }, val perRemote: PerRemote? = null,
     val notes: List<String> = emptyList(),
-)
+    section: String? = null, subsection: String? = null,
+    val formerCategory: String? = when (category) {
+        Terminal -> "Appearance, 외관, 터미널"
+        Remotes -> "Remotes"
+        About -> "About"
+        else -> null
+    },
+) {
+    // A section is a heading, never an extra Back step. Skip a page's own name on its result.
+    private val heading = section ?: when (level) {
+        SettingsLevel.Device -> "This device"
+        SettingsLevel.SshKey -> "SSH"
+        SettingsLevel.Updates -> "App version"
+        SettingsLevel.Licenses -> "About"
+        else -> when (category) {
+            Remotes -> "Saved"
+            About -> "About"
+            else -> null
+        }
+    }
+    val place = listOfNotNull(category.title, heading, level?.title?.takeUnless { it.isEmpty() || it == title }, subsection).joinToString(" › ")
+}
 
 /** [prerequisite], while [on] is false with the settings: the row waits for it. */
 private fun until(prerequisite: Prerequisite, on: (Settings) -> Boolean): (Settings, TailnetState) -> Prerequisite? =
@@ -75,7 +96,7 @@ private val railDynamic = Prerequisite("Shown when Rail position is Dynamic", "w
 private val tapsOn = Prerequisite("Shown when Use tap gestures is on", "keyboard-tap-gestures", Keyboard, SettingsLevel.TapGestures)
 private val soundsOn = Prerequisite("Shown when Play activity sounds is on", "notifications-sounds", Notifications)
 private val stayOn = Prerequisite("Shown when Stay connected in the background is on", "notifications-stay-connected", Notifications)
-private val customHighlight = Prerequisite("Shown when Custom is chosen", "appearance-highlight-custom", Appearance, SettingsLevel.Highlight)
+private val customHighlight = Prerequisite("Shown when Custom is chosen", "appearance-highlight-custom", Workspace, SettingsLevel.Highlight)
 private val loggedIn = Prerequisite("Shown after you log in to Tailscale", "tailscale-node", Remotes, SettingsLevel.Device)
 private val twoRowsEdited = Prerequisite("Shown after you move a key in Two rows", "keyboard-layout", Keyboard, SettingsLevel.KeyBar)
 
@@ -120,50 +141,49 @@ private fun alertKind(kind: PaneAlertKind, ko: String): List<SettingEntry> {
 
 /** Every setting the search finds, in the order of the pages. */
 internal val SettingsCatalog: List<SettingEntry> = listOf(
-    SettingEntry("Size", "크기", Appearance, tag = "appearance-size", words = "interface size, ui size, scale, 화면 크기, 인터페이스"),
-    SettingEntry("Pane style", "패널 스타일", Appearance, tag = "appearance-pane-style", words = "padding, compact, comfortable, 패널, 페인, 여백"),
-    SettingEntry("Highlight color", "강조 색", Appearance, SettingsLevel.Highlight, words = "accent, active pane, colour, 활성 패널, 색상, 하이라이트"),
-    SettingEntry("Custom color", "사용자 지정 색", Appearance, SettingsLevel.Highlight, "appearance-highlight-picker",
-        words = "custom, highlight, color picker, saturation, brightness, 사용자 지정, 색상 선택",
-        notes = listOf("Hue", "Hex", HighlightLowContrastNote), needs = until(customHighlight) { it.paneHighlight.isCustom }),
-    SettingEntry("Font", "글꼴", Appearance, SettingsLevel.Font, words = "terminal font, typeface, 폰트, 서체, 터미널 글꼴"),
-    SettingEntry(ImportFont, "글꼴 가져오기", Appearance, SettingsLevel.Font, "font-import-button", words = "ttf, otf, ttc, 폰트 가져오기"),
-    SettingEntry("Text style", "글꼴 스타일", Appearance, SettingsLevel.Font, "font-slot",
-        words = "bold, italic, bold italic, font style, face, 굵게, 기울임, 스타일"),
-    SettingEntry("Font size", "글꼴 크기", Appearance, tag = "appearance-font-size", words = "text size, zoom, 글자 크기"),
-    SettingEntry("Line height", "줄 간격", Appearance, tag = "appearance-line-height", words = "line spacing, leading, 행간"),
-    SettingEntry(TEXT_CONTRAST, "텍스트 대비 개선", Appearance, tag = "appearance-text-contrast", subtitle = TEXT_CONTRAST_LINE,
-        words = "contrast, readability, 대비, 가독성"),
-    SettingEntry(BOLD_BRIGHT, "굵은 글씨에 밝은 색", Appearance, tag = "appearance-bold-bright", words = "bold, bright, theme, 굵게, 밝은 색"),
-    SettingEntry("Cursor", "커서", Appearance, SettingsLevel.Cursor, "appearance-cursor-style", words = "caret, 캐럿"),
-    SettingEntry("Cursor style", "커서 모양", Appearance, SettingsLevel.Cursor, "appearance-cursor-style",
-        words = "cursor, block, bar, underline, 블록, 막대, 밑줄"),
-    SettingEntry("Force style", "커서 모양 고정", Appearance, SettingsLevel.Cursor, "appearance-force-cursor-style",
-        subtitle = FORCE_STYLE_LINE, words = "cursor, 커서"),
-    SettingEntry("Thickness", "커서 두께", Appearance, SettingsLevel.Cursor, "appearance-cursor-thickness", words = "cursor width, 커서"),
-    SettingEntry("Rounded corners", "둥근 모서리", Appearance, SettingsLevel.Cursor, "appearance-cursor-rounded",
-        subtitle = CURSOR_ROUNDED_LINE, words = "cursor, round, 커서"),
-    SettingEntry("Smooth movement", "부드러운 이동", Appearance, SettingsLevel.Cursor, "appearance-cursor-smooth",
-        subtitle = CURSOR_SMOOTH_LINE, words = "cursor, animation, glide, reduce motion, 커서, 애니메이션"),
-
-    SettingEntry("Show colored icons", "컬러 아이콘 표시", Appearance, tag = "appearance-icon-color",
-        words = "program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백"),
-    SettingEntry("Shell icon color", "셸 아이콘 색상", Appearance, tag = "appearance-shell-theme",
-        words = "program icons, terminal, default artwork, text color, accent color, shell icon theme, 셸 아이콘 테마, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색"),
-
-    SettingEntry("Overview", "전체 보기", Workspace, tag = "workspace-overview", subtitle = OverviewCaption, words = "overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드"),
+    SettingEntry("Size", "크기", Workspace, tag = "appearance-size", words = "display, 외관, interface size, ui size, scale, 화면 크기, 인터페이스", section = "Appearance"),
     SettingEntry("Rail position", "레일 위치", Workspace, tag = "workspace-rail-position", subtitle = RailCaption,
-        words = "rail, sidebar, left, right, dynamic, 레일, 사이드바, 왼쪽, 오른쪽"),
-    SettingEntry("Switch action", "전환 동작", Workspace, tag = "workspace-rail-switch-action", subtitle = SwitchCaption, words = "rail, shake, double tap, hold, long press, 길게 누르기, 사이드바 버튼, 레일, 흔들기",
-        needs = until(railDynamic) { it.railPosition == RailPosition.Dynamic }),
-    SettingEntry("Minimized windows", "최소화된 창", Workspace, tag = "workspace-minimized", words = "capsule, corner, minimize, 캡슐, 모서리, 위치, 최소화"),
-    SettingEntry("Session on last tab closed", "마지막 탭 닫기", Workspace, tag = "workspace-last-tab", subtitle = LastTabCaption, words = "close tab, session, closing last tab, 탭 닫기"),
+        words = "workspace, layout, 도구 막대, 작업 공간, rail, sidebar, left, right, dynamic, 레일, 사이드바, 왼쪽, 오른쪽", section = "Toolbar"),
+    SettingEntry("Switch action", "전환 동작", Workspace, tag = "workspace-rail-switch-action", subtitle = SwitchCaption, words = "workspace, layout, 도구 막대, 작업 공간, rail, shake, double tap, hold, long press, 길게 누르기, 사이드바 버튼, 레일, 흔들기",
+        needs = until(railDynamic) { it.railPosition == RailPosition.Dynamic }, section = "Toolbar"),
+    SettingEntry("Show colored icons", "컬러 아이콘 표시", Workspace, SettingsLevel.CustomizeTabs, tag = "appearance-icon-color",
+        words = "workspace, appearance, 탭 사용자화, 도구 막대, program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백", section = "Toolbar", subsection = "Tab icons"),
+    SettingEntry("Shell icon color", "셸 아이콘 색상", Workspace, SettingsLevel.CustomizeTabs, tag = "appearance-shell-theme",
+        words = "workspace, appearance, 탭 사용자화, 도구 막대, program icons, terminal, default artwork, text color, accent color, shell icon theme, 셸 아이콘 테마, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색", section = "Toolbar", subsection = "Tab icons"),
+    SettingEntry("Overview", "전체 보기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-overview", subtitle = OverviewCaption, words = "workspace, layout, 탭 사용자화, 도구 막대, overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드", section = "Toolbar", subsection = "Tab behavior"),
+    SettingEntry("Session on last tab closed", "마지막 탭 닫기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-last-tab", subtitle = LastTabCaption, words = "workspace, tabs & splits, 탭 사용자화, 도구 막대, close tab, session, closing last tab, 탭 닫기", section = "Toolbar", subsection = "Closing tabs"),
+    SettingEntry("Pane style", "패널 스타일", Workspace, tag = "appearance-pane-style", words = "appearance, display, 외관, padding, compact, comfortable, 패널, 페인, 여백", section = "Panes"),
+    SettingEntry("Highlight color", "강조 색", Workspace, SettingsLevel.Highlight, words = "appearance, display, 외관, 패널, accent, active pane, colour, 활성 패널, 색상, 하이라이트", section = "Panes"),
+    SettingEntry("Custom color", "사용자 지정 색", Workspace, SettingsLevel.Highlight, "appearance-highlight-picker",
+        words = "appearance, display, 외관, 패널, custom, highlight, color picker, saturation, brightness, 사용자 지정, 색상 선택",
+        notes = listOf("Hue", "Hex", HighlightLowContrastNote), needs = until(customHighlight) { it.paneHighlight.isCustom }, section = "Panes"),
+    SettingEntry("Balance splits after opening or closing", "분할 균형 맞추기", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-auto-balance", subtitle = BalanceCaption,
+        words = "workspace, tabs & splits, 패널 사용자화, 분할 및 포커스, split, balance, panes, 자동, 분할, 균형", section = "Panes", subsection = "Splits & focus"),
+    SettingEntry("Minimized windows", "최소화된 창", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-minimized", words = "workspace, layout, 패널 사용자화, 플로팅 창, capsule, corner, minimize, 캡슐, 모서리, 위치, 최소화", section = "Panes", subsection = "Floating windows"),
     SettingEntry("Undo Close lasts", "닫기 되돌리기 시간", Workspace, tag = "workspace-undo-close",
-        words = "undo, restore, reopen, 되돌리기, 실행 취소, 복원"),
-    SettingEntry("Balance splits after opening or closing", "분할 균형 맞추기", Workspace, tag = "workspace-auto-balance", subtitle = BalanceCaption,
-        words = "split, balance, panes, 자동, 분할, 균형"),
-    SettingEntry("Keep screen on while using Velo", "화면 켜짐 유지", Workspace, tag = "workspace-keep-screen-on",
-        words = "screen on, sleep, timeout, display, 화면, 절전"),
+        words = "workspace, tabs & splits, 작업 공간, undo, restore, reopen, 되돌리기, 실행 취소, 복원", section = "Undo Close"),
+
+    SettingEntry("Font", "글꼴", Terminal, SettingsLevel.Font, words = "terminal font, typeface, 폰트, 서체, 터미널 글꼴", section = "Typography"),
+    SettingEntry(ImportFont, "글꼴 가져오기", Terminal, SettingsLevel.Font, "font-import-button", words = "ttf, otf, ttc, 폰트 가져오기", section = "Typography"),
+    SettingEntry("Text style", "글꼴 스타일", Terminal, SettingsLevel.Font, "font-slot",
+        words = "bold, italic, bold italic, font style, face, 굵게, 기울임, 스타일", section = "Typography"),
+    SettingEntry("Font size", "글꼴 크기", Terminal, tag = "appearance-font-size", words = "text size, zoom, 글자 크기", section = "Typography"),
+    SettingEntry("Line height", "줄 간격", Terminal, tag = "appearance-line-height", words = "line spacing, leading, 행간", section = "Typography"),
+    SettingEntry(TEXT_CONTRAST, "텍스트 대비 개선", Terminal, tag = "appearance-text-contrast", subtitle = TEXT_CONTRAST_LINE,
+        words = "contrast, readability, 대비, 가독성", section = "Colors"),
+    SettingEntry(BOLD_BRIGHT, "굵은 글씨에 밝은 색", Terminal, tag = "appearance-bold-bright", words = "bold, bright, theme, 굵게, 밝은 색", section = "Colors"),
+    SettingEntry("Cursor", "커서", Terminal, SettingsLevel.Cursor, "appearance-cursor-style", words = "caret, 캐럿"),
+    SettingEntry("Cursor style", "커서 모양", Terminal, SettingsLevel.Cursor, "appearance-cursor-style",
+        words = "cursor, block, bar, underline, 블록, 막대, 밑줄"),
+    SettingEntry("Force style", "커서 모양 고정", Terminal, SettingsLevel.Cursor, "appearance-force-cursor-style",
+        subtitle = FORCE_STYLE_LINE, words = "cursor, 커서"),
+    SettingEntry("Thickness", "커서 두께", Terminal, SettingsLevel.Cursor, "appearance-cursor-thickness", words = "cursor width, 커서"),
+    SettingEntry("Rounded corners", "둥근 모서리", Terminal, SettingsLevel.Cursor, "appearance-cursor-rounded",
+        subtitle = CURSOR_ROUNDED_LINE, words = "cursor, round, 커서"),
+    SettingEntry("Smooth movement", "부드러운 이동", Terminal, SettingsLevel.Cursor, "appearance-cursor-smooth",
+        subtitle = CURSOR_SMOOTH_LINE, words = "cursor, animation, glide, reduce motion, 커서, 애니메이션"),
+    SettingEntry(REMOTE_PROGRAM_COPY, "프로그램의 클립보드 복사 허용", Terminal, tag = "remotes-program-copy", subtitle = REMOTE_PROGRAM_COPY_LINE,
+        formerCategory = "Remotes", words = "권한, 터미널, clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE), section = "Permissions"),
 
     SettingEntry("Key bar", "키 바", Keyboard, SettingsLevel.KeyBar, "keyboard-layout", words = "keys, extra keys, toolbar, 키바, 단축키",
         notes = listOf(OneRowHint, TwoRowsStartHint, TwoRowsHint)),
@@ -241,8 +261,6 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
         words = "new key, regenerate, phone key, 새 키, 키 바꾸기"),
     SettingEntry(AddRemoteCommand, "원격 추가", Remotes, tag = "remotes-add-remote-row",
         words = "add host, server, pair, qr code, new remote, 서버 추가, 페어링"),
-    SettingEntry(REMOTE_PROGRAM_COPY, "프로그램의 클립보드 복사 허용", Remotes, tag = "remotes-program-copy", subtitle = REMOTE_PROGRAM_COPY_LINE,
-        words = "clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE)),
     SettingEntry(REMOTE_OPEN_LINKS, "Rex의 링크와 질문", Remotes, SettingsLevel.RemoteDetails, "remote-details-open-links",
         subtitle = REMOTE_OPEN_LINKS_LINE, words = "open links, rex open, remote control, 링크", perRemote = PerRemote.Any),
     SettingEntry(TAB_STARTS_TITLE, "새 탭 시작 명령", Remotes, SettingsLevel.RemoteDetails, "remote-details-tab-starts", words = "tab starts, startup command, 새 탭",
@@ -256,6 +274,8 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Host key", "호스트 키", Remotes, SettingsLevel.RemoteDetails, "remote-details-host-key", words = "fingerprint, known hosts, forget, 지문",
         perRemote = PerRemote.Ssh, notes = listOf(HOST_KEY_FORGET_TEXT)),
 
+    SettingEntry("Keep screen on while using Velo", "화면 켜짐 유지", About, tag = "workspace-keep-screen-on",
+        formerCategory = "Workspace", words = "phone, 작업 공간, 이 기기, screen on, sleep, timeout, display, 화면, 절전", section = "This device"),
     SettingEntry("Updates", "업데이트", About, SettingsLevel.Updates, words = "update, upgrade, new version, 새 버전"),
     SettingEntry("Check for updates automatically", "업데이트 자동 확인", About, SettingsLevel.Updates, "updates-auto-check",
         subtitle = AUTO_CHECK_LINE, words = "update, automatic, 자동"),
@@ -267,6 +287,15 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Copy version info", "버전 정보 복사", About, tag = "about-copy-version", words = "version, report, 버전"),
     SettingEntry("Copy debug info", "디버그 정보 복사", About, tag = "about-copy-debug", words = "logs, report, bug, 디버그, 로그"),
 )
+
+// These two hits open navigation pages. They add no stored setting or row to the existing catalog.
+internal val SettingsNavigationEntries = listOf(
+    SettingEntry(SettingsLevel.CustomizeTabs.title, "탭 사용자화", Workspace, SettingsLevel.CustomizeTabs,
+        section = "Toolbar", words = "workspace, 탭 사용자 지정, 탭 설정"),
+    SettingEntry(SettingsLevel.CustomizePanes.title, "패널 사용자화", Workspace, SettingsLevel.CustomizePanes,
+        section = "Panes", words = "workspace, 패널 사용자 지정, 페인 사용자화, 패널 설정"),
+)
+private val searchable = SettingsCatalog + SettingsNavigationEntries
 
 /** The setting whose row is [tag] (the page's own, not a saved remote's); null for a tag no setting has. */
 internal fun catalogEntry(tag: String): SettingEntry? = SettingsCatalog.firstOrNull { it.tag == tag && it.perRemote == null }
@@ -294,9 +323,8 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
     fun offer(title: String, ko: String, others: List<String?>, hit: () -> SettingsHit) {
         score(words, title, ko, others.filterNotNull())?.let { found += it to hit() }
     }
-    for (entry in SettingsCatalog) {
-        val place = placeOf(entry.category, entry.level)
-        val others = listOf(entry.words, entry.subtitle, place) + entry.notes
+    for (entry in searchable) {
+        val others = listOf(entry.words, entry.subtitle, entry.place, entry.formerCategory) + entry.notes
         val remotes = when (entry.perRemote) {
             null -> null
             PerRemote.Any -> saved
@@ -305,9 +333,7 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
         when {
             remotes == null -> offer(entry.title, entry.ko, others) {
                 val waits = entry.needs(settings, tailnet)
-                // A page result already names the page. Its children still need the full path.
-                val parent = if (entry.title == entry.level?.title) entry.category.title else place
-                SettingsHit(keyOf(entry.title), entry.title, parent, waits?.hint,
+                SettingsHit(keyOf(entry.title), entry.title, entry.place, waits?.hint,
                     waits?.route ?: SettingsRoute(entry.category, entry.level, setting = entry.tag))
             }
             remotes.isEmpty() -> offer(entry.title, entry.ko, others) {
@@ -334,9 +360,6 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
 
 /** How a saved remote is named: its label, else its address. */
 internal fun remoteName(remote: Remote): String = remote.label.ifBlank { remote.url }
-
-private fun placeOf(category: SettingsCategory, level: SettingsLevel?): String =
-    if (level == null || level == SettingsLevel.RemoteDetails) category.title else "${category.title} › ${level.title}"
 
 private fun keyOf(title: String) = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 

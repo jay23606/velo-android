@@ -45,6 +45,8 @@ import io.github.yhzion.velo.R
 import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
+import io.github.yhzion.velo.ui.theme.GroupHeader
+import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.NavigationRow
 import io.github.yhzion.velo.ui.theme.RaisedCard
 import io.github.yhzion.velo.ui.theme.VeloTheme
@@ -57,7 +59,7 @@ private const val SOURCE_URL = "https://github.com/yhzion/velo-android"
 private const val LICENSES_SUMMARY = "Fonts, core, network"
 
 /**
- * About (canvas SetAbout block): the app's card with its mark, name and version; Updates, which
+ * General: the app's card with its mark, name and version; Updates, which
  * says "X.Y.Z available" with the dot until the Updates page has shown it ([UpdateStatus]); the
  * licenses; the source; and that Velo is not the Rex authors'.
  */
@@ -81,10 +83,8 @@ internal fun AboutSettings(host: SettingsHost, openUpdates: () -> Unit, openLice
     val space = VeloTheme.space
     val uri = LocalUriHandler.current
     var unopened by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxWidth().testTag("about-content").padding(top = space.s8, bottom = space.s24),
-        verticalArrangement = Arrangement.spacedBy(space.s12),
-    ) {
+    Column(Modifier.fillMaxWidth().testTag("about-content").padding(bottom = space.s24)) {
+        GroupHeader("App version", Modifier.testTag("about-version-header"), first = true)
         RaisedCard(Modifier.testTag("about-app-card"), padding = space.s20, spacing = space.s12) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s16)) {
                 Image(painterResource(R.drawable.ic_about_mark), "Velo mark",
@@ -98,14 +98,20 @@ internal fun AboutSettings(host: SettingsHost, openUpdates: () -> Unit, openLice
             Text("An unofficial Android client for Rex. MIT licensed.", Modifier.fillMaxWidth().testTag("about-app-description"),
                 style = textAt(14f).paragraph(1.4.em), color = VeloTheme.colors.textOnRaised)
         }
-        GroupCard(Modifier.testTag("about-links-group")) {
+        GroupCard(Modifier.padding(top = space.s12).testTag("about-updates-group")) {
             // The release found is said by its text: neither a state nor the dot says it again (#167, #979).
             NavigationRow("Updates", openUpdates, tag = "about-updates", spacing = VeloTheme.space.s10) {
                 if (available != null) Text("$available available", Modifier.testTag("about-updates-available"),
                     style = textAt(14f, FontWeight.SemiBold), color = c.accent)
                 if (dot) Box(Modifier.testTag("about-updates-dot").size(VeloTheme.sizes.dot).clip(Capsule).background(c.accent))
             }
-            GroupDivider()
+        }
+        GroupHeader("This device", Modifier.testTag("workspace-device-header"))
+        GroupCard(Modifier.testTag("workspace-device-group")) {
+            SwitchRow("Keep screen on while using Velo", host.settings.keepScreenOn, host.settings::saveKeepScreenOn, tag = "workspace-keep-screen-on")
+        }
+        GroupHeader("About", Modifier.testTag("about-links-header"))
+        GroupCard(Modifier.testTag("about-links-group")) {
             NavigationRow("Open source licenses", openLicenses, tag = "about-licenses", spacing = VeloTheme.space.s10) {
                 Text(LICENSES_SUMMARY, Modifier.testTag("about-licenses-summary"), style = textAt(14f), color = c.secondary)
             }
@@ -130,7 +136,7 @@ internal fun AboutSettings(host: SettingsHost, openUpdates: () -> Unit, openLice
         if (unopened) SelectionContainer { Text("Open in a browser: $SOURCE_URL", style = type.caption, color = c.secondary) }
         Text(
             "Velo is not affiliated with or endorsed by the Rex authors.",
-            Modifier.fillMaxWidth().testTag("about-disclaimer").padding(horizontal = VeloTheme.space.s6),
+            Modifier.fillMaxWidth().testTag("about-disclaimer").padding(start = space.s6, end = space.s6, top = space.s12),
             style = type.caption.paragraph(1.5.em), color = c.secondary,
         )
     }

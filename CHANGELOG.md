@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+- Reorganize Settings into Interface, Terminal, Keyboard, Notifications, Remote Hosts and General while keeping existing controls and defaults.
+
 ## 2.46.0 - 2026-12-16
 
 ### Added

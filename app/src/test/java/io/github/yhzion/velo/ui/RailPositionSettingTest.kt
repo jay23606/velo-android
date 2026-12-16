@@ -109,13 +109,13 @@ class RailPositionSettingTest {
         compose.waitForIdle()
     }
 
-    @Test fun theRowSitsBetweenOverviewAndMinimizedWindowsWithRightPickedAndNoSwitchAction() {
+    @Test fun theRowSitsBetweenSizeAndCustomizeTabsWithRightPickedAndNoSwitchAction() {
         showWorkspace()
         val rail = compose.onNodeWithTag("workspace-rail-position-row").performScrollTo().getUnclippedBoundsInRoot()
-        val overview = compose.onNodeWithTag("workspace-overview-row").getUnclippedBoundsInRoot()
-        val minimized = compose.onNodeWithTag("workspace-minimized-row").getUnclippedBoundsInRoot()
-        assertTrue("Overview above Rail position", overview.bottom <= rail.top)
-        assertTrue("Rail position above Minimized windows", rail.bottom <= minimized.top)
+        val size = compose.onNodeWithTag("appearance-size-row").getUnclippedBoundsInRoot()
+        val tabs = compose.onNodeWithTag("workspace-customize-tabs-row").getUnclippedBoundsInRoot()
+        assertTrue("Size above Rail position", size.bottom <= rail.top)
+        assertTrue("Rail position above Customize tabs", rail.bottom <= tabs.top)
         compose.onNodeWithTag("workspace-rail-position-label").assertExists()
         compose.onNodeWithTag("workspace-rail-position-options").assertExists()
         option(RailPosition.Right).assertIsSelected()

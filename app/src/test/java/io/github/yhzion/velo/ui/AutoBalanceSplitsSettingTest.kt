@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Settings › Workspace › Tabs & splits › Balance splits after opening or closing (#666): off until the person turns it
+ * Settings › Interface › Panes › Customize panes › Balance splits after opening or closing (#666): off until the person turns it
  * on, kept, and every remote's core hears each change (`setting{autoBalanceSplits}`), which does the balancing.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -66,7 +66,7 @@ class AutoBalanceSplitsSettingTest {
             CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
                 VeloTheme(UiSize.Medium) {
                     OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Workspace))
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizePanes))
                     }
                 }
             }
