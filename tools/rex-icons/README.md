@@ -140,6 +140,11 @@ The files in `app/build/icon-paint` are Android renders. Keep Mac captures and a
 from them outside the tree. Compare RGB after compositing the offscreen replay over the same
 surface. Label live windows and offscreen results separately.
 
+For the Velo sidebar design sheet, use `VELO_TILE_PROBE=sidebar VELO_TILE_DPI=480` with
+`ProgramIconSheetTest`. The probe checks neutral pixels on a neutral surface before capturing
+colour and monochrome tiles on the actual dark sidebar surface. The displayed artwork for
+the original Velo IDs is defined in `ClassicTile.kt`. The other IDs use the generated catalog.
+
 Run the ordinary unit tests first. For the full optical comparison, run from the repository root.
 
 ```sh

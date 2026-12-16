@@ -103,6 +103,22 @@ CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/
 Tailscale is a trademark of Tailscale Inc. The catalog uses the publisher's
 own artwork for the Tailscale program tile.
 
+Original Velo tiles from 2.43
+The default tiles for previously supported programs use the original Velo
+resources. The synchronized catalog below includes additional bundled editions.
+Velo draws the OpenAI knot for Codex (ic_agent_openai.xml), a curved A for
+Antigravity, the omp and pi marks (ic_agent_omp.xml and ic_mark_pi.xml)
+after oh-my-pi and pi-coding-agent, and marks for Copilot, Kiro, Amp, Bash and fish.
+
+The original Claude, Google Gemini, OpenCode, Docker, Zsh, htop, Python,
+Cursor, Kimi, Vim, Node.js, GitHub, Bun and pnpm paths are from Simple Icons
+16.38.1, CC0 1.0. Git by Jason Long uses CC BY 3.0. For the original Neovim
+tile by Jason Long, Simple Icons records CC BY-SA 3.0. These two paths are
+unchanged. The separate Neovim edition in the catalog uses CC BY 3.0.
+https://github.com/simple-icons/simple-icons/tree/16.38.1/icons
+https://creativecommons.org/licenses/by/3.0/
+https://creativecommons.org/licenses/by-sa/3.0/
+
 Program icons in the synchronized catalog
 
 These works are used to identify the programs they represent. Their own

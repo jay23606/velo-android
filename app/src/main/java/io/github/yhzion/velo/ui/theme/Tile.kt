@@ -39,6 +39,7 @@ import io.github.yhzion.velo.ui.icon.TileAttentionScope
 import io.github.yhzion.velo.ui.icon.tileCard
 import io.github.yhzion.velo.ui.tileAttention
 import io.github.yhzion.velo.ui.icon.cardGeometry
+import io.github.yhzion.velo.ui.icon.neutral
 import io.github.yhzion.velo.ui.icon.place
 import io.github.yhzion.velo.ui.icon.plate
 import io.github.yhzion.velo.ui.icon.programIcon
@@ -183,8 +184,8 @@ fun TabTile(
     val s = size.value / unit
     val density = LocalDensity.current
     val geometry = cardGeometry(s, configuration)
-    val mark = icon.place(configuration, s, unit, density.density)
-    val mono = mark.plate.monochrome
+    val classic = classicIcon(icon.glyphID).takeIf { progress == null }
+    val mono = icon.neutral(configuration)
     val ringColor = if (mono) (if (configuration.darkSurface) Color(0xFF202020) else Color(0xFFEAEAEA)) else ring
     val count = panes.coerceAtLeast(1)
     val motion = tileAttention(configuration, attentionScale)
@@ -208,29 +209,39 @@ fun TabTile(
         for (layer in tileBackLayers(count.coerceAtMost(configuration.maxIcons), s)) {
             val r = tileLayerRect(layer, s)
             val program = behind.getOrNull(layer.number - 2) ?: icon
-            val plate = program.plate(configuration)
-            Box(
-                Modifier.offset(u(r.left), u(r.top + (s - geometry.height) / 2))
-                    .size(u(geometry.width * layer.scale), u(geometry.height * layer.scale)).tagged("layer-${layer.number}")
-                    .graphicsLayer { alpha = layer.alpha }
-                    .tileCard(plate, u(geometry.radius * layer.scale), configuration, u(layer.scale), layer.brightness),
-            )
+            // Match the front silhouette so a narrow card never disappears behind a square face.
+            val height = if (classic == null) geometry.height else s
+            val base = Modifier.offset(u(r.left), u(r.top + (s - height) / 2))
+                .size(u(r.width), u(height * layer.scale)).tagged("layer-${layer.number}")
+                .graphicsLayer { alpha = layer.alpha }
+            val back = classicIcon(program.glyphID)
+            if (back != null) {
+                ClassicLayer(back, size, layer, program.neutral(configuration), base)
+            } else {
+                Box(base.tileCard(program.plate(configuration), u(geometry.radius * layer.scale),
+                    configuration, u(layer.scale), layer.brightness))
+            }
         }
         // Keep the badge and pane count attached to the reporting face for either scope.
         Box(Modifier.matchParentSize().then(if (all) Modifier else motion)) {
             Box(Modifier.align(Alignment.BottomStart).size(size).tagged("face"), contentAlignment = Alignment.Center) {
-                val plate = if (progress == null || mono) mark.plate else IconPlate(colors.glass, colors.ok, null, false)
-                Box(Modifier.size(u(geometry.width), u(geometry.height)).tileCard(plate, u(geometry.radius), configuration, u(1f)))
-                if (progress != null) {
-                    val pie = tilePie(s)
-                    Box(Modifier.size(u(pie.ring * 2)).tagged("pie").drawBehind {
-                        drawPie(if (mono) plate.ink else colors.ok, tilePieSweep(progress), u(pie.line).toPx(), u(pie.wedge).toPx())
-                    })
-                } else if (mark.resource != null) {
-                    val side = u(mark.side)
-                    ProgramMark(mark, side, Modifier.offset(y = u(mark.offsetY)).size(side).tagged("logo"))
+                if (classic != null) {
+                    ClassicFace(classic, icon.glyphID, size, mono, configuration, tag)
                 } else {
-                    ProgramLetter(checkNotNull(mark.monogram), checkNotNull(mark.tint), size, Modifier.tagged("letter"))
+                    val mark = icon.place(configuration, s, unit, density.density)
+                    val plate = if (progress == null || mono) mark.plate else IconPlate(colors.glass, colors.ok, null, false)
+                    Box(Modifier.size(u(geometry.width), u(geometry.height)).tileCard(plate, u(geometry.radius), configuration, u(1f)))
+                    if (progress != null) {
+                        val pie = tilePie(s)
+                        Box(Modifier.size(u(pie.ring * 2)).tagged("pie").drawBehind {
+                            drawPie(if (mono) plate.ink else colors.ok, tilePieSweep(progress), u(pie.line).toPx(), u(pie.wedge).toPx())
+                        })
+                    } else if (mark.resource != null) {
+                        val side = u(mark.side)
+                        ProgramMark(mark, side, Modifier.offset(y = u(mark.offsetY)).size(side).tagged("logo"))
+                    } else {
+                        ProgramLetter(checkNotNull(mark.monogram), checkNotNull(mark.tint), size, Modifier.tagged("letter"))
+                    }
                 }
             }
             if (dot != null && configuration.showsAttentionBadge) {

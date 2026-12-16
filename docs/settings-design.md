@@ -57,7 +57,7 @@ The [concentric corner guidance](https://developer.apple.com/videos/play/wwdc202
 
 ### Program icons
 
-**Show colored icons** and **Shell icon theme** are searchable menus below Terminal. Both
+**Show colored icons** and **Shell icon color** are searchable menus below Terminal. Both
 are local to the device. They apply immediately to every connected remote and survive an app
 restart. The activity supplies the available width and height before opening the Settings
 dialog. Folding or unfolding keeps the current settings page and its selections.
@@ -69,10 +69,10 @@ dialog. Folding or unfolding keeps the current settings page and its selections.
 - **Never** keeps cards, artwork, the progress pie and badges neutral. The first letter
   stands in for a logo with no permitted neutral edition.
 
-**Default artwork** uses the fitted colours. **Theme colors** uses the current surface and
-text colours. **Theme accent** uses the accent for the foreground. This applies to the catalog's
-Shell group, including the generic terminal and the shell utilities. Bash, fish, Nushell and zsh
-keep their supplied artwork and fitted surface, with the selected colour on the rim. Neutral
+**Default artwork** uses the fitted colours. **Text color** uses the current surface and
+text colours. **Accent color** uses the accent for the foreground. This applies to the catalog's
+Shell group, including the generic terminal and the shell utilities. Bash, fish and zsh use the selected ink on their classic glass tiles.
+Nushell keeps its supplied artwork, with the selected colour on the rim. Neutral
 mode takes priority over both overrides. See [the catalog](../tools/rex-icons/README.md).
 
 The existing theme covers tint and palette. Layout reserves four layers and adds a count

@@ -875,6 +875,13 @@ treatment, minimum sizes and optical fit. Credits for the actual source files, a
 editions and conversions are under [Open source licenses](settings-design.md#open-source-licenses).
 The Tailscale sign-in vector is separate from the catalog tile.
 
+For the 27 programs Velo identified before 2.44 and the default terminal, the
+[original square tiles](../app/src/main/java/io/github/yhzion/velo/ui/theme/ClassicTile.kt)
+take priority by resolved glyph ID. These use 25 original drawable files, two initials
+and the terminal prompt. Logos use 60% of the side, rounded to a board unit. The
+catalog still supplies identity, labels, activity, ordering and colour preferences.
+New programs (including btop) use the card rules below.
+
 #### Drawing a card
 
 | Part | Rule at Medium |

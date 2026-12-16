@@ -24,6 +24,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.fidelity.HostActivityRule
+import io.github.yhzion.velo.ui.theme.ClassicMark
+import io.github.yhzion.velo.ui.theme.ClassicPlate
+import io.github.yhzion.velo.ui.theme.VeloPalettes
+import io.github.yhzion.velo.ui.theme.classicIcon
+import io.github.yhzion.velo.ui.theme.foreground
+import io.github.yhzion.velo.ui.theme.side
 import io.github.yhzion.velo.ui.theme.TabTile
 import io.github.yhzion.velo.ui.theme.ProgramLetter
 import io.github.yhzion.velo.ui.theme.TileDot
@@ -52,9 +58,13 @@ class ProgramIconSheetTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
 
     private enum class View { Face, Stack, Plate, Mask, Pie }
-    private data class Panel(val dpi: Int, val width: Int, val dark: Boolean, val mono: Boolean, val view: View) {
+    private data class Panel(val dpi: Int, val width: Int, val dark: Boolean, val mono: Boolean, val view: View, val sidebar: Boolean = false) {
         val density get() = dpi / 160f
-        val surface get() = if (dark) Color(0xFF171717) else Color(0xFFF6F6F6)
+        val surface get() = when {
+            sidebar -> VeloPalettes.dark.sidebar.surface
+            dark -> Color(0xFF171717)
+            else -> Color(0xFFF6F6F6)
+        }
         val filename get() = "$dpi-$width-${if (dark) "dark" else "light"}-${if (mono) "mono" else "colour"}"
         val config get() = ProgramIconDefinitions.configuration.forPlace(
             if (width == 18) TabTilePlace.Caption else TabTilePlace.Sidebar, dark,
@@ -86,7 +96,11 @@ class ProgramIconSheetTest {
                                     View.Plate, View.Mask -> {
                                         val placement = icon.place(configuration, width, 1f, current.density)
                                         Box(Modifier.size(width.dp), contentAlignment = Alignment.Center) {
-                                            if (current.view == View.Plate) {
+                                            val classic = classicIcon(icon.glyphID)
+                                            if (classic != null) {
+                                                if (current.view == View.Mask) ClassicMark(classic, width.dp, Color.White)
+                                                else ClassicPlate(classic, width.dp, icon.neutral(configuration), current.dark)
+                                            } else if (current.view == View.Plate) {
                                                 Box(Modifier.size(geometry.width.dp, geometry.height.dp)
                                                     .tileCard(placement.plate, geometry.radius.dp, configuration))
                                                 placement.backing?.let {
@@ -120,6 +134,7 @@ class ProgramIconSheetTest {
         val views = if (export == "full") View.entries else listOf(View.Face, View.Stack)
         for (dpi in densities) for (width in listOf(18, 30)) for (dark in listOf(true, false)) for (mono in listOf(false, true)) {
             if (export.isEmpty() && !mono) continue
+            if (export == "sidebar" && !dark) continue
             for (view in views) {
                 val state = Panel(dpi, width, dark, mono, view)
                 compose.runOnIdle { panel = state }
@@ -131,8 +146,13 @@ class ProgramIconSheetTest {
                 assertEquals(h * groups.size, bitmap.height)
                 if (mono && view != View.Mask) checkNeutral(bitmap, state)
                 if (export.isNotEmpty()) {
+                    val displayed = if (export == "sidebar") {
+                        compose.runOnIdle { panel = state.copy(sidebar = true) }
+                        compose.waitForIdle()
+                        compose.onNodeWithTag("icons").captureToImage().asAndroidBitmap()
+                    } else bitmap
                     File(output, "${state.filename}-$view.png").outputStream().use {
-                        assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                        assertTrue(displayed.compress(Bitmap.CompressFormat.PNG, 100, it))
                     }
                     if (view == View.Face) metadata(state, icons)
                 }
@@ -144,6 +164,13 @@ class ProgramIconSheetTest {
         val resources = RuntimeEnvironment.getApplication().resources
         File(output, "${state.filename}.tsv").printWriter().use { out ->
             for (icon in icons) {
+                val classic = classicIcon(icon.glyphID)
+                if (classic != null) {
+                    val ink = classic.foreground(icon.glyphID, icon.neutral(state.config), state.config)
+                    out.println(listOf(icon.glyphID, classic.side(state.width.toFloat()), 1.0, 0.0,
+                        classic.logo?.let(resources::getResourceEntryName), classic.letter, ink.toArgb(), null).joinToString("\t"))
+                    continue
+                }
                 val p = icon.place(state.config, state.width.toFloat(), 1f, state.density)
                 out.println(listOf(icon.glyphID, p.side, p.aspect, p.offsetY, p.resource?.let(resources::getResourceEntryName),
                     p.monogram, p.tint?.toArgb(), p.plate.background.toArgb()).joinToString("\t"))

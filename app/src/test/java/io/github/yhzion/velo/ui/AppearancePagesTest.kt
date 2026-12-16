@@ -228,7 +228,7 @@ class AppearancePagesTest {
             tag("appearance-icon-color-menu").performScrollTo().assertIsDisplayed()
             tag("appearance-shell-theme-menu").performScrollTo().assertIsDisplayed()
             uncut("appearance-icon-color-menu", listOf("For active panes"))
-            uncut("appearance-shell-theme-menu", listOf("Theme accent"))
+            uncut("appearance-shell-theme-menu", listOf("Accent color"))
         }
         assertEquals("activePanes", fake.settings.tabIconColorMode.saved)
         assertEquals("accent", fake.settings.shellIconTheme.saved)

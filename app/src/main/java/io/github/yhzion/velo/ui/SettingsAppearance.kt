@@ -113,7 +113,7 @@ internal fun AppearanceSettings(host: SettingsHost, openFont: () -> Unit) {
             SettingMenuRow("Show colored icons", "appearance-icon-color", TabIconColorMode.entries, s.tabIconColorMode,
                 { it.label }, optionTag = { "appearance-icon-color-${it.saved}" }, onPick = s::saveTabIconColorMode)
             GroupDivider()
-            SettingMenuRow("Shell icon theme", "appearance-shell-theme", ShellIconTheme.entries, s.shellIconTheme,
+            SettingMenuRow("Shell icon color", "appearance-shell-theme", ShellIconTheme.entries, s.shellIconTheme,
                 { it.label }, optionTag = { "appearance-shell-theme-${it.saved}" }, onPick = s::saveShellIconTheme)
         }
     }

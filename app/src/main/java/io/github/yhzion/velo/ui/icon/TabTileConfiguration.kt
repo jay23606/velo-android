@@ -20,7 +20,7 @@ enum class TabIconColorMode(val saved: String, val label: String) {
 }
 
 enum class ShellIconTheme(val saved: String, val label: String) {
-    Default("default", "Default artwork"), Theme("theme", "Theme colors"), Accent("accent", "Theme accent");
+    Default("default", "Default artwork"), Theme("theme", "Text color"), Accent("accent", "Accent color");
 
     companion object {
         fun parse(value: String?) = entries.firstOrNull { it.saved == value } ?: Default

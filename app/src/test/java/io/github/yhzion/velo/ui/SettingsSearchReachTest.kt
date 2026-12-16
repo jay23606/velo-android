@@ -139,7 +139,7 @@ class SettingsSearchReachTest {
         "Pane style" to route(Appearance, setting = "appearance-pane-style"),
         "Highlight color" to route(Appearance, Highlight),
         "Show colored icons" to route(Appearance, setting = "appearance-icon-color"),
-        "Shell icon theme" to route(Appearance, setting = "appearance-shell-theme"),
+        "Shell icon color" to route(Appearance, setting = "appearance-shell-theme"),
         "Custom color" to route(Appearance, Highlight, "appearance-highlight-picker"),
         "Font" to route(Appearance, Font),
         "Import font…" to route(Appearance, Font, "font-import-button"),

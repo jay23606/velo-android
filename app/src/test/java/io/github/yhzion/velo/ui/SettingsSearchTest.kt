@@ -37,7 +37,7 @@ class SettingsSearchTest {
         for (query in listOf("Show colored icons", "컬러 아이콘 표시", "monochrome", "흑백")) {
             assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-icon-color"), first(query).route)
         }
-        for (query in listOf("Shell icon theme", "셸 아이콘 테마", "default artwork", "테마 색상")) {
+        for (query in listOf("Shell icon color", "셸 아이콘 색상", "Shell icon theme", "셸 아이콘 테마", "default artwork", "테마 색상")) {
             assertEquals(SettingsRoute(SettingsCategory.Appearance, setting = "appearance-shell-theme"), first(query).route)
         }
     }

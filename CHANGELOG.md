@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+- Tabs and panes use the original Velo icons for programs you already had in 2.43. Newly recognized programs keep their new icons.
+- In Settings > Appearance, Shell icon color now names the text and accent colors directly.
+
 ## 2.44.0 - 2026-12-16
 
 ### Added
