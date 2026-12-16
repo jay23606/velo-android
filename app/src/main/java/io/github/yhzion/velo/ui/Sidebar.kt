@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
@@ -382,13 +383,14 @@ internal fun foldsOutput(text: String): Folds? = runCatching {
 }.getOrNull()
 
 /**
- * What the sidebar keeps while it is open: whether Activity is on, the filter's text, and the one tab row that shows
- * Rename and Close after a left swipe ([revealed]). The remotes and sessions folded away ([folds]; [collapsed] are its remotes)
- * are the settings' and outlive it: a closed sidebar and a restart keep them.
+ * What the sidebar keeps while it is open: whether Activity is on, whether discovery is expanded, the filter's text,
+ * and the tab row that shows Rename and Close after a left swipe ([revealed]). The remotes and sessions folded away
+ * ([folds]; [collapsed] are its remotes) are the settings' and survive closing the sidebar or restarting the app.
  */
 @Stable
 internal class SidebarState(val folds: SidebarFolds = SidebarFolds()) {
     var activityOnly by mutableStateOf(false)
+    var foundExpanded by mutableStateOf(false)
     var query by mutableStateOf("")
     /** The remotes folded away, by id ([folds]). */
     var collapsed: Set<String>
@@ -419,8 +421,8 @@ private val Int.bd: Dp @Composable @ReadOnlyComposable get() = VeloTheme.medium(
 /**
  * The sidebar of Rex for Mac, as the Sidebar board draws it: a toolbar of app-level controls
  * (sidebar, the pin that docks it where the window can, the update button an update holds, activity, command palette, settings), then This Device, one block per saved remote
- * (its row and, when expanded, a group per session: a header and one row per tab), the Rex servers
- * found on the tailnet and "Add Remote…", over the filter. Activity and the filter cover every remote.
+ * (its row and, when expanded, a group per session: a header and one row per tab), the collapsed discovery section
+ * and "Add Remote…", above the filter. Activity replaces the regular list with reporting tabs from every remote.
  * Every part carries the board's name as its test tag.
  */
 @Composable
@@ -544,7 +546,7 @@ internal fun Sidebar(
                 group.first.toSet() != l.target.order.toSet()) drag.cancel()
         }
     }
-    // Activity's list shares no row with the remotes' but the head and the foot: it opens at its top, where Blocked is.
+    // Activity is a different list between the shared header and Filter: open at its top, where Blocked is.
     val toggled = remember { booleanArrayOf(activityOnly) }
     if (toggled[0] != activityOnly) {
         toggled[0] = activityOnly
@@ -750,19 +752,19 @@ internal fun Sidebar(
                         EmptyRow.None -> Unit
                     }
                 }
-                if (!activityOnly && actions.found.isNotEmpty()) {
-                    item(key = "found") {
-                        Text("FOUND ON TAILNET", Modifier.testTag("found-on-tailnet-header").fillMaxWidth().semantics { heading() }
-                            .heightIn(min = 36.bd).padding(start = 20.bd, end = 20.bd, top = 16.bd, bottom = 5.bd),
-                            style = VeloTheme.type.eyebrow.naturalLines(), color = c.secondary, maxLines = 1)
+                if (!activityOnly) {
+                    if (actions.found.isNotEmpty()) {
+                        item(key = "found") {
+                            FoundOnTailnetHeader(actions.found.size, kept.foundExpanded) { kept.foundExpanded = !kept.foundExpanded }
+                        }
+                        if (kept.foundExpanded) items(actions.found, key = { "f:" + it.url }) { server ->
+                            FoundServerRow(server, Modifier.testTag("found-row-${server.name}")) { actions.addFound(server) }
+                        }
                     }
-                    items(actions.found, key = { "f:" + it.url }) { server ->
-                        FoundServerRow(server, Modifier.testTag("found-row-${server.name}")) { actions.addFound(server) }
+                    item(key = "add") {
+                        ListRow(AddRemoteCommand, actions.addRemote, Modifier.testTag("add-remote-row"), minHeight = 48.bd,
+                            leading = { Icon(Icons.Default.Add, null, Modifier.size(20.bd), tint = c.text) })
                     }
-                }
-                item(key = "add") {
-                    ListRow(AddRemoteCommand, actions.addRemote, Modifier.testTag("add-remote-row"), minHeight = 48.bd,
-                        leading = { Icon(Icons.Default.Add, null, Modifier.size(20.bd), tint = c.text) })
                 }
             } }
             // The lifted header follows the finger over the list, under the Filter band.
@@ -1299,6 +1301,32 @@ private fun TabRowView(
                     note = tabStartNote(start, starts))
             }
         }
+    }
+}
+
+/** One disclosure control; the badge describes the unsaved list and has no action of its own. */
+@Composable
+private fun FoundOnTailnetHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+    val c = VeloTheme.surface
+    val title = "FOUND ON TAILNET"
+    val number = count.toString()
+    Row(
+        Modifier.testTag("found-on-tailnet-header").fillMaxWidth().heightIn(min = 48.bd.coerceAtLeast(MinTouch)).clip(Capsule)
+            .clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse" else "Expand", onClick = onToggle)
+            .semantics {
+                heading()
+                contentDescription = "Found on tailnet, $count ${if (count == 1) "server" else "servers"}"
+                stateDescription = if (expanded) "Expanded" else "Collapsed"
+            }
+            .padding(horizontal = 20.bd, vertical = 4.bd),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.bd),
+    ) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.bd)) {
+            Text(title, Modifier.weight(1f, fill = false).saidBy(title), style = VeloTheme.type.eyebrow.naturalLines(), color = c.secondary)
+            TagBadge(number, Modifier.saidBy(number))
+        }
+        Icon(if (expanded) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            null, Modifier.size(VeloTheme.sizes.iconSmall), tint = c.secondary)
     }
 }
 
