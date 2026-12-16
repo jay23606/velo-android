@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -383,17 +384,26 @@ class SettingsShownSettingTest {
             assertNotSame(previous, session.shown)
             if (drag) compose.onNodeWithTag("remote-details-content", true).performTouchInput { swipeUp() }
             compose.mainClock.advanceTimeBy(4_000)
-            compose.runOnIdle { assertEquals("previous read took the new search", target, session.shown.tag) }
-            compose.onNode(reason, true).assertDoesNotExist()
+            compose.runOnIdle { assertEquals("previous read took the new search", target, session.shown.pendingTag) }
+            if (importKey) {
+                compose.onNode(reason, true).assertExists()
+                compose.onNodeWithTag("ssh-replace-key-button").assertIsNotEnabled()
+            } else {
+                compose.onNode(reason, true).assertDoesNotExist()
+                compose.onNode(hasText("lab.example:22 · ED25519"), true).assertDoesNotExist()
+                forget.assertDoesNotExist()
+            }
             compose.onNodeWithTag("ssh-import-key-button").assertDoesNotExist()
-            if (previousHostKey) forget.assertIsNotEnabled() else forget.assertDoesNotExist()
             release.countDown()
             val destination = when {
                 !succeeds -> reason
                 importKey -> hasTestTag("ssh-import-key-button")
                 else -> hasText("jump.example:22 · ED25519")
             }
-            compose.waitUntil(5_000) { compose.onAllNodes(destination, true).fetchSemanticsNodes().isNotEmpty() }
+            // On a second failure the old message never leaves the page. Wait for this jump too.
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(destination, true).fetchSemanticsNodes().isNotEmpty() && session.shown.pendingTag == null
+            }
             compose.mainClock.advanceTimeBy(4_000)
             compose.runOnIdle { assertNull(session.shown.tag) }
             compose.onNode(destination, true).assertIsDisplayed()
@@ -404,7 +414,7 @@ class SettingsShownSettingTest {
                 compose.onNodeWithTag("ssh-import-key-button").assertDoesNotExist()
                 forget.assertDoesNotExist()
             }
-            if (importKey) compose.onNodeWithTag("ssh-replace-key-button").assertExists()
+            if (importKey) compose.onNodeWithTag("ssh-replace-key-button").assertIsEnabled()
             else assertEquals(lab.id, session.remoteId)
         } finally {
             release.countDown()
@@ -768,6 +778,190 @@ class SettingsShownSettingTest {
         }
     }
 
+    // Use the real page viewport. An attached node can be entirely clipped, even after a successful request.
+    private fun fullyVisible(tag: String, scroll: SemanticsNodeInteraction): Float {
+        val viewport = scroll.fetchSemanticsNode().boundsInRoot
+        val node = assertVisible(tag).fetchSemanticsNode()
+        val bounds = node.boundsInRoot.intersect(viewport)
+        assertEquals("$tag clipped in $viewport", node.size.height.toFloat(), bounds.height, 1f)
+        return bounds.top - viewport.top
+    }
+
+    @Test fun controlServerFollowsLoginEarly() = loginAfter(300)
+    @Test fun controlServerFollowsLoginBeforeTheFade() = loginAfter(1_900)
+    @Test fun controlServerFollowsLoginDuringTheFade() = loginAfter(2_500)
+    @Test fun controlServerDoesNotFollowLoginAfterTheFade() = loginAfter(3_100)
+    @Test fun movingThePageBeforeLoginReleasesControlServer() = loginAfter(300, move = true)
+
+    private fun loginAfter(delay: Long, move: Boolean = false) {
+        val state = mutableStateOf<TailnetState>(TailnetState.Starting)
+        val route = settingRoute(CONTROL_SERVER)
+        lateinit var session: SettingsSession
+        lateinit var fake: FakeSettingsHost
+        compose.setContent {
+            val context = LocalContext.current
+            fake = remember { FakeSettingsHost(context) }
+            val host = remember { object : SettingsHost by fake { override val tailnetState get() = state.value } }
+            session = rememberSettingsSession(route)
+            SettingsShellFrame(host, fake, FoldedWidth, session, height = 360)
+        }
+        val scroll = pageScroll("tailscale-content")
+        fullyVisible("tailscale-node", scroll)
+        val request = session.shown
+        assertNull(request.pendingTag)
+        val start = scroll.axis().value()
+        if (move) scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 160f) }
+        val before = scroll.axis().value()
+        if (move) assertTrue(before > start)
+        // Keep idling from running the entire fade before the login reaches the UI.
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(delay)
+        compose.runOnUiThread {
+            state.value = TailnetState.Running("phone", emptyList())
+            fake.settings.tailnetControl.signedIn()
+        }
+        repeat(30) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        val after = scroll.axis().value()
+        val follow = !move && delay < 3_000
+        val button = compose.onNodeWithTag("tailscale-log-out-button", true).fetchSemanticsNode()
+        assertEquals("login at $delay ms, $before -> $after", if (follow) button.size.height.toFloat() else 0f,
+            button.boundsInRoot.height, 1f)
+        if (follow) {
+            assertTrue(after > before)
+            fullyVisible("tailscale-log-out", scroll)
+            assertNull(request.pendingTag)
+        } else assertEquals(before, after, 1f)
+        compose.mainClock.advanceTimeBy(3_200 - delay)
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { assertNull("the transfer extended the mark", request.tag) }
+        if (!follow) {
+            compose.runOnIdle { session.go(route) }
+            fullyVisible("tailscale-log-out", scroll)
+        }
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun failedRetryKeepsReplaceInTheViewportThroughout() {
+        val keys = KeySearch("ssh-replace-key", height = 180)
+        keys.completeRead(fail = true)
+        val start = keys.offset()
+        val top = fullyVisible(keys.target, keys.scroll)
+        assertTrue(start > 0f)
+        keys.resume()
+        val during = keys.offset()
+        val button = compose.onNodeWithTag("ssh-replace-key-button", true)
+        button.assertIsNotEnabled()
+        val retryTop = fullyVisible(keys.target, keys.scroll)
+        compose.mainClock.advanceTimeBy(4_000)
+        keys.completeRead(fail = true)
+        assertEquals("Replace during retry, $start -> $during -> ${keys.offset()}", start, during, 1f)
+        assertEquals(start, keys.offset(), 1f)
+        button.assertIsEnabled()
+        assertEquals(top, fullyVisible(keys.target, keys.scroll), 1f)
+        assertEquals(top, retryTop, 1f)
+    }
+
+    // Only the readiness flag changes. No SSH pool starts and FakeSettingsHost supplies both records.
+    @org.robolectric.annotation.Implements(io.github.yhzion.velo.AppController::class)
+    class PoolReadiness {
+        companion object { val ready = mutableStateOf(false) }
+        @org.robolectric.annotation.Implementation fun getSshPoolReady() = ready.value
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, PoolReadiness::class], instrumentedPackages = [CorePackage])
+    fun movingDuringASameHostReadCancelsANewHostKeyJump() = refreshHostKey(Refresh.MoveAfterSelection)
+
+    @Test @Config(shadows = [ShadowVeloCore::class, PoolReadiness::class], instrumentedPackages = [CorePackage])
+    fun anUninterruptedHostKeyJumpWaitsForTheSameHostRead() = refreshHostKey(Refresh.NoMovement)
+
+    @Test @Config(shadows = [ShadowVeloCore::class, PoolReadiness::class], instrumentedPackages = [CorePackage])
+    fun aNewHostKeySelectionAfterScrollingStillWaitsForTheSameHostRead() = refreshHostKey(Refresh.MoveBeforeSelection)
+
+    @Test @Config(shadows = [ShadowVeloCore::class, PoolReadiness::class], instrumentedPackages = [CorePackage])
+    fun aCompletedHostKeyJumpDoesNotRepeatWhenThePoolBecomesReady() = refreshHostKey(Refresh.NoSelection)
+
+    @Test @Config(shadows = [ShadowVeloCore::class, PoolReadiness::class], instrumentedPackages = [CorePackage])
+    fun scrollingWithNoPreviousHostKeyRowStillWaitsForTheFirstUsableRead() = refreshHostKey(Refresh.NoPreviousRow)
+
+    private enum class Refresh { NoMovement, MoveBeforeSelection, MoveAfterSelection, NoSelection, NoPreviousRow }
+
+    private fun refreshHostKey(action: Refresh) {
+        val lab = Remote("lab", "Lab", "ssh://me@lab.example")
+        val target = "remote-details-host-key"
+        val route = SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = lab.id, setting = target)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        lateinit var session: SettingsSession
+        PoolReadiness.ready.value = false
+        compose.setContent {
+            val context = LocalContext.current
+            val host = remember {
+                FakeSettingsHost(context).apply {
+                    saved = listOf(lab)
+                    val kept = readSsh
+                    readSsh = { url ->
+                        if (PoolReadiness.ready.value) {
+                            started.countDown()
+                            assertTrue(release.await(10, TimeUnit.SECONDS))
+                            kept(url)?.copy(password = true)
+                        } else if (action == Refresh.NoPreviousRow) error("first read failed") else kept(url)
+                    }
+                }
+            }
+            session = rememberSettingsSession(route)
+            SettingsShellFrame(host, host, FoldedWidth, session, height = 360)
+        }
+        try {
+            val scroll = pageScroll("remote-details-content")
+            val hadRow = action != Refresh.NoPreviousRow
+            if (hadRow) {
+                awaitKeyFor("lab.example")
+                fullyVisible(target, scroll)
+            } else {
+                compose.waitUntil(5_000) { compose.onAllNodes(hasText(SSH_DETAILS_UNREAD), true).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNode(hasText(SSH_DETAILS_UNREAD), true).assertIsDisplayed()
+            }
+            val start = scroll.axis().value()
+            assertTrue(start > 0f)
+            compose.runOnIdle { PoolReadiness.ready.value = true }
+            compose.waitForIdle()
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            fun scrollUp() = scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -start) }
+            val alreadyMoved = action == Refresh.MoveBeforeSelection
+            if (alreadyMoved) scrollUp()
+            if (action != Refresh.NoSelection) compose.runOnIdle { session.go(route) }
+            compose.mainClock.advanceTimeBy(4_000)
+            assertEquals(target.takeUnless { action == Refresh.NoSelection }, session.shown.pendingTag)
+            assertEquals(if (alreadyMoved) 0f else start, scroll.axis().value(), 1f)
+            if (hadRow && !alreadyMoved) fullyVisible(target, scroll)
+            val keepPosition = action == Refresh.MoveAfterSelection || action == Refresh.NoSelection
+            if (keepPosition || !hadRow) scrollUp()
+            val moved = scroll.axis().value()
+            if (action != Refresh.NoMovement) assertTrue(moved < start)
+            val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
+            val pending = SettingsSession.Saver.restore(saved)!!.shown.pendingTag
+            release.countDown()
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(PASSWORD_SAVED), true).fetchSemanticsNodes().isNotEmpty() }
+            val after = scroll.axis().value()
+            if (keepPosition) {
+                assertEquals("Host key $start -> $moved -> $after, restored=$pending", moved, after, 1f)
+                assertNull(pending)
+                compose.onNode(hasText("Host key"), true).assertIsNotDisplayed()
+                compose.runOnIdle { session.go(route) }
+            } else {
+                assertEquals(target, pending)
+                if (hadRow) assertEquals(start, after, 1f) else assertTrue(after > moved)
+            }
+            fullyVisible(target, scroll)
+            assertNull(session.shown.pendingTag)
+        } finally {
+            release.countDown()
+        }
+    }
+
     private fun pageScroll(content: String) = compose.onNode(
         SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasTestTag(content)),
     )
@@ -1036,7 +1230,7 @@ class SettingsShownSettingTest {
         fun resume() {
             compose.runOnIdle { life.currentState = Lifecycle.State.STARTED }
             compose.runOnIdle { life.currentState = Lifecycle.State.RESUMED }
-            compose.onNodeWithTag("ssh-replace-key-button").assertDoesNotExist()
+            compose.waitForIdle()
         }
 
         fun offset() = scroll.axis().value()
@@ -1095,7 +1289,10 @@ class SettingsShownSettingTest {
             compose.onNodeWithTag("settings-search-hit-host-key@lab").performScrollTo().performClick()
             compose.waitForIdle()
             assertEquals("remote-details-host-key", session.shown.tag)
+            val scroll = pageScroll("remote-details-content")
+            val before = scroll.axis().value()
             compose.onNodeWithTag("remote-details-content", true).performTouchInput { swipeUp() }
+            assertTrue(scroll.axis().value() > before)
             compose.runOnIdle { assertEquals("remote-details-host-key", session.shown.pendingTag) }
             restoration.emulateSavedInstanceStateRestore()
             assertEquals(lab.id, session.remoteId)

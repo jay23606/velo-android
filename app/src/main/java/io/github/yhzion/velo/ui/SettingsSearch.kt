@@ -305,6 +305,7 @@ internal val SettingsNavigationEntries = listOf(
         section = "Panes", words = "패널 사용자 지정, 페인 사용자화, 패널 설정"),
 )
 private val searchable = SettingsCatalog + SettingsNavigationEntries
+private const val PathScore = 4
 
 // A complete old breadcrumb names the page and its children in catalog order.
 // Match it as a unit: a word in another heading (e.g. Terminal in Font size)
@@ -362,9 +363,12 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
     val words = query.trim().lowercase()
     if (words.isEmpty()) return emptyList()
     val path = '›' in words
-    if (path) oldPagePaths[words.replace(" ", "")]?.let { entries ->
-        return entries.map { it.hit(settings, tailnet) }
-    }
+    val compact = if (path) words.replace(" ", "") else null
+    val page = compact?.let(oldPagePaths::get)
+    // A joined word can straddle the spaces in the former page title ("Terminalfon").
+    // Only add missing hits while typing. Keep ordinary keyword matches and their scores.
+    val partial = if (compact != null && page == null)
+        oldPagePaths.filterKeys { it.startsWith(compact) }.values.flatten().toSet() else emptySet()
     // Keep the separator as a required token even in a partial path.
     val tokens = (if (path) words.replace("›", " › ") else words).split(' ').filter { it.isNotEmpty() }
     val found = mutableListOf<Pair<Int, SettingsHit>>()
@@ -372,6 +376,11 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
         score(words, tokens, title, ko, others.filterNotNull())?.let { found += it to hit() }
     }
     for (entry in searchable) {
+        // A complete path fixes the catalog results, but can also be a saved remote's name.
+        if (page != null && entry.perRemote == null) {
+            if (entry in page) found += PathScore to entry.hit(settings, tailnet)
+            continue
+        }
         // The unchanged categories have no former name supplying their Korean path prefix.
         val category = if (path) when (entry.category) {
             Keyboard -> "키보드"
@@ -385,7 +394,10 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
             PerRemote.Ssh -> saved.filter { isSshLocator(it.url) }
         }
         when {
-            remotes == null -> offer(entry.title, entry.ko, others) { entry.hit(settings, tailnet) }
+            remotes == null -> {
+                val rank = score(words, tokens, entry.title, entry.ko, others.filterNotNull())
+                if (rank != null || entry in partial) found += (rank ?: PathScore) to entry.hit(settings, tailnet)
+            }
             remotes.isEmpty() -> offer(entry.title, entry.ko, others) {
                 val hint = if (entry.perRemote == PerRemote.Ssh) "In an SSH remote's details" else "In a saved remote's details"
                 SettingsHit(keyOf(entry.title), entry.title, Remotes.title, hint, settingRoute("remotes-add-remote-row"))
@@ -437,7 +449,7 @@ private fun score(words: String, tokens: List<String>, title: String, ko: String
         // Only break keyword/path ties for titles moved from Appearance. Its former category
         // is a separate search field, even when the new path contains "Customize tabs".
         AppearanceWords in others && matchesAppearanceTitle(tokens.filterNot { it == "›" }, title, ko) -> 3
-        else -> 4
+        else -> PathScore
     }
 }
 

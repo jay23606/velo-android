@@ -2,6 +2,7 @@ package io.github.yhzion.velo.ui
 
 import androidx.compose.runtime.saveable.SaverScope
 import io.github.yhzion.velo.FakePrefs
+import io.github.yhzion.velo.HostStore
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.TailnetState
 import io.github.yhzion.velo.core.Remote
@@ -147,6 +148,36 @@ class SettingsSearchTest {
         assertTrue(find("Appearance › Terminalfont zebra", emptyList()).isEmpty())
         assertTrue(find("Appearance Terminalfont", emptyList()).isEmpty())
         assertEquals("Show colored icons", first("Appearance color").title)
+    }
+
+    @Test fun anOldPagePathCanAlsoNameASavedRemoteAndItsSettings() {
+        for (name in listOf("Remotes › Tailscale", "Keyboard › Macros", "원격 › SSH 키", "Appearance›Terminalfont")) {
+            val store = HostStore(FakePrefs())
+            val lab = requireNotNull(store.saveRemote(name, ssh.url))
+            val hits = find(name, store.remotes())
+            assertEquals(name, SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = lab.id), hits.first().route)
+            assertEquals(name, find(name, emptyList()), hits.filter { it.route.remoteId == null })
+            assertEquals(name, SettingsCatalog.filter { it.perRemote != null }.map { it.tag },
+                hits.filter { it.route.remoteId == lab.id }.drop(1).map { it.route.setting })
+            assertEquals(name, hits.size, hits.distinctBy { it.key }.size)
+        }
+    }
+
+    @Test fun compactOldPathsKeepTheirResultsWhileTypingAcrossAWordBoundary() {
+        val paths = listOf("Appearance" to "Highlight color", "Appearance" to "Terminal font", "Remotes" to "SSH key")
+        for ((category, title) in paths) {
+            val expected = find("$category › $title", listOf(ssh, web))
+            val compact = title.replace(" ", "")
+            for (length in title.indexOf(' ') + 1 until compact.length) {
+                for (separator in listOf(" › ", "›", " ›", "› ", "  ›   ")) {
+                    val query = category + separator + compact.take(length)
+                    assertEquals(query, expected, find(query, listOf(ssh, web)))
+                }
+            }
+        }
+        assertTrue(find("Appearance Terminalfon", emptyList()).isEmpty())
+        assertTrue(find("Remotes › Terminalfon", emptyList()).isEmpty())
+        assertTrue(find("Appearance › Terminalfon zebra", emptyList()).isEmpty())
     }
 
     @Test fun theKoreanWordsFindTheSameSettings() {

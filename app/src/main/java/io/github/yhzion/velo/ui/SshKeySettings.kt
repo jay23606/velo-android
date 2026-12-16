@@ -553,10 +553,13 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
     if (!loaded && request != null && keyPageActions(list).any { it.tag == request.pendingTag }) {
         LocalPageScroll.current?.CancelOnScrollEffect(request)
     }
-    val shown = if (!loaded && list == KeyList.Unavailable) KeyList.Loading else list
-    val importTag = KeyPageAction.Import.tag.takeIf { loaded }
-    val rows = (shown as? KeyList.Ready)?.keys?.let(::keyRows).orEmpty()
-    val pageActions = keyPageActions(shown)
+    // Keep the last result in place, including the failure message and Replace. A fresh
+    // selection still waits for this read, whose result can put the action much farther down.
+    val showTarget = loaded || request?.pendingTag == null
+    val importTag = KeyPageAction.Import.tag.takeIf { showTarget }
+    val replaceTag = KeyPageAction.Replace.tag.takeIf { showTarget }
+    val rows = (list as? KeyList.Ready)?.keys?.let(::keyRows).orEmpty()
+    val pageActions = keyPageActions(list)
     val space = VeloTheme.space
     Column(Modifier.fillMaxWidth().testTag("ssh-content").padding(bottom = space.s24)) {
         GroupHeader(PHONE_KEY_HEADER, Modifier.testTag("ssh-phone-key-header"), first = true)
@@ -564,7 +567,7 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
         if (phone != null) PhoneKeyCard(phone, feedback.note(phone.key.id), ::act)
         // One node while the keys load and after they could not be read: it says so by a change.
         else {
-            val unavailable = shown == KeyList.Unavailable
+            val unavailable = list == KeyList.Unavailable
             LiveText(if (unavailable) KEYS_UNAVAILABLE else "", c.secondary,
                 Modifier.shownSetting(if (unavailable) importTag else null))
         }
@@ -572,7 +575,7 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
         if (busy && locked == null) KeyBusyLine()
         Text(AUTHORIZED_KEYS_TEXT, Modifier.fillMaxWidth().testTag("ssh-install-hint").padding(start = VeloTheme.space.s6, end = VeloTheme.space.s6, top = VeloTheme.space.s10),
             style = VeloTheme.type.caption.paragraph(1.5.em), color = c.secondary)
-        if (shown is KeyList.Ready) {
+        if (list is KeyList.Ready) {
             GroupHeader(IMPORTED_KEYS_HEADER, Modifier.testTag("ssh-imported-header"))
             GroupCard(Modifier.testTag("ssh-imported-group")) {
                 rows.forEachIndexed { index, row ->
@@ -586,15 +589,15 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
                 keysNote(rows.size)?.let { Text(it, Modifier.padding(vertical = space.s12), style = VeloTheme.type.caption, color = c.secondary) }
                 // Import and Remove say why they failed on the Import row, which a screen reader is told about.
                 if (KeyPageAction.Import in pageActions) {
-                    val failure = problemUnder(KeyPageGroup.ImportedKeys, problem, shown)
+                    val failure = problemUnder(KeyPageGroup.ImportedKeys, problem, list)
                     ImportKeyRow(enabled = !busy, failure, importTag) { act(KeyPageAction.Import) }
                 }
             }
         }
-        if (KeyPageAction.Replace in pageActions) Column(Modifier.padding(top = space.s24).shownSetting(KeyPageAction.Replace.tag), verticalArrangement = Arrangement.spacedBy(space.s8)) {
-            VeloButton(KeyPageAction.Replace.label, { act(KeyPageAction.Replace) }, Modifier.fillMaxWidth(), enabled = !busy, tag = "ssh-replace-key-button")
+        if (KeyPageAction.Replace in pageActions) Column(Modifier.padding(top = space.s24).shownSetting(replaceTag), verticalArrangement = Arrangement.spacedBy(space.s8)) {
+            VeloButton(KeyPageAction.Replace.label, { act(KeyPageAction.Replace) }, Modifier.fillMaxWidth(), enabled = loaded && !busy, tag = "ssh-replace-key-button")
             // Under Replace: what it costs, or its failure and every failure while the keys are not listed.
-            val failure = problemUnder(KeyPageGroup.PhoneKey, problem, shown)
+            val failure = problemUnder(KeyPageGroup.PhoneKey, problem, list)
             LiveText(failure.ifEmpty { keyPageQuestion(KeyPageAction.Replace)?.text.orEmpty() }, if (failure.isEmpty()) c.secondary else c.danger,
                 Modifier.testTag("ssh-replace-key-caption").padding(horizontal = space.s8), centered = true)
         }

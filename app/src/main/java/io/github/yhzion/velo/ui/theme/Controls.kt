@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
+import io.github.yhzion.velo.ui.LocalPageScroll
 import kotlinx.coroutines.delay
 
 // The controls of a settings sheet, as the redesign's Controls board draws them: a group and its
@@ -215,18 +216,20 @@ internal class ShownSetting(initial: String?) {
     // Layout changes above a pending row can interrupt its first scroll.
     var pageOffset by mutableIntStateOf(0)
 
-    // Once the first scroll finishes, the page's saved position takes precedence over the mark.
-    private var reached by mutableStateOf(false)
-    val pendingTag get() = if (reached) null else tag
+    // A different row can take over a live mark (Control server after login). Reattaching
+    // the same row never repeats the jump, and a transfer never re-arms the saved request.
+    private var reachedRow by mutableStateOf<String?>(null)
+    val pendingTag get() = if (reachedRow == null) tag else null
 
-    // The mark belongs to this request. A different row can take it over (e.g. Control
-    // server) without starting a new scroll or extending the original deadline.
+    fun needsReveal(row: String) = tag != null && reachedRow != row
+
+    // Transferring the mark does not restart its deadline.
     private val mark by lazy { Animatable(1f) }
     val alpha get() = mark.value
 
     @Composable
     fun FadeEffect() {
-        if (reached && tag != null) LaunchedEffect(this) {
+        if (reachedRow != null && tag != null) LaunchedEffect(this) {
             delay(2_000)
             mark.animateTo(0f, tween(1_000))
             shown()
@@ -236,12 +239,12 @@ internal class ShownSetting(initial: String?) {
     // Compose also reports bringIntoView as nested user input. After a layout change
     // the next reveal can start before the cancelled one's finally block runs.
     private var revealsInFlight = 0
-    suspend fun reveal(requester: BringIntoViewRequester) {
-        if (pendingTag == null) return
+    suspend fun reveal(requester: BringIntoViewRequester, row: String) {
+        if (!needsReveal(row)) return
         revealsInFlight++
         try {
             requester.bringIntoView()
-            reached = true
+            reachedRow = row
         } finally {
             revealsInFlight--
         }
@@ -265,15 +268,17 @@ internal val LocalShownSetting = staticCompositionLocalOf<ShownSetting?> { null 
  * row of a page opened elsewhere keep the modifier they were given.
  */
 @Composable
-internal fun Modifier.shownSetting(tag: String?): Modifier {
+internal fun Modifier.shownSetting(tag: String?, standIn: String? = null): Modifier {
     if (tag == null) return this
     val shown = LocalShownSetting.current?.takeIf { it.tag == tag } ?: return this
     val color = VeloTheme.surface.selected.copy(alpha = shown.alpha)
-    if (shown.pendingTag == null) return background(color)
+    // Only a scrollable settings page can follow a stand-in and yield to manual scrolling.
+    val row = if (standIn != null && LocalPageScroll.current != null) standIn else tag
+    if (!shown.needsReveal(row)) return background(color)
     // Asked once the row has its place: a request before the first layout has no rectangle to bring into view.
     val requester = remember { BringIntoViewRequester() }
     var placed by remember { mutableStateOf(false) }
-    if (placed) LaunchedEffect(shown, shown.pageOffset) { shown.reveal(requester) }
+    if (placed) LaunchedEffect(shown, shown.pageOffset, row) { shown.reveal(requester, row) }
     return this.onGloballyPositioned { if (!placed) placed = true }
         .bringIntoViewRequester(requester).background(color)
 }

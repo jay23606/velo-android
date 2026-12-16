@@ -37,9 +37,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -707,9 +709,8 @@ private fun SshDetails(app: AppController, remote: Remote, attempt: SshDetailsRe
     val c = VeloTheme.surface
     // Of this remote: a panel given another remote starts from nothing, not from the last one's rows.
     var read by remember(remote.id, remote.url) { mutableStateOf<KeptRead?>(null) }
-    val kept = read?.kept
-
     val keyHost = attempt.keyHost
+    val kept = currentKeptRead(keyHost, read)?.kept
 
     /** What the phone keeps now, read off the main thread; null when it cannot be read (the rows stay as they were). The host key is [host]'s; the rest the remote's own. */
     val keptOf = LocalSshKeptReader.current ?: app::sshKept
@@ -733,6 +734,12 @@ private fun SshDetails(app: AppController, remote: Remote, attempt: SshDetailsRe
         return true
     }
     val loaded = attempt.loaded
+    // Only a refresh of a usable row can yield a new Host key jump to manual scrolling.
+    // A first read or a new jump host still owes the caller its own result.
+    val request = LocalShownSetting.current
+    if (!loaded && kept != null && request != null && request.pendingTag == SshDetail.HostKey.tag) {
+        LocalPageScroll.current?.CancelOnScrollEffect(request)
+    }
     LaunchedEffect(attempt) {
         // Keep the rows in place during the read so Automation below them does not jump.
         // On failure only a previous read of this same host can still supply its rows.
@@ -801,8 +808,8 @@ private fun SshDetails(app: AppController, remote: Remote, attempt: SshDetailsRe
     sshDetailsUnread(loaded, kept)?.let {
         Text(it, Modifier.shownSetting(SshDetail.HostKey.tag), style = VeloTheme.type.body, color = c.text)
     }
-    // A successful read can also leave rows on screen while the next one is pending.
-    CompositionLocalProvider(LocalShownSetting provides LocalShownSetting.current.takeIf { loaded }) {
+    @Composable
+    fun Rows() {
         for (row in rows.orEmpty()) {
             GroupDivider()
             // The host key's Forget waits until the row is of the host it would forget: after the changed key moves to or from a jump host, the rows are read again first.
@@ -814,6 +821,16 @@ private fun SshDetails(app: AppController, remote: Remote, attempt: SshDetailsRe
                 }, forgetEnabled = forgettable) {
                 if (row.detail == SshDetail.HostKey) asking = askAboutHostKey(remote, keyHost, read) else forget(row.detail, keyHost)
             }
+        }
+    }
+    CompositionLocalProvider(LocalShownSetting provides request.takeIf { loaded || it?.pendingTag == null }) {
+        if (LocalSettingsSession.current == null) Rows() else {
+            // Across a change of host reserve only the space above Automation. The old
+            // address, fingerprint and Forget action must disappear with the old host.
+            var height by remember(remote.id, remote.url) { mutableIntStateOf(0) }
+            val space = if (!loaded && kept == null) height else 0
+            Column(Modifier.heightIn(min = with(LocalDensity.current) { space.toDp() })
+                .onSizeChanged { if (loaded) height = it.height }) { Rows() }
         }
     }
     question?.let { ask ->
