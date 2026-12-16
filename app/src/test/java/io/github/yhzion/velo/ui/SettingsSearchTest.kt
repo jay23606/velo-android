@@ -114,15 +114,15 @@ class SettingsSearchTest {
     }
 
     private fun assertDestination(query: String, title: String, route: SettingsRoute, saved: List<Remote>) {
-        val hit = find(query, saved).firstOrNull()
-        assertEquals(query, title, hit?.title)
-        assertEquals(query, route, hit!!.route)
+        val hit = requireNotNull(find(query, saved).firstOrNull()) { query }
         val session = SettingsSession(SettingsRoute(), 0).apply { go(hit.route) }
         assertEquals(query, route.category, session.category)
         assertEquals(query, route.level, session.level)
         assertEquals(query, route.remoteId, session.remoteId)
         assertEquals(query, route.setting, session.shown.tag)
         assertEquals(query, route.setting == null, session.top != null)
+        assertEquals(query, title, hit.title)
+        assertEquals(query, route, hit.route)
     }
 
     @Test fun thePanesHeadingAndCustomColorOpenTheSwatchOrPickerBeforeTabIconKeywords() {
@@ -163,6 +163,92 @@ class SettingsSearchTest {
             assertDestination(query, "Host key", route, listOf(web, ssh, ssh2))
         }
         assertDestination("Remote Hosts › Saved › Host key", "Host key", settingRoute("remotes-add-remote-row"), listOf(web))
+    }
+
+    private fun inBothOrders(vararg hosts: Remote, check: (List<Remote>) -> Unit) {
+        for (order in listOf(hosts.toList(), hosts.reversed())) {
+            val store = HostStore(FakePrefs())
+            for (host in order) requireNotNull(store.saveRemote(host.label, host.url))
+            check(store.remotes())
+        }
+    }
+
+    private fun assertDetail(saved: List<Remote>, label: String, query: String, title: String, tag: String) {
+        val id = saved.single { it.label == label }.id
+        assertDestination(query, title, SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails,
+            remoteId = id, setting = tag), saved)
+    }
+
+    @Test fun aSavedNameKeepsItsInternalSpacesInEitherDirection() {
+        for ((a, b) in listOf("Build 1" to "Build1", "Build 1" to "Build  1", "서울 서버" to "서울서버")) {
+            inBothOrders(ssh.copy(label = a), ssh2.copy(label = b)) { saved ->
+                for (name in listOf(b, a)) {
+                    val typed = name.uppercase()
+                    for (query in listOf("Remote Hosts › $typed › Proxy", "$typed 프록시", "Proxy $typed",
+                        "프록시›RemoteHosts›$typed", "$typed › Proxy", "프록시 › $typed")) {
+                        assertDetail(saved, name, query, "Proxy", "remote-details-advanced")
+                    }
+                }
+            }
+        }
+        inBothOrders(web.copy(label = "Build 1"), web.copy(label = "Build1", url = "https://other.example")) { saved ->
+            assertDetail(saved, "Build1", "Remote Hosts › Build1 › 새 탭 시작 명령", "New Tab with", "remote-details-tab-starts")
+            assertDetail(saved, "Build 1", "New Tab with Build 1", "New Tab with", "remote-details-tab-starts")
+        }
+    }
+
+    @Test fun aNamedWebHostCannotBorrowAnSshSettingFromAnotherSpelling() {
+        for ((a, b) in listOf("Build 1" to "Build1", "Build1" to "Build 1", "서울 서버" to "서울서버")) {
+            inBothOrders(ssh.copy(label = a), web.copy(label = b)) { saved ->
+                for (query in listOf("Remote Hosts › $b › Proxy", "$b 프록시", "Proxy $b", "Host key $b Remote Hosts",
+                    "호스트키 › Remote Hosts › $b", "$b socks", "지문 $b", "$b Prox", "Remote Hosts $b Prox",
+                    "Remote Hosts › $b › fingerprint", "Prox › $b › Remote Hosts", "지문 › Remote Hosts › $b")) {
+                    val hits = find(query, saved)
+                    assertTrue("$query: $hits", hits.none { it.route.remoteId != null || it.route.setting == "remotes-add-remote-row" })
+                }
+                assertDetail(saved, a, "$a Proxy", "Proxy", "remote-details-advanced")
+                assertDetail(saved, a, "Remote Hosts › $a › 지문", "Host key", "remote-details-host-key")
+            }
+        }
+    }
+
+    @Test fun aCompleteRemoteLocationAndTitleBeatWordsInOtherRows() {
+        inBothOrders(web, ssh) { saved ->
+            for (query in listOf("Remote Hosts Lab Host key", "Host key Lab Remote Hosts", "Host key Remote Hosts Lab",
+                "Remote  Hosts  Lab  호스트키", "원격 Lab 호스트 키", "호스트 키 Lab 원격",
+                "Host key › Lab › Remote Hosts", "Host key › Remote Hosts › Lab")) {
+                assertDetail(saved, "Lab", query, "Host key", "remote-details-host-key")
+            }
+            for (query in listOf("RemoteHostsLabHostkey", "Remote HostsLab Host key", "Remote Hosts LabHost key",
+                "Remote Hosts Lab Host key zebra", "Remote Hosts › Lab › Host key › Proxy")) {
+                assertTrue(query, find(query, saved).isEmpty())
+            }
+            assertEquals(REMOTE_OPEN_LINKS, first("Remote Hosts Lab Host ke", saved).title)
+        }
+    }
+
+    @Test fun onlyTheWholeHostAtTheRequestedPositionCanDisplaceAnAlias() {
+        for ((short, long) in listOf("Build" to "Build 1", "1" to "Build 1", "서울" to "서울 서버", "서버" to "서울 서버")) {
+            val joined = long.replace(" ", "")
+            inBothOrders(web.copy(label = short), ssh.copy(label = long)) { saved ->
+                for (query in listOf("$long Host key", "Host key $long", "Remote Hosts $long Host key",
+                    "Host key $long Remote Hosts", "RemoteHosts›$joined›Hostkey", "호스트 키 › $joined", "$joined Host key")) {
+                    assertDetail(saved, long, query, "Host key", "remote-details-host-key")
+                }
+                for (query in listOf("$short Proxy", "Proxy $short", "Remote Hosts › $short › Host key", "$short socks")) {
+                    assertTrue(query, find(query, saved).none { it.route.remoteId != null })
+                }
+            }
+        }
+    }
+
+    @Test fun aLocationAloneStillListsOtherMatchingHosts() {
+        inBothOrders(ssh, ssh2.copy(label = "Lab › SSH")) { saved ->
+            val ids = find("Remote Hosts › Lab", saved).filter { it.title == "Proxy" }.map { it.route.remoteId }
+            assertEquals(saved.map { it.id }, ids)
+            assertDetail(saved, "Lab", "Remote Hosts › Lab › Proxy", "Proxy", "remote-details-advanced")
+            assertDetail(saved, "Lab › SSH", "Remote Hosts › Lab › SSH › Proxy", "Proxy", "remote-details-advanced")
+        }
     }
 
     @Test fun aFullKoreanBreadcrumbNamesTheRowWhileAPagePrefixKeepsItsOriginalOrder() {
