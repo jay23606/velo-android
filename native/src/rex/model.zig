@@ -480,6 +480,7 @@ pub const UiState = struct {
     /// The `host_id` of the machine and account the server runs as, from `server.status` (#855);
     /// null until it says, and while not connected.
     server_host_id: ?[]const u8 = null,
+    server_instance_id: ?[]const u8 = null,
     pane_watches: []const PaneAddress = &.{},
     sessions: []const Session,
     session: ?Id,
@@ -627,6 +628,8 @@ fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4
     try writeOptString(jw, state.server_platform);
     try jw.objectField("serverHostId");
     try writeOptString(jw, state.server_host_id);
+    try jw.objectField("serverInstanceId");
+    try writeOptString(jw, state.server_instance_id);
 
     try jw.objectField("session");
     try writeOptString(jw, state.session);

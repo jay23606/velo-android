@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- Open Rex session and tab links on this phone, or copy one from a session or tab menu to share it.
+
 ### Fixed
 
 - The sidebar hides Found on tailnet while the Activity eye is on.

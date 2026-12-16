@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -443,6 +444,7 @@ internal fun Sidebar(
     drag: RowDrag = remember(list) { RowDrag(list) },
 ) = VeloSurface(VeloTheme.colors.sidebar) {
     val c = VeloTheme.surface
+    val context = LocalContext.current
     var activityOnly by state::activityOnly
     var query by state::query
     var collapsed by state::collapsed
@@ -677,10 +679,12 @@ internal fun Sidebar(
                         // The session's whole order, also while a filter hides rows: a hidden neighbour is still a place.
                         val order = sessionTabOrder(state, row.session)
                         val drawn = readState.activity(row, connected)
+                        val shareLink = if (connected) copyableRexSessionLink(row.session, state.serverInstanceId, row.tab) else null
                         TabRowView(row, connected, drawn, tabMessage(state, row, drawn.block), revealed == id,
                             forward = tabStep(order, row.tab, true) != null, backward = tabStep(order, row.tab, false) != null,
                             transfer = canTransferTab(state, row.session, row.tab), onTransfer = { actions.transferTab(remote, row) },
                             homeScreen = actions.homeScreen, onAddToHomeScreen = { actions.addToHomeScreen(remote, row.session, row) },
+                            onCopyLink = shareLink?.let { link -> { copyToClipboard(context, link) } },
                             tabStarts = { actions.tabStarts(remote) }, onNewTabWith = { start -> actions.newTabWith(remote, row.session, start) },
                             onReveal = { show -> if (show) revealed = id else if (revealed == id) revealed = null },
                             onSelect = { revealed = null; actions.selectTab(remote, row) },
@@ -718,6 +722,7 @@ internal fun Sidebar(
                                 KeepComposed(itemKey) { keeping }
                                 val up = if (connected) sessionStep(rules, shown, group.id, up = true) else null
                                 val down = if (connected) sessionStep(rules, shown, group.id, up = false) else null
+                                val shareLink = if (connected) copyableRexSessionLink(group.id, state.serverInstanceId) else null
                                 SessionHeader(group, connected,
                                     onTap = {
                                         when (headerTap(group)) {
@@ -730,6 +735,7 @@ internal fun Sidebar(
                                     onClose = { actions.closeSession(remote, group) },
                                     homeScreen = actions.homeScreen, onAddToHomeScreen = { actions.addToHomeScreen(remote, group.id, null) },
                                     onAddNewTabToHomeScreen = { actions.addNewTabToHomeScreen(remote, group.id) },
+                                    onCopyLink = shareLink?.let { link -> { copyToClipboard(context, link) } },
                                     onMoveUp = up?.let { { sendMove(host, shown, it, group.label) } },
                                     onMoveDown = down?.let { { sendMove(host, shown, it, group.label) } },
                                     menu = kept.sessionMenu == key to group.id, onMenu = { open -> kept.sessionMenu = if (open) key to group.id else null },
@@ -981,7 +987,8 @@ private fun LazyListScope.activityList(hosts: List<SidebarHost>, query: String, 
                 onClose = { actions.closeTab(host.remote, row) },
                 // As the session list's row: the session's whole order, whatever the Activity list shows of it.
                 others = sessionTabOrder(host.state, row.session).size > 1, onCloseOthers = { actions.closeOtherTabs(host.remote, row) },
-                homeScreen = actions.homeScreen, onAddToHomeScreen = { actions.addToHomeScreen(host.remote, row.session, row) })
+                homeScreen = actions.homeScreen, onAddToHomeScreen = { actions.addToHomeScreen(host.remote, row.session, row) },
+                shareLink = copyableRexSessionLink(row.session, host.state.serverInstanceId, row.tab))
         }
     }
     if (groups.isEmpty()) item(key = "e:activity") {
@@ -1074,6 +1081,7 @@ private fun SessionHeader(
     onMoveUp: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,
     /** Add to Home Screen and Add New Tab to Home Screen ([sessionMenu]'s homeScreen) and what they do. */
     homeScreen: Boolean? = null, onAddToHomeScreen: () -> Unit = {}, onAddNewTabToHomeScreen: () -> Unit = {},
+    onCopyLink: (() -> Unit)? = null,
     /** Whether its `…` menu is open ([SidebarState.sessionMenu]), and how to open and shut it. */
     menu: Boolean, onMenu: (Boolean) -> Unit, modifier: Modifier = Modifier,
 ) {
@@ -1105,7 +1113,7 @@ private fun SessionHeader(
             RowIconButton(Icons.Default.MoreHoriz, sessionMenuDescription(label), { onMenu(true) }, button.testTag("session-menu-$label")
                 .then(if (menu) Modifier.background(VeloTheme.surface.glass, rounded(20.bd)) else Modifier))
             VeloMenu(menu, onDismissRequest = { onMenu(false) }) {
-                for (item in sessionMenu(connected, up = onMoveUp != null, down = onMoveDown != null, homeScreen = homeScreen)) {
+                for (item in sessionMenu(connected, up = onMoveUp != null, down = onMoveDown != null, homeScreen = homeScreen, copyLink = onCopyLink != null)) {
                     val close = item.action == SessionAction.Close
                     VeloMenuItem(item.label, {
                         onMenu(false)
@@ -1115,6 +1123,7 @@ private fun SessionHeader(
                             SessionAction.MoveDown -> onMoveDown?.invoke()
                             SessionAction.AddToHomeScreen -> onAddToHomeScreen()
                             SessionAction.AddNewTabToHomeScreen -> onAddNewTabToHomeScreen()
+                            SessionAction.CopyLink -> onCopyLink?.invoke()
                             SessionAction.Close -> onClose()
                         }
                     }, icon = when (item.action) {
@@ -1122,6 +1131,7 @@ private fun SessionHeader(
                         SessionAction.MoveUp -> Icons.Default.ArrowUpward
                         SessionAction.MoveDown -> Icons.Default.ArrowDownward
                         SessionAction.AddToHomeScreen, SessionAction.AddNewTabToHomeScreen -> Icons.AutoMirrored.Filled.AddToHomeScreen
+                        SessionAction.CopyLink -> Icons.Outlined.Link
                         SessionAction.Close -> Icons.Default.Close
                     }, enabled = item.enabled, destructive = close, note = item.note)
                 }
@@ -1154,6 +1164,7 @@ private fun TabRowView(
     others: Boolean = false, onCloseOthers: () -> Unit = {},
     /** Add to Home Screen ([tabMenu]'s homeScreen) and what it does. */
     homeScreen: Boolean? = null, onAddToHomeScreen: () -> Unit = {},
+    onCopyLink: (() -> Unit)? = null,
     /** The remote's saved shells and commands, read as the menu opens, and New Tab with… one of them (#672). */
     tabStarts: () -> List<TabStart> = { emptyList() }, onNewTabWith: (TabStart) -> Unit = {},
 ) {
@@ -1257,7 +1268,8 @@ private fun TabRowView(
         // The remote's entries are read from the store each time a menu opens, so one saved in Settings shows the next time.
         val starts = if (menu || picking) tabStarts() else emptyList()
         VeloMenu(menu, onDismissRequest = { menu = false }) {
-            for (item in tabMenu(connected, forward, backward, transfer, homeScreen, unread = activity.badge != null, muted = muted, others = others, newTabWith = starts.isNotEmpty())) {
+            for (item in tabMenu(connected, forward, backward, transfer, homeScreen, unread = activity.badge != null,
+                muted = muted, others = others, newTabWith = starts.isNotEmpty(), copyLink = onCopyLink != null)) {
                 val close = item.action == TabAction.Close || item.action == TabAction.CloseOthers
                 // The list runs top to bottom, so forward points down and backward up.
                 val icon = when (item.action) {
@@ -1271,6 +1283,7 @@ private fun TabRowView(
                     TabAction.MoveBackward -> Icons.Default.ArrowUpward
                     TabAction.Transfer -> Icons.Default.DriveFileMove
                     TabAction.AddToHomeScreen -> Icons.AutoMirrored.Filled.AddToHomeScreen
+                    TabAction.CopyLink -> Icons.Outlined.Link
                     TabAction.Close, TabAction.CloseOthers -> Icons.Default.Close
                 }
                 val spoken = item.label.takeIf { item.action == TabAction.MarkUnread || item.action == TabAction.MarkRead }
@@ -1287,6 +1300,7 @@ private fun TabRowView(
                         TabAction.MoveBackward -> onMove(false)
                         TabAction.Transfer -> onTransfer()
                         TabAction.AddToHomeScreen -> onAddToHomeScreen()
+                        TabAction.CopyLink -> onCopyLink?.invoke()
                         TabAction.Close -> onClose()
                         TabAction.CloseOthers -> onCloseOthers()
                     }

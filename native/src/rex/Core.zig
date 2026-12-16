@@ -1708,6 +1708,8 @@ pub const Core = struct {
     /// The `host_id` of the machine and account the server runs as, from `server.status`
     /// (#855); "" until it says, and once the link is down.
     server_host_id: []u8 = &.{},
+    /// The `instance_id` of this running server, used to resolve Rex share links (#1055).
+    server_instance_id: []u8 = &.{},
     /// Whether the server has `session.new_layer`, from its answer to `new_layer_check`; null
     /// until it answers, and while not connected (#664).
     new_layer_offered: ?bool = null,
@@ -5033,6 +5035,7 @@ pub const Core = struct {
             .server_platform = if (self.status == .connected and self.ready and self.server_platform.len > 0) self.server_platform else null,
             .server_api_revision = if (self.status == .connected and self.ready) self.server_api_revision else null,
             .server_host_id = if (self.status == .connected and self.ready and self.server_host_id.len > 0) self.server_host_id else null,
+            .server_instance_id = if (self.status == .connected and self.ready and self.server_instance_id.len > 0) self.server_instance_id else null,
             .sessions = sessions,
             .session = self.selected,
             .view = try self.drawnView(a),
@@ -5800,6 +5803,8 @@ pub const Core = struct {
         self.server_platform = &.{};
         self.gpa.free(self.server_host_id);
         self.server_host_id = &.{};
+        self.gpa.free(self.server_instance_id);
+        self.server_instance_id = &.{};
         self.server_api_revision = null;
         self.control_api_revision = null;
         self.new_layer_offered = null;
@@ -6786,6 +6791,7 @@ pub const Core = struct {
                 // An older server without the method leaves the machine unknown (#855).
                 if (err != null) return;
                 self.setText(&self.server_host_id, protocol.serverHostId(payload orelse .null));
+                self.setText(&self.server_instance_id, model.str(model.get(payload orelse .null, "instance_id")) orelse "");
             },
             // Commands are offered independently, based on the terminal creator on this link.
             .creators => {
@@ -7060,6 +7066,9 @@ pub const Core = struct {
 
     fn applyBootstrap(self: *Core, payload: json.Value) void {
         self.setSessions(model.get(model.get(payload, "attach_all") orelse .null, "sessions"));
+        if (model.get(payload, "server_status")) |status| {
+            self.setText(&self.server_instance_id, model.str(model.get(status, "instance_id")) orelse "");
+        }
         self.ready = true;
         // First on this connection, before new work: the creates whose answer the link before
         // took with it (#796).

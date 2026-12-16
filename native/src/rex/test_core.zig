@@ -3846,6 +3846,7 @@ test "server.status names the machine and account the server runs as, and a serv
         \\{"pid":7,"instance_id":"ac705565-ddde-40d5-9d92-1e8948174895","host_id":" d1543791-b94e-492b-af28-8a0f542aa542 ","started_at":"2026-12-10T00:00:00Z","exit_empty":false,"session_count":1}
     );
     try testing.expectEqualStrings("d1543791-b94e-492b-af28-8a0f542aa542", try recorder.lastString(a, "serverHostId"));
+    try testing.expectEqualStrings("ac705565-ddde-40d5-9d92-1e8948174895", try recorder.lastString(a, "serverInstanceId"));
     try testing.expectEqualStrings("connected", try recorder.lastString(a, "status"));
     try testing.expectEqual(@as(usize, 0), recorder.errorCount());
 
@@ -3860,6 +3861,7 @@ test "server.status names the machine and account the server runs as, and a serv
     try answerError(core, try requestId(core, protocol.methods.serverStatus, ""), "method_not_found");
     try testing.expectEqualStrings("connected", try recorder.lastString(a, "status"));
     try testing.expect(try recorder.lastValue(a, "serverHostId") == .null);
+    try testing.expect(try recorder.lastValue(a, "serverInstanceId") == .null);
     // A reply that names none, as one of a server without a state directory does, names none.
     const none = try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"pid\":7,\"instance_id\":\"ac705565\"}", .{});
     try testing.expectEqualStrings("", protocol.serverHostId(none));

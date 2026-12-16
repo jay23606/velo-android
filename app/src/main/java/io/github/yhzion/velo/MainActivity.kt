@@ -42,6 +42,7 @@ import io.github.yhzion.velo.ui.SshQuestionDialog
 import io.github.yhzion.velo.ui.RexLink
 import io.github.yhzion.velo.ui.RexLinks
 import io.github.yhzion.velo.ui.asText
+import io.github.yhzion.velo.ui.rexLink
 import io.github.yhzion.velo.ui.settingsStart
 import io.github.yhzion.velo.ui.OpeningView
 import io.github.yhzion.velo.ui.Splash
@@ -145,8 +146,10 @@ class MainActivity : ComponentActivity() {
                             key(notificationLaunches.generation) {
                                 val gate = notificationLaunches.token?.let { token ->
                                     val leave = { notificationLaunches.clear() }
-                                    // The tab a `rex://tab` link names is found among the remotes Velo is connected to before it opens (#860).
-                                    if (notificationLaunches.kind == LaunchKind.RexTab) rexTabGate(app, token, shortcuts, leave) else {
+                                    // Share links only look among existing connections; shortcuts can offer a connection.
+                                    if (notificationLaunches.kind == LaunchKind.RexSession) {
+                                        rexSessionGate(app, rexLink(token) as? RexLink.Session, shortcuts.lateMs, leave)
+                                    } else if (notificationLaunches.kind == LaunchKind.RexTab) rexTabGate(app, token, shortcuts, leave) else {
                                         // A remote the user disconnected is offered, not opened (#630): Connect lets the launch go on as before.
                                         disconnectedLaunchGate(app, token, notificationLaunches.kind == LaunchKind.Shortcut, shortcuts, leave)
                                             // A shortcut's address names its target itself; a notification's token is looked up.
@@ -433,10 +436,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * What [intent] asks to open: a pane notification's token, a home-screen shortcut's address (#545), or a `rex://`
-     * link (#860): the window id of a tab's, which opens as a shortcut's tab does, or a settings link, which opens
-     * Settings at its page. Null for none of them. Which it is, is decided here, from the intent's action and its data,
-     * and stays with it.
+     * What [intent] asks to open: a pane notification, a home-screen shortcut, or a Rex link
+     * to a session, tab or Settings page. Other intents do not start an opening.
      */
     private fun launchTarget(intent: Intent?): LaunchTarget? =
         PaneNotifications.token(intent)?.let { LaunchTarget.Opening(it, LaunchKind.Pane) }
@@ -444,6 +445,7 @@ class MainActivity : ComponentActivity() {
             ?: RexLinks.target(intent)?.let { link ->
                 when (link) {
                     is RexLink.Tab -> LaunchTarget.Opening(link.window, LaunchKind.RexTab)
+                    is RexLink.Session -> LaunchTarget.Opening(link.url(), LaunchKind.RexSession)
                     is RexLink.Settings -> LaunchTarget.Settings(link)
                 }
             }

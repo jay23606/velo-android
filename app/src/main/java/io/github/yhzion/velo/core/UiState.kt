@@ -59,6 +59,8 @@ data class UiState(
      * every address that reaches that server. Null until it says, when it names none, and while not connected.
      */
     val serverHostId: String? = null,
+    /** The live Rex server process ID (`instance_id`), used in session share links. */
+    val serverInstanceId: String? = null,
 ) {
     /**
      * What the UI derives from this state and keeps with it ([StateMemo], #358): not on the wire. Main thread only.
@@ -167,6 +169,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
         var serverApiRevision = base?.serverApiRevision
         var serverPlatform = base?.serverPlatform
         var serverHostId = base?.serverHostId
+        var serverInstanceId = base?.serverInstanceId
         var session = base?.session
         var window = base?.window
         var focused = base?.focused
@@ -200,6 +203,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
                 "serverApiRevision" -> serverApiRevision = decodeSerializableElement(descriptor, i, revisionSerializer)
                 "serverPlatform" -> serverPlatform = decodeSerializableElement(descriptor, i, idSerializer)
                 "serverHostId" -> serverHostId = decodeSerializableElement(descriptor, i, idSerializer)
+                "serverInstanceId" -> serverInstanceId = decodeSerializableElement(descriptor, i, idSerializer)
                 "session" -> session = decodeSerializableElement(descriptor, i, idSerializer)
                 "window" -> window = decodeSerializableElement(descriptor, i, idSerializer)
                 "focused" -> focused = decodeSerializableElement(descriptor, i, idSerializer)
@@ -229,6 +233,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
             serverVersion = serverVersion, controlApiRevision = controlApiRevision,
             serverCommit = serverCommit, serverApiRevision = serverApiRevision, serverPlatform = serverPlatform,
             serverHostId = serverHostId,
+            serverInstanceId = serverInstanceId,
             sessions = requireNotNull(sessions), windows = requireNotNull(windows), blocks = requireNotNull(blocks),
             forwards = requireNotNull(forwards))
     }
@@ -250,7 +255,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
             "settledCloseId",
             "confirmedCloseId",
             "balanceNoticeId",
-            "serverVersion", "controlApiRevision", "serverCommit", "serverApiRevision", "serverPlatform", "serverHostId")
+            "serverVersion", "controlApiRevision", "serverCommit", "serverApiRevision", "serverPlatform", "serverHostId", "serverInstanceId")
             .fold(0) { mask, name -> mask or (1 shl fields.getElementIndex(name)) }
     }
 }
