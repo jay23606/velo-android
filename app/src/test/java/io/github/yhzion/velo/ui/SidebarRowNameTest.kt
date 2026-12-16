@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -59,7 +60,8 @@ class SidebarRowNameTest {
 
     @Test fun addRemoteHalfUnderTheFilterFieldKeepsItsName() = assertHalfCoveredRowKeepsItsName("add-remote-row", "Add Remote…")
 
-    @Test fun aFoundServerHalfUnderTheFilterFieldKeepsItsName() = assertHalfCoveredRowKeepsItsName("found-row-studio", "studio")
+    @Test fun aFoundServerHalfUnderTheFilterFieldKeepsItsName() =
+        assertHalfCoveredRowKeepsItsName("found-row-studio", "studio", expandDiscovery = true)
 
     @Test fun aRemoteRowHalfUnderTheFilterFieldKeepsItsWords() =
         assertScrolledRowKeepsItsWords("remote-row-host5", "remote-name-host5", listOf("Remote, host5, Connected"))
@@ -187,7 +189,7 @@ class SidebarRowNameTest {
      * top stays above that node, by about 2 dp for the rows here, though under the band's painted padding; a screen
      * reader goes by the field's node. The row still says [name], once.
      */
-    private fun assertHalfCoveredRowKeepsItsName(tag: String, name: String) {
+    private fun assertHalfCoveredRowKeepsItsName(tag: String, name: String, expandDiscovery: Boolean = false) {
         var height by mutableStateOf(800.dp)
         compose.setContent {
             CompositionLocalProvider(
@@ -203,6 +205,7 @@ class SidebarRowNameTest {
                 }
             }
         }
+        if (expandDiscovery) compose.onNodeWithTag("found-on-tailnet-header").performClick()
         compose.waitForIdle()
         val row = compose.onNodeWithTag(tag)
         val words = compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).getBoundsInRoot()
