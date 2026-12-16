@@ -7,10 +7,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
@@ -193,6 +199,10 @@ class SettingsShownSettingTest {
     fun hostKeySearchWaitsForTheChangedHostToFail() = retryKeySearch(importKey = false, succeeds = false)
 
     @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aRepeatedHostKeySearchStillWaitsForTheNewHostAfterADrag() =
+        retryKeySearch(importKey = false, succeeds = true, previousHostKey = true, drag = true)
+
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
     fun aPreviousHostsKeyCannotAnswerASearchWhenTheJumpHostReadFails() =
         retryKeySearch(importKey = false, succeeds = false, previousHostKey = true)
 
@@ -264,7 +274,7 @@ class SettingsShownSettingTest {
         }
     }
 
-    private fun retryKeySearch(importKey: Boolean, succeeds: Boolean, previousHostKey: Boolean = false) {
+    private fun retryKeySearch(importKey: Boolean, succeeds: Boolean, previousHostKey: Boolean = false, drag: Boolean = false) {
         val lab = Remote("lab", "Lab", "ssh://me@lab.example")
         val words = if (importKey) "키 가져오기" else "호스트 키"
         val target = if (importKey) "ssh-import-key" else "remote-details-host-key"
@@ -334,6 +344,7 @@ class SettingsShownSettingTest {
             assertTrue("retry did not start", started.await(5, TimeUnit.SECONDS))
             result.performClick()
             assertNotSame(previous, session.shown)
+            if (drag) compose.onNodeWithTag("remote-details-content", true).performTouchInput { swipeUp() }
             compose.mainClock.advanceTimeBy(4_000)
             compose.runOnIdle { assertEquals("previous read took the new search", target, session.shown.tag) }
             compose.onNode(reason, true).assertDoesNotExist()
@@ -364,6 +375,70 @@ class SettingsShownSettingTest {
         }
     }
 
+    // A refresh leaves the previous Host key row on screen. Only its address identifies the completed read.
+    private fun awaitKeyFor(host: String) {
+        val key = hasText("$host:22 · ED25519")
+        compose.waitUntil(5_000) { compose.onAllNodes(key, true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun draggingDuringAHostKeyRefreshKeepsThePageWhereTheUserLeftIt() {
+        val lab = Remote("lab", "Lab", "ssh://me@lab.example")
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        lateinit var session: SettingsSession
+        compose.setContent {
+            val context = LocalContext.current
+            val host = remember {
+                FakeSettingsHost(context).apply {
+                    saved = listOf(lab)
+                    val kept = readSsh
+                    readSsh = { url ->
+                        if (url != lab.url) {
+                            started.countDown()
+                            assertTrue(release.await(10, TimeUnit.SECONDS))
+                        }
+                        kept(url)
+                    }
+                }
+            }
+            session = rememberSettingsSession()
+            SettingsShellFrame(host, host, FoldedWidth, session, height = 360)
+        }
+        compose.searchInput().performTextInput("호스트 키")
+        compose.onNodeWithTag("settings-search-hit-host-key@lab").performScrollTo().performClick()
+        compose.awaitHostKeyRow()
+        val scroll = compose.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                hasAnyDescendant(hasTestTag("remote-details-content")),
+        )
+        fun offset() = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val row = assertVisible("remote-details-host-key")
+        assertTrue(offset() > 0f)
+        assertNull(session.shown.pendingTag)
+        row.performTouchInput { click() }
+        compose.runOnIdle { assertEquals("a tap is not a drag", "remote-details-host-key", session.shown.tag) }
+        try {
+            compose.runOnIdle { ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example") }
+            compose.waitForIdle()
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            scroll.performTouchInput { swipeDown() }
+            assertEquals(0f, offset(), 1f)
+            row.assertIsNotDisplayed()
+            compose.mainClock.advanceTimeBy(4_000)
+            release.countDown()
+            awaitKeyFor("jump.example")
+            compose.mainClock.advanceTimeBy(4_000)
+            assertEquals("refresh repeated the jump", 0f, offset(), 1f)
+            row.assertIsNotDisplayed()
+            assertNull(session.shown.tag)
+        } finally {
+            release.countDown()
+            compose.runOnIdle { ConnectionEnds.forget(lab.url) }
+        }
+    }
+
     @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
     fun restoringAPendingHostKeySearchKeepsItsRemoteAndDoesNotRepeatAConsumedJump() {
         val lab = Remote("lab", "Lab", "ssh://me@lab.example")
@@ -391,6 +466,8 @@ class SettingsShownSettingTest {
             compose.onNodeWithTag("settings-search-hit-host-key@lab").performScrollTo().performClick()
             compose.waitForIdle()
             assertEquals("remote-details-host-key", session.shown.tag)
+            compose.onNodeWithTag("remote-details-content", true).performTouchInput { swipeUp() }
+            compose.runOnIdle { assertEquals("remote-details-host-key", session.shown.pendingTag) }
             restoration.emulateSavedInstanceStateRestore()
             assertEquals(lab.id, session.remoteId)
             assertEquals("호스트 키", session.query)
@@ -467,12 +544,15 @@ class SettingsShownSettingTest {
                             unavailable.set(false)
                             ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example")
                         }
-                        compose.awaitHostKeyRow()
+                        awaitKeyFor("jump.example")
                         val row = assertVisible(tag).fetchSemanticsNode()
                         assertEquals("$tag clipped after the retry", row.size.height.toFloat(), row.boundsInRoot.height, 1f)
                     } finally {
                         compose.runOnIdle { ConnectionEnds.forget(lab.url) }
                     }
+                    // Forget switches the key back to the login and starts another read on Dispatchers.IO.
+                    // Start timing the mark only once that read has made Automation available again.
+                    awaitKeyFor("lab.example")
                 }
                 compose.mainClock.advanceTimeBy(4_000)
                 compose.waitForIdle()

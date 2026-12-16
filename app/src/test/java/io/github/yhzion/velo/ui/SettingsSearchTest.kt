@@ -43,6 +43,29 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun aFormerCategoryAndAnExactTitleBeatMatchesInTheTabPath() {
+        val query = "Appearance Custom color"
+        val hits = find(query, emptyList())
+        assertEquals("Custom color", hits.first().title)
+        assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight, setting = "appearance-highlight-custom"),
+            hits.first().route)
+        assertTrue(hits.any { it.route.setting == "appearance-icon-color" })
+        assertTrue(hits.any { it.route.setting == "appearance-shell-theme" })
+        // A partial match still follows the catalog's order.
+        assertEquals("Show colored icons", first("Appearance color").title)
+        settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
+        assertEquals(settingRoute("appearance-highlight-picker"), first(query).route)
+    }
+
+    @Test fun theKoreanHighlightTitleBeatsTheShellIconKeyword() {
+        val highlight = SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight)
+        for (query in listOf("Appearance 강조 색", "강조색", "외관 강조색")) {
+            val hits = find(query, emptyList())
+            assertEquals(query, highlight, hits.first().route)
+            assertTrue(query, hits.any { it.route.setting == "appearance-shell-theme" })
+        }
+    }
+
     @Test fun theKoreanWordsFindTheSameSettings() {
         assertEquals("workspace-undo-close", first("되돌리기").route.setting)
         assertEquals("keyboard-joystick-delay", first("조이스틱").route.setting)

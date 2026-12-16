@@ -3,6 +3,7 @@ package io.github.yhzion.velo.ui
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,6 +69,7 @@ import io.github.yhzion.velo.ui.theme.VeloTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -491,6 +493,15 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
     val automation = when (request?.tag) {
         "remote-details-open-links", "remote-details-tab-starts" -> request
         else -> null
+    }
+    // A refresh can restart a Host key mark. A drag cancels only a search that already
+    // reached its row. A first read or a new selection still has a pending jump.
+    val scroll = LocalPageScroll.current?.state
+    if (scroll != null && request != null && request.tag == SshDetail.HostKey.tag) {
+        LaunchedEffect(request, scroll) {
+            scroll.interactionSource.interactions.first { it is DragInteraction.Start && request.pendingTag == null }
+            request.shown()
+        }
     }
     // A late read must not take the page back from someone already scrolling or editing it.
     val follow = if (automation == null) Modifier else Modifier.pointerInput(automation) {

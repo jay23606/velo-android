@@ -396,8 +396,17 @@ private fun score(words: String, title: String, ko: String, others: List<String>
         names.any { it == words } -> 0
         names.any { it.startsWith(words) } -> 1
         names.any { name -> tokens.all { it in name } } -> 2
-        else -> 3
+        // Only break keyword/path ties for titles moved from Appearance. Its former category
+        // is a separate search field, even when the new path contains "Customize tabs".
+        AppearanceWords in others && matchesAppearanceTitle(words, title, ko) -> 3
+        else -> 4
     }
+}
+
+private fun matchesAppearanceTitle(words: String, title: String, ko: String): Boolean {
+    val category = AppearanceWords.split(", ").firstOrNull { words.startsWith("$it ", ignoreCase = true) }
+    val name = if (category == null) words else words.drop(category.length).trimStart()
+    return name.equals(title, ignoreCase = true) || name.replace(" ", "").equals(ko.replace(" ", ""), ignoreCase = true)
 }
 
 /** The settings' search field, over the categories: its words are the [session]'s, so folding the screen keeps them. */
