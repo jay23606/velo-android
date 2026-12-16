@@ -133,17 +133,22 @@ class ProgramCardPaintTest {
     }
 
     @Test fun theSplitFacesAndBackLayersUseTheMeasuredSlotsAtBothSizes() {
+        val faces = listOf("claude", "btop")
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(4f)) {
                 VeloTheme(size = UiSize.Medium) {
-                    Row {
-                        for (width in listOf(18, 30)) for (dark in listOf(true, false)) {
-                            val config = Panel(width, dark, controls).config
-                            val key = "stack-$width-$dark"
-                            Box(Modifier.size(64.dp).testTag("box-$key"), contentAlignment = Alignment.Center) {
-                                TabTile(programIcon("claude"), config, size = width.dp, panes = 5,
-                                    behind = listOf("codex", "terminal", "docker").map(::programIcon),
-                                    dot = TileDot.Unread, byFace = true, tag = key)
+                    Column {
+                        for (id in faces) {
+                            Row {
+                                for (width in listOf(18, 30)) for (dark in listOf(true, false)) {
+                                    val config = Panel(width, dark, controls).config
+                                    val key = "stack-$id-$width-$dark"
+                                    Box(Modifier.size(64.dp).testTag("box-$key"), contentAlignment = Alignment.Center) {
+                                        TabTile(programIcon(id), config, size = width.dp, panes = 5,
+                                            behind = listOf("codex", "terminal", "docker").map(::programIcon),
+                                            dot = TileDot.Unread, byFace = true, tag = key)
+                                    }
+                                }
                             }
                         }
                     }
@@ -151,13 +156,19 @@ class ProgramCardPaintTest {
             }
         }
         fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        for (width in listOf(18, 30)) for (dark in listOf(true, false)) {
-            val key = "stack-$width-$dark"
+        for (id in faces) for (width in listOf(18, 30)) for (dark in listOf(true, false)) {
+            val key = "stack-$id-$width-$dark"
             val origin = bounds("box-$key").center
             val geometry = cardGeometry(width.toFloat(), Panel(width, dark, controls).config)
-            val height = if (width == 18) 14.307692f else 23.538462f
+            val cardHeight = if (width == 18) 14.307692f else 23.538462f
             val step = if (width == 18) 2.5f else 3.45f
-            assertEquals(height, geometry.height, 0.0001f)
+            assertEquals(cardHeight, geometry.height, 0.0001f)
+            val height = if (id == "claude") width.toFloat() else cardHeight
+            if (id == "claude") {
+                val side = if (width == 18) 11f else 18f
+                assertEquals(side * 4, bounds("$key-logo").width, 1f)
+                assertEquals(side * 4, bounds("$key-logo").height, 1f)
+            }
             assertEquals(if (width == 18) 4f else 7f, geometry.radius)
             assertEquals(if (width == 18) 8.75f else 15f, geometry.slot)
             for (part in listOf("face", "logo")) {
