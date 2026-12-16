@@ -56,6 +56,7 @@ internal enum class PerRemote { Any, Ssh }
 private const val AppearanceWords = "Appearance, 외관"
 private const val WorkspaceWords = "Workspace, 작업 공간"
 private const val RemotesWords = "Remotes, 원격"
+private const val AboutWords = "About, 정보"
 
 /**
  * A setting as the search finds it: its [title] and [ko] name, the words it is looked for with ([words], English and
@@ -75,7 +76,7 @@ internal class SettingEntry(
         Workspace -> WorkspaceWords
         Terminal -> "$AppearanceWords, 터미널"
         Remotes -> RemotesWords
-        About -> "About, 정보"
+        About -> AboutWords
         else -> null
     },
 ) {
@@ -263,9 +264,9 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Log out", "로그아웃", Remotes, SettingsLevel.Device, "tailscale-log-out",
         words = "sign out, log out of tailscale, every remote disconnects, 로그아웃, 로그 아웃",
         notes = listOf(tailnetQuestion(TailnetAction.LogOut, "").text), needs = until(loggedIn) { it.tailnetControlLocked }),
-    SettingEntry(KeyPageAction.Import.label, "키 가져오기", Remotes, SettingsLevel.SshKey, "ssh-import-key",
+    SettingEntry(KeyPageAction.Import.label, "키 가져오기", Remotes, SettingsLevel.SshKey, KeyPageAction.Import.tag,
         words = "import, private key, key file, 개인 키, 키 파일"),
-    SettingEntry(KeyPageAction.Replace.label, "키 교체", Remotes, SettingsLevel.SshKey, "ssh-replace-key", subtitle = REPLACE_KEY_NOTE,
+    SettingEntry(KeyPageAction.Replace.label, "키 교체", Remotes, SettingsLevel.SshKey, KeyPageAction.Replace.tag, subtitle = REPLACE_KEY_NOTE,
         words = "new key, regenerate, phone key, 새 키, 키 바꾸기"),
     SettingEntry(AddRemoteCommand, "원격 추가", Remotes, tag = "remotes-add-remote-row",
         words = "add host, server, pair, qr code, new remote, 서버 추가, 페어링"),
@@ -305,6 +306,28 @@ internal val SettingsNavigationEntries = listOf(
 )
 private val searchable = SettingsCatalog + SettingsNavigationEntries
 
+// A complete old breadcrumb names the page and its children in catalog order.
+// Match it as a unit: a word in another heading (e.g. Terminal in Font size)
+// does not make that setting a child of Terminal font.
+private val oldPagePaths = buildMap {
+    for ((level, entries) in SettingsCatalog.groupBy { it.level }) {
+        val categories = when (level) {
+            SettingsLevel.Highlight, SettingsLevel.Font, SettingsLevel.Cursor -> AppearanceWords
+            SettingsLevel.KeyBar, SettingsLevel.Macros, SettingsLevel.KeyFeel, SettingsLevel.TapGestures -> "Keyboard, 키보드"
+            SettingsLevel.AlertTypes -> "Notifications, 알림"
+            SettingsLevel.Device, SettingsLevel.SshKey -> RemotesWords
+            SettingsLevel.Updates, SettingsLevel.Licenses -> AboutWords
+            else -> continue
+        }
+        val page = entries.first()
+        val names = if (level == SettingsLevel.Font) listOf(level.title, "터미널 글꼴", page.title, page.ko)
+            else listOf(level.title, page.ko)
+        for (category in categories.split(", ")) for (name in names) {
+            put("$category›$name".lowercase().replace(" ", ""), entries)
+        }
+    }
+}
+
 /** The setting whose row is [tag] (the page's own, not a saved remote's); null for a tag no setting has. */
 internal fun catalogEntry(tag: String): SettingEntry? = SettingsCatalog.firstOrNull { it.tag == tag && it.perRemote == null }
 
@@ -322,6 +345,12 @@ internal fun settingRoute(tag: String): SettingsRoute {
 /** A setting the search found: its [title], where it is ([place]), what it waits for ([hint]), and where picking it goes. */
 internal data class SettingsHit(val key: String, val title: String, val place: String, val hint: String?, val route: SettingsRoute)
 
+private fun SettingEntry.hit(settings: Settings, tailnet: TailnetState): SettingsHit {
+    val waits = needs(settings, tailnet)
+    return SettingsHit(keyOf(title), title, place, waits?.hint,
+        waits?.route ?: SettingsRoute(category, level, setting = tag))
+}
+
 /**
  * The settings [query] finds, the best first: a name, English or Korean, that is the words, then one that starts with
  * them, then one holding them, then the other words, the lines written about it and the place. Every word of the
@@ -332,8 +361,11 @@ internal data class SettingsHit(val key: String, val title: String, val place: S
 internal fun searchSettings(query: String, settings: Settings, saved: List<Remote>, tailnet: TailnetState): List<SettingsHit> {
     val words = query.trim().lowercase()
     if (words.isEmpty()) return emptyList()
-    // Keep the separator as a required token, including in pasted paths without spaces.
     val path = '›' in words
+    if (path) oldPagePaths[words.replace(" ", "")]?.let { entries ->
+        return entries.map { it.hit(settings, tailnet) }
+    }
+    // Keep the separator as a required token even in a partial path.
     val tokens = (if (path) words.replace("›", " › ") else words).split(' ').filter { it.isNotEmpty() }
     val found = mutableListOf<Pair<Int, SettingsHit>>()
     fun offer(title: String, ko: String, others: List<String?>, hit: () -> SettingsHit) {
@@ -353,11 +385,7 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
             PerRemote.Ssh -> saved.filter { isSshLocator(it.url) }
         }
         when {
-            remotes == null -> offer(entry.title, entry.ko, others) {
-                val waits = entry.needs(settings, tailnet)
-                SettingsHit(keyOf(entry.title), entry.title, entry.place, waits?.hint,
-                    waits?.route ?: SettingsRoute(entry.category, entry.level, setting = entry.tag))
-            }
+            remotes == null -> offer(entry.title, entry.ko, others) { entry.hit(settings, tailnet) }
             remotes.isEmpty() -> offer(entry.title, entry.ko, others) {
                 val hint = if (entry.perRemote == PerRemote.Ssh) "In an SSH remote's details" else "In a saved remote's details"
                 SettingsHit(keyOf(entry.title), entry.title, Remotes.title, hint, settingRoute("remotes-add-remote-row"))

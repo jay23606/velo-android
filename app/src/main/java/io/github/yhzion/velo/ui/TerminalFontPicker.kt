@@ -219,7 +219,7 @@ internal fun TerminalFontSettings(host: SettingsHost, modifier: Modifier = Modif
     // drawn and takes the ask however far the list was scrolled.
     val shown = LocalShownSetting.current
     LaunchedEffect(shown) {
-        if (shown?.tag == "font-slot" || shown?.tag == "font-import-button") list.scrollToItem(0)
+        if (shown?.pendingTag == "font-slot" || shown?.pendingTag == "font-import-button") list.scrollToItem(0)
     }
     LazyColumn(Modifier.weight(1f, fill = false).testTag("font-picker-content"), state = list, contentPadding = PaddingValues(bottom = space.s24)) {
         item {

@@ -22,6 +22,7 @@ import io.github.yhzion.velo.ui.theme.RaisedCard
 import io.github.yhzion.velo.ui.theme.MenuItem
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.ButtonKind
+import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.shownSetting
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
@@ -260,7 +261,9 @@ internal fun keyActionText(action: KeyAction, key: SshKey): String? = when (acti
 internal fun keysNote(count: Int): String? = if (count > MAX_OFFERED_KEYS) "Velo offers the first $MAX_OFFERED_KEYS keys to a host." else null
 
 /** A button of the SSH key page itself: Import adds a key after the ones kept; Replace makes a new phone key. */
-internal enum class KeyPageAction(val label: String) { Import("Import key…"), Replace("Replace key…") }
+internal enum class KeyPageAction(val label: String, val tag: String) {
+    Import("Import key…", "ssh-import-key"), Replace("Replace key…", "ssh-replace-key"),
+}
 
 /** What replacing the phone key costs, said under Replace and in its question. */
 internal const val REPLACE_KEY_NOTE = "Hosts that know only the current key ask for a password again."
@@ -544,8 +547,14 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
         }
     }
 
+    // Only yield a delayed jump if the previous list already offered its action.
+    // The first read offers neither, and a failed read offered Replace but no Import.
+    val request = LocalShownSetting.current
+    if (!loaded && request != null && keyPageActions(list).any { it.tag == request.pendingTag }) {
+        LocalPageScroll.current?.CancelOnScrollEffect(request)
+    }
     val shown = if (!loaded && list == KeyList.Unavailable) KeyList.Loading else list
-    val importTag = if (loaded) "ssh-import-key" else null
+    val importTag = KeyPageAction.Import.tag.takeIf { loaded }
     val rows = (shown as? KeyList.Ready)?.keys?.let(::keyRows).orEmpty()
     val pageActions = keyPageActions(shown)
     val space = VeloTheme.space
@@ -582,7 +591,7 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
                 }
             }
         }
-        if (KeyPageAction.Replace in pageActions) Column(Modifier.padding(top = space.s24).shownSetting("ssh-replace-key"), verticalArrangement = Arrangement.spacedBy(space.s8)) {
+        if (KeyPageAction.Replace in pageActions) Column(Modifier.padding(top = space.s24).shownSetting(KeyPageAction.Replace.tag), verticalArrangement = Arrangement.spacedBy(space.s8)) {
             VeloButton(KeyPageAction.Replace.label, { act(KeyPageAction.Replace) }, Modifier.fillMaxWidth(), enabled = !busy, tag = "ssh-replace-key-button")
             // Under Replace: what it costs, or its failure and every failure while the keys are not listed.
             val failure = problemUnder(KeyPageGroup.PhoneKey, problem, shown)

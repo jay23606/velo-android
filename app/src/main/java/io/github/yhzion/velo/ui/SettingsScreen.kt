@@ -31,6 +31,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import io.github.yhzion.velo.core.Remote
 import io.github.yhzion.velo.ui.theme.LocalOverlayLayer
 import io.github.yhzion.velo.ui.theme.LocalOverlayCount
@@ -79,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.LicenseComponent
 import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.LocalShownSetting
+import io.github.yhzion.velo.ui.theme.ShownSetting
 
 // Settings is a modal over the originating screen (OverlayHost). On a phone and the folded
 // screen it fills the window: the categories first, each opening a page with Back in its header.
@@ -308,6 +312,7 @@ internal fun SettingsPanel(
     val detail = remember(session, scrollStates) {
         movableContentOf { h: SettingsHost, wide: Boolean, at: OpenPage -> SettingsDetail(h, session, scrollStates, wide, at) }
     }
+    session.shown.FadeEffect()
     BackHandler(enabled = back != null) { back?.invoke() }
     CompositionLocalProvider(
         LocalSettingsOpen provides start.open, LocalShownSetting provides session.shown, LocalSettingsSession provides session,
@@ -358,9 +363,26 @@ private fun escapeSteps(root: RootFocus, overlaid: () -> Boolean, step: () -> Un
  * Keyboard page held near the top or the bottom of the page's [view] (#392). Its [state] is how far it is scrolled.
  */
 @Stable
-internal class PageScroll(val state: ScrollState) {
+internal class PageScroll(val state: ScrollState) : NestedScrollConnection {
     /** The page's view, what it shows of what it scrolls, as it was last placed. */
     var view: LayoutCoordinates? = null
+    private var cancellable: ShownSetting? = null
+
+    /** A page waiting on a refresh can yield its jump to someone who has moved on. */
+    @Composable
+    fun CancelOnScrollEffect(request: ShownSetting) {
+        DisposableEffect(this, request) {
+            cancellable = request
+            onDispose { cancellable = null }
+        }
+    }
+
+    // Paging, accessibility and focus moves dispatch nested scrolls. Remeasuring
+    // a shorter page only clamps its value, leaving the pending request intact.
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput && consumed.y != 0f) cancellable?.cancelOnScroll()
+        return Offset.Zero
+    }
 }
 
 /** The scroll of the page this lies on; null where none is offered, and nothing scrolls it then. */
@@ -487,7 +509,7 @@ private fun ScrollPage(expanded: Boolean, modifier: Modifier, content: @Composab
     PageTopEffect { scroll.state.scrollTo(0) }
     Box(if (expanded) modifier else Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().then(if (expanded) Modifier.testTag("settings-detail") else Modifier)
-            .cancelAutomationOnScroll().pageScroll(scroll)) {
+            .nestedScroll(scroll).pageScroll(scroll)) {
             Column(if (expanded) Modifier else modifier) { CompositionLocalProvider(LocalPageScroll provides scroll) { content() } }
         }
         PageSayingLine()

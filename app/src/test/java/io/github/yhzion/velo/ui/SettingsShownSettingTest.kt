@@ -3,11 +3,14 @@ package io.github.yhzion.velo.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -42,6 +45,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -49,12 +53,14 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.yhzion.velo.FakeKeys
 import io.github.yhzion.velo.FakePrefs
 import io.github.yhzion.velo.FakeSealer
+import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.SshKeyTool
 import io.github.yhzion.velo.SshSecrets
 import io.github.yhzion.velo.TailnetState
@@ -69,8 +75,10 @@ import io.github.yhzion.velo.fidelity.awaitHostKeyRow
 import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.OverlayLayer
 import io.github.yhzion.velo.ui.theme.OverlayLayerBox
+import io.github.yhzion.velo.ui.theme.ShownSetting
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.shownSetting
 import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -431,10 +439,93 @@ class SettingsShownSettingTest {
     @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
     fun aTabStartsJumpIsConsumedOnceWithoutInput() = countJumps("remote-details-tab-starts")
 
-    @Test fun anImportJumpIsConsumedOnceWithoutInput() {
-        val route = settingRoute("ssh-import-key")
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aCompletedTextStyleJumpDoesNotReopenTheTopOfTheFontList() = reattachFonts("font-slot")
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aCompletedImportFontJumpDoesNotReopenTheTopOfTheFontList() = reattachFonts("font-import-button")
+
+    private fun reattachFonts(target: String) {
+        lateinit var session: SettingsSession
+        val route = settingRoute(target)
         val attached = mutableStateOf(true)
-        val secrets = SshSecrets(FakePrefs(), FakeSealer(), FakeKeys())
+        compose.setContent {
+            val context = LocalContext.current
+            val host = remember { FakeSettingsHost(context) }
+            session = rememberSettingsSession(route)
+            val holder = rememberSaveableStateHolder()
+            VeloTheme(UiSize.Medium) {
+                CompositionLocalProvider(LocalSettingsSession provides session, LocalShownSetting provides session.shown) {
+                    OverlayLayerBox(remember { OverlayLayer() }, Modifier.fillMaxSize()) {
+                        if (attached.value) holder.SaveableStateProvider("font") {
+                            TerminalFontSettings(host, Modifier.requiredSize(393.dp, 300.dp))
+                        }
+                    }
+                }
+            }
+        }
+        val list = compose.onNodeWithTag("font-picker-content")
+        assertVisible(target)
+        assertNull(session.shown.pendingTag)
+        val first = list.axis().value()
+        list.performScrollToIndex(1)
+        val moved = list.axis().value()
+        assertTrue(moved > first)
+        compose.runOnIdle { attached.value = false }
+        list.assertDoesNotExist()
+        compose.runOnIdle { attached.value = true }
+        assertEquals(moved, list.axis().value(), 0.01f)
+        compose.runOnIdle { session.go(route) }
+        assertVisible(target)
+        assertTrue(list.axis().value() < moved)
+    }
+
+    @Test fun everySearchRowCanBeReplacedWithoutRepeatingACompletedJump() {
+        // Include the fallback rows as well as the normal ones. In particular Control server
+        // can move its mark to another row, and Custom color can open on the swatch.
+        val settings = Settings(FakePrefs())
+        val tags = SettingsCatalog.flatMap {
+            listOfNotNull(it.tag, it.needs(settings, TailnetState.Off)?.tag)
+        }.distinct()
+        var calls = 0
+        val replaced = mutableStateOf(false)
+        val request = mutableStateOf(ShownSetting(null))
+        compose.setContent {
+            VeloTheme(UiSize.Medium) {
+                CompositionLocalProvider(LocalShownSetting provides request.value) {
+                    Box(CountRequests { calls++ }) {
+                        key(replaced.value) { Box(Modifier.fillMaxSize().shownSetting(request.value.tag)) }
+                    }
+                }
+            }
+        }
+        val wrong = mutableMapOf<String, List<Int>>()
+        for (tag in tags) {
+            val counts = mutableListOf<Int>()
+            compose.runOnIdle { calls = 0; request.value = ShownSetting(tag) }
+            compose.runOnIdle {
+                counts += calls
+                assertNull(tag, request.value.pendingTag)
+                replaced.value = !replaced.value
+            }
+            compose.runOnIdle { counts += calls; request.value = ShownSetting(tag) }
+            compose.runOnIdle { counts += calls }
+            if (counts != listOf(1, 1, 2)) wrong[tag] = counts
+        }
+        assertTrue("first, replacement, reselect: $wrong", wrong.isEmpty())
+    }
+
+    @Test fun anImportJumpIsConsumedOnceWithoutInput() = countKeyJumps("ssh-import-key")
+
+    @Test fun aReplaceJumpIsConsumedOnceEvenWhenTheRetryAlsoFails() = countKeyJumps("ssh-replace-key", unavailable = true)
+
+    private fun countKeyJumps(target: String, unavailable: Boolean = false) {
+        val route = settingRoute(target)
+        val attached = mutableStateOf(true)
+        val keys = if (!unavailable) FakeKeys() else object : SshKeyTool by FakeKeys() {
+            override fun generate(comment: String): Pair<String, String> = error("unavailable")
+        }
+        val secrets = SshSecrets(FakePrefs(), FakeSealer(), keys)
         var calls = 0
         lateinit var session: SettingsSession
         compose.setContent {
@@ -448,14 +539,14 @@ class SettingsShownSettingTest {
             }
         }
         compose.waitForIdle()
-        assertEquals("ssh-import-key", session.shown.tag)
+        assertEquals(target, session.shown.tag)
         assertNull(session.shown.pendingTag)
         val counts = mutableListOf(calls)
         compose.runOnIdle { session.slot(KeyFormSlot) { KeyForm() }.reads++ }
         compose.runOnIdle { counts += calls; attached.value = false }
-        compose.onNodeWithTag("ssh-import-key-button").assertDoesNotExist()
+        compose.onNodeWithTag("$target-button").assertDoesNotExist()
         compose.runOnIdle { attached.value = true }
-        compose.onNodeWithTag("ssh-import-key-button").assertExists()
+        compose.onNodeWithTag("$target-button").assertExists()
         compose.runOnIdle { counts += calls; session.go(route) }
         compose.runOnIdle { counts += calls }
         assertEquals("first, refresh, reattach, select again", listOf(1, 1, 1, 2), counts)
@@ -493,10 +584,14 @@ class SettingsShownSettingTest {
             compose.runOnIdle { ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example") }
             awaitKeyFor("jump.example")
             counts += calls
+            // Our receiver absorbs the reveal. Reattaching the group must not restart a
+            // separate scroll to compensate for the security rows arriving a second time.
+            val before = pageScroll("remote-details-content").axis().value()
             compose.runOnIdle { attached.value = false }
             compose.onNodeWithTag("remote-details-content", true).assertDoesNotExist()
             compose.runOnIdle { attached.value = true }
             awaitKeyFor("jump.example")
+            assertEquals("restarted an old anchor", before, pageScroll("remote-details-content").axis().value(), 1f)
             counts += calls
             compose.runOnIdle { session.go(route) }
             compose.waitForIdle()
@@ -784,6 +879,193 @@ class SettingsShownSettingTest {
         completeRead()
         row.assertIsDisplayed()
         assertNull(session.shown.pendingTag)
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun pagingCancelsAnImportSelectedDuringAReadyRefresh() = displaceImport(Move.PageUp)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aScreenReaderCanDisplaceAnImportSelectedDuringAReadyRefresh() = displaceImport(Move.Accessibility)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun draggingCancelsAnImportSelectedDuringAReadyRefresh() = displaceImport(Move.Drag)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aWheelCancelsAnImportSelectedDuringAReadyRefresh() = displaceImport(Move.Wheel)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun movingFocusCancelsAnImportSelectedDuringAReadyRefresh() = displaceImport(Move.Focus)
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun displaceImport(move: Move) {
+        val keys = KeySearch("ssh-import-key", height = if (move == Move.Focus) 220 else 360)
+        keys.completeRead()
+        val row = assertVisible(keys.target)
+        compose.runOnIdle { keys.inputMode.requestInputMode(InputMode.Keyboard) }
+        row.requestFocus().assertIsFocused()
+        compose.runOnIdle { keys.session.slot(KeyFormSlot) { KeyForm() }.reads++ }
+        keys.selectAgain()
+        row.performKeyInput { pressKey(Key.A) }
+        val before = keys.offset()
+        assertEquals(keys.target, keys.session.shown.pendingTag)
+        when (move) {
+            Move.Focus -> compose.onNodeWithTag("ssh-copy-install-command").requestFocus().assertIsFocused()
+            Move.PageUp -> row.performKeyInput { pressKey(Key.PageUp) }
+            Move.Accessibility -> keys.scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -before) }
+            Move.Drag -> keys.scroll.performTouchInput { swipeDown() }
+            Move.Wheel -> keys.scroll.performMouseInput { moveTo(center); scroll(-8f) }
+            else -> error("Unexpected move $move")
+        }
+        if (move == Move.Wheel) compose.mainClock.advanceTimeBy(500)
+        keys.assertDisplaced(before)
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aCompletedReplaceDoesNotScrollAgainWhenTheResumedReadFails() {
+        val keys = KeySearch("ssh-replace-key", height = 260)
+        keys.completeRead(fail = true)
+        val replace = assertVisible(keys.target)
+        assertNull(keys.session.shown.pendingTag)
+        compose.runOnIdle { keys.inputMode.requestInputMode(InputMode.Keyboard) }
+        replace.requestFocus().assertIsFocused()
+        val before = keys.offset()
+        replace.performKeyInput { pressKey(Key.PageUp) }
+        val moved = keys.offset()
+        assertTrue(moved < before)
+        assertEquals(keys.target, keys.session.shown.tag)
+        keys.resume()
+        keys.completeRead(fail = true)
+        assertEquals("replayed Replace", moved, keys.offset(), 1f)
+        keys.selectAgain()
+        assertVisible(keys.target)
+        assertTrue(keys.offset() > moved)
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aScrollCanDisplaceANewReplaceWhileRetryingAnUnavailableList() {
+        val keys = KeySearch("ssh-replace-key", height = 148)
+        keys.completeRead(fail = true)
+        keys.resume()
+        keys.selectAgain()
+        val before = keys.offset()
+        keys.scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -before) }
+        keys.assertDisplaced(before)
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun replaceWaitsForFirstLoadAndAnExplicitReselectionAfterScrolling() {
+        val keys = KeySearch("ssh-replace-key", height = 148)
+        keys.scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 80f) }
+        assertTrue(keys.offset() > 0f)
+        assertEquals(keys.target, keys.restoredPending())
+        keys.completeRead(fail = true)
+        assertVisible(keys.target)
+        keys.resume()
+        keys.scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -1000f) }
+        keys.selectAgain()
+        compose.mainClock.advanceTimeBy(4_000)
+        assertEquals(keys.target, keys.restoredPending())
+        keys.completeRead()
+        assertVisible(keys.target)
+        assertNull(keys.restoredPending())
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun scrollingWhileNoImportWasOfferedStillWaitsForTheFirstUsableList() {
+        val keys = KeySearch("ssh-import-key", height = 148)
+        fun scrollWhileWaiting() {
+            val before = keys.offset()
+            keys.scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, if (before == 0f) 80f else -before) }
+            assertTrue(before != keys.offset())
+            compose.mainClock.advanceTimeBy(4_000)
+            assertEquals(keys.target, keys.session.shown.pendingTag)
+            assertEquals(keys.target, keys.restoredPending())
+        }
+        scrollWhileWaiting()
+        keys.completeRead(fail = true)
+        compose.onNode(hasContentDescription(KEYS_UNAVAILABLE), true).assertIsDisplayed()
+        assertNull(keys.session.shown.pendingTag)
+        keys.resume()
+        keys.selectAgain()
+        scrollWhileWaiting()
+        keys.completeRead()
+        assertVisible(keys.target)
+        assertNull(keys.session.shown.pendingTag)
+    }
+
+    // Run each read only after the page and any user input have settled.
+    private inner class KeySearch(val target: String, height: Int = 360) {
+        private val reads = ArrayDeque<Runnable>()
+        private val route = settingRoute(target)
+        private var unavailable = false
+        private lateinit var life: LifecycleRegistry
+        lateinit var session: SettingsSession
+        lateinit var inputMode: InputModeManager
+        val scroll get() = pageScroll("ssh-content")
+
+        init {
+            compose.setContent {
+                inputMode = LocalInputModeManager.current
+                life = LocalLifecycleOwner.current.lifecycle as LifecycleRegistry
+                val context = LocalContext.current
+                val fake = remember { FakeSettingsHost(context) }
+                val host = remember {
+                    val keys = FakeKeys()
+                    object : SettingsHost by fake {
+                        override val io = Executor { reads.addLast(it) }.asCoroutineDispatcher()
+                        override val sshSecrets = SshSecrets(FakePrefs(), FakeSealer(), object : SshKeyTool by keys {
+                            override fun generate(comment: String): Pair<String, String> {
+                                if (unavailable) error("unavailable")
+                                return keys.generate(comment)
+                            }
+                        })
+                    }
+                }
+                session = rememberSettingsSession(route)
+                SettingsShellFrame(host, fake, FoldedWidth, session, height = height)
+            }
+            compose.waitForIdle()
+            assertEquals(target, session.shown.pendingTag)
+        }
+
+        fun completeRead(fail: Boolean = false) {
+            compose.runOnIdle { unavailable = fail; reads.removeFirst().run() }
+            compose.waitForIdle()
+        }
+
+        fun resume() {
+            compose.runOnIdle { life.currentState = Lifecycle.State.STARTED }
+            compose.runOnIdle { life.currentState = Lifecycle.State.RESUMED }
+            compose.onNodeWithTag("ssh-replace-key-button").assertDoesNotExist()
+        }
+
+        fun offset() = scroll.axis().value()
+
+        fun selectAgain() {
+            val previous = session.shown
+            compose.runOnIdle { session.go(route) }
+            compose.waitForIdle()
+            assertNotSame(previous, session.shown)
+        }
+
+        fun restoredPending(): String? {
+            val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
+            return SettingsSession.Saver.restore(saved)!!.shown.pendingTag
+        }
+
+        fun assertDisplaced(before: Float) {
+            val moved = offset()
+            assertTrue("expected movement from $before, got $moved", moved < before)
+            val restored = restoredPending()
+            completeRead()
+            assertEquals("refresh took the page back", moved, offset(), 1f)
+            assertNull("restored a cancelled jump", restored)
+            assertNull(session.shown.pendingTag)
+            selectAgain()
+            assertVisible(target)
+            assertTrue(offset() > moved)
+            assertNull(session.shown.pendingTag)
+        }
     }
 
     @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])

@@ -113,6 +113,42 @@ class SettingsSearchTest {
         assertTrue(find("Keyboard › Open keyboard when a session connects", emptyList()).isEmpty())
     }
 
+    @Test fun everyOldPagePathFindsOnlyItsOwnEntriesInOrderInEitherLanguage() {
+        val pages = mapOf(
+            listOf("Appearance", "외관") to listOf(SettingsLevel.Highlight, SettingsLevel.Font, SettingsLevel.Cursor),
+            listOf("Keyboard", "키보드") to listOf(SettingsLevel.KeyBar, SettingsLevel.Macros, SettingsLevel.KeyFeel, SettingsLevel.TapGestures),
+            listOf("Notifications", "알림") to listOf(SettingsLevel.AlertTypes),
+            listOf("Remotes", "원격") to listOf(SettingsLevel.Device, SettingsLevel.SshKey),
+            listOf("About", "정보") to listOf(SettingsLevel.Updates, SettingsLevel.Licenses),
+        )
+        for ((categories, levels) in pages) for (level in levels) {
+            val entries = SettingsCatalog.filter { it.level == level }
+            val page = entries.first()
+            val names = mutableSetOf(level.title, page.title, page.ko)
+            if (level == SettingsLevel.Font) names += "터미널 글꼴"
+            val expected = entries.map { first(it.title) }
+            for (category in categories) for (name in names) {
+                for (title in setOf(name, name.replace(" ", ""), name.replace(" ", "  "))) {
+                    for (separator in listOf(" › ", "›", " ›", "› ", "  ›  ")) {
+                        val query = category + separator + title
+                        assertEquals(query, expected, find(query, listOf(ssh, web)))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun compactOldPathsKeepTheirChildrenAndDoNotChangePlainSearch() {
+        assertEquals(listOf("Highlight color", "Custom color"), find("Appearance › Highlightcolor", emptyList()).map { it.title })
+        assertEquals(listOf("Font", ImportFont, "Text style"), find("Appearance›Terminalfont", emptyList()).map { it.title })
+        assertEquals(listOf(SSH_KEY_ROW, KeyPageAction.Import.label, KeyPageAction.Replace.label),
+            find("원격 › SSH키", emptyList()).map { it.title })
+        assertTrue(find("Remotes › Terminalfont", emptyList()).isEmpty())
+        assertTrue(find("Appearance › Terminalfont zebra", emptyList()).isEmpty())
+        assertTrue(find("Appearance Terminalfont", emptyList()).isEmpty())
+        assertEquals("Show colored icons", first("Appearance color").title)
+    }
+
     @Test fun theKoreanWordsFindTheSameSettings() {
         assertEquals("workspace-undo-close", first("되돌리기").route.setting)
         assertEquals("keyboard-joystick-delay", first("조이스틱").route.setting)
