@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- The sidebar hides Found on tailnet while the Activity eye is on.
+
 ## 2.45.0 - 2026-12-16
 
 ### Changed
