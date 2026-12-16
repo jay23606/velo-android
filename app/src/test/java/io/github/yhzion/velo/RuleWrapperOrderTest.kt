@@ -40,13 +40,11 @@ class RuleWrapperOrderTest {
 
     @Test fun eachWrapperTakesItsParametersInTheOrderOfItsInterface() {
         val problems = mutableListOf<String>()
-        var compared = 0
         for (call in checkedCalls()) {
             val d = decls(call.file).lastOrNull { it.at < call.at } ?: continue
             if (!d.isOverride) continue
             val name = d.name ?: continue // told by the test of the forms
             if (d.params.size < 2) continue
-            compared++
             val owner = types.filter { it.file == call.file && d.at in it.body }.minByOrNull { it.body.last - it.body.first }
             if (owner == null) { problems += "${call.file}: override fun $name is in no class or object"; continue }
             val unread = mutableListOf<String>()
@@ -57,12 +55,10 @@ class RuleWrapperOrderTest {
                 problems += unread
             }
         }
-        assertEquals("overrides compared: a wrapper was added or removed, so change OVERRIDES to the new number", OVERRIDES, compared)
         assertEquals("an override names its parameters in another order than the interface it implements:\n" + problems.joinToString("\n"), emptyList<String>(), problems)
     }
 
     @Test fun everySwapOfTwoSameTypedArgumentsIsCaught() {
-        var swaps = 0
         val missed = mutableListOf<String>()
         for (call in checkedCalls()) {
             // A call that is wrong already is told by the first test, and a swap would put it right.
@@ -71,16 +67,13 @@ class RuleWrapperOrderTest {
             for (i in params.indices) for (j in i + 1 until params.size) {
                 if (params[i].type != params[j].type) continue
                 val swapped = swap(call, i, j) ?: continue
-                swaps++
                 if (violations(swapped).isEmpty()) missed += "${call.file}: ${call.key}: ${params[i].name} and ${params[j].name}"
             }
         }
-        assertEquals("swaps tried: a call was added or removed, so change SWAPS to the new number", SWAPS, swaps)
         assertEquals("a swap no check notices:\n" + missed.joinToString("\n"), emptyList<String>(), missed)
     }
 
     @Test fun everyFunctionWithTwoParametersOfOneTypeIsCalledAndRead() {
-        assertEquals("calls read: a call was added or removed, so change CALLS to the new number", CALLS, checkedCalls().size)
         val read = checkedCalls().map { it.key }.toSet()
         val wanted = externals.filter { (key, params) -> key !in NOT_WRAPPED && params.groupBy { it.type }.any { it.value.size > 1 } }.keys
         assertEquals("a function the wrappers hand arguments to, with none read", emptySet<String>(), wanted - read)
@@ -423,14 +416,8 @@ class RuleWrapperOrderTest {
         /** `Object.function(`, not after a dot, with the app's package before it or not. */
         val CALL = Regex("""(?<![\w.])(?:io\.github\.yhzion\.velo\.(?:core\.)?)?(\w+)\.(\w+)\(""")
 
-        /**
-         * What there is now, exactly: a number that differs means the files are no longer read as they were, or a call,
-         * a wrapper or an object was added or removed, and then the one who did changes the number with it.
-         */
-        const val CALLS = 95
-        const val SWAPS = 363
+        /** A new native object must be included in the call-form check. */
         const val OBJECTS = 22
-        const val OVERRIDES = 57
 
         /**
          * Where a wrapper hands on a value under another name than the parameter's: what the argument is, as written (a

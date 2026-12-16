@@ -445,6 +445,8 @@ pub const ForwardInfo = struct {
     local_port: u16,
     /// Connections it relays now.
     connections: u32,
+    /// The phone-side host of a temporary sign-in forward, if this is one.
+    callback_host: ?[]const u8 = null,
 };
 
 pub const UiState = struct {
@@ -651,6 +653,10 @@ fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4
         try jw.write(f.local_port);
         try jw.objectField("connections");
         try jw.write(f.connections);
+        if (f.callback_host) |host| {
+            try jw.objectField("callbackHost");
+            try writeString(jw, host);
+        }
         try jw.endObject();
     }
     try jw.endArray();

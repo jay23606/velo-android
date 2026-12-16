@@ -16,9 +16,13 @@ import kotlinx.serialization.json.Json
 internal data class UrlOpenRequest(
     val call: String, val url: String, val loopback: Loopback? = null, val block: String = "",
     val file: RemoteFile? = null, val mail: Boolean = false,
+    val callback: Callback? = null,
 ) {
     @Serializable
     data class Loopback(val scheme: String, val host: String, val port: Int, val rest: String = "")
+
+    @Serializable
+    data class Callback(val port: Int, val host: String, val address: String = "", val pid: Long? = null)
 
     /** A file of the remote that a `file:` link names: its [path], decoded, as the remote is asked for it. */
     @Serializable
@@ -102,6 +106,11 @@ internal interface UrlOpenLink {
     /** Forwards the port of [link] through the pane [block]; [done] hears where the phone reaches it. */
     fun openForward(block: String, link: LoopbackLink, done: (ForwardAnswer) -> Unit)
 
+    fun callbackReady(call: String): Boolean = false
+    fun openCallback(call: String, block: String, callback: UrlOpenRequest.Callback, done: (ForwardAnswer) -> Unit) =
+        done(ForwardAnswer(code = "NotConnected"))
+    fun closeCallback(block: String) {}
+
     /** Answers the request [call]. The core sends one answer for a call and drops the rest. */
     fun urlOpened(call: String, outcome: UrlOpenOutcome, detail: String = "")
 
@@ -146,11 +155,13 @@ internal class UrlOpens(
     private val question: () -> LinkQuestion?, private val ask: (LinkQuestion?) -> Unit,
     private val files: RexFileOpener,
     private val fileDialog: () -> Boolean = { false },
+    private val callbackOnScreen: () -> Boolean = { true },
 ) {
     /** The question of the request [call], with its remote, while it waits for the person. */
-    private class Waiting(val conn: UrlOpenLink, val call: String, val asked: LinkQuestion)
+    private class Waiting(val conn: UrlOpenLink, val call: String, val asked: LinkQuestion, val callback: Boolean = false)
 
     private var waiting: Waiting? = null
+    private var openingCallback: Waiting? = null
 
     /**
      * Whether a question the person may be about to answer is on screen: a link's, the one before an app package,
@@ -165,6 +176,8 @@ internal class UrlOpens(
      * through them a file is downloaded. [launch] opens a link on the phone, as a tap on one in the terminal does.
      */
     fun take(conn: UrlOpenLink, request: UrlOpenRequest, shown: Boolean, remote: String, launch: (String) -> LinkLaunch) {
+        expireStaleCallback()
+        request.callback?.let { return takeCallback(conn, request, it, shown, remote, callbackOnScreen, launch) }
         request.file?.let { return takeFile(conn, request, it, shown, remote) }
         if (request.mail) return takeMail(conn, request, shown, remote, launch)
         val link = request.link ?: return conn.urlOpened(request.call, launch(request.url).outcome())
@@ -186,6 +199,76 @@ internal class UrlOpens(
         } ?: return
         waiting = Waiting(conn, request.call, asked)
         ask(asked)
+    }
+
+    private fun takeCallback(conn: UrlOpenLink, request: UrlOpenRequest, callback: UrlOpenRequest.Callback, shown: Boolean,
+                             remote: String, current: () -> Boolean, launch: (String) -> LinkLaunch) {
+        if (!shown || !current() || !conn.callbackReady(request.call)) return conn.urlOpened(request.call, UrlOpenOutcome.Away)
+        if (questionOnScreen() || openingCallback != null) return conn.urlOpened(request.call, UrlOpenOutcome.Busy)
+        val site = runCatching {
+            val uri = java.net.URI(request.url)
+            if (!uri.scheme.equals("http", true) && !uri.scheme.equals("https", true)) null
+            else uri.rawAuthority?.takeIf { it.isNotEmpty() && uri.rawUserInfo == null }?.let { "${uri.scheme}://$it" }
+        }.getOrNull() ?: return conn.urlOpened(request.call, UrlOpenOutcome.Blocked)
+        val text = "$remote asked to open this sign-in page:\n\n$site\n\nVelo will temporarily forward callback port ${callback.port}."
+        lateinit var held: Waiting
+        val asked = LinkQuestion("Open sign-in page?", text, confirm = "Forward and open", dismissed = {
+            if (waiting === held) {
+                waiting = null
+                conn.urlOpened(request.call, UrlOpenOutcome.Declined)
+            }
+        }) open@{
+            if (waiting !== held) return@open
+            waiting = null
+            if (!current() || !conn.callbackReady(request.call)) return@open conn.urlOpened(request.call, UrlOpenOutcome.Away)
+            openingCallback = held
+            conn.openCallback(request.call, request.block, callback) answer@{ answer ->
+                if (openingCallback !== held) {
+                    answer.block?.let(conn::closeCallback)
+                    return@answer
+                }
+                openingCallback = null
+                if (!current() || !conn.callbackReady(request.call)) {
+                    answer.block?.let(conn::closeCallback)
+                    return@answer conn.urlOpened(request.call, UrlOpenOutcome.Away)
+                }
+                if (answer.status != "ok" || answer.port != callback.port || answer.block.isNullOrEmpty()) {
+                    answer.block?.let(conn::closeCallback)
+                    val message = when (answer.code) {
+                        "CallbackPortUnavailable" -> "Port ${callback.port} is not available on this phone."
+                        "ListenerUnavailable" -> "The sign-in program is no longer listening on the remote."
+                        else -> "Velo couldn't forward the sign-in port."
+                    }
+                    conn.notice(message)
+                    return@answer conn.urlOpened(request.call, UrlOpenOutcome.ForwardFailed, message)
+                }
+                val outcome = launch(request.url).outcome()
+                if (outcome != UrlOpenOutcome.Opened) conn.closeCallback(answer.block)
+                conn.urlOpened(request.call, outcome)
+            }
+        }
+        held = Waiting(conn, request.call, asked, callback = true)
+        waiting = held
+        ask(asked)
+    }
+
+    /** Uses the core's deadline and caller status rather than starting a new timer on display. */
+    fun expireStaleCallback(asked: LinkQuestion? = null): Boolean {
+        val held = waiting?.takeIf { it.callback } ?: openingCallback ?: return false
+        if (asked != null && held.asked !== asked) return false
+        if (callbackOnScreen() && held.conn.callbackReady(held.call)) return true
+        expireCallback(held.asked)
+        return false
+    }
+
+    /** Dismiss only this consent prompt when the activity leaves or the CLI stops waiting. */
+    fun expireCallback(asked: LinkQuestion? = null) {
+        val held = waiting?.takeIf { it.callback } ?: openingCallback ?: return
+        if (asked != null && held.asked !== asked) return
+        if (waiting === held) waiting = null
+        if (openingCallback === held) openingCallback = null
+        if (question() === held.asked) ask(null)
+        held.conn.urlOpened(held.call, UrlOpenOutcome.Away)
     }
 
     /**
@@ -236,6 +319,7 @@ internal class UrlOpens(
      * of its request goes without an answer; one the person raised with a tap stays.
      */
     fun linkLost(conn: UrlOpenLink) {
+        if (openingCallback?.conn === conn) openingCallback = null
         val held = waiting ?: return
         if (held.conn !== conn) return
         waiting = null
@@ -248,6 +332,7 @@ internal class UrlOpens(
      * still there and its caller would wait its ten seconds out, with the requests behind it.
      */
     fun left() {
+        expireCallback()
         val held = waiting ?: return
         waiting = null
         if (question() === held.asked) ask(null)

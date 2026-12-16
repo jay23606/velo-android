@@ -7,6 +7,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Added
 
 - Open Rex session and tab links on this phone, or copy one from a session or tab menu to share it.
+- A remote `rex open` sign-in can forward its callback port temporarily, after you approve it on the phone.
 
 ### Changed
 

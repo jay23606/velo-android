@@ -137,6 +137,9 @@ object VeloCore {
     @JvmStatic external fun downloadCancel(core: Long)
     /** Blocking: forwards [host]:[port] of the remote to the phone (`Core.forwardOpen`); answers JSON. */
     @JvmStatic external fun forwardOpen(core: Long, block: String, host: String, port: Int): String?
+    @JvmStatic external fun callbackForward(core: Long, call: String, block: String, host: String, port: Int, address: String, pid: Long): String?
+    @JvmStatic external fun callbackForwardLive(core: Long, block: String): Boolean
+    @JvmStatic external fun callbackReady(core: Long, call: String): Boolean
     /** Blocking: ends the forward of the tunnel block [block], its connections and the block. */
     @JvmStatic external fun forwardClose(core: Long, block: String)
     /** Blocking: closes the tunnel blocks this client left behind; false when it could not look. */

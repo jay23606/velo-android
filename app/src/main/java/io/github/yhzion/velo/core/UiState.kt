@@ -267,7 +267,7 @@ private class StateDecoder(private val base: UiState?) : DeserializationStrategy
  */
 @Immutable
 @Serializable
-data class ForwardInfo(val block: String, val host: String, val port: Int, val localPort: Int, val connections: Int = 0) {
+data class ForwardInfo(val block: String, val host: String, val port: Int, val localPort: Int, val connections: Int = 0, val callbackHost: String? = null) {
     /** The remote's address as a link writes it, with an IPv6 host in brackets. */
     val label: String get() = if (':' in host) "[$host]:$port" else "$host:$port"
 }

@@ -70,7 +70,7 @@ private fun isLoopbackHost(host: String): Boolean =
 
 /** The core's answer to `forwardOpen`: the phone's [port], or why there is no forward. */
 @Serializable
-internal data class ForwardAnswer(val status: String = "error", val port: Int = 0, val code: String = "", val message: String = "") {
+internal data class ForwardAnswer(val status: String = "error", val port: Int = 0, val code: String = "", val message: String = "", val block: String? = null) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -92,7 +92,7 @@ internal fun forwardFailure(answer: ForwardAnswer, link: LoopbackLink): String? 
  * use: the core keeps one forward per host and port as the link writes them (`findForward`).
  */
 internal fun hasForward(forwards: List<ForwardInfo>, link: LoopbackLink): Boolean =
-    forwards.any { it.host == link.remoteHost && it.port == link.port }
+    forwards.any { it.callbackHost == null && it.host == link.remoteHost && it.port == link.port }
 
 /**
  * The remote's [port] typed in Forward Port… (#633), as the link a tap on `http://localhost:<port>` would make: it asks
@@ -158,7 +158,9 @@ internal fun forwardTap(
 
 /** The line under a forward in the remote's list: where the phone reaches it, and what it relays. */
 internal fun forwardDetail(forward: ForwardInfo): String {
-    val at = "On this phone at 127.0.0.1:${forward.localPort}"
+    val host = forward.callbackHost ?: "127.0.0.1"
+    val label = if (forward.callbackHost == null) "On this phone" else "Temporary sign-in"
+    val at = "$label at ${if (':' in host) "[$host]" else host}:${forward.localPort}"
     return when (forward.connections) {
         0 -> at
         1 -> "$at · 1 connection"
