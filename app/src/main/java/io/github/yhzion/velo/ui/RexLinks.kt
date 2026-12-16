@@ -1,12 +1,13 @@
 package io.github.yhzion.velo.ui
 
 import android.content.Intent
+import android.net.Uri
+import java.net.URI
 
 /**
- * A `rex://` link Velo opens itself (#860). Rex's clients open these links from the browser, from the terminal and
- * from Open URL; no other app on Android takes them, so Velo does. A link holds no server address and no secret: it
- * names a tab by its id, or a page of Settings by its area and setting, and Velo shows what it finds of that on this
- * phone. From a link Velo connects to no host, pairs with nothing, types nothing and runs nothing.
+ * A `rex://` link Velo opens itself (#860, #1055). It names a session, tab or Settings page, not a remote
+ * address or credential. Velo finds it among its existing connections. From a link Velo connects to no host,
+ * pairs with nothing, types nothing and runs nothing.
  */
 internal sealed interface RexLink {
     /**
@@ -16,6 +17,15 @@ internal sealed interface RexLink {
      */
     data class Tab(val window: String) : RexLink
 
+    /** Copy Session Link and Copy Tab Link in Rex for Mac build 2420. */
+    data class Session(val session: String, val instance: String? = null, val window: String? = null) : RexLink {
+        fun url(): String = buildString {
+            append("rex://session/").append(session)
+            instance?.let { append("?instance_id=").append(it) }
+            window?.let { append(if (instance == null) '?' else '&').append("window_id=").append(it) }
+        }
+    }
+
     /**
      * `rex://settings[/<area>[/<setting>…]]`: Settings, from where [path] says. The path holds what follows
      * `settings`, a segment at a time and in the link's order (`terminal`, `cursor` for `rex://settings/terminal/cursor`),
@@ -24,16 +34,14 @@ internal sealed interface RexLink {
     data class Settings(val path: List<String>) : RexLink
 }
 
-/**
- * The `rex://` link [uri] is. Null for another scheme, for a link with a query or a fragment (a pairing link,
- * `rex://pair?…`, is one), and for a path of another shape: no window id, or more than the one segment a tab's link has.
- */
+/** Only known navigation links. Session links carry selectors; the legacy tab and Settings links do not. */
 internal fun rexLink(uri: String): RexLink? {
     val colon = uri.indexOf(':')
     if (colon <= 0 || !uri.substring(0, colon).equals("rex", ignoreCase = true)) return null
     val after = uri.substring(colon + 1)
     if (!after.startsWith("//")) return null
     val rest = after.substring(2)
+    if (rest.substringBefore('/').substringBefore('?').equals("session", ignoreCase = true)) return sessionLink(uri)
     if (rest.indexOfFirst { it == '?' || it == '#' } >= 0) return null
     val slash = rest.indexOf('/')
     val host = if (slash < 0) rest else rest.substring(0, slash)
@@ -43,6 +51,47 @@ internal fun rexLink(uri: String): RexLink? {
         host.equals("settings", ignoreCase = true) -> RexLink.Settings(path)
         else -> null
     }
+}
+
+private val rexUuid = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+private fun typedLinkId(kind: String, value: String): String? = value.removePrefix("$kind:")
+    .takeIf(rexUuid::matches)?.let { "$kind:${it.lowercase()}" }
+
+private fun sessionLink(uri: String): RexLink.Session? {
+    if (uri.length > 512) return null
+    val parsed = try { URI(uri) } catch (_: java.net.URISyntaxException) { return null }
+    if (!parsed.rawAuthority.equals("session", ignoreCase = true) || parsed.rawFragment != null) return null
+    val session = typedLinkId("session", parsed.path.orEmpty().removePrefix("/")) ?: return null
+    var instance: String? = null
+    var window: String? = null
+    for (item in parsed.rawQuery?.split('&').orEmpty()) {
+        val equals = item.indexOf('=')
+        if (equals < 0) return null
+        val value = Uri.decode(item.substring(equals + 1))
+        when (item.substring(0, equals)) {
+            "instance_id" -> {
+                if (instance != null || !rexUuid.matches(value)) return null
+                instance = value.lowercase()
+            }
+            "window_id" -> {
+                if (window != null) return null
+                window = typedLinkId("window", value) ?: return null
+            }
+            // In particular, don't mistake a pane link for its parent tab.
+            else -> return null
+        }
+    }
+    return RexLink.Session(session, instance, window)
+}
+
+/** A server still identifying itself cannot share; an older server can explicitly have no instance ID. */
+internal fun copyableRexSessionLink(session: String, instance: String?, window: String? = null): String? {
+    val s = typedLinkId("session", session) ?: return null
+    val w = if (window == null) null else typedLinkId("window", window) ?: return null
+    val id = instance ?: return null
+    if (id.isNotEmpty() && !rexUuid.matches(id)) return null
+    return RexLink.Session(s, id.takeIf { it.isNotEmpty() }?.lowercase(), w).url()
 }
 
 /** The `rex://` links another app opens Velo with, and what Velo does with them. */

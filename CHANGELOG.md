@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- Open Rex session and tab links on this phone, or copy one from a session or tab menu to share it.
+
 ### Changed
 
 - Discovered servers in the sidebar start collapsed, with a count beside Found on tailnet.

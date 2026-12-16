@@ -1708,6 +1708,8 @@ pub const Core = struct {
     /// The `host_id` of the machine and account the server runs as, from `server.status`
     /// (#855); "" until it says, and once the link is down.
     server_host_id: []u8 = &.{},
+    /// The live Rex instance: null until known, empty only when this server has no instance ID.
+    server_instance_id: ?[]u8 = null,
     /// Whether the server has `session.new_layer`, from its answer to `new_layer_check`; null
     /// until it answers, and while not connected (#664).
     new_layer_offered: ?bool = null,
@@ -5033,6 +5035,7 @@ pub const Core = struct {
             .server_platform = if (self.status == .connected and self.ready and self.server_platform.len > 0) self.server_platform else null,
             .server_api_revision = if (self.status == .connected and self.ready) self.server_api_revision else null,
             .server_host_id = if (self.status == .connected and self.ready and self.server_host_id.len > 0) self.server_host_id else null,
+            .server_instance_id = if (self.status == .connected and self.ready) self.server_instance_id else null,
             .sessions = sessions,
             .session = self.selected,
             .view = try self.drawnView(a),
@@ -5800,6 +5803,8 @@ pub const Core = struct {
         self.server_platform = &.{};
         self.gpa.free(self.server_host_id);
         self.server_host_id = &.{};
+        if (self.server_instance_id) |id| self.gpa.free(id);
+        self.server_instance_id = null;
         self.server_api_revision = null;
         self.control_api_revision = null;
         self.new_layer_offered = null;
@@ -6784,7 +6789,12 @@ pub const Core = struct {
             },
             .server_status => {
                 // An older server without the method leaves the machine unknown (#855).
-                if (err != null) return;
+                if (err) |e| {
+                    if (self.server_instance_id == null and (std.mem.eql(u8, e.code, "method_not_found") or
+                        std.mem.eql(u8, e.code, "revision_too_low"))) self.noteServerInstance(.null);
+                    return;
+                }
+                self.noteServerInstance(payload orelse .null);
                 self.setText(&self.server_host_id, protocol.serverHostId(payload orelse .null));
             },
             // Commands are offered independently, based on the terminal creator on this link.
@@ -7058,8 +7068,24 @@ pub const Core = struct {
         self.noteResponseError(e);
     }
 
+    fn noteServerInstance(self: *Core, status: json.Value) void {
+        const id = switch (model.get(status, "instance_id") orelse .null) {
+            .null => "",
+            .string => |value| value,
+            else => return,
+        };
+        if (self.server_instance_id) |before| if (std.mem.eql(u8, before, id)) return;
+        const copy = self.gpa.dupe(u8, id) catch return;
+        if (self.server_instance_id) |before| self.gpa.free(before);
+        self.server_instance_id = copy;
+        self.dirty = true;
+    }
+
     fn applyBootstrap(self: *Core, payload: json.Value) void {
         self.setSessions(model.get(model.get(payload, "attach_all") orelse .null, "sessions"));
+        if (model.get(payload, "server_status")) |status| {
+            if (status == .object and model.get(status, "instance_id") != null) self.noteServerInstance(status);
+        }
         self.ready = true;
         // First on this connection, before new work: the creates whose answer the link before
         // took with it (#796).

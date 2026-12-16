@@ -22,6 +22,11 @@ import org.robolectric.RobolectricTestRunner
 class RexLinksTest {
     private val window = "window:01234567-89ab-cdef-0123-456789abcde1"
     private val pairing = "rex://pair?a=rxAQEgNyZXgtcmVsYXktYS5leGFtcGxlLmNvbTo0NDM&n=studio&t=Xq3vR8pL2mN0aB7cD4eF"
+    private val sessionId = "session:01234567-89ab-cdef-0123-456789abcde2"
+    private val instanceId = "01234567-89ab-cdef-0123-456789abcde3"
+    // Sanitized fixtures for the URLComponents builder in Rex for Mac 2420 (path + query items).
+    private val sessionUrl get() = "rex://session/$sessionId?instance_id=$instanceId"
+    private val tabUrl get() = "$sessionUrl&window_id=$window"
 
     private fun settings(vararg path: String) = RexLink.Settings(path.toList())
 
@@ -32,6 +37,25 @@ class RexLinksTest {
         // The id without its kind, and a scheme and a host in capitals: the same tab.
         assertEquals(RexLink.Tab(window.removePrefix("window:")), rexLink("rex://tab/${window.removePrefix("window:")}"))
         assertEquals(RexLink.Tab("window:1"), rexLink("REX://TAB/window:1"))
+    }
+
+    @Test fun shareLinksOpenFromAnIntentOrTerminalAndCopyWithRexSelectors() {
+        assertEquals(RexLink.Session(sessionId, instanceId), RexLinks.target(intent(Intent.ACTION_VIEW, sessionUrl)))
+        assertEquals(RexTap.Rex(RexLink.Session(sessionId, instanceId, window)), linkTap(TerminalLink("url", tabUrl)))
+        assertEquals(sessionUrl, copyableRexSessionLink(sessionId, instanceId))
+        assertEquals(tabUrl, copyableRexSessionLink(sessionId, instanceId, window))
+        assertEquals(RexLink.Session(sessionId, window = window), rexLink("rex://session/${sessionId.removePrefix("session:")}?window_id=${window.replace(":", "%3A")}"))
+    }
+
+    @Test fun aShareLinkWithConflictingOrUnsupportedTargetsDoesNotNavigate() {
+        for (bad in listOf("$tabUrl&window_id=$window", "$sessionUrl&instance_id=bad", "$tabUrl#other", "$tabUrl&block_id=$window",
+            "rex://session/$sessionId/extra", "rex://session/$sessionId?window_id=bad", "rex://user@session/$sessionId", "rex://session/")) {
+            assertNull(bad, rexLink(bad))
+        }
+        assertNull(copyableRexSessionLink(sessionId, instanceId, "not-a-tab"))
+        assertNull(copyableRexSessionLink(sessionId, "malformed"))
+        assertNull(copyableRexSessionLink(sessionId, null))
+        assertEquals("rex://session/$sessionId", copyableRexSessionLink(sessionId, ""))
     }
 
     @Test fun aSettingsLinkKeepsItsPath() {
@@ -164,6 +188,7 @@ class RexLinksTest {
             intent(Intent.ACTION_VIEW, data).addCategory(Intent.CATEGORY_BROWSABLE), PackageManager.MATCH_DEFAULT_ONLY,
         ).any { it.activityInfo.name == "io.github.yhzion.velo.MainActivity" }
         assertTrue(reachesVelo("rex://tab/$window"))
+        assertTrue(reachesVelo(tabUrl))
         assertTrue(reachesVelo("rex://settings/terminal/cursor"))
     }
 }

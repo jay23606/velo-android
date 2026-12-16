@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -56,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.selected
@@ -99,8 +101,10 @@ internal fun ActivityRow(
     others: Boolean = false, onCloseOthers: () -> Unit = {},
     /** Add to Home Screen ([tabMenu]'s homeScreen) and what it does. */
     homeScreen: Boolean? = null, onAddToHomeScreen: () -> Unit = {},
+    shareLink: String? = null,
 ) {
     val c = VeloTheme.surface
+    val context = LocalContext.current
     val type = VeloTheme.type
     val row = entry.row
     val activity = entry.drawn
@@ -172,13 +176,14 @@ internal fun ActivityRow(
         VeloMenu(menu, onDismissRequest = { menu = false }) {
             // Reordering is meaningful only in the session list; transferring is meaningful here too.
             for (item in tabMenu(true, forward = false, backward = false, transfer = onTransfer != null, homeScreen = homeScreen,
-                unread = activity.badge != null, others = others)) {
+                unread = activity.badge != null, others = others, copyLink = shareLink != null)) {
                 val (icon, run) = when (item.action) {
                     TabAction.MarkUnread -> Icons.Default.MarkEmailUnread to onMarkUnread
                     TabAction.MarkRead -> Icons.Default.MarkEmailRead to onMarkRead
                     TabAction.Rename -> Icons.Default.Edit to onRename
                     TabAction.Transfer -> Icons.Default.DriveFileMove to (onTransfer ?: continue)
                     TabAction.AddToHomeScreen -> Icons.AutoMirrored.Filled.AddToHomeScreen to onAddToHomeScreen
+                    TabAction.CopyLink -> Icons.Outlined.Link to { if (shareLink != null) copyToClipboard(context, shareLink) }
                     TabAction.Close -> Icons.Default.Close to onClose
                     TabAction.CloseOthers -> Icons.Default.Close to onCloseOthers
                     else -> continue

@@ -128,6 +128,8 @@ internal enum class LaunchKind {
     Shortcut,
     /** The window id a `rex://tab/<window id>` link names (#860). */
     RexTab,
+    /** A Rex session or tab share URL (#1055). */
+    RexSession,
 }
 
 /**
