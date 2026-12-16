@@ -750,7 +750,7 @@ internal fun Sidebar(
                         EmptyRow.None -> Unit
                     }
                 }
-                if (actions.found.isNotEmpty()) {
+                if (!activityOnly && actions.found.isNotEmpty()) {
                     item(key = "found") {
                         Text("FOUND ON TAILNET", Modifier.testTag("found-on-tailnet-header").fillMaxWidth().semantics { heading() }
                             .heightIn(min = 36.bd).padding(start = 20.bd, end = 20.bd, top = 16.bd, bottom = 5.bd),
