@@ -4,7 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.45.0 - 2026-12-16
+
 ### Changed
+
 - Tabs and panes keep the original 2.43 Velo icons and unify all 173 program icons onto one quiet square tile shape with clear badge spacing.
 - Improved contrast and small-size legibility across program icons by removing nested plates, double rims, and heavy shadows.
 - In Settings > Appearance, Shell icon color now names the text and accent colors directly.
