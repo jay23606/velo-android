@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import io.github.yhzion.velo.PaneAlertKind
 import io.github.yhzion.velo.Settings
+import io.github.yhzion.velo.TabStart
 import io.github.yhzion.velo.TailnetState
 import io.github.yhzion.velo.SendLogsExplanation
 import io.github.yhzion.velo.core.Remote
@@ -176,6 +177,8 @@ private fun alertKind(kind: PaneAlertKind, ko: String): List<SettingEntry> {
     )
 }
 
+private val proxyFields = listOf(PROXY_HOST, PROXY_PORT, PROXY_USERNAME)
+
 /** Every setting the search finds, in the order of the pages. */
 internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Size", "크기", Workspace, tag = "appearance-size", formerCategory = AppearanceWords, sectionWords = "display", words = "interface size, ui size, scale, 화면 크기, 인터페이스", section = "Appearance"),
@@ -303,7 +306,7 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry(TAB_STARTS_TITLE, "새 탭 시작 명령", Remotes, SettingsLevel.RemoteDetails, "remote-details-tab-starts", words = "tab starts, startup command, 새 탭",
         perRemote = PerRemote.Any, notes = listOf(TAB_STARTS_NOTE)),
     SettingEntry("Proxy", "프록시", Remotes, SettingsLevel.RemoteDetails, "remote-details-advanced", words = "socks, socks5, http proxy",
-        perRemote = PerRemote.Ssh, notes = listOf(ROUTE_NOTE, PROXY_HOST, PROXY_PORT, PROXY_USERNAME, PROXY_MISSING_NOTE, PROXY_SIGNIN_NOTE)),
+        perRemote = PerRemote.Ssh, notes = listOf(ROUTE_NOTE) + proxyFields + listOf(PROXY_MISSING_NOTE, PROXY_SIGNIN_NOTE)),
     SettingEntry("Add jump host", "점프 호스트 추가", Remotes, SettingsLevel.RemoteDetails, "remote-details-advanced",
         words = "jump, bastion, hop, proxyjump, user@host, 경유 호스트", perRemote = PerRemote.Ssh, notes = listOf(ROUTE_NOTE)),
     SettingEntry("Jump hosts", "점프 호스트", Remotes, SettingsLevel.RemoteDetails, "remote-details-advanced",
@@ -394,6 +397,24 @@ private val detailTitles = buildMap {
     }
 }
 
+// Only complete, searchable editor labels can also fix a host boundary.
+// Keep the field's own wording with either indexed name of its group.
+// Notes such as the proxy password explanation remain ordinary search text.
+private val detailControls = buildMap {
+    fun group(title: String, labels: List<String>) {
+        val entry = detailTitles.getValue(title.compact())
+        for (label in labels) {
+            val field = label.removePrefix("$title ")
+            put((title + field).compact(), entry)
+            put((entry.ko + field).compact(), entry)
+        }
+    }
+    group("Proxy", proxyFields)
+    group(TAB_STARTS_TITLE, TabStart.Kind.entries.map(::tabStartKindLabel))
+    group(SshDetail.HostKey.label, listOf(FORGET))
+    put(JUMP_HOST.compact(), detailTitles.getValue("Jump hosts".compact()))
+}
+
 // A term can come from any field of the same row. The location and the
 // host are already accounted for, so neither can supply a missing word.
 private val detailFields = details.associateWith { entry ->
@@ -451,12 +472,17 @@ private fun String.continuesWord(typed: String): Boolean {
 }
 
 private class HostMatch(
-    val name: String, val hosts: List<Remote>, location: String, term: String, val arrow: Boolean, val reversed: Boolean,
+    val name: String, val hosts: List<Remote>, val wholeName: Boolean, location: String, term: String,
+    val arrow: Boolean, val reversed: Boolean,
 ) {
     val wholeToken = '›' in name && name in location.split(' ')
-    val rows = term.detailRows()
-    val exact = detailTitles[term.compact()]
-    val startsWithTitle = detailTitles.keys.any(term.compact()::startsWith)
+    val phrase = term.compact()
+    val title = detailTitles[phrase]
+    // A field can fix a whole host's boundary. Leave compact-only aliases
+    // to the usual longest-name and keyword ranking.
+    val exact = title ?: if (wholeName) detailControls[phrase] else null
+    val rows = term.detailRows().ifEmpty { setOfNotNull(exact) }
+    val startsWithTitle = detailTitles.keys.any(phrase::startsWith)
 }
 
 /**
@@ -469,7 +495,7 @@ private class HostMatch(
  *    chevron separates whole segments before any split on spaces. Never
  *    use another host for a missing or unsupported detail.
  * 3. Preserve name prefixes while typing. Without chevrons, keep every
- *    whole name + complete title pair before trying a longer name with
+ *    whole name + complete title or control before trying a longer name with
  *    a partial field. Only then resolve fuzzy matches at each end.
  */
 private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
@@ -507,11 +533,11 @@ private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
         for (name in names) {
             val hosts = lookup(name) ?: continue
             if (arrow) explicit = true
-            val match = HostMatch(name, hosts, location, term, arrow, reversed)
+            val match = HostMatch(name, hosts, name.lowercase() in folded, location, term, arrow, reversed)
             if (match.rows.isNotEmpty()) matches += match
             // A category can be part of the name ("원격 개발"). Stripping
             // it at this same boundary doesn't identify a second host.
-            if (plain && name == location && name.lowercase() in folded) break
+            if (plain && name == location && match.wholeName) break
         }
     }
     for (gap in detailBoundary.findAll(text)) {
@@ -528,15 +554,22 @@ private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
     // lookup prefers exact spelling. Exclude aliases that only match without spaces.
     // Two complete readings can name different rows on different hosts.
     if (plain) {
-        val complete = matches.filter { it.exact != null && it.name.lowercase() in folded }
+        val complete = matches.filter { it.exact != null && it.wholeName }
         if (complete.isNotEmpty()) return RemoteQuery(scopes = buildMap {
-            for (match in complete) for (host in match.hosts) put(host, match)
+            for (match in complete) {
+                // "Lab Add jump host" still names Lab's entire Add jump host
+                // row. A field inside that title cannot move "Add" to the host.
+                if (match.title == null && complete.any {
+                    it.title != null && it.reversed == match.reversed && match.phrase in it.phrase
+                }) continue
+                for (host in match.hosts) put(host, match)
+            }
         })
     }
 
     // Resolve each end independently. Keep the longest matching name
     // before comparing field phrases and aliases across directions.
-    val boundary = compareBy<HostMatch> { it.name.lowercase() !in folded }
+    val boundary = compareBy<HostMatch> { !it.wholeName }
         .thenByDescending { it.wholeToken }.thenByDescending { it.arrow }
     val candidates = matches.groupBy { it.reversed }.values.map { direction ->
         direction.minWith(boundary.thenByDescending { it.name.length })

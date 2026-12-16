@@ -521,6 +521,52 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun completeEditorLabelsKeepTheHostBeforeTheFieldInEitherLanguage() {
+        fun checkFields(title: String, tag: String, vararg fields: String) {
+            for (field in fields) {
+                val long = "Lab ${field.substringBeforeLast(' ')}"
+                for ((target, other) in listOf(ssh to web, web to ssh)) {
+                    inBothOrders(target.copy(label = "Lab"), other.copy(label = long)) { saved ->
+                        for (q in listOf("Lab $field", "lab ${field.lowercase()}", "Remote Hosts › Lab › $field")) {
+                            if (target == ssh || title == "New Tab with") {
+                                assertDetail(saved, "Lab", q, title, tag)
+                            } else {
+                                assertTrue(q, find(q, saved).none { it.route.remoteId != null || it.route.setting == "remotes-add-remote-row" })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        checkFields("Proxy", "remote-details-advanced", "Proxy host", "Proxy port", "Proxy username",
+            "프록시 host", "프록시 port", "프록시 username")
+        checkFields("Jump hosts", "remote-details-advanced", "Jump host", "점프 호스트")
+        checkFields("New Tab with", "remote-details-tab-starts", "New Tab with Shell", "New Tab with Command",
+            "새 탭 시작 명령 Shell", "새 탭 시작 명령 Command")
+        checkFields("Host key", "remote-details-host-key", "Host key Forget", "호스트 키 Forget")
+    }
+
+    @Test fun aFieldFirstCanAlsoNameAWholeRowOnAnotherHostUntilAnArrowFixesTheBoundary() {
+        inBothOrders(ssh, ssh2.copy(label = "username Lab"), web.copy(label = "LAB")) { saved ->
+            fun owners(q: String) = find(q, saved).filter { it.title == "Proxy" }.map { it.place.substringAfterLast(" › ") }.toSet()
+            assertEquals(setOf("Lab", "username Lab"), owners("Proxy username lab"))
+            assertEquals(setOf("username Lab"), owners("Proxy username LAB"))
+            assertEquals(setOf("Lab"), owners("Proxy username › Remote Hosts › Lab"))
+            assertEquals(setOf("username Lab"), owners("Proxy › username Lab"))
+            assertTrue(owners("Proxy username › LAB").isEmpty())
+        }
+    }
+
+    @Test fun partialLabelsKeywordsAndNotesStillUseTheLongerHost() {
+        for ((group, word) in listOf("Proxy" to "user", "프록시" to "password", "Host key" to "fingerprint",
+            "호스트 키" to "지문", "New Tab with" to "sh", "새 탭" to "shell")) {
+            val longer = ssh2.copy(label = "Lab $group")
+            val saved = listOf(ssh, longer)
+            assertEquals(word, setOf(longer.id), find("Lab $group $word", saved).mapNotNull { it.route.remoteId }.toSet())
+            assertTrue(find("Lab › $group $word", saved).any { it.route.remoteId == ssh.id })
+        }
+    }
+
     @Test fun completeTitlesUseTheBestSpellingBeforeFilteringByProtocol() {
         val longer = Remote("r4", "CI 7 Host", "ssh://me@long.example")
         inBothOrders(ssh.copy(label = "CI 7"), web.copy(label = "Ci 7"), ssh2.copy(label = "CI7"), longer) { saved ->
