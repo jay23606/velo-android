@@ -314,10 +314,13 @@ internal fun Workspace(
     // opens at once, one to the remote's loopback asks with the forward question, as a tap on one does, and a file
     // of the remote or a mail link asks first too (#791). The file dialogs are questions as well: a request that comes
     // while the question before an app package or a download's dialog waits is answered `busy` (#791).
+    val callbackScreen by rememberUpdatedState(!settingsOpen && !palette && confirm == null && composer == null && !overview.isOpen)
     val urlOpens = remember(conn) {
         UrlOpens(question = { linkQuestionOnScreen(linkQuestion, forwardPort) }, ask = { linkQuestion = it },
             files = RexFileOpener { block, path, why, done -> files.open(conn, block, path, why = why, done = done) },
-            fileDialog = { files.question != null || files.download?.shown == true })
+            fileDialog = { files.question != null || files.download?.shown == true },
+            callbackOnScreen = { workspaceLive && callbackScreen && app.resumedActivities > 0 &&
+                app.active === conn && app.removed == null && conn.connected && conn.openLinks })
     }
     val urlContext = LocalContext.current
     // A port chosen in Forward Port… goes to its page as a tapped loopback link does, through the link question above.
@@ -329,13 +332,17 @@ internal fun Workspace(
     DisposableEffect(app, conn, urlOpens, urlContext) {
         val taker: (HostConnection, UrlOpenRequest) -> Unit = { c, request ->
             val remote = app.activeRemote?.label?.ifEmpty { null } ?: "the remote"
-            urlOpens.take(c.urlOpenLink, request, shown = c === conn, remote) { uri -> launchTerminalLink(urlContext, c, uri) }
+            urlOpens.take(c.urlOpenLink, request, shown = c === conn, remote) { uri ->
+                launchTerminalLink(urlContext, c, uri, privateLink = request.callback != null)
+            }
         }
         app.urlOpenTaker = taker
         onDispose { if (app.urlOpenTaker === taker) app.urlOpenTaker = null }
     }
     // Another remote took the screen, or the workspace left it, under a request's question: the request is answered.
     DisposableEffect(urlOpens) { onDispose { urlOpens.left() } }
+    LifecycleResumeEffect(urlOpens) { onPauseOrDispose { urlOpens.expireCallback() } }
+    LaunchedEffect(callbackScreen, urlOpens) { if (!callbackScreen) urlOpens.expireCallback() }
     // The remote went away under a request's question: the server answered for it, and nothing can be forwarded.
     val urlLinked = conn.connected
     LaunchedEffect(urlLinked) { if (!urlLinked) urlOpens.linkLost(conn.urlOpenLink) }
@@ -588,7 +595,8 @@ internal fun Workspace(
             app.ownConnection(r)?.let { c ->
                 val online = c.connected
                 StripRemote(r.id, r.label.ifEmpty { "Remote" }, active = c === conn, connected = online, icon = r.icon,
-                    chips = sessionChips(c.state) { row -> wantsAttention(c.activityReadState.activity(row, online)) })
+                    chips = sessionChips(c.state) { row -> wantsAttention(c.activityReadState.activity(row, online)) },
+                    instance = c.state.serverInstanceId)
             }
         })
     })
@@ -1322,7 +1330,8 @@ internal fun Workspace(
                                             }
                                             is LinkTap.File -> files.open(c, block, tap.target, notAFile)
                                             // A `rex://` link: Velo opens it, or says that it does not; no other app is asked for it (#860).
-                                            is RexTap -> openRexTap(c, tap, settings = { onSettings(it) }) { launches.open(it, LaunchKind.RexTab) }
+                                            is RexTap -> openRexTap(c, tap, settings = { onSettings(it) },
+                                                session = { launches.open(it.url(), LaunchKind.RexSession) }) { launches.open(it, LaunchKind.RexTab) }
                                             is LinkTap.Forward -> forward(tap.link, hidden = false)
                                             // The terminal did not show where it goes: the question does, and Open goes on as for a shown link.
                                             is LinkTap.Hidden -> when (val then = tap.then) {
@@ -1910,6 +1919,9 @@ internal fun Workspace(
             text = "${q.why} Opening an app package starts installing it.", onConfirm = { files.answer(q) })
     }
     linkQuestion?.let { q ->
+        LaunchedEffect(q, urlOpens) {
+            while (urlOpens.expireStaleCallback(q)) delay(200)
+        }
         VeloDialog(q.title, { if (linkQuestion === q) { linkQuestion = null; q.dismissed() } }, confirmText = q.confirm, focusCancel = true,
             text = q.text, onConfirm = {
                 if (linkQuestion === q) {

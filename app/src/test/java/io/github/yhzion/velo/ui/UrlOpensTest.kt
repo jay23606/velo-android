@@ -23,6 +23,17 @@ class UrlOpensTest {
         val notices = mutableListOf<String>()
         /** The forward that waits for its answer, when [answer] is null. */
         var pending: ((ForwardAnswer) -> Unit)? = null
+        var ready = true
+        var callbackAnswer: ((ForwardAnswer) -> Unit)? = null
+        val callbacks = mutableListOf<Triple<String, String, UrlOpenRequest.Callback>>()
+        val closedCallbacks = mutableListOf<String>()
+
+        override fun callbackReady(call: String) = ready
+        override fun openCallback(call: String, block: String, callback: UrlOpenRequest.Callback, done: (ForwardAnswer) -> Unit) {
+            callbacks += Triple(call, block, callback)
+            callbackAnswer = done
+        }
+        override fun closeCallback(block: String) { closedCallbacks += block }
 
         override fun openForward(block: String, link: LoopbackLink, done: (ForwardAnswer) -> Unit) {
             forwarded += block to link
@@ -59,6 +70,83 @@ class UrlOpensTest {
     private val notes = UrlOpenRequest("7", "file:///home/u/my%20notes.pdf", block = "block:t", file = UrlOpenRequest.RemoteFile("/home/u/my notes.pdf"))
 
     private val mail = UrlOpenRequest("8", "mailto:a@b.c?subject=hi", mail = true)
+
+    private val signIn = UrlOpenRequest("sign-in", "https://login.example/authorize?state=private-fixture",
+        block = "block:t", callback = UrlOpenRequest.Callback(4567, "127.0.0.1", "127.0.0.1", 77))
+
+    @Test fun aSignInWaitsForConsentAndTheExactPortBeforeOpeningTheUnchangedUrl() {
+        val conn = Link()
+        opens.take(conn, signIn, shown = true, remote = "workstation", browser)
+        val asked = question!!
+        assertEquals("Forward and open", asked.confirm)
+        assertTrue(asked.text.contains("login.example"))
+        assertTrue(!asked.text.contains("private-fixture"))
+        assertTrue(conn.callbacks.isEmpty() && launched.isEmpty())
+        question = null
+        asked.open()
+        assertEquals(Triple("sign-in", "block:t", signIn.callback!!), conn.callbacks.single())
+        assertTrue(launched.isEmpty())
+        conn.callbackAnswer!!(ForwardAnswer("ok", 4567, block = "block:oauth"))
+        assertEquals(listOf(signIn.url), launched)
+        assertEquals(UrlOpenOutcome.Opened, conn.answers.single().second)
+        assertTrue(conn.closedCallbacks.isEmpty())
+    }
+
+    @Test fun aDeclinedOrExpiredSignInCannotStartAForward() {
+        val conn = Link()
+        opens.take(conn, signIn, shown = true, remote = "workstation", browser)
+        val denied = question!!
+        question = null
+        denied.dismissed()
+        denied.open()
+        assertEquals(UrlOpenOutcome.Declined, conn.answers.single().second)
+        opens.take(conn, signIn.copy(call = "second"), shown = true, remote = "workstation", browser)
+        conn.ready = false
+        question!!.open()
+        assertEquals(UrlOpenOutcome.Away, conn.answers.last().second)
+        assertTrue(conn.callbacks.isEmpty() && launched.isEmpty())
+    }
+
+    @Test fun anExpiredSignInQuestionDoesNotRefuseTheNextLink() {
+        val conn = Link()
+        opens.take(conn, signIn, shown = true, remote = "workstation", browser)
+        val asked = question!!
+        assertTrue(opens.expireStaleCallback(asked))
+        conn.ready = false
+        opens.take(conn, local, shown = true, remote = "workstation", browser)
+        assertEquals(UrlOpenOutcome.Away, conn.answers.single().second)
+        assertTrue(question !== asked)
+        asked.open()
+        assertTrue(conn.callbacks.isEmpty())
+        assertNotNull(question)
+    }
+
+    @Test fun signInShowsTheWholeOriginButNotTheUrlPathOrQuery() {
+        val host = "${"a".repeat(60)}.${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.example"
+        opens.take(Link(), signIn.copy(url = "http://$host:8443/private?secret=1"), shown = true, remote = "workstation", browser)
+        val text = question!!.text
+        assertTrue(text.contains("http://$host:8443"))
+        assertTrue(!text.contains("private") && !text.contains("secret"))
+    }
+
+    @Test fun aSignInThatLosesTheWorkspaceOrGetsTheWrongPortClosesOnlyItsOwnForward() {
+        val conn = Link(forwards = listOf(ForwardInfo("block:manual", "localhost", 4567, 4567)))
+        opens.take(conn, signIn, shown = true, remote = "workstation", browser)
+        val asked = question!!
+        question = null
+        asked.open()
+        opens.left()
+        conn.callbackAnswer!!(ForwardAnswer("ok", 4567, block = "block:old"))
+        assertEquals(UrlOpenOutcome.Away, conn.answers.single().second)
+        opens.take(conn, signIn.copy(call = "retry"), shown = true, remote = "workstation", browser)
+        val retry = question!!
+        question = null
+        retry.open()
+        conn.callbackAnswer!!(ForwardAnswer("ok", 4568, block = "block:wrong"))
+        assertEquals(listOf("block:old", "block:wrong"), conn.closedCallbacks)
+        assertEquals(UrlOpenOutcome.ForwardFailed, conn.answers.last().second)
+        assertTrue(launched.isEmpty())
+    }
 
     @Test
     fun readsWhatTheCoreHandsOn() {

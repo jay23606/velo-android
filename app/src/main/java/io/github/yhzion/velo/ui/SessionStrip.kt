@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.disabled
@@ -131,7 +133,8 @@ fun sessionChipDescription(label: String, tabs: Int?, remote: String? = null): S
  * marks the remote the panes show, and [connected] says whether its connection is up. [icon] is
  * its saved `Remote.icon` (#325), drawn by its name.
  */
-data class StripRemote(val id: String, val name: String, val active: Boolean, val connected: Boolean, val chips: List<SessionChip>, val icon: String)
+data class StripRemote(val id: String, val name: String, val active: Boolean, val connected: Boolean,
+                       val chips: List<SessionChip>, val icon: String, val instance: String? = null)
 
 /**
  * The remotes whose sessions the strip shows, in the order saved. The active remote is always
@@ -318,11 +321,13 @@ internal fun StripRemoteName(remote: StripRemote) {
 @Composable
 private fun SessionChipView(remote: StripRemote, chip: SessionChip, strip: StripSource, overview: OverviewState, touchable: Boolean) {
     val backdrop = VeloTheme.colors.backdrop
+    val context = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
     val online = remote.connected
     val description = sessionChipDescription(chip.label, chip.tabs, remote = if (remote.active) null else remote.name)
     var menu by remember { mutableStateOf(false) }
     val show = { if (remote.active) overview.showSession(chip.id) else strip.showElsewhere(remote, chip) }
+    val link = if (online) copyableRexSessionLink(chip.id, remote.instance) else null
     Box(
         Modifier.testTag("strip-chip-${chip.id}").size(ChipWidth, ChipHeight).graphicsLayer { alpha = if (online) 1f else OFFLINE_ALPHA }
             .glass(shape, selected = chip.current)
@@ -363,12 +368,21 @@ private fun SessionChipView(remote: StripRemote, chip: SessionChip, strip: Strip
         if (chip.attention) Box(Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape).background(backdrop.accent))
         // The sidebar's session menu, with the same questions ([sessionMenu]).
         VeloMenu(menu, onDismissRequest = { menu = false }) {
-            for (item in sessionMenu(online)) {
+            for (item in sessionMenu(online, copyLink = link != null)) {
                 val close = item.action == SessionAction.Close
                 VeloMenuItem(item.label, {
                     menu = false
-                    if (close) strip.close(remote, chip) else strip.rename(remote, chip)
-                }, icon = if (close) Icons.Default.Close else Icons.Default.Edit, enabled = item.enabled, destructive = close)
+                    when (item.action) {
+                        SessionAction.Close -> strip.close(remote, chip)
+                        SessionAction.Rename -> strip.rename(remote, chip)
+                        SessionAction.CopyLink -> link?.let { copyToClipboard(context, it) }
+                        else -> Unit
+                    }
+                }, icon = when (item.action) {
+                    SessionAction.Close -> Icons.Default.Close
+                    SessionAction.CopyLink -> Icons.Outlined.Link
+                    else -> Icons.Default.Edit
+                }, enabled = item.enabled, destructive = close)
             }
         }
     }

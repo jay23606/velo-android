@@ -316,7 +316,9 @@ open class HostConnection(
     private var downloadRunning = false
     // Owned on main, as composerRunning: threads that open, close or sweep forwards hold the core.
     private var forwardWorkers = 0
-    /** The tunnel blocks this client left behind were looked for on this connection's first link. */
+    /** Callback tunnels stay with the remote while the browser is in front; not with a composable. */
+    private val callbackForwards = mutableSetOf<String>()
+    /** Detached tunnel blocks left by this client are swept once per live link. */
     private var swept = false
     /** Parking disabled the core's automatic selection; wait for a session if the list is empty. */
     private var waitingForSessions = false
@@ -968,6 +970,23 @@ open class HostConnection(
         }, name).start()
     }
 
+    private fun trackCallback(block: String) {
+        val until = SystemClock.elapsedRealtime() + 5 * 60_000L
+        callbackForwards.add(block)
+        fun check() {
+            if (destroyed || block !in callbackForwards) return
+            if (!openLinks || !connected || SystemClock.elapsedRealtime() >= until) {
+                closeForward(block)
+                return
+            }
+            forwardWork("callback-check", false, { VeloCore.callbackForwardLive(core, block) }) { live ->
+                if (destroyed || block !in callbackForwards) return@forwardWork
+                if (live) main.postDelayed(::check, 1_000) else closeForward(block)
+            }
+        }
+        main.postDelayed(::check, 1_000)
+    }
+
     /**
      * Forwards the port of [link] to the phone for a tap on it in the terminal [block], and calls
      * [done] on main with where the phone reaches it. A forward of the same address is used again.
@@ -1019,6 +1038,18 @@ open class HostConnection(
     internal val urlOpenLink: UrlOpenLink = object : UrlOpenLink {
         override val forwards get() = state.forwards
         override fun openForward(block: String, link: LoopbackLink, done: (ForwardAnswer) -> Unit) = this@HostConnection.openForward(block, link, done)
+        override fun callbackReady(call: String): Boolean = !destroyed && connected && openLinks && env.onScreen && VeloCore.callbackReady(core, call)
+        override fun openCallback(call: String, block: String, callback: UrlOpenRequest.Callback, done: (ForwardAnswer) -> Unit) {
+            if (!callbackReady(call)) return done(ForwardAnswer(code = "Canceled"))
+            forwardWork("callback-open", ForwardAnswer(code = "internal"), {
+                ForwardAnswer.parse(VeloCore.callbackForward(core, call, block, callback.host, callback.port, callback.address, callback.pid ?: 0L))
+            }) { answer ->
+                if (destroyed) return@forwardWork done(ForwardAnswer(code = "NotConnected"))
+                if (answer.status == "ok") answer.block?.let(::trackCallback)
+                done(answer)
+            }
+        }
+        override fun closeCallback(block: String) { closeForward(block) }
         // The core words the answer for the server (`UrlOpen.outcome`) and drops one for a call it holds no more.
         override fun urlOpened(call: String, outcome: UrlOpenOutcome, detail: String) {
             Log.i(FORWARD_LOG, "url open $call: ${outcome.wire}")
@@ -1084,6 +1115,7 @@ open class HostConnection(
     /** Ends the forward of the tunnel block [block]: the phone stops listening, and the block closes. */
     fun closeForward(block: String) {
         if (destroyed) return
+        callbackForwards.remove(block)
         forwardWork("forward-close", Unit, { VeloCore.forwardClose(core, block) }) {}
     }
 
@@ -1168,6 +1200,7 @@ open class HostConnection(
         for (wanted in streams.sent) VeloCore.paneSurface(core, wanted.block, null, 0, 0)
         invalidateComposer()
         destroyed = true
+        callbackForwards.clear()
         onCloseSettled(this, Long.MAX_VALUE, 0L, VeloCore.retireCloses(core))
         val forwarded = state.forwards.isNotEmpty()
         publish(UiState(), UiState().steady(), dials)
@@ -1235,6 +1268,11 @@ open class HostConnection(
         // While connected, and once as the link goes down: last seen is kept as when it went down.
         if (serverSaid || connected || wasConnected) onServerSaid(next)
         if (connected != wasConnected) {
+            if (!connected) {
+                // A create whose answer never came can also leave a block to sweep on the next link.
+                swept = false
+                callbackForwards.toList().forEach(::closeForward)
+            }
             if (connected) {
                 restoring = null
                 // A Reconnect that went through: a later failure is no answer to it.

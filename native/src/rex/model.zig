@@ -445,6 +445,8 @@ pub const ForwardInfo = struct {
     local_port: u16,
     /// Connections it relays now.
     connections: u32,
+    /// The phone-side host of a temporary sign-in forward, if this is one.
+    callback_host: ?[]const u8 = null,
 };
 
 pub const UiState = struct {
@@ -484,6 +486,7 @@ pub const UiState = struct {
     /// The `host_id` of the machine and account the server runs as, from `server.status` (#855);
     /// null until it says, and while not connected.
     server_host_id: ?[]const u8 = null,
+    server_instance_id: ?[]const u8 = null,
     pane_watches: []const PaneAddress = &.{},
     sessions: []const Session,
     session: ?Id,
@@ -633,6 +636,8 @@ fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4
     try writeOptString(jw, state.server_platform);
     try jw.objectField("serverHostId");
     try writeOptString(jw, state.server_host_id);
+    try jw.objectField("serverInstanceId");
+    try writeOptString(jw, state.server_instance_id);
 
     try jw.objectField("session");
     try writeOptString(jw, state.session);
@@ -654,6 +659,10 @@ fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4
         try jw.write(f.local_port);
         try jw.objectField("connections");
         try jw.write(f.connections);
+        if (f.callback_host) |host| {
+            try jw.objectField("callbackHost");
+            try writeString(jw, host);
+        }
         try jw.endObject();
     }
     try jw.endArray();

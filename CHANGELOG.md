@@ -6,6 +6,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ### Added
 
+- Open Rex session and tab links on this phone, or copy one from a session or tab menu to share it.
+- A remote `rex open` sign-in can forward its callback port temporarily, after you approve it on the phone.
 - Compose opens the phone’s photo library directly and shows when the selected photo is still loading.
 - On supported Linux remotes, upload files or folders to the current shell folder without replacing existing items. Each upload shows progress and can be canceled.
 

@@ -35,6 +35,7 @@
 const std = @import("std");
 const json = std.json;
 const Allocator = std.mem.Allocator;
+const model = @import("model.zig");
 
 /// The action's name, as bindings and `client.perform` use it.
 pub const action = "client.url.open";
@@ -47,7 +48,8 @@ pub const declared =
     \\"description":"Opens a link on this phone: a web link in its browser, a file of this computer in its app, a mailto link in the mail app. The person is asked first for a file or a mail link. A localhost link is forwarded first.",
     \\"category":"App","keywords":"open url link web browser page address http https file mailto",
     \\"args":{"type":"object","properties":{"url":{"type":"string",
-    \\"description":"The link to open: an http or https URL, a file URL of this computer, or a mailto link, such as https://example.com."}},
+    \\"description":"The link to open: an http or https URL, a file URL of this computer, or a mailto link, such as https://example.com."},
+    \\"forward":{"type":"object","properties":{"port":{"type":"integer","minimum":1,"maximum":65535},"host":{"type":"string"},"address":{"type":"string"},"pid":{"type":"integer","minimum":1}},"required":["port"]}},
     \\"required":["url"]}}
 ;
 
@@ -74,6 +76,72 @@ pub const Loopback = struct {
     }
 };
 
+/// A separate loopback callback on a web URL (`rex open` #1056), not a URL to rewrite.
+pub const Callback = struct {
+    port: u16,
+    host: []const u8,
+    address: []const u8,
+    pid: ?i64,
+
+    pub fn parse(value: json.Value) ?Callback {
+        if (value != .object) return null;
+        const port = std.math.cast(u16, model.int(model.get(value, "port")) orelse return null) orelse return null;
+        if (port == 0) return null;
+        const host = if (model.get(value, "host")) |v| model.str(v) orelse return null else "localhost";
+        const address = if (model.get(value, "address")) |v| model.str(v) orelse return null else "";
+        const pid = if (model.get(value, "pid")) |v| model.int(v) orelse return null else null;
+        if (pid) |p| if (p <= 0) return null;
+        const local = if (std.ascii.eqlIgnoreCase(host, "localhost")) "localhost" else literalLoopback(host) orelse return null;
+        // An address hint names a socket bind, not a destination we may connect to by itself.
+        if (address.len != 0 and listenerTarget(address, local) == null) return null;
+        return .{ .port = port, .host = local, .address = address, .pid = pid };
+    }
+};
+
+fn literalLoopback(host: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, host, "::1") or std.mem.eql(u8, host, "[::1]")) return "::1";
+    const ip = dottedQuad(host) orelse return null;
+    return if (ip[0] == 127) host else null;
+}
+
+/// Verify the socket serves the callback's loopback address (or its family for localhost).
+pub fn listenerTarget(address: []const u8, local: []const u8) ?[]const u8 {
+    const both = std.mem.eql(u8, local, "localhost");
+    const v6 = std.mem.eql(u8, local, "::1");
+    if (std.mem.eql(u8, address, "::")) return if (both or v6) "::1" else null;
+    if (std.mem.eql(u8, address, "0.0.0.0")) return if (both) "127.0.0.1" else if (!v6) local else null;
+    const literal = literalLoopback(address) orelse return null;
+    return if (both or std.mem.eql(u8, literal, local)) literal else null;
+}
+
+pub const CallbackListener = struct { bind: []const u8, target: []const u8, pid: i64, since: []const u8 };
+
+fn canonicalBind(address: []const u8) []const u8 {
+    return if (std.mem.eql(u8, address, "[::1]")) "::1" else address;
+}
+
+/// A full scan of the original pane must name a single matching TCP listener. A remote hint
+/// cannot substitute for a live listener, and a later process does not inherit its forward.
+pub fn callbackListener(reply: json.Value, hint: Callback) ?CallbackListener {
+    if (!std.mem.eql(u8, model.str(model.get(reply, "status")) orelse "", "ok")) return null;
+    if (model.get(reply, "truncated")) |v| if (model.boolean(v) != false) return null;
+    var found: ?CallbackListener = null;
+    for (model.items(model.get(reply, "ports"))) |entry| {
+        if (model.int(model.get(entry, "port")) != hint.port or
+            !std.mem.eql(u8, model.str(model.get(entry, "protocol")) orelse "", "tcp")) continue;
+        const bind = canonicalBind(model.str(model.get(entry, "address")) orelse continue);
+        if (hint.address.len != 0 and !std.mem.eql(u8, bind, canonicalBind(hint.address))) continue;
+        const target = listenerTarget(bind, hint.host) orelse continue;
+        const pid = model.int(model.get(entry, "pid")) orelse return null;
+        if (pid <= 0) return null;
+        if (hint.pid) |expected| if (pid != expected) continue;
+        const since = model.str(model.get(entry, "first_seen_at")) orelse return null;
+        if (since.len == 0 or since.len > 64 or found != null) return null;
+        found = .{ .bind = bind, .target = target, .pid = pid, .since = since };
+    }
+    return found;
+}
+
 /// A file of the remote that a `file:` link names (#791).
 pub const File = struct {
     /// The path on the remote, as the link writes it. It points into the link, so its percent
@@ -85,6 +153,7 @@ pub const File = struct {
 pub const Target = union(enum) {
     /// A web link: the phone opens it as written, in its browser or the app it uses for the link.
     web,
+    callback: Callback,
     /// The app forwards the port to the phone and opens the link there.
     loopback: Loopback,
     /// The app downloads the file through a pane of the remote on screen and opens the copy, as
@@ -649,6 +718,10 @@ pub const untaken: Refusal = .{ .code = .internal, .message = "Velo could not op
 /// What the core does with a request to perform `name` on `url` (null: the request's `args`
 /// hold no `url` string).
 pub fn decide(name: []const u8, url: ?[]const u8, facts: Facts) Verdict {
+    return decideWithForward(name, url, null, facts);
+}
+
+pub fn decideWithForward(name: []const u8, url: ?[]const u8, forward: ?json.Value, facts: Facts) Verdict {
     if (!std.mem.eql(u8, name, action)) return refuse(.not_supported, "Velo does not perform this action.");
     if (!facts.enabled) return refuse(.not_supported, turned_off);
     if (!facts.listening) return refuse(.not_supported, "This client opens no links.");
@@ -661,9 +734,13 @@ pub fn decide(name: []const u8, url: ?[]const u8, facts: Facts) Verdict {
     switch (read(text)) {
         .refused => |why| return refuse(.refused, why),
         .target => |target| {
+            const opened: Target = if (forward != null and target == .web)
+                .{ .callback = Callback.parse(forward.?) orelse return refuse(.refused, "The sign-in callback is not a valid loopback port.") }
+            else target;
             // A forward and a download both go through a pane of the remote on screen.
-            if (!facts.pane) switch (target) {
+            if (!facts.pane) switch (opened) {
                 .loopback => return refuse(.refused, "Velo forwards a localhost link through the remote on its screen. Open this remote in Velo first."),
+                .callback => return refuse(.refused, "Open the requesting pane in Velo before forwarding its sign-in callback."),
                 .file => return refuse(.refused, "Velo downloads a file through the remote on its screen. Open this remote in Velo first."),
                 else => {},
             };
@@ -671,7 +748,7 @@ pub fn decide(name: []const u8, url: ?[]const u8, facts: Facts) Verdict {
             if (!facts.there) return .{ .refuse = was_away };
             // Last: only a request that would open a link counts for the pace.
             if (facts.soon) return .{ .hold = .{ .code = .refused, .message = held_back } };
-            return .{ .open = target };
+            return .{ .open = opened };
         },
     }
 }
@@ -689,6 +766,9 @@ pub fn handoff(gpa: Allocator, call: []const u8, url: []const u8, target: Target
     var host_buf: [max_host_bytes]u8 = undefined;
     return switch (target) {
         .web => json.Stringify.valueAlloc(gpa, .{ .call = call, .url = url }, .{}),
+        .callback => |c| json.Stringify.valueAlloc(gpa, .{
+            .call = call, .url = url, .block = pane orelse "", .callback = c,
+        }, .{ .emit_null_optional_fields = false }),
         .mail => json.Stringify.valueAlloc(gpa, .{ .call = call, .url = url, .mail = true }, .{}),
         .file => |f| {
             const path = try unescape(gpa, f.path);
@@ -755,7 +835,7 @@ pub fn outcome(kind: Kind, name: []const u8, detail: []const u8) ?Refusal {
     return switch (how) {
         .opened => null,
         .declined => .{ .code = .refused, .message = switch (kind) {
-            .loopback => "The person at the phone declined to forward the port.",
+            .loopback, .callback => "The person at the phone declined to forward the port.",
             else => "The person at the phone declined to open the link.",
         } },
         .away => .{ .code = .refused, .message = "Velo, or the remote the link is forwarded from, is not on the phone's screen, so the link did not open." },
@@ -1893,4 +1973,67 @@ test "UrlOpen: a file's and a mail link's outcomes say what was declined, and wh
     const missing = outcome(.file, "no_file", "").?;
     try testing.expectEqual(Code.refused, missing.code);
     try testing.expectEqualStrings("The remote has no file at the link's path, or its Rex server cannot send it.", missing.message);
+}
+
+test "OAuth callback is separate from the browser URL and needs a matching remote listener" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const hint = try json.parseFromSliceLeaky(json.Value, a,
+        "{\"port\":4567,\"host\":\"localhost\",\"address\":\"127.0.0.1\",\"pid\":77}", .{});
+    const facts: Facts = .{ .enabled = true, .context = .known, .pane = true, .there = true };
+    const verdict = decideWithForward(action, "https://login.example/authorize", hint, facts);
+    try testing.expect(verdict == .open and verdict.open == .callback);
+    const c = verdict.open.callback;
+    try testing.expectEqual(@as(u16, 4567), c.port);
+    const matched = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"127.0.0.1","pid":77,"first_seen_at":"2026-12-16T00:00:00Z"}]}
+    , .{});
+    try testing.expectEqualStrings("127.0.0.1", callbackListener(matched, c).?.target);
+    var other = c;
+    other.pid = 78;
+    try testing.expect(callbackListener(matched, other) == null);
+    other = c;
+    other.host = "::1";
+    try testing.expect(callbackListener(matched, other) == null);
+    try testing.expect(decideWithForward(action, "https://login.example/authorize", .null, facts) == .refuse);
+    const lan = try json.parseFromSliceLeaky(json.Value, a, "{\"port\":4567,\"host\":\"192.168.1.2\"}", .{});
+    try testing.expect(decideWithForward(action, "https://login.example/authorize", lan, facts) == .refuse);
+    try testing.expect(decideWithForward(action, "http://localhost:4567/", hint, facts).open == .loopback);
+}
+
+test "OAuth callback compares IPv6 bind spellings without accepting a wildcard for a literal" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const hint = Callback.parse(try json.parseFromSliceLeaky(json.Value, a,
+        \\{"port":4567,"host":"::1","address":"[::1]"}
+    , .{})).?;
+    const literal = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"::1","pid":77,"first_seen_at":"now"}]}
+    , .{});
+    try testing.expectEqualStrings("::1", callbackListener(literal, hint).?.bind);
+    const wildcard = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"::","pid":77,"first_seen_at":"now"}]}
+    , .{});
+    try testing.expect(callbackListener(wildcard, hint) == null);
+}
+
+test "OAuth callback selects a known PID before judging ambiguity" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var hint: Callback = .{ .port = 4567, .host = "localhost", .address = "", .pid = 77 };
+    const distinct = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"127.0.0.1","pid":77,"first_seen_at":"now"},
+        \\{"port":4567,"protocol":"tcp","address":"::1","pid":78,"first_seen_at":"now"}]}
+    , .{});
+    try testing.expectEqualStrings("127.0.0.1", callbackListener(distinct, hint).?.target);
+    const unknown = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"127.0.0.1","pid":77,"first_seen_at":"now"},
+        \\{"port":4567,"protocol":"tcp","address":"::1","first_seen_at":"now"}]}
+    , .{});
+    try testing.expect(callbackListener(unknown, hint) == null);
+    hint.pid = null;
+    try testing.expect(callbackListener(distinct, hint) == null);
 }

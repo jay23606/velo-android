@@ -60,7 +60,7 @@ private fun remoteDetailsItem(ssh: Boolean) = MenuItem(RemoteAction.Details, if 
 private fun remoteConnectionItems(disconnected: Boolean): List<MenuItem<RemoteAction>> =
     listOf(MenuItem(if (disconnected) RemoteAction.Connect else RemoteAction.Disconnect, if (disconnected) ConnectRemoteCommand else DisconnectRemoteCommand))
 
-enum class SessionAction { Rename, Close, MoveUp, MoveDown, AddToHomeScreen, AddNewTabToHomeScreen }
+enum class SessionAction { Rename, Close, MoveUp, MoveDown, AddToHomeScreen, AddNewTabToHomeScreen, CopyLink }
 
 const val MoveUpCommand = "Move Up"
 const val MoveDownCommand = "Move Down"
@@ -87,16 +87,17 @@ private fun <A> homeScreenItem(action: A, homeScreen: Boolean?, label: String = 
  * Without them (the overview's chips) the menu has no move. [homeScreen] lists Add to Home Screen and Add New Tab to
  * Home Screen (#671) ([homeScreenItem]); the overview's chips leave them out.
  */
-fun sessionMenu(connected: Boolean = true, up: Boolean? = null, down: Boolean? = null, homeScreen: Boolean? = null): List<MenuItem<SessionAction>> = listOfNotNull(
+fun sessionMenu(connected: Boolean = true, up: Boolean? = null, down: Boolean? = null, homeScreen: Boolean? = null, copyLink: Boolean = false): List<MenuItem<SessionAction>> = listOfNotNull(
     MenuItem(SessionAction.Rename, "Rename…", connected),
     up?.let { MenuItem(SessionAction.MoveUp, MoveUpCommand, connected && it) },
     down?.let { MenuItem(SessionAction.MoveDown, MoveDownCommand, connected && it) },
+    if (copyLink && connected) MenuItem(SessionAction.CopyLink, "Copy Session Link") else null,
     homeScreenItem(SessionAction.AddToHomeScreen, homeScreen),
     homeScreenItem(SessionAction.AddNewTabToHomeScreen, homeScreen, AddNewTabToHomeScreenCommand),
     MenuItem(SessionAction.Close, "Close Session", connected),
 )
 
-enum class TabAction { NewTabWith, Rename, MarkUnread, MarkRead, Mute, Unmute, MoveForward, MoveBackward, Transfer, AddToHomeScreen, Close, CloseOthers }
+enum class TabAction { NewTabWith, Rename, MarkUnread, MarkRead, Mute, Unmute, MoveForward, MoveBackward, Transfer, AddToHomeScreen, CopyLink, Close, CloseOthers }
 
 /** The tab menu's item that offers the remote's saved shells and commands ([io.github.yhzion.velo.TabStart], #672). */
 const val NewTabWithCommand = "New Tab with…"
@@ -139,6 +140,7 @@ const val CloseOtherPanesCommand = "Close Other Panes"
 fun tabMenu(
     connected: Boolean, forward: Boolean, backward: Boolean, transfer: Boolean = false, homeScreen: Boolean? = null,
     unread: Boolean = false, muted: Boolean = false, others: Boolean? = null, newTabWith: Boolean = false,
+    copyLink: Boolean = false,
 ): List<MenuItem<TabAction>> = listOfNotNull(
     if (newTabWith) MenuItem(TabAction.NewTabWith, NewTabWithCommand, connected) else null,
     MenuItem(TabAction.Rename, "Rename…", connected),
@@ -147,6 +149,7 @@ fun tabMenu(
     MenuItem(TabAction.MoveForward, MoveTabForwardCommand, connected && forward),
     MenuItem(TabAction.MoveBackward, MoveTabBackwardCommand, connected && backward),
     if (transfer && connected) MenuItem(TabAction.Transfer, "Move to Session…", true) else null,
+    if (copyLink && connected) MenuItem(TabAction.CopyLink, "Copy Tab Link") else null,
     homeScreenItem(TabAction.AddToHomeScreen, homeScreen),
     MenuItem(TabAction.Close, "Close Tab", connected),
     others?.let { MenuItem(TabAction.CloseOthers, CloseOtherTabsCommand, connected && it) },

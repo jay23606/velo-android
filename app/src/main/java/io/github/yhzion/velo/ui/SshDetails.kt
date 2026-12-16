@@ -565,7 +565,7 @@ internal const val REMOTE_OPEN_LINKS_LINE =
         "show one of this remote's sessions on the phone, open and close the keyboard, mark or mute its tabs, " +
         "step through the places visited on this phone, scroll the pane on screen, start a tab with a saved shell, " +
         "or disconnect a saved host. " +
-        "Velo asks before it forwards a port for a localhost link, and before it opens a file of this remote or a mail link."
+        "Velo asks before it forwards a localhost or sign-in callback port, and before it opens a file of this remote or a mail link."
 
 /** When [epochMs] was, as the phone says a past time ("2 days ago"); "just now" within the last minute. */
 internal fun agoText(epochMs: Long, now: Long = System.currentTimeMillis()): String =

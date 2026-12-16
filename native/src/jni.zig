@@ -5,6 +5,7 @@
 //! Network work runs on Core's threads, except sendComposer on its caller's worker.
 const std = @import("std");
 const core_mod = @import("rex/Core.zig");
+const url_open = @import("rex/UrlOpen.zig");
 const jni = @import("sys/jni.zig");
 const glyphs = @import("sys/glyphs.zig");
 const png = @import("sys/png.zig");
@@ -652,6 +653,45 @@ export fn Java_io_github_yhzion_velo_core_VeloCore_forwardOpen(env: Env, _: c.jc
     };
     defer gpa.free(answer);
     return jni.newString(gpa, env, answer);
+}
+
+/// Opens a temporary exact-port callback for one live `client.url.open` request.
+export fn Java_io_github_yhzion_velo_core_VeloCore_callbackForward(env: Env, _: c.jclass, core: c.jlong, call: c.jstring, block: c.jstring, host: c.jstring, port: c.jint, address: c.jstring, pid: c.jlong) callconv(.c) c.jstring {
+    const self = handleFrom(core) orelse return null;
+    const id = Text.init(env, call) orelse return null;
+    defer id.deinit();
+    const pane = Text.init(env, block) orelse return null;
+    defer pane.deinit();
+    const h = Text.init(env, host) orelse return null;
+    defer h.deinit();
+    const bind = Text.init(env, address) orelse return null;
+    defer bind.deinit();
+    const p = std.math.cast(u16, port) orelse return null;
+    if (p == 0 or pid < 0) return null;
+    const hint: url_open.Callback = .{ .port = p, .host = h.bytes, .address = bind.bytes, .pid = if (pid > 0) pid else null };
+    const answer = self.core.callbackForward(gpa, id.bytes, pane.bytes, hint) catch |err| {
+        var buf: [96]u8 = undefined;
+        const text = std.fmt.bufPrint(&buf, "{{\"status\":\"error\",\"code\":\"{s}\"}}", .{@errorName(err)}) catch return null;
+        return jni.newString(gpa, env, text);
+    };
+    defer gpa.free(answer);
+    const out = jni.newString(gpa, env, answer);
+    if (out == null) self.core.callbackClose(id.bytes);
+    return out;
+}
+
+export fn Java_io_github_yhzion_velo_core_VeloCore_callbackForwardLive(env: Env, _: c.jclass, core: c.jlong, block: c.jstring) callconv(.c) c.jboolean {
+    const self = handleFrom(core) orelse return c.JNI_FALSE;
+    const id = Text.init(env, block) orelse return c.JNI_FALSE;
+    defer id.deinit();
+    return if (self.core.callbackForwardLive(id.bytes)) c.JNI_TRUE else c.JNI_FALSE;
+}
+
+export fn Java_io_github_yhzion_velo_core_VeloCore_callbackReady(env: Env, _: c.jclass, core: c.jlong, call: c.jstring) callconv(.c) c.jboolean {
+    const self = handleFrom(core) orelse return c.JNI_FALSE;
+    const id = Text.init(env, call) orelse return c.JNI_FALSE;
+    defer id.deinit();
+    return if (self.core.callbackReady(id.bytes)) c.JNI_TRUE else c.JNI_FALSE;
 }
 
 /// forwardClose(core: Long, block: String)

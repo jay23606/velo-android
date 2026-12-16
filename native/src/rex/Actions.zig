@@ -313,7 +313,8 @@ fn nameOf(k: Kind) []const u8 {
 pub fn decide(name: []const u8, args: ?json.Value, facts: Facts) Verdict {
     // A link by its own rule, which reads the gates as they are written here.
     if (std.mem.eql(u8, name, url_open.action)) {
-        const verdict = url_open.decide(name, model.str(model.get(args orelse .null, "url")), .{
+        const value = args orelse .null;
+        const verdict = url_open.decideWithForward(name, model.str(model.get(value, "url")), model.get(value, "forward"), .{
             .enabled = facts.enabled,
             .listening = facts.link_taken,
             .context = facts.context,

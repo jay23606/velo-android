@@ -9,12 +9,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import io.github.yhzion.velo.core.Remote
+import io.github.yhzion.velo.ui.RexLink
 import io.github.yhzion.velo.ui.theme.ButtonKind
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Where the tab of a `rex://tab/<window id>` link is (#860): [window] is the id as the link spells it. The tab is found
@@ -71,6 +73,97 @@ internal fun rexTabGate(
                     color = VeloTheme.surface.text, textAlign = TextAlign.Center)
                 VeloButton(if (late) "Return to workspace" else "Cancel", leave, kind = ButtonKind.Secondary, tag = "rex-tab-leave")
             }
+        }
+    }
+}
+
+/** Exactly one connected saved remote must list the linked session and, if given, its tab. */
+internal sealed interface RexSessionPlace {
+    data class Found(val remote: Remote, val conn: HostConnection) : RexSessionPlace
+    data object Ambiguous : RexSessionPlace
+}
+
+internal fun rexSessionPlace(link: RexLink.Session, saved: List<Remote>, connectionOf: (Remote) -> HostConnection?): RexSessionPlace? {
+    var found: RexSessionPlace.Found? = null
+    for (remote in saved) {
+        if (remote.disconnected) continue
+        val conn = connectionOf(remote) ?: continue
+        if (!conn.connected || found?.conn === conn) continue
+        val state = conn.steady
+        if (link.instance != null && !link.instance.equals(state.serverInstanceId, ignoreCase = true)) continue
+        val session = state.sessions.firstOrNull { it.id == link.session } ?: continue
+        if (link.window != null && session.tabs?.any { it.id == link.window } != true) continue
+        if (found != null) return RexSessionPlace.Ambiguous
+        found = RexSessionPlace.Found(remote, conn)
+    }
+    return found
+}
+
+/** A share link can wait for normal startup, but never asks for a connection or substitutes a different target. */
+@Composable
+internal fun rexSessionGate(app: AppController, link: RexLink.Session?, waitMs: Long, leave: () -> Unit): PaneNotificationGate {
+    val done by rememberUpdatedState(leave)
+    var problem by remember(link) { mutableStateOf<String?>(null) }
+    val item = if (link?.window == null) "session" else "tab"
+    LaunchedEffect(app, link, waitMs) {
+        if (link == null) {
+            problem = "Velo couldn't read this session link."
+            return@LaunchedEffect
+        }
+        fun place() = rexSessionPlace(link, app.saved, app::connectionOf)
+        val found = withTimeoutOrNull(waitMs) { snapshotFlow { place() }.filterNotNull().first() }
+        val latest = place()
+        if (found == RexSessionPlace.Ambiguous || latest == RexSessionPlace.Ambiguous) {
+            problem = "More than one connected remote has this $item."
+            return@LaunchedEffect
+        }
+        if (found !is RexSessionPlace.Found || latest != found) {
+            problem = "No connected remote has this $item."
+            return@LaunchedEffect
+        }
+        val before = app.activeRemote
+        val conn = found.conn
+        val linkGeneration = conn.linkGeneration
+        val navigation = conn.navigations
+        var opened = false
+        try {
+            app.activate(found.remote.url)
+            if (app.active !== conn || !conn.connected) {
+                problem = "This $item's remote isn't connected."
+                return@LaunchedEffect
+            }
+            val tab = link.window
+            conn.openingStep {
+                if (tab == null) conn.selectSession(link.session)
+                else conn.op("selectWindow", "session" to link.session, "window" to tab)
+            }
+            opened = withTimeoutOrNull(waitMs) {
+                snapshotFlow {
+                    when {
+                        app.active !== conn || !conn.connected || conn.linkGeneration != linkGeneration ||
+                            conn.navigations != navigation || place() != found -> false
+                        conn.steady.session == link.session && (tab == null || conn.steady.window == tab) -> true
+                        else -> null
+                    }
+                }.filterNotNull().first()
+            } == true
+            if (opened) done() else problem = "Velo couldn't open this $item."
+        } finally {
+            // The target can vanish while the selection is on the way. Restore only while this
+            // opening still owns the switch, never over a newer choice or a disconnected row.
+            if (!opened && app.active === conn && conn.navigations == navigation && before != null) {
+                app.saved.firstOrNull { it.id == before.id && !it.disconnected }?.let {
+                    if (app.connectionOf(it) !== conn) app.activate(it.url)
+                }
+            }
+        }
+    }
+    return PaneNotificationGate(opened = false, opening = problem == null, targetIsOpen = { false }, leave = leave) {
+        BackHandler(onBack = leave)
+        LaunchNotice("rex-session-notice") {
+            Text(problem ?: "Opening the $item…", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = VeloTheme.surface.text, textAlign = TextAlign.Center)
+            VeloButton(if (problem == null) "Cancel" else "Return to workspace", leave, kind = ButtonKind.Secondary)
         }
     }
 }
