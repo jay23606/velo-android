@@ -32,6 +32,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,7 +74,6 @@ import io.github.yhzion.velo.ui.theme.VeloTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -478,6 +481,23 @@ private fun isAutomationSetting(tag: String?) = tag == "remote-details-open-link
 /** These rows can be replaced or offered again as the current SSH read changes. */
 internal fun isAsyncRemoteSetting(tag: String?) = tag == SshDetail.HostKey.tag || isAutomationSetting(tag)
 
+/**
+ * Observe the page outside verticalScroll. Paging, accessibility actions and scrolling to a
+ * focused child dispatch nested scrolls. Remeasuring a shorter page clamps its value silently.
+ */
+@Composable
+internal fun Modifier.cancelAutomationOnScroll(): Modifier {
+    val request = LocalShownSetting.current?.takeIf { isAutomationSetting(it.tag) } ?: return this
+    return nestedScroll(remember(request) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && consumed.y != 0f) request.cancelOnScroll()
+                return Offset.Zero
+            }
+        }
+    })
+}
+
 @Composable
 private fun rememberSshDetailsRead(app: AppController, remote: Remote): SshDetailsRead {
     // A changed key can be a jump host's (#887). When the pool starts the socket also gains its Forget (#292).
@@ -541,26 +561,20 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
 }
 
 /**
- * Keep Automation in place when SSH rows replace an error above it. Its position in the
- * page changes with the layout, but not when the page scrolls. Once the page moves
- * independently, stop compensating for layout changes for the rest of this mark.
+ * Keep Automation at its original distance from the viewport top while the mark lasts.
+ * A temporary clamp when the error disappears must not become the new anchor.
  */
 @Composable
 private fun automationAnchor(request: ShownSetting): Modifier {
     val scroll = LocalPageScroll.current?.state
     if (scroll != null && request.pendingTag == null) {
         LaunchedEffect(request, scroll) {
-            var top = request.pageOffset
-            var position = scroll.value
-            snapshotFlow { request.pageOffset to scroll.value }
-                .takeWhile { (_, offset) -> request.tag != null && offset == position && !scroll.isScrollInProgress }
-                .collect { (next, _) ->
-                    if (next != top) {
-                        scroll.scrollTo(position + next - top)
-                        position = scroll.value
-                        top = next
-                    }
+            val top = request.pageOffset - scroll.value
+            snapshotFlow { request.pageOffset }.collect { next ->
+                if (request.tag != null && !scroll.isScrollInProgress && next - top != scroll.value) {
+                    scroll.scrollTo(next - top)
                 }
+            }
         }
     }
     return Modifier.onGloballyPositioned { request.pageOffset = it.positionInParent().y.toInt() }

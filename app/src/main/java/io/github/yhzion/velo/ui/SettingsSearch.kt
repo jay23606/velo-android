@@ -92,6 +92,8 @@ internal class SettingEntry(
         }
     }
     val place = listOfNotNull(category.title, heading, level?.title?.takeUnless { it.isEmpty() || it == title }, subsection).joinToString(" › ")
+    // A breadcrumb query still names the page itself, even when the result shows only its parent.
+    val path = if (level?.title == title) "$place › $title" else place
 }
 
 /** [prerequisite], while [on] is false with the settings: the row waits for it. */
@@ -330,12 +332,21 @@ internal data class SettingsHit(val key: String, val title: String, val place: S
 internal fun searchSettings(query: String, settings: Settings, saved: List<Remote>, tailnet: TailnetState): List<SettingsHit> {
     val words = query.trim().lowercase()
     if (words.isEmpty()) return emptyList()
+    // Keep the separator as a required token, including in pasted paths without spaces.
+    val path = '›' in words
+    val tokens = (if (path) words.replace("›", " › ") else words).split(' ').filter { it.isNotEmpty() }
     val found = mutableListOf<Pair<Int, SettingsHit>>()
     fun offer(title: String, ko: String, others: List<String?>, hit: () -> SettingsHit) {
-        score(words, title, ko, others.filterNotNull())?.let { found += it to hit() }
+        score(words, tokens, title, ko, others.filterNotNull())?.let { found += it to hit() }
     }
     for (entry in searchable) {
-        val others = listOf(entry.words, entry.subtitle, entry.place, entry.formerCategory) + entry.notes
+        // The unchanged categories have no former name supplying their Korean path prefix.
+        val category = if (path) when (entry.category) {
+            Keyboard -> "키보드"
+            Notifications -> "알림"
+            else -> entry.formerCategory
+        } else entry.formerCategory
+        val others = listOf(entry.words, entry.subtitle, if (path) entry.path else entry.place, category) + entry.notes
         val remotes = when (entry.perRemote) {
             null -> null
             PerRemote.Any -> saved
@@ -378,9 +389,8 @@ private fun keyOf(title: String) = title.lowercase().replace(Regex("[^a-z0-9]+")
  * How well [words] name a setting called [title] and, in Korean, [ko], whose [others] are its other words; null when
  * they do not. Either name that is the words comes first, then one that starts with them, then one holding them.
  */
-private fun score(words: String, title: String, ko: String, others: List<String>): Int? {
+private fun score(words: String, tokens: List<String>, title: String, ko: String, others: List<String>): Int? {
     val names = listOf(title.lowercase(), ko.lowercase()).filter { it.isNotEmpty() }
-    val tokens = words.split(' ').filter { it.isNotEmpty() }
     val fields = names + others.map { it.lowercase() }
     val all = fields.joinToString(" ")
     if (!tokens.all { it in all } && words.replace(" ", "") !in all.replace(" ", "")) {
@@ -398,12 +408,13 @@ private fun score(words: String, title: String, ko: String, others: List<String>
         names.any { name -> tokens.all { it in name } } -> 2
         // Only break keyword/path ties for titles moved from Appearance. Its former category
         // is a separate search field, even when the new path contains "Customize tabs".
-        AppearanceWords in others && matchesAppearanceTitle(tokens, title, ko) -> 3
+        AppearanceWords in others && matchesAppearanceTitle(tokens.filterNot { it == "›" }, title, ko) -> 3
         else -> 4
     }
 }
 
 private fun matchesAppearanceTitle(tokens: List<String>, title: String, ko: String): Boolean {
+    if (tokens.isEmpty()) return false
     val categories = AppearanceWords.lowercase().split(", ")
     val name = when {
         tokens.first() in categories -> tokens.drop(1)

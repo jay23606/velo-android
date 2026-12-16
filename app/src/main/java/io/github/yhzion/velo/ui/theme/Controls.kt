@@ -211,7 +211,7 @@ internal fun tagged(tag: String?, part: String): Modifier = if (tag != null) Mod
  */
 @Stable
 internal class ShownSetting(initial: String?) {
-    val revealOnce = isAsyncRemoteSetting(initial)
+    val revealOnce = isAsyncRemoteSetting(initial) || initial == "ssh-import-key"
     var tag by mutableStateOf(initial)
         private set
     // Layout changes above a pending row can interrupt its first scroll.
@@ -220,7 +220,23 @@ internal class ShownSetting(initial: String?) {
     // Once the first scroll finishes, the page's saved position takes precedence over the mark.
     private var reached by mutableStateOf(false)
     val pendingTag get() = if (reached) null else tag
-    fun reachedRow() { reached = true }
+
+    // Compose also reports bringIntoView as nested user input. After a layout change
+    // the next reveal can start before the cancelled one's finally block runs.
+    private var revealsInFlight = 0
+    suspend fun reveal(requester: BringIntoViewRequester) {
+        revealsInFlight++
+        try {
+            requester.bringIntoView()
+            reached = true
+        } finally {
+            revealsInFlight--
+        }
+    }
+
+    fun cancelOnScroll() {
+        if (revealsInFlight == 0) shown()
+    }
 
     /** The row is in view and was marked: coming back to the page scrolls nowhere. */
     fun shown() { tag = null }
@@ -257,8 +273,7 @@ internal fun Modifier.shownSetting(tag: String?): Modifier {
     var placed by remember { mutableStateOf(false) }
     LaunchedEffect(shown, placed, shown.pageOffset) {
         if (!placed || (shown.revealOnce && shown.pendingTag != tag)) return@LaunchedEffect
-        requester.bringIntoView()
-        shown.reachedRow()
+        shown.reveal(requester)
         if (!shown.revealOnce) {
             fade()
             shown.shown()

@@ -82,6 +82,37 @@ class SettingsSearchTest {
         assertEquals("Shell icon color", first("강조  외관").title)
     }
 
+    @Test fun oldPathsFindThePageInBothLanguagesWithoutRepeatingItsTitleOnScreen() {
+        val pages = mapOf(
+            "Keyboard" to listOf("Key bar", "Macros", "Key feel & sounds", "Tap gestures"),
+            "Notifications" to listOf("Alert types"),
+            "Appearance" to listOf("Cursor", "Font", "Highlight color", "Custom color"),
+            "Remotes" to listOf("Tailscale", SSH_KEY_ROW),
+            "About" to listOf("Updates", "Open source licenses"),
+        )
+        for ((category, titles) in pages) for (title in titles) {
+            val entry = SettingsCatalog.single { it.title == title }
+            val expected = first(title)
+            for (name in listOf(title, entry.ko)) for (separator in listOf(" › ", "›", "  ›  ")) {
+                val query = "$category$separator$name"
+                val hits = find(query, emptyList())
+                assertEquals(query, expected, hits.firstOrNull())
+                assertEquals(query, 1, hits.count { it.key == expected.key })
+            }
+        }
+        assertEquals("Keyboard", first("Keyboard › 매크로").place)
+        assertEquals("Terminal", first("Appearance › Cursor").place)
+        assertEquals("Interface › Panes", first("외관 › 강조색").place)
+        assertEquals(first("Macros"), first("키보드 › 매크로"))
+        assertEquals(first("Alert types"), first("알림 › 알림 종류"))
+        assertEquals(first("Font"), first("Appearance › Terminal font"))
+        assertEquals("Show colored icons", first("Appearance › color").title)
+        assertEquals("Shell icon color", first("Appearance › 강조").title)
+        assertTrue(find("Keyboard › 매크로 zebra", emptyList()).isEmpty())
+        assertTrue(find("Notifications › Macros", emptyList()).isEmpty())
+        assertTrue(find("Keyboard › Open keyboard when a session connects", emptyList()).isEmpty())
+    }
+
     @Test fun theKoreanWordsFindTheSameSettings() {
         assertEquals("workspace-undo-close", first("되돌리기").route.setting)
         assertEquals("keyboard-joystick-delay", first("조이스틱").route.setting)

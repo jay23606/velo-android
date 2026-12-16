@@ -486,7 +486,8 @@ private fun ScrollPage(expanded: Boolean, modifier: Modifier, content: @Composab
     val scroll = rememberPageScroll()
     PageTopEffect { scroll.state.scrollTo(0) }
     Box(if (expanded) modifier else Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().then(if (expanded) Modifier.testTag("settings-detail") else Modifier).pageScroll(scroll)) {
+        Column(Modifier.fillMaxSize().then(if (expanded) Modifier.testTag("settings-detail") else Modifier)
+            .cancelAutomationOnScroll().pageScroll(scroll)) {
             Column(if (expanded) Modifier else modifier) { CompositionLocalProvider(LocalPageScroll provides scroll) { content() } }
         }
         PageSayingLine()
