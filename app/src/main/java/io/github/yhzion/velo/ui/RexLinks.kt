@@ -85,11 +85,13 @@ private fun sessionLink(uri: String): RexLink.Session? {
     return RexLink.Session(session, instance, window)
 }
 
-/** No link is copied if its visible target has no Rex ID. The instance is optional on older servers. */
+/** A server still identifying itself cannot share; an older server can explicitly have no instance ID. */
 internal fun copyableRexSessionLink(session: String, instance: String?, window: String? = null): String? {
     val s = typedLinkId("session", session) ?: return null
     val w = if (window == null) null else typedLinkId("window", window) ?: return null
-    return RexLink.Session(s, instance?.takeIf(rexUuid::matches)?.lowercase(), w).url()
+    val id = instance ?: return null
+    if (id.isNotEmpty() && !rexUuid.matches(id)) return null
+    return RexLink.Session(s, id.takeIf { it.isNotEmpty() }?.lowercase(), w).url()
 }
 
 /** The `rex://` links another app opens Velo with, and what Velo does with them. */

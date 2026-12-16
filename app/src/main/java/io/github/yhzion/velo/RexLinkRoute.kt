@@ -121,25 +121,42 @@ internal fun rexSessionGate(app: AppController, link: RexLink.Session?, waitMs: 
             problem = "No connected remote has this $item."
             return@LaunchedEffect
         }
-        app.activate(found.remote.url)
+        val before = app.activeRemote
         val conn = found.conn
-        if (app.active !== conn || !conn.connected) {
-            problem = "This $item's remote isn't connected."
-            return@LaunchedEffect
-        }
-        val tab = link.window
-        if (tab == null) conn.selectSession(link.session)
-        else conn.op("selectWindow", "session" to link.session, "window" to tab)
-        val opened = withTimeoutOrNull(waitMs) {
-            snapshotFlow {
-                when {
-                    app.active !== conn || !conn.connected || place() != found -> false
-                    conn.steady.session == link.session && (tab == null || conn.steady.window == tab) -> true
-                    else -> null
+        val linkGeneration = conn.linkGeneration
+        val navigation = conn.navigations
+        var opened = false
+        try {
+            app.activate(found.remote.url)
+            if (app.active !== conn || !conn.connected) {
+                problem = "This $item's remote isn't connected."
+                return@LaunchedEffect
+            }
+            val tab = link.window
+            conn.openingStep {
+                if (tab == null) conn.selectSession(link.session)
+                else conn.op("selectWindow", "session" to link.session, "window" to tab)
+            }
+            opened = withTimeoutOrNull(waitMs) {
+                snapshotFlow {
+                    when {
+                        app.active !== conn || !conn.connected || conn.linkGeneration != linkGeneration ||
+                            conn.navigations != navigation || place() != found -> false
+                        conn.steady.session == link.session && (tab == null || conn.steady.window == tab) -> true
+                        else -> null
+                    }
+                }.filterNotNull().first()
+            } == true
+            if (opened) done() else problem = "Velo couldn't open this $item."
+        } finally {
+            // The target can vanish while the selection is on the way. Restore only while this
+            // opening still owns the switch, never over a newer choice or a disconnected row.
+            if (!opened && app.active === conn && conn.navigations == navigation && before != null) {
+                app.saved.firstOrNull { it.id == before.id && !it.disconnected }?.let {
+                    if (app.connectionOf(it) !== conn) app.activate(it.url)
                 }
-            }.filterNotNull().first()
+            }
         }
-        if (opened == true) done() else problem = "Velo couldn't open this $item."
     }
     return PaneNotificationGate(opened = false, opening = problem == null, targetIsOpen = { false }, leave = leave) {
         BackHandler(onBack = leave)

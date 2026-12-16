@@ -59,7 +59,7 @@ data class UiState(
      * every address that reaches that server. Null until it says, when it names none, and while not connected.
      */
     val serverHostId: String? = null,
-    /** The live Rex server process ID (`instance_id`), used in session share links. */
+    /** Rex server's `instance_id`. Null while unknown; empty if the server confirmed it has none. */
     val serverInstanceId: String? = null,
 ) {
     /**

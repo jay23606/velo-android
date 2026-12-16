@@ -219,6 +219,28 @@ class RexLinkGateTest {
         awaitLeft()
     }
 
+    @Test fun aVanishedTabDoesNotLeaveThePreviousRemote() {
+        lateinit var other: HostConnection
+        val target = listTheTabs().copy(serverInstanceId = "other")
+        compose.runOnIdle {
+            conn.publish(listTheTabs().copy(serverInstanceId = "live"))
+            app.addRemote("Other", "https://other.example.com")
+            other = checkNotNull(app.connectionOf(app.saved.last()))
+            other.publish(target)
+        }
+        compose.setContent {
+            VeloTheme(size = UiSize.Medium) {
+                rexSessionGate(app, RexLink.Session("session:a", "other", a2), 20_000L, leave = { left++ }).notice?.invoke()
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(app.active === other)
+        compose.runOnIdle { other.publish(target.copy(sessions = emptyList())) }
+        compose.onNodeWithText("Velo couldn't open this tab.").assertIsDisplayed()
+        assertTrue(app.active === conn)
+        assertEquals(0, left)
+    }
+
     @Test fun aTapOnASettingsLinkOpensSettingsAndATabLinkOpensItsTab() {
         val settings = mutableListOf<RexLink.Settings>()
         val tabs = mutableListOf<String>()

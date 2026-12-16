@@ -53,6 +53,9 @@ class RexLinksTest {
             assertNull(bad, rexLink(bad))
         }
         assertNull(copyableRexSessionLink(sessionId, instanceId, "not-a-tab"))
+        assertNull(copyableRexSessionLink(sessionId, "malformed"))
+        assertNull(copyableRexSessionLink(sessionId, null))
+        assertEquals("rex://session/$sessionId", copyableRexSessionLink(sessionId, ""))
     }
 
     @Test fun aSettingsLinkKeepsItsPath() {
