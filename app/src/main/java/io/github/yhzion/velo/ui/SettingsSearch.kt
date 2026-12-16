@@ -307,11 +307,8 @@ internal val SettingsNavigationEntries = listOf(
 private val searchable = SettingsCatalog + SettingsNavigationEntries
 private const val PathScore = 4
 
-// A complete old breadcrumb names the page and its children in catalog order.
-// Match it as a unit: a word in another heading (e.g. Terminal in Font size)
-// does not make that setting a child of Terminal font.
-private val oldPagePaths = buildMap {
-    for ((level, entries) in SettingsCatalog.groupBy { it.level }) {
+private val oldPageCategories = buildMap {
+    for (level in SettingsLevel.entries) {
         val categories = when (level) {
             SettingsLevel.Highlight, SettingsLevel.Font, SettingsLevel.Cursor -> AppearanceWords
             SettingsLevel.KeyBar, SettingsLevel.Macros, SettingsLevel.KeyFeel, SettingsLevel.TapGestures -> "Keyboard, 키보드"
@@ -320,10 +317,24 @@ private val oldPagePaths = buildMap {
             SettingsLevel.Updates, SettingsLevel.Licenses -> AboutWords
             else -> continue
         }
+        put(level, categories.split(", "))
+    }
+}
+
+private val oldPlaces = oldPageCategories.mapValues { (level, names) -> "${names.first()} › ${level.title}" }
+private val oldCategories = oldPageCategories.values.flatten().map { it.lowercase() }.toSet()
+
+// A complete old breadcrumb names the page and its children in catalog order.
+// Match it as a unit: a word in another heading (e.g. Terminal in Font size)
+// does not make that setting a child of Terminal font.
+private val oldPagePaths = buildMap {
+    val byLevel = SettingsCatalog.groupBy { it.level }
+    for ((level, categories) in oldPageCategories) {
+        val entries = byLevel.getValue(level)
         val page = entries.first()
         val names = if (level == SettingsLevel.Font) listOf(level.title, "터미널 글꼴", page.title, page.ko)
             else listOf(level.title, page.ko)
-        for (category in categories.split(", ")) for (name in names) {
+        for (category in categories) for (name in names) {
             put("$category›$name".lowercase().replace(" ", ""), entries)
         }
     }
@@ -371,9 +382,13 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
         oldPagePaths.filterKeys { it.startsWith(compact) }.values.flatten().toSet() else emptySet()
     // Keep the separator as a required token even in a partial path.
     val tokens = (if (path) words.replace("›", " › ") else words).split(' ').filter { it.isNotEmpty() }
+    // For old breadcrumbs, a saved name must supply the separator itself. Preserve
+    // the original word boundaries too: "Remotes›SSH" was a single search term.
+    val oldPath = compact?.substringBefore('›') in oldCategories
+    val remoteTokens = if (oldPath) words.split(' ').filter { it.isNotEmpty() } else tokens
     val found = mutableListOf<Pair<Int, SettingsHit>>()
-    fun offer(title: String, ko: String, others: List<String?>, hit: () -> SettingsHit) {
-        score(words, tokens, title, ko, others.filterNotNull())?.let { found += it to hit() }
+    fun offerRemote(title: String, ko: String, others: List<String?>, hit: () -> SettingsHit) {
+        score(words, remoteTokens, title, ko, others.filterNotNull(), joinKorean = !oldPath)?.let { found += it to hit() }
     }
     for (entry in searchable) {
         // A complete path fixes the catalog results, but can also be a saved remote's name.
@@ -387,7 +402,12 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
             Notifications -> "알림"
             else -> entry.formerCategory
         } else entry.formerCategory
-        val others = listOf(entry.words, entry.subtitle, if (path) entry.path else entry.place, category) + entry.notes
+        // In the original fields a page was followed immediately by its notes, so
+        // a space-free match can continue across that boundary ("Keybar Joy").
+        val oldPlace = if (oldPath) oldPlaces[entry.level] else null
+        val others = if (oldPath && entry.perRemote != null)
+            listOf(entry.words, entry.subtitle, RemotesWords.substringBefore(',')) + entry.notes
+        else listOf(entry.words, entry.subtitle, if (path) entry.path else entry.place, category, oldPlace) + entry.notes
         val remotes = when (entry.perRemote) {
             null -> null
             PerRemote.Any -> saved
@@ -398,13 +418,13 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
                 val rank = score(words, tokens, entry.title, entry.ko, others.filterNotNull())
                 if (rank != null || entry in partial) found += (rank ?: PathScore) to entry.hit(settings, tailnet)
             }
-            remotes.isEmpty() -> offer(entry.title, entry.ko, others) {
+            remotes.isEmpty() -> offerRemote(entry.title, entry.ko, others) {
                 val hint = if (entry.perRemote == PerRemote.Ssh) "In an SSH remote's details" else "In a saved remote's details"
                 SettingsHit(keyOf(entry.title), entry.title, Remotes.title, hint, settingRoute("remotes-add-remote-row"))
             }
             else -> for (remote in remotes) {
                 val name = remoteName(remote)
-                offer(entry.title, entry.ko, others + name) {
+                offerRemote(entry.title, entry.ko, others + name) {
                     SettingsHit(keyOf(entry.title) + "@" + remote.id, entry.title, "${Remotes.title} › $name", null,
                         SettingsRoute(Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id, setting = entry.tag))
                 }
@@ -413,7 +433,7 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
     }
     for (remote in saved) {
         val name = remoteName(remote)
-        offer(name, "", listOf(remote.url, "remote, host, server, 원격, 서버")) {
+        offerRemote(name, "", listOf(remote.url, "remote, host, server, 원격, 서버")) {
             SettingsHit("remote@" + remote.id, name, Remotes.title, null, SettingsRoute(Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id))
         }
     }
@@ -429,11 +449,12 @@ private fun keyOf(title: String) = title.lowercase().replace(Regex("[^a-z0-9]+")
  * How well [words] name a setting called [title] and, in Korean, [ko], whose [others] are its other words; null when
  * they do not. Either name that is the words comes first, then one that starts with them, then one holding them.
  */
-private fun score(words: String, tokens: List<String>, title: String, ko: String, others: List<String>): Int? {
+private fun score(words: String, tokens: List<String>, title: String, ko: String, others: List<String>, joinKorean: Boolean = true): Int? {
     val names = listOf(title.lowercase(), ko.lowercase()).filter { it.isNotEmpty() }
     val fields = names + others.map { it.lowercase() }
     val all = fields.joinToString(" ")
     if (!tokens.all { it in all } && words.replace(" ", "") !in all.replace(" ", "")) {
+        if (!joinKorean) return null
         // Korean names can include English words (SSH 키). A joined token must still
         // come from one field. Rank the original names and words below.
         for (token in tokens) {

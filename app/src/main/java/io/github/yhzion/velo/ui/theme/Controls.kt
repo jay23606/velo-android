@@ -270,17 +270,29 @@ internal val LocalShownSetting = staticCompositionLocalOf<ShownSetting?> { null 
 @Composable
 internal fun Modifier.shownSetting(tag: String?, standIn: String? = null): Modifier {
     if (tag == null) return this
-    val shown = LocalShownSetting.current?.takeIf { it.tag == tag } ?: return this
-    val color = VeloTheme.surface.selected.copy(alpha = shown.alpha)
+    val shown = LocalShownSetting.current ?: return this
     // Only a scrollable settings page can follow a stand-in and yield to manual scrolling.
     val row = if (standIn != null && LocalPageScroll.current != null) standIn else tag
-    if (!shown.needsReveal(row)) return background(color)
+    // Keep this row's requester attached until its scroll finishes, even if the mark fades
+    // mid-scroll. A different row or a new selection cannot inherit that work.
+    val moving = if (row != tag) remember(shown, row) { mutableStateOf(false) } else null
+    val marked = shown.tag == tag
+    if (!marked && moving?.value != true) return this
+    val mark = if (marked) Modifier.background(VeloTheme.surface.selected.copy(alpha = shown.alpha)) else Modifier
+    if (marked && !shown.needsReveal(row)) return then(mark)
     // Asked once the row has its place: a request before the first layout has no rectangle to bring into view.
     val requester = remember { BringIntoViewRequester() }
     var placed by remember { mutableStateOf(false) }
-    if (placed) LaunchedEffect(shown, shown.pageOffset, row) { shown.reveal(requester, row) }
+    if (placed) LaunchedEffect(shown, shown.pageOffset, row) {
+        moving?.value = true
+        try {
+            shown.reveal(requester, row)
+        } finally {
+            moving?.value = false
+        }
+    }
     return this.onGloballyPositioned { if (!placed) placed = true }
-        .bringIntoViewRequester(requester).background(color)
+        .bringIntoViewRequester(requester).then(mark)
 }
 
 /**

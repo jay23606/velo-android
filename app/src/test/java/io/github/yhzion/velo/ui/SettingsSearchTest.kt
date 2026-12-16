@@ -163,6 +163,55 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun theSavedHeadingCannotSupplyASeparatorMissingFromTheRemoteName() {
+        val saved = listOf(ssh.copy(label = "SSH server"), web.copy(label = "Macros"))
+        for (separator in listOf(" › ", "›", " ›", "› ", "  ›   ")) {
+            for (query in listOf("Remotes${separator}SSH key", "Remotes${separator}SSH", "Keyboard${separator}Macros",
+                "Keyboard${separator}Mac", "원격${separator}SSH 키")) {
+                assertEquals(query, find(query, emptyList()), find(query, saved))
+            }
+        }
+    }
+
+    @Test fun aSeparatorInTheRemoteNameStillMatchesPrefixesAndDetailWords() {
+        val server = ssh.copy(label = "Remotes › SSH server")
+        val page = "Remotes › SSH"
+        val hits = find(page, listOf(server))
+        assertEquals("remote@" + server.id, hits.first().key)
+        assertEquals(7, hits.count { it.route.remoteId == server.id })
+        // With separate words the host supplies "› SSH" and the detail supplies "key".
+        val named = listOf(ssh.copy(label = "Lab › SSH"))
+        assertEquals(listOf("remote-details-open-links", "remote-details-host-key"),
+            find("$page key", named).filter { it.route.remoteId != null }.map { it.route.setting })
+        assertTrue(find("Remotes›SSH key", named).none { it.route.remoteId != null })
+
+        val korean = listOf(ssh.copy(label = "원격 › SSH 키"))
+        assertTrue(find("Remotes › SSH키", korean).none { it.route.remoteId != null })
+        assertEquals(7, find("원격 › SSH키", korean).count { it.route.remoteId == ssh.id })
+    }
+
+    @Test fun aCompactPathCanContinueIntoTheFirstWordsOfARowNote() {
+        val paths = listOf(
+            Triple("Keyboard", "Keybar", "Long-press" to "Key bar"),
+            Triple("Keyboard", "Keybar", "This" to "Layout"),
+            Triple("Keyboard", "Keybar", "Joystick" to "Joystick"),
+            Triple("Appearance", "Highlightcolor", "Hue" to "Custom color"),
+            Triple("Keyboard", "Keyfeel&sounds", "Pebbles" to "Key feel"),
+            Triple("Keyboard", "Keyfeel&sounds", "Your" to "Key sounds"),
+            Triple("Keyboard", "Tapgestures", "Enter" to "Tap gestures"),
+            Triple("Remotes", "SSHkey", "On" to SSH_KEY_ROW),
+        )
+        for ((category, page, suffix) in paths) for (separator in listOf(" › ", "›", " ›", "› ", "  ›   ")) {
+            val (note, title) = suffix
+            for (length in 1..note.length) {
+                val query = category + separator + page + "  " + note.take(length)
+                assertEquals(query, listOf(first(title)), find(query, listOf(ssh, web)))
+            }
+        }
+        assertEquals(listOf(first("Joystick")), find("Keyboard›KeybarJoystickisoff", emptyList()))
+        assertTrue(find("Keyboard › Keybar Joystick zebra", emptyList()).isEmpty())
+    }
+
     @Test fun compactOldPathsKeepTheirResultsWhileTypingAcrossAWordBoundary() {
         val paths = listOf("Appearance" to "Highlight color", "Appearance" to "Terminal font", "Remotes" to "SSH key")
         for ((category, title) in paths) {

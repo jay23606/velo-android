@@ -790,6 +790,8 @@ class SettingsShownSettingTest {
     @Test fun controlServerFollowsLoginEarly() = loginAfter(300)
     @Test fun controlServerFollowsLoginBeforeTheFade() = loginAfter(1_900)
     @Test fun controlServerFollowsLoginDuringTheFade() = loginAfter(2_500)
+    @Test fun controlServerFinishesScrollingAfterTheMarkExpires() = loginAfter(2_960)
+    @Test fun controlServerDoesNotStartScrollingOnceTheMarkExpires() = loginAfter(3_024)
     @Test fun controlServerDoesNotFollowLoginAfterTheFade() = loginAfter(3_100)
     @Test fun movingThePageBeforeLoginReleasesControlServer() = loginAfter(300, move = true)
 
@@ -820,9 +822,17 @@ class SettingsShownSettingTest {
             state.value = TailnetState.Running("phone", emptyList())
             fake.settings.tailnetControl.signedIn()
         }
-        repeat(30) {
+        repeat(30) { frame ->
             compose.mainClock.advanceTimeByFrame()
             compose.waitForIdle()
+            if (delay == 2_960L && frame == 5) {
+                // The original fade must finish while the new row is still moving.
+                assertTrue(scroll.axis().value() > before)
+                assertNull(request.tag)
+                assertEquals(0f, request.alpha)
+                val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
+                assertNull(SettingsSession.Saver.restore(saved)!!.shown.tag)
+            }
         }
         val after = scroll.axis().value()
         val follow = !move && delay < 3_000
