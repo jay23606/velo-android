@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zsh: bold %_ prompt adapted for 18 dp and 30 dp legibility (Velo, MIT). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Diagonal slash of % -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M11.65 5.25 a1.15 1.15 0 0 1 1.65 1.56 L3.75 18.75 a1.15 1.15 0 0 1 -1.65 -1.56 Z" />
+    <!-- Top-left ring of % (outer r=3.2, inner r=1.35) -->
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M4.2 5.0 a3.2 3.2 0 1 0 0 6.4 a3.2 3.2 0 1 0 0 -6.4 Z M4.2 6.85 a1.35 1.35 0 1 1 0 2.7 a1.35 1.35 0 1 1 0 -2.7 Z" />
+    <!-- Bottom-right ring of % -->
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M10.4 12.6 a3.2 3.2 0 1 0 0 6.4 a3.2 3.2 0 1 0 0 -6.4 Z M10.4 14.45 a1.35 1.35 0 1 1 0 2.7 a1.35 1.35 0 1 1 0 -2.7 Z" />
+    <!-- Bold underscore _ optically balanced with % -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M15.4 16.5 h6.3 a1.25 1.25 0 0 1 0 2.5 h-6.3 a1.25 1.25 0 0 1 0 -2.5 Z" />
+</vector>

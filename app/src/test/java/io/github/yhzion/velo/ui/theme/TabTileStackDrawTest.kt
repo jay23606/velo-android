@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w640dp-h894dp-420dpi")
+@Config(qualifiers = "w920dp-h894dp-420dpi")
 class TabTileStackDrawTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
@@ -55,6 +55,8 @@ class TabTileStackDrawTest {
         Triple(t, 5, listOf(o, c, x, c)),
         Triple(t, 8, listOf(o, c, x, c, o, c, c)),
         Triple(c, 4, listOf(t, programIcon("neovim"), programIcon("docker"))),
+        Triple(programIcon("btop"), 2, listOf(c)),
+        Triple(t, 2, listOf(programIcon("ollama"))),
     )
 
     private val size = 44f
@@ -89,7 +91,9 @@ class TabTileStackDrawTest {
             val density = map.width / tileBox(size)
             val l = tileBackLayers(tabs[i].second, size).single { it.number == layer }
             val r = tileLayerRect(l, size)
-            val p = map[(r.center.x * density).roundToInt(), ((r.top + (size - cardGeometry(size, TabTileConfiguration()).height) / 2 + tileStep(size) / 2) * density).roundToInt()]
+            val inset = if (classicIcon(tabs[i].first.glyphID) != null) 0f else
+                (size - cardGeometry(size, TabTileConfiguration()).height) / 2
+            val p = map[(r.center.x * density).roundToInt(), ((r.top + inset + tileStep(size) / 2) * density).roundToInt()]
             return Triple((p.red * 255).roundToInt(), (p.green * 255).roundToInt(), (p.blue * 255).roundToInt())
         }
         fun warm(p: Triple<Int, Int, Int>) = p.first > p.third + 25
@@ -102,5 +106,8 @@ class TabTileStackDrawTest {
         assertTrue("${edge(2, 4)}", !warm(edge(2, 4)))
         // A Claude Code face over bash: the glass, not the face's orange.
         assertTrue("${edge(5, 2)}", grey(edge(5, 2)))
+        assertTrue("${edge(6, 2)}", warm(edge(6, 2)))
+        val light = edge(7, 2)
+        assertTrue("$light", grey(light) && light.first > 90)
     }
 }

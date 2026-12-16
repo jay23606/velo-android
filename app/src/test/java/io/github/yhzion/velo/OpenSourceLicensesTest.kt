@@ -199,7 +199,7 @@ class OpenSourceLicensesTest {
 
     @Test fun programCreditsAndTheirAssociatedSourcesOpenOffline() {
         val credits = checkNotNull(findLicense("simple-icons")).parts
-        assertEquals(87, credits.size)
+        assertEquals(74, credits.size)
         for (credit in credits) {
             assertEquals(LicenseGroup.Artwork, credit.group)
             assertEquals("simple-icons", licenseParent(credit.id)?.id)

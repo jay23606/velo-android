@@ -177,8 +177,14 @@ class TestPlacement(unittest.TestCase):
         self.assertEqual("primary", get("kimi", False, False))
         self.assertEqual("onDark", get("kimi", False, True))
         self.assertIsNone(get("kimi", True, True))
-        self.assertIsNone(get("gnu", False, True))
-        self.assertEqual("primary", get("gnu", True, False))
+        mono_only = dict(self.shapes["git"], treatment="monochrome")
+        self.assertIsNone(
+            choose("sample", mono_only, mono=False, dark=True, chromatic=False, side=15, density=4, passes=lambda _: True)
+        )
+        self.assertEqual(
+            "primary",
+            choose("sample", mono_only, mono=True, dark=False, chromatic=False, side=15, density=4, passes=lambda _: True),
+        )
         self.assertEqual("mono", get("node", True, True))
         self.assertIsNone(get("node", True, False))
         self.assertIsNone(get("bash", True, True))
@@ -186,6 +192,8 @@ class TestPlacement(unittest.TestCase):
         self.assertEqual("onDark", get("ollama", False, True))
         self.assertEqual("monoOnLight", get("ollama", True, False))
         self.assertEqual("primary", get("neovim", True, True))
+        self.assertEqual("primary", get("uv", True, True))
+        self.assertEqual("primary", get("btop", True, True))
         self.assertIsNone(get("jupyter", False, True, passes=lambda _: False))
         self.assertFalse(
             candidates("julia", self.shapes["julia"], mono=True, dark=True, chromatic=False)
@@ -202,7 +210,6 @@ class TestPlacement(unittest.TestCase):
         self.assertTrue(ok("tailscale", 15, 4))
         self.assertFalse(ok("opencode", 15, 4))
         self.assertTrue(ok("opencode", 20, 1))
-        self.assertFalse(ok("dotnet", 12, 4))
         self.assertFalse(ok("snowflake", 20, 1))
 
     def test_credits_come_from_the_matching_record(self):

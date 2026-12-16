@@ -37,13 +37,16 @@ internal data class CardGeometry(
 
 /** Measured in board units, before the user's interface size and the display density are applied. */
 internal fun cardGeometry(width: Float, config: TabTileConfiguration): CardGeometry {
-    val s = (width - 2f).coerceAtLeast(0f) / 1.30f
-    val long = (s * 1.30f).roundToInt() + 2f
-    val short = s + 2f
-    val radius = (short * config.cornerRadiusRatio.coerceIn(0.0, 0.5)).roundToInt().toFloat()
-    val card = CardGeometry(long, short, radius, min(radius, min(long, short) / 2),
-        ((s * 0.56f).roundToInt() * config.glyphScale).toFloat())
-    return if (config.orientation == TileOrientation.Horizontal) card else card.copy(width = short, height = long)
+    // Match Velo's square silhouette and 27% corner ratio (8 at 30, 5 at 18) for every tile.
+    val ratio = if (config.cornerRadiusRatio == 0.3) 0.27 else config.cornerRadiusRatio
+    val rounded = (width * ratio.coerceIn(0.0, 0.5)).roundToInt().toFloat()
+    return CardGeometry(
+        width = width,
+        height = width,
+        roundedRadius = rounded,
+        radius = min(rounded, width / 2f),
+        slot = ((width * 0.50f).roundToInt() * config.glyphScale).toFloat(),
+    )
 }
 
 internal val LocalTabIconColorMode = compositionLocalOf { TabIconColorMode.Always }
@@ -99,7 +102,6 @@ internal fun ProgramIconInfo.plate(
     val opacity = cardFillOpacity.toFloat().coerceIn(0f, 1f)
     if (neutral(config)) {
         val dark = when (glyphID) {
-            "goose" -> true // complete white application badge
             "rust" -> false // keep the solid gear instead of the outlined alternate
             else -> config.darkSurface
         }
@@ -136,6 +138,8 @@ internal fun ProgramIconArtwork.fits(id: Int, dp: Double, density: Double): Bool
         width * density >= (minWidthPx ?: 0.0) && height * density >= (minHeightPx ?: 0.0)
 }
 
+private val MONO_TINTABLE = setOf("neovim", "uv", "btop")
+
 private fun ProgramIconArtwork.variant(glyph: String, monoCard: Boolean, dark: Boolean, chromatic: Boolean): Int? {
     if (glyph == "kimi") return when {
         monoCard -> null
@@ -143,8 +147,7 @@ private fun ProgramIconArtwork.variant(glyph: String, monoCard: Boolean, dark: B
         dark -> onDark
         else -> primary
     }
-    if (treatment == IconTreatment.Tintable || (glyph == "neovim" && monoCard)) return primary
-    if (monoCard && glyph == "goose") return primary.takeIf { ProgramIconDefinitions.geometry.getValue(it).neutral }
+    if (treatment == IconTreatment.Tintable || (glyph in MONO_TINTABLE && monoCard)) return primary
     if (treatment == IconTreatment.Monochrome) return primary.takeUnless { dark }
     val pair = if (dark) monoOnDark else monoOnLight
     val single = mono?.takeIf { when (glyph) {
@@ -200,7 +203,7 @@ internal fun ProgramIconInfo.place(
         val chromatic = max(base.red, max(base.green, base.blue)) - min(base.red, min(base.green, base.blue)) > 0.04f
         return art.variant(glyphID, plate.monochrome, dark, chromatic)
     }
-    val tintable = art.treatment == IconTreatment.Tintable || (plate.monochrome && glyphID == "neovim")
+    val tintable = art.treatment == IconTreatment.Tintable || (plate.monochrome && glyphID in MONO_TINTABLE)
     var id = candidate()
     if (id == null && plate.monochrome) {
         // An unchanged white mark on a dark neutral card also works inside a light interface, and vice versa.

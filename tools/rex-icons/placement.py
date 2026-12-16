@@ -12,11 +12,9 @@ REVIEWED = {
     "cua": "0af0acb464725efe7214eab2771c50f5c787844e5c485644bfa60700efc52c2b",
     "cursor": "9882434e9e5e63a3d67988c0fbff5b8ed94cabcc38ce901a89aa100185e12909",
     "depot": "45836d61aace4c6c17a5c0438ec3aa4d6b4ade5552a60aafcb1d3ed5d742904f",
-    "dotnet": "d2bf2d1e3813319292e4ae4edb27d2dd51d8872869f7a37cd521f01053397054",
     "e2b": "62f0a9e610f4482d1fe358b11a39be38cfd16b3d28e286c72399f5da2c424712",
     "fish": "6f1a0d628b1d20f57a57ede2c2d912822d2bf2e5c039296843c8b8c04d7c57c4",
     "git": "7c05585a5cefc6df2bccec17c4db2c51ec6a234d9c15c029451f44f22edd4048",
-    "gnu": "c9d8724c44476d44222443d81487aac3ba760f171c83a3695a76223ed96a03c7",
     "hunk": "76a42c700118bd4f01696a83102ae86660aa24ab2c3f061cd1fe6ff44bf1e6a0",
     "jupyter": "b4d82ca919e89745fda64d9612d48b6075bf792441edb30cc5dfc6af00770636",
     "kimi": "472de817e4a56c46d7f6d850c59e2ed628b61bfca8af0921eb1c47f95fbe0ff6",
@@ -29,7 +27,7 @@ REVIEWED = {
     "ollama": "aa0d11fc35bac860fb4d8b879c141ad6b906a478690eb442ffa7c7a228b567ef",
     "opencode": "35807cd3d7f3a3fcd001dbdd6b88e6fcb50cd63c707b6fd0be788c008c0defd0",
     "php": "eed281b02ab07dbe531a655398a7998d189490ade7e6c63a26be645a1beebc46",
-    "snowflake": "cd6c544b3dafdb61d3474e414a417ed54b843c55ae168884632df319d87e4d56",
+    "snowflake": "bfd1fe9dd0f9164735bb1073833010115cd1621a055ea84209333a344a62fab2",
     "tailscale": "7ed132723d9cd762a5fddef46995679d5cb135c57add32ef78cb36a32570ba45",
     "task": "5f05d444aa85224fede76d1630ec9b187b931845d81f93aa26e72106afdffbf7",
     "typst": "0b9e464aff13a024097e1e261b14f2af37c5c552a93cc5b3b7735020962370f5",
@@ -41,7 +39,6 @@ REVIEWED = {
 # Ink dimensions per unit of the longer viewport edge. Full painted path extents at the reviewed
 # digests, including transformed polygons and translucent pixels. See SOURCE_AUDIT.md.
 BOUNDS = {
-    "dotnet": (1.0, 1.0),
     "nix": (2304 / 3301.6612651596733, 1995.3225303193465 / 3301.6612651596733),
     "opencode": (0.8, 1.0),
     "snowflake": (0.9999740949835594, 0.9480083597980258),
@@ -71,8 +68,6 @@ def reviewed(key, row):
 
 
 def visible(key, role):
-    if key == "snowflake" and role == "onDark":
-        return 1.0, 139.16 / 146.36
     return BOUNDS.get(key, (1.0, 1.0))
 
 
@@ -91,7 +86,7 @@ def candidates(key, row, *, mono, dark, chromatic):
             return []
         if chromatic and dark:
             return ["mono"]
-    if row["treatment"] == "tintable" or key == "neovim" and mono:
+    if row["treatment"] == "tintable" or key in ("neovim", "uv", "btop") and mono:
         return ["primary"]
     if row["treatment"] == "monochrome":
         return [] if dark else ["primary"]

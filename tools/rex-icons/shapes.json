@@ -12,7 +12,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "3435309a9c7d51586bf7e0511d9a53c2f7cd9b94309d373bac424e5dd8d4dd9e"
       },
-      "fit": {"sizes": [9.6, 16.1], "card": {"angle": 154, "stops": [[0.0, "#f0f1df"], [0.9, "#dddec2"]]}, "ink": "#2a4443"}
+      "fit": {
+        "sizes": [
+          9.6,
+          16.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f0f1df"
+            ],
+            [
+              0.9,
+              "#dddec2"
+            ]
+          ]
+        },
+        "ink": "#2a4443"
+      }
     },
     "android": {
       "source": "upstream:android",
@@ -33,7 +52,27 @@
       ],
       "conditions": "Google permits reproduction of the Android robot. Retain both supplied credits, link the license and name any changes. Use the green head as provided.",
       "treatment": "original",
-      "fit": {"sizes": [10.6, 17.5], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#ffffff"]]}, "offsetY": -0.7, "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.36,
+          20.6
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#112119"
+            ],
+            [
+              1.0,
+              "#0a1610"
+            ]
+          ]
+        },
+        "plainFill": true,
+        "offsetY": -1.0
+      }
     },
     "antigravity": {
       "source": "drawn:ic_drawn_antigravity",
@@ -45,7 +84,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "d36bb19b9c4b38126c67ce20e311263b24ad8f88fd9ca511753c04416bd28d4f"
       },
-      "fit": {"sizes": [9.75, 16.25], "card": {"angle": 154, "stops": [[0.0, "#f0f6ff"], [0.9, "#d2e5ff"]]}, "ink": "#1664c1"}
+      "fit": {
+        "sizes": [
+          9.75,
+          16.25
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f0f6ff"
+            ],
+            [
+              0.9,
+              "#d2e5ff"
+            ]
+          ]
+        },
+        "ink": "#1664c1"
+      }
     },
     "apple-container": {
       "source": "drawn:ic_drawn_apple_container",
@@ -57,7 +115,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "8b1e8437b45d47ab9316e5d3d0e10730fdc917e377d3e3ba963fa77e72731ae9"
       },
-      "fit": {"sizes": [9.6, 16.25], "card": {"angle": 154, "stops": [[0.0, "#73798d"], [0.9, "#4a5165"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          10.68,
+          17.8
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#73798d"
+            ],
+            [
+              0.9,
+              "#4a5165"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "aside": {
       "source": "drawn:ic_drawn_aside",
@@ -69,19 +146,57 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "2218e0c0e668016909cc04a4dff47f4eefbc5eb6ec76b93fbaa9c81c24b2bf6f"
       },
-      "fit": {"sizes": [9.65, 16.15], "card": {"angle": 154, "stops": [[0.0, "#ecf1f5"], [0.9, "#dae5eb"]]}, "ink": "#334b59"}
+      "fit": {
+        "sizes": [
+          12.36,
+          20.6
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#ecf1f5"
+            ],
+            [
+              0.9,
+              "#dae5eb"
+            ]
+          ]
+        },
+        "ink": "#334b59"
+      }
     },
     "azure": {
       "source": "drawn:ic_drawn_azure",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "a9c1f2bb73347b5846079aac4de6dd2e6b6f6f78fb3b90dbbee6c9235f534222"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "2cd99a7475c979b9d1b8922d5bc8c24372372d7fdf82cf9c1c0812bde7f3d86a"
       },
-      "fit": {"sizes": [9.35, 15.55], "card": {"angle": 154, "stops": [[0.0, "#1686c2"], [0.9, "#0056a9"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          11.0,
+          18.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#0068b6"
+            ],
+            [
+              1.0,
+              "#005596"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "bash": {
       "source": "upstream:bash",
@@ -105,51 +220,105 @@
         "artworkUrl": "https://raw.githubusercontent.com/odb/official-bash-logo/e44dab9f89aadd410ff04825b2692eab16711211/assets/Logos/Icons/SVG/BASH_logo-transparent-bg-bw-02.svg",
         "artworkSha256": "871062468305c90055c1d6a5cce1ce3b096b0426cdbe9c4c94f06b1549f1b4f7"
       },
-      "fit": {"sizes": [9.3, 15.65]}
+      "fit": {
+        "sizes": [
+          9.3,
+          15.65
+        ]
+      }
     },
     "bat": {
-      "source": "upstream:bat",
-      "review": "verified",
-      "programUrl": "https://github.com/sharkdp/bat",
+      "source": "drawn:ic_drawn_bat",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/sharkdp/bat/4d905b1606e07d9aa1870655c8c7b40a45689708/doc/logo-header.svg",
-      "artworkSha256": "804d9c052ec24251d36a82dff75d82ab918a5c14c9d8d261410f508f4563987c",
-      "title": "bat header logo",
-      "author": "bat developers",
-      "license": "MIT",
-      "licenseUrl": "https://github.com/sharkdp/bat/blob/4d905b1606e07d9aa1870655c8c7b40a45689708/LICENSE-MIT",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
-      "notices": [
-        "Copyright (c) 2018-2023 bat-developers (https://github.com/sharkdp/bat).",
-        "Copyright (c) 2018-2021 bat-developers (https://github.com/sharkdp/bat)."
-      ],
-      "conditions": "The project publishes its own documentation header as the bat logo. Preserve the complete artwork. Include the MIT license and copyright notice with copies.",
-      "treatment": "original",
-      "fit": {"sizes": [14.4, 24], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}, "detailPx": 103}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "88c6c90f6315a2425fa48e63b3f9406b3ec8f54b5b14a3469a3c9a14c365724b"
+      },
+      "fit": {
+        "sizes": [
+          13.2,
+          22.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#35295c"
+            ],
+            [
+              1.0,
+              "#21193d"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "bazel": {
       "source": "drawn:ic_drawn_bazel",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "f9f1f5e545a2a33ba4db0f9ee509c4ca3143da7a59df0bdabc5b076b1948016c"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "d379c1d905fa4242bd1259e5fecb66a199aab67e85e710719aa3acc745db0c1d"
       },
-      "fit": {"sizes": [9.8, 16.25], "card": {"angle": 154, "stops": [[0.0, "#279454"], [0.9, "#136737"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          12.84,
+          21.4
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#2a752e"
+            ],
+            [
+              1.0,
+              "#1e5e23"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "boundary": {
       "source": "drawn:ic_drawn_boundary",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "72627677a216a0ded32e7048d0a6e0d93cf6f8ce3020acc25afcf0d8dd54229f"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "9d7911931d6809c51539b24687ed119d77602e25509b429d264b6328a1daeed1"
       },
-      "fit": {"sizes": [9.35, 15.65], "card": {"angle": 154, "stops": [[0.0, "#e64550"], [0.9, "#ad263c"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.68,
+          22.8
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#be2a44"
+            ],
+            [
+              1.0,
+              "#941b31"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "brew": {
       "source": "upstream:brew",
@@ -168,19 +337,58 @@
       ],
       "conditions": "The Homebrew website distributes this logo in its image assets. Retain the copyright, both conditions and disclaimer in source and binary distributions. Preserve the complete mug.",
       "treatment": "original",
-      "fit": {"sizes": [10.5, 17.8], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "offsetY": -0.8, "detailPx": 16}
+      "fit": {
+        "sizes": [
+          12.12,
+          20.2
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#1e2331"
+            ],
+            [
+              1.0,
+              "#10131a"
+            ]
+          ]
+        },
+        "offsetY": -0.8,
+        "detailPx": 16
+      }
     },
     "browser": {
       "source": "drawn:ic_drawn_browser",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1029,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
-        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
-        "pathSha256": "081924b35a52019bdcf9184acd79e015d244fd3ac7170c120917b138429f6750"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "328cf1507e6a9936bb0c2936cfa9e78df5fbcfdc9994b8edc6cb823854fbe82e"
       },
-      "fit": {"sizes": [9.75, 15.9], "card": {"angle": 154, "stops": [[0.0, "#2384e5"], [0.5, "#1162dc"], [1.0, "#1449c4"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          12.9,
+          21.5
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1b6ec6"
+            ],
+            [
+              1.0,
+              "#114bb0"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "btop": {
       "source": "upstream:btop",
@@ -193,11 +401,30 @@
       "author": "Aristocratos and btop contributors",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/aristocratos/btop/blob/56c14a4f9c39a667cdfaaa76707a098e3569f885/LICENSE",
-      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
+      "changes": "Velo extracted the foreground pixel-art glyph, replaced the stripe pattern with a vertical red gradient, tightened the viewport, and converted it to Android vector format.",
       "notices": [],
       "conditions": "The project ships this application icon with its image assets. Keep its pattern, palette and proportions. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
       "treatment": "original",
-      "fit": {"sizes": [10.7, 18], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}, "detailPx": 13}
+      "fit": {
+        "sizes": [
+          11.82,
+          19.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#100c0d"
+            ],
+            [
+              1.0,
+              "#090708"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "buck": {
       "source": "upstream:buck",
@@ -216,7 +443,27 @@
       ],
       "conditions": "Use the Buck2 documentation site’s logo for buck2. Keep it intact. Include the MIT license and copyright notice with copies.",
       "treatment": "original",
-      "fit": {"sizes": [9.8, 16.4], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "offsetY": -0.95, "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.54,
+          20.9
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#181819"
+            ],
+            [
+              1.0,
+              "#09090c"
+            ]
+          ]
+        },
+        "offsetY": -0.95,
+        "plainFill": true
+      }
     },
     "buildkite": {
       "source": "upstream:buildkite",
@@ -233,7 +480,25 @@
       "notices": [],
       "conditions": "The publisher permits the secondary mark for icons and small spaces in any context. Keep the official greens and proportions intact.",
       "treatment": "original",
-      "fit": {"sizes": [10.6, 17.3], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}}
+      "fit": {
+        "sizes": [
+          12.6,
+          21.0
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#213f40"
+            ],
+            [
+              1.0,
+              "#0b222b"
+            ]
+          ]
+        }
+      }
     },
     "bun": {
       "source": "upstream:bun",
@@ -250,7 +515,13 @@
       "notices": [],
       "conditions": "The press kit supplies this icon specifically for small sizes. Keep the original shape and colours. Do not stretch or decorate it.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "detailPx": 14}
+      "fit": {
+        "sizes": [
+          9.3,
+          15.65
+        ],
+        "detailPx": 14
+      }
     },
     "butler": {
       "source": "drawn:ic_drawn_butler",
@@ -262,31 +533,88 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "ecb2f784ccc8419a225d48bc4159762ef19e9399dcd727a61ccb472678d157a6"
       },
-      "fit": {"sizes": [9.38, 15.7], "card": {"angle": 154, "stops": [[0.0, "#d9f0f0"], [0.9, "#acdadc"]]}, "ink": "#16464d"}
+      "fit": {
+        "sizes": [
+          10.98,
+          18.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#d9f0f0"
+            ],
+            [
+              0.9,
+              "#acdadc"
+            ]
+          ]
+        },
+        "ink": "#16464d"
+      }
     },
     "caddy": {
       "source": "drawn:ic_drawn_caddy",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "6130d40fb96433bb7e1a48e5020e22d1023e9a5983a19e85cc74edcd372e55fc"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "39b9dbe5e67df798cf2424c77d7b662230a8b4820a852e7ae437f53260e9e885"
       },
-      "fit": {"sizes": [9.4, 15.85], "card": {"angle": 154, "stops": [[0.0, "#234b5a"], [0.9, "#102f40"]]}}
+      "fit": {
+        "sizes": [
+          14.4,
+          24.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#147a82"
+            ],
+            [
+              1.0,
+              "#0d5b62"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "caffeinate": {
       "source": "drawn:ic_drawn_caffeinate",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1029,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
-        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
-        "pathSha256": "b509e0681797e3b61f1975a1ef98fec51f30762740d30a2bbe62c6b8209ad16e"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "a40ca2149129aec2d4cbbe71d8b6ddbfc800c058d7946a70dbc9cb4f2512215e"
       },
-      "fit": {"sizes": [9.9, 16.4], "card": {"angle": 164, "stops": [[0.0, "#343a42"], [0.86, "#1d2228"]]}, "ink": "#91efab"}
+      "fit": {
+        "sizes": [
+          13.38,
+          22.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1f2a26"
+            ],
+            [
+              1.0,
+              "#121a17"
+            ]
+          ]
+        },
+        "ink": "#7be0ad"
+      }
     },
     "charm": {
       "source": "drawn:ic_drawn_charm",
@@ -298,7 +626,13 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "a848e76aead8d7e09ea12f102a84403155739556f9540833bb23d970749ede74"
       },
-      "fit": {"sizes": [9.1, 15.35], "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          10.92,
+          18.2
+        ],
+        "ink": "#ffffff"
+      }
     },
     "clang": {
       "source": "upstream:clang",
@@ -312,11 +646,30 @@
       "license": "LicenseRef-Apache-2.0-LLVM-Exception",
       "licenseUrl": "https://github.com/llvm/llvm-www/blob/96089a081a91d9b6ae30dc3456ce6508e729284c/LICENSE.txt",
       "termsUrl": "https://llvm.org/Logo.html",
-      "changes": "Velo bundles the original PNG without changes.",
+      "changes": "Velo lifted the shadow luminance of the wyvern wings for dark-surface legibility and saved the result as a lossless PNG derived from the original PNG.",
       "notices": [],
       "conditions": "Clang’s own documentation serves this exact LLVM website image. LLVM supplies the current Wyvern in PNG, with no standalone SVG on its logo page. Distribute the intact PNG with the LLVM license and notices. The separate Apple terms concern the older Dragon.",
       "treatment": "original",
-      "fit": {"sizes": [11.4, 18.8], "detailPx": 20}
+      "fit": {
+        "sizes": [
+          12.24,
+          20.4
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#122033"
+            ],
+            [
+              1.0,
+              "#0b1524"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "claude": {
       "source": "drawn:ic_drawn_claude",
@@ -328,19 +681,58 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "7d5fe555e0327c31409047388f1de7222d21d729c98c4263956a631502ff466d"
       },
-      "fit": {"sizes": [9.65, 15.3], "card": {"angle": 154, "stops": [[0.0, "#df633b"], [0.9, "#b43c21"]]}, "ink": "#ffffff", "plainFill": true}
+      "fit": {
+        "sizes": [
+          9.65,
+          15.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#df633b"
+            ],
+            [
+              0.9,
+              "#b43c21"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "plainFill": true
+      }
     },
     "cloudflare": {
       "source": "drawn:ic_drawn_cloudflare",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "31c3abdc84c8f8f4b35f328ae131e189a9cbe63736913f73c741c5687ed3855a"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "0ea2de3fcf48dd6a62f4d8249e17f5ea5edfff57a167f35f0f2dd0803dd87230"
       },
-      "fit": {"sizes": [9.55, 16.0], "card": {"angle": 154, "stops": [[0.0, "#e27827"], [0.9, "#ae410b"]]}, "ink": "#ffffff", "plainFill": true}
+      "fit": {
+        "sizes": [
+          13.02,
+          21.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#b84b12"
+            ],
+            [
+              1.0,
+              "#a13d0b"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "coder": {
       "source": "upstream:coder",
@@ -385,7 +777,12 @@
           "member": "01_Logo/01_Coder_Logo_RGB/01_SVG/04_Coder_Shorthand_Logo_RGB_White.svg"
         }
       },
-      "fit": {"sizes": [12.5, 20]}
+      "fit": {
+        "sizes": [
+          12.8,
+          21.4
+        ]
+      }
     },
     "codex": {
       "source": "upstream:codex",
@@ -436,7 +833,26 @@
           "member": "OpenAI-logos/SVGs/OAI_OpenAI-Blossom_White.svg"
         }
       },
-      "fit": {"sizes": [16, 25.75], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#e8e8e8"]]}, "detailPx": 32}
+      "fit": {
+        "sizes": [
+          16,
+          25.75
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#ffffff"
+            ],
+            [
+              1.0,
+              "#e8e8e8"
+            ]
+          ]
+        },
+        "detailPx": 32
+      }
     },
     "consul": {
       "source": "drawn:ic_drawn_consul",
@@ -448,7 +864,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "0c1a435546f68f29f20bd0b6a92277532d965ed37dab1b47d1b12cfb124511e9"
       },
-      "fit": {"sizes": [9.5, 15.9], "card": {"angle": 154, "stops": [[0.0, "#e13b79"], [0.9, "#ad205f"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          11.34,
+          18.9
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#e13b79"
+            ],
+            [
+              0.9,
+              "#ad205f"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "copilot": {
       "source": "drawn:ic_drawn_copilot",
@@ -462,7 +897,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "1b94adfc7c29d1617450f8e405821c27546b413702c2cdd8de7b45be60bfa96d"
       },
-      "fit": {"sizes": [9.65, 16.15], "card": {"angle": 154, "stops": [[0.0, "#f5f6ff"], [0.9, "#d8e0ff"]]}, "ink": "#364cc9"}
+      "fit": {
+        "sizes": [
+          9.65,
+          16.15
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f5f6ff"
+            ],
+            [
+              0.9,
+              "#d8e0ff"
+            ]
+          ]
+        },
+        "ink": "#364cc9"
+      }
     },
     "crush": {
       "source": "drawn:ic_drawn_crush",
@@ -474,7 +928,27 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "925552ccda175b2e5150c121d2379975f2a38baf5932e1fb7755797a5b1d82d8"
       },
-      "fit": {"sizes": [9.5, 15.9], "ink": "#ffffff", "plainFill": true}
+      "fit": {
+        "sizes": [
+          11.34,
+          18.9
+        ],
+        "ink": "#ffffff",
+        "plainFill": true,
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#4e33ad"
+            ],
+            [
+              1.0,
+              "#3a228e"
+            ]
+          ]
+        }
+      }
     },
     "crystal": {
       "source": "drawn:ic_drawn_crystal",
@@ -486,7 +960,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "b89044e2b37b2cebdb66992ebb7ff192f5891d26228a9eb66fea33ccdbfaf19a"
       },
-      "fit": {"sizes": [9.65, 16.25], "card": {"angle": 154, "stops": [[0.0, "#424355"], [0.9, "#191b28"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          10.86,
+          18.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#424355"
+            ],
+            [
+              0.9,
+              "#191b28"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "cua": {
       "source": "upstream:cua",
@@ -519,7 +1012,31 @@
         "artworkUrl": "https://raw.githubusercontent.com/trycua/cua/65c84a97cd518173aab66e9f4b4189cd1a353f92/img/logo_white.svg",
         "artworkSha256": "8384e1c536b2e8ffc0467603b0a6c39435cca40f3adf25119745f06694156b9f"
       },
-      "fit": {"sizes": [13.85, 22.65], "card": {"angle": 154, "stops": [[0.0, "#168b94"], [0.56, "#006b7e"], [1.0, "#085067"]]}, "detailPx": 30, "plainFill": true}
+      "fit": {
+        "sizes": [
+          13.62,
+          22.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#168b94"
+            ],
+            [
+              0.56,
+              "#006b7e"
+            ],
+            [
+              1.0,
+              "#085067"
+            ]
+          ]
+        },
+        "detailPx": 30,
+        "plainFill": true
+      }
     },
     "cursor": {
       "source": "upstream:cursor",
@@ -564,7 +1081,25 @@
           "member": "General Logos/Cube/SVG/CUBE_2D_DARK.svg"
         }
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 160, "stops": [[0.0, "#353535"], [1.0, "#171717"]]}}
+      "fit": {
+        "sizes": [
+          9.3,
+          15.65
+        ],
+        "card": {
+          "angle": 160,
+          "stops": [
+            [
+              0.0,
+              "#353535"
+            ],
+            [
+              1.0,
+              "#171717"
+            ]
+          ]
+        }
+      }
     },
     "d2": {
       "source": "upstream:d2",
@@ -577,37 +1112,94 @@
       "author": "Terrastruct, Inc.",
       "license": "BSD-3-Clause",
       "licenseUrl": "https://github.com/d2lang/d2-docs/blob/ee1b6e283b69b80b83642ed9330f830eac09097e/LICENSE.txt",
-      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
+      "changes": "Velo extracted the three foreground chevron facets without the white disc or shadow, brightened the blue fills for dark-surface contrast, tightened the viewport, and converted the SVG to Android vector format.",
       "notices": [
         "Copyright 2022 Terrastruct, Inc."
       ],
       "conditions": "This standalone D2 symbol comes from Terrastruct’s separately licensed documentation assets. Retain the copyright, conditions and disclaimer. The D2 engine license does not cover this source. Do not imply endorsement.",
       "treatment": "original",
-      "fit": {"sizes": [10.4, 17.6], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}}
+      "fit": {
+        "sizes": [
+          10.98,
+          18.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#0f1526"
+            ],
+            [
+              1.0,
+              "#090d1a"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "dart": {
       "source": "drawn:ic_drawn_dart",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "e07e993f45be763c6d381cdaf95945484dde1ab6657b028f1a0f047269b41871"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "8cbc7fdec6579186a459b8af73063b7591e70e340a6a75ad5e36ca2eb6da1f5b"
       },
-      "fit": {"sizes": [9.45, 15.8], "card": {"angle": 154, "stops": [[0.0, "#0f8bd1"], [0.9, "#1358ba"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          15.36,
+          25.6
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#086ec2"
+            ],
+            [
+              1.0,
+              "#044f91"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "datadog": {
       "source": "drawn:ic_drawn_datadog",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "494bd2d15417c0404f3a7854b65721ac171d5206c13b53c51e1949a2b95e776f"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "1eb1474f3a9d9d53eb8207be80681d5adda443137c10e44a9cb2b9df82e811d8"
       },
-      "fit": {"sizes": [9.55, 15.95], "card": {"angle": 154, "stops": [[0.0, "#9146eb"], [0.9, "#5613af"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          14.4,
+          24.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#6e33b5"
+            ],
+            [
+              1.0,
+              "#4e1f87"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "daytona": {
       "source": "upstream:daytona",
@@ -636,19 +1228,56 @@
         "artworkUrl": "https://framerusercontent.com/images/JjrFl7J2k84ANwYg3pD9Hwilc.svg",
         "artworkSha256": "ed86f150a8aad24ee6361851c3bb3eeb193eea32db79494e937ca890b2f8d08f"
       },
-      "fit": {"sizes": [10, 15.65], "card": {"angle": 158, "stops": [[0.0, "#282828"], [1.0, "#101010"]]}}
+      "fit": {
+        "sizes": [
+          11.28,
+          18.8
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#282828"
+            ],
+            [
+              1.0,
+              "#101010"
+            ]
+          ]
+        }
+      }
     },
     "dbcli": {
       "source": "drawn:ic_drawn_dbcli",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "406c94f348ca404f9045766944d6564b858319a992b7722788e97ba8147003d6"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "f9329526602dd69e764143ae6d7bf2fe53fbc542ed7e1f95b3cabcb245821ec3"
       },
-      "fit": {"sizes": [9.65, 15.65], "card": {"angle": 150, "stops": [[0.0, "#71554a"], [0.72, "#46332f"], [1.0, "#3c2e29"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          14.4,
+          24.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#3d2b22"
+            ],
+            [
+              1.0,
+              "#241812"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "depot": {
       "source": "upstream:depot",
@@ -677,19 +1306,43 @@
         "artworkUrl": "https://depot.dev/assets/brand/symbol/symbol-dark.svg",
         "artworkSha256": "6f43770361865a040d2659ba80c793dea1d0137694868e1d31ea05de28212da0"
       },
-      "fit": {"sizes": [9.3, 15.65]}
+      "fit": {
+        "sizes": [
+          10.44,
+          17.4
+        ]
+      }
     },
     "devin": {
       "source": "drawn:ic_drawn_devin",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "aa2678b1b696a3daebf52fb8dc9140ada21c27cd658007eb4f4fd46c5c3179c2"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "57b40e1616a112361e1bf963d4e06ae0196f6307a8c798ffa4ade7614f8b02f4"
       },
-      "fit": {"sizes": [9.45, 15.95], "card": {"angle": 154, "stops": [[0.0, "#edf1f8"], [0.9, "#cfd8e7"]]}, "ink": "#243652"}
+      "fit": {
+        "sizes": [
+          13.74,
+          22.9
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1c2938"
+            ],
+            [
+              1.0,
+              "#101824"
+            ]
+          ]
+        },
+        "ink": "#5be3c2"
+      }
     },
     "docker": {
       "source": "drawn:ic_drawn_docker",
@@ -703,53 +1356,120 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "d434959413a6faa02ffd936ff2a72b4a63d31cabc5963050cfc66fe0cee247d8"
       },
-      "fit": {"sizes": [9.2, 15.5], "card": {"angle": 154, "stops": [[0.0, "#3e76f2"], [0.9, "#2548c2"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          9.2,
+          15.5
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#3e76f2"
+            ],
+            [
+              0.9,
+              "#2548c2"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "dotnet": {
-      "source": "upstream:dotnet",
-      "review": "verified",
-      "programUrl": "https://learn.microsoft.com/en-us/dotnet/core/tools/",
+      "source": "drawn:ic_drawn_dotnet",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/dotnet/brand/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/logo/dotnet-logo.svg",
-      "artworkSha256": "f222062c4f59b7864163bd54d24fafc40f1e2f2513672e50bc08e5025d73e4e5",
-      "title": ".NET logo",
-      "author": ".NET authors",
-      "license": "LicenseRef-dotnet-Brand",
-      "licenseUrl": "https://github.com/dotnet/brand/blob/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/README.md",
-      "termsUrl": "https://github.com/dotnet/brand/blob/91845f6ddf2123b3bb1bfd1b6a386d9ce02b43aa/dotnet-styleGuide-2024.pdf",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
-      "notices": [
-        "The .NET brand guidelines and .NET logo are copyright of the .NET authors."
-      ],
-      "conditions": "The .NET authors permit representing .NET in related content. Preserve the purple square at a minimum of 50 × 50 actual on-screen pixels, excluding clear space. Leave the height of the N clear on each side. Use the monogram when the logo cannot fit.",
-      "treatment": "original",
-      "minWidthPx": 50,
-      "minHeightPx": 50,
-      "fit": {"sizes": [8, 13.4], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "9f4b03be6aa6f6f5d3c0f3edef05d42efc29c1fe9107cb880b5c984e730187e7"
+      },
+      "fit": {
+        "sizes": [
+          12.78,
+          21.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#5c35e0"
+            ],
+            [
+              1.0,
+              "#4120b5"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -0.59
+      }
     },
     "droid": {
       "source": "drawn:ic_drawn_droid",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "220586b8347be0e1fa67937fde21b31a04ef83b85746d70f0b74d138888913ff"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "2388dc3ff67db70cf5496f5cef507ed45fe414db889db11d16e4ab1a27c72406"
       },
-      "fit": {"sizes": [9.33, 15.7], "card": {"angle": 154, "stops": [[0.0, "#3a4145"], [0.9, "#141b22"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.98,
+          23.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#252832"
+            ],
+            [
+              1.0,
+              "#15171f"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "duckdb": {
       "source": "drawn:ic_drawn_duckdb",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "b4e5305ba758e4250f9ff34db16c695b1c26cba30fe5307552e08150148a028f"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "1713fde627cc514a7c974de284ded79b7c9f750fa3de54e588628b53d6012367"
       },
-      "fit": {"sizes": [9.15, 15.45], "card": {"angle": 154, "stops": [[0.0, "#52482c"], [0.9, "#2d291e"]]}, "ink": "#ffdf48"}
+      "fit": {
+        "sizes": [
+          11.28,
+          18.8
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#232016"
+            ],
+            [
+              1.0,
+              "#14120c"
+            ]
+          ]
+        },
+        "ink": "#ffd829"
+      }
     },
     "e2b": {
       "source": "upstream:e2b",
@@ -778,30 +1498,44 @@
         "artworkUrl": "https://e2b.dev/brand/e2b-symbol-white-s.svg",
         "artworkSha256": "d99d8b9efce397d17a1e9ec97c275d80768b05b55a16122e94eb1b4f44743248"
       },
-      "fit": {"sizes": [12.3, 20]}
+      "fit": {
+        "sizes": [
+          17.28,
+          28.8
+        ]
+      }
     },
     "elixir": {
-      "source": "upstream:elixir",
-      "review": "verified",
-      "programUrl": "https://elixir-lang.org/",
+      "source": "drawn:ic_drawn_elixir",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/ea482115ac1cfef283f64d96591e9d170855d495/public/downloads/logos/elixir-dark.svg",
-      "artworkSha256": "895cd209a92a7d31986c9f55131c309722aad7879b880b3949b36b68757c720d",
-      "title": "Elixir logo",
-      "author": "Elixir Team",
-      "license": "LicenseRef-Elixir-Trademark",
-      "licenseUrl": "https://elixir-lang.org/trademarks/",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
-      "notices": [
-        "Elixir and the Elixir logo are registered trademarks of the Elixir Team."
-      ],
-      "conditions": "The policy permits nominative use and identifying supported technology. Display the supplied logo intact, in isolation with no recolouring, combined artwork or endorsement. Link https://elixir-lang.org/ in the credits.",
-      "treatment": "original",
-      "onDark": {
-        "artworkUrl": "https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/ea482115ac1cfef283f64d96591e9d170855d495/public/downloads/logos/elixir-light.svg",
-        "artworkSha256": "7635f3abb6a1a62c525aef2cd6fae4434150b2df73ed133788885baaee6b8913"
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "086c5990db7bede5f7912db1965d0513aa7c81c5c4dd47e304e5c2c5e2197892"
       },
-      "fit": {"sizes": [14, 23], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#ffffff"]]}, "detailPx": 37}
+      "fit": {
+        "sizes": [
+          14.0,
+          23.4
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#7538b0"
+            ],
+            [
+              1.0,
+              "#542285"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -1.0
+      }
     },
     "emacs": {
       "source": "upstream:emacs",
@@ -815,25 +1549,63 @@
       "license": "GPL-3.0-or-later",
       "licenseUrl": "https://github.com/emacs-mirror/emacs/blob/b10750703e8b18e00972468f99ff5cf247539d25/COPYING",
       "termsUrl": "https://github.com/emacs-mirror/emacs/blob/b10750703e8b18e00972468f99ff5cf247539d25/etc/images/icons/hicolor/scalable/apps/emacs.svg",
-      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
+      "changes": "Velo extracted the stylized white E path from the beveled badge, tightened the viewport, and converted it to a single-ink Android vector.",
       "notices": [
         "Copyright (C) 2008-2026 Free Software Foundation, Inc."
       ],
       "conditions": "The SVG header specifies GPL version 3 or later. Provide the original SVG, corresponding conversion sources, license and notices with the separately licensed icon. Preserve freedom to copy or modify that work.",
-      "treatment": "original",
-      "fit": {"sizes": [9.55, 16], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}}
+      "treatment": "tintable",
+      "fit": {
+        "sizes": [
+          12.96,
+          21.6
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#5d4ba3"
+            ],
+            [
+              1.0,
+              "#443482"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "expo": {
       "source": "drawn:ic_drawn_expo",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "639bb0389d4639a15e7294f729aa764e84ded4da26d6875f669045196ea78fc8"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "34ff7607d8709fcf4e5912df7e44b0362b5982a0785dc61ce36de97cfff6bc29"
       },
-      "fit": {"sizes": [9.6, 16.05], "card": {"angle": 154, "stops": [[0.0, "#f4f6fa"], [0.9, "#daddf0"]]}, "ink": "#353353"}
+      "fit": {
+        "sizes": [
+          14.5,
+          24.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#242632"
+            ],
+            [
+              1.0,
+              "#14161f"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "fish": {
       "source": "upstream:fish",
@@ -853,19 +1625,57 @@
       ],
       "conditions": "The maintainers permit accurate references to fish. Keep the complete official CRT SVG, including both original static PNGs, filters and masks. Identify fish only and avoid endorsement.",
       "treatment": "original",
-      "fit": {"sizes": [10.75, 18], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#ffffff"]]}, "detailPx": 18}
+      "fit": {
+        "sizes": [
+          10.75,
+          18
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#ffffff"
+            ],
+            [
+              1.0,
+              "#ffffff"
+            ]
+          ]
+        },
+        "detailPx": 18
+      }
     },
     "flutter": {
       "source": "drawn:ic_drawn_flutter",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "316d8edfc35d7459e059b01c9ce0a2da651036c2bd311efbc3f99d01de021395"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "4aa4731efcf86b7609e2e85411d717cba444227b7010b4722456447a45359550"
       },
-      "fit": {"sizes": [9.55, 16.15], "card": {"angle": 154, "stops": [[0.0, "#187cbd"], [0.9, "#105499"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          14.16,
+          23.6
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#0c6ec2"
+            ],
+            [
+              1.0,
+              "#074f8f"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "fm": {
       "source": "drawn:ic_drawn_fm",
@@ -877,7 +1687,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "7c94445b58b0fbc127ab749ff2badf35847c1c22e9788e5e09a1099673e6b310"
       },
-      "fit": {"sizes": [9.15, 15.6], "card": {"angle": 154, "stops": [[0.0, "#366357"], [0.9, "#184138"]]}, "ink": "#baef78"}
+      "fit": {
+        "sizes": [
+          11.6,
+          19.4
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#366357"
+            ],
+            [
+              0.9,
+              "#184138"
+            ]
+          ]
+        },
+        "ink": "#baef78"
+      }
     },
     "fx": {
       "source": "drawn:ic_drawn_fx",
@@ -889,7 +1718,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "d2d89e83963a6be30904d0dde9ebffc62c69116a04399b3df620d0f0e1a05f29"
       },
-      "fit": {"sizes": [9.56, 16.2], "card": {"angle": 154, "stops": [[0.0, "#363940"], [0.9, "#191c22"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          11.04,
+          18.4
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#363940"
+            ],
+            [
+              0.9,
+              "#191c22"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "gemini": {
       "source": "drawn:ic_drawn_gemini",
@@ -903,7 +1751,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "5d84e965f1897abbdca8af5c56c9b8008c2eba97f65f39968fda0651c0cb270a"
       },
-      "fit": {"sizes": [9.55, 15.95], "card": {"angle": 154, "stops": [[0.0, "#f1f5ff"], [0.9, "#d7e4ff"]]}, "ink": "#345cc5"}
+      "fit": {
+        "sizes": [
+          9.55,
+          15.95
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f1f5ff"
+            ],
+            [
+              0.9,
+              "#d7e4ff"
+            ]
+          ]
+        },
+        "ink": "#345cc5"
+      }
     },
     "git": {
       "source": "upstream:git",
@@ -931,7 +1798,27 @@
         "artworkUrl": "https://git-scm.com/images/logos/downloads/Git-Icon-White.svg",
         "artworkSha256": "4b62d3bdfe913e88de9bd9d25cf466af9d4ac759dfecc8a17d86016b35b97a6e"
       },
-      "fit": {"sizes": [10.1, 16.8], "card": {"angle": 150, "stops": [[0.0, "#ec5137"], [1.0, "#d63525"]]}, "detailPx": 16, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.1,
+          16.8
+        ],
+        "card": {
+          "angle": 150,
+          "stops": [
+            [
+              0.0,
+              "#ec5137"
+            ],
+            [
+              1.0,
+              "#d63525"
+            ]
+          ]
+        },
+        "detailPx": 16,
+        "plainFill": true
+      }
     },
     "gitchanges": {
       "source": "drawn:ic_drawn_gitchanges",
@@ -943,7 +1830,26 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "088e51db276b81a1cba8ed97e5911e595ab69657ca9fec41ab3a010ace2e5b30"
       },
-      "fit": {"sizes": [9.5, 16.2], "card": {"angle": 154, "stops": [[0.0, "#299760"], [0.9, "#106842"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          12.0,
+          20.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#299760"
+            ],
+            [
+              0.9,
+              "#106842"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "github": {
       "source": "drawn:ic_drawn_github",
@@ -955,40 +1861,89 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "3f41d817ef54037c944c010fb84134d11017bcca2c6b15cb035762d9c58b43eb"
       },
-      "fit": {"sizes": [9.8, 16.45], "card": {"angle": 154, "stops": [[0.0, "#f4f5f8"], [0.9, "#d8dce4"]]}, "ink": "#232b3b"}
+      "fit": {
+        "sizes": [
+          9.8,
+          16.45
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f4f5f8"
+            ],
+            [
+              0.9,
+              "#d8dce4"
+            ]
+          ]
+        },
+        "ink": "#232b3b"
+      }
     },
     "gitlab": {
       "source": "drawn:ic_drawn_gitlab",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "c92ca075a643b50f6277638736c12ed42fc0b9d80f05e1e49e5a53f5ccc27fa0"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "0613e41f48cc58c6f16f23c72737eeff7504efaf2ce907cae48f43ea453a30d2"
       },
-      "fit": {"sizes": [9.67, 16.35], "card": {"angle": 154, "stops": [[0.0, "#e65b29"], [0.9, "#b12c12"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          12.78,
+          21.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#b93e14"
+            ],
+            [
+              1.0,
+              "#a1310c"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -0.58
+      }
     },
     "gnu": {
-      "source": "upstream:gnu",
-      "review": "verified",
-      "programUrl": "https://www.gnu.org/graphics/heckert_gnu.html",
+      "source": "drawn:ic_drawn_gnu",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://www.gnu.org/graphics/heckert_gnu.svg",
-      "artworkSha256": "7c299c0c4ca04f9a53e62bee5e6a0dce3dba89ef44de605bf4e954d34de5ca10",
-      "title": "A Bold GNU Head",
-      "author": "Aurélio A. Heckert",
-      "license": "CC-BY-SA-2.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
-      "termsUrl": "https://www.gnu.org/graphics/heckert_gnu.html",
-      "changes": "The displayed viewport follows the SVG’s published width and height. The black artwork is unchanged. Velo converted the SVG artwork to Android vector format. Any adaptation remains under CC-BY-SA-2.0.",
-      "notices": [
-        "Copyright © 2003 Free Software Foundation, Inc.",
-        "The GNU head is a trademark for the GNU Project."
-      ],
-      "conditions": "The GNU artwork page offers a choice of licenses and allows accurate, supportive references to GNU. Credit the artist and copyright holder, link the original and license, and share adaptations under the same terms. In both modes keep the black artwork unchanged and use it only on a contrasting light surface. On a dark local background use a permitted light backing or show the monogram. Do not recolour.",
-      "treatment": "monochrome",
-      "fit": {"sizes": [10.9, 18.6], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}, "offsetY": 1, "detailPx": 27}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "5c6d28110712d43d6895136301a39c7c006e05edc6c34346f89b94d25774081b"
+      },
+      "fit": {
+        "sizes": [
+          12.48,
+          20.8
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#242730"
+            ],
+            [
+              1.0,
+              "#14161d"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "go": {
       "source": "upstream:go",
@@ -1008,7 +1963,26 @@
       ],
       "conditions": "The Go project separately licenses its Gopher mascot under CC BY 4.0. Use the official compact Gopher, keep the original palette and credit both creators with the source, license and any changes. Do not substitute the restricted Go wordmark.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#343942"], [1.0, "#191e27"]]}, "detailPx": 15}
+      "fit": {
+        "sizes": [
+          10.8,
+          18.0
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#343942"
+            ],
+            [
+              1.0,
+              "#191e27"
+            ]
+          ]
+        },
+        "detailPx": 15
+      }
     },
     "goose": {
       "source": "upstream:goose",
@@ -1021,13 +1995,33 @@
       "author": "Goose contributors",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/aaif-goose/goose/blob/15cda932133cdb79b3f2212f840b58e6d17bae11/LICENSE",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
+      "changes": "Velo removed the outer white rounded square, tightened the viewport to the silhouette, and converted the SVG to a single-ink Android vector.",
       "notices": [
         "Copyright 2024 Block, Inc."
       ],
       "conditions": "The current Goose project supplies the desktop application icon. Preserve the complete mark. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
-      "treatment": "original",
-      "fit": {"sizes": [11.4, 19.2], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}}
+      "treatment": "tintable",
+      "fit": {
+        "sizes": [
+          10.56,
+          17.6
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1e2028"
+            ],
+            [
+              1.0,
+              "#12141a"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -1.0
+      }
     },
     "gradle": {
       "source": "upstream:gradle",
@@ -1055,19 +2049,57 @@
         "artworkUrl": "https://gradle.com/assets/brand/gradle-build-tool/icons/icon-mono-light.svg",
         "artworkSha256": "b8e73ed675c1574c74ff5e57355cf941d769d5f101bb2aaa81c8c48e30db0617"
       },
-      "fit": {"sizes": [10.5, 17.5], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}, "detailPx": 15}
+      "fit": {
+        "sizes": [
+          12.6,
+          21.0
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#213f40"
+            ],
+            [
+              1.0,
+              "#0b222b"
+            ]
+          ]
+        },
+        "detailPx": 15
+      }
     },
     "grok": {
       "source": "drawn:ic_drawn_grok",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "b527f162ae45e63aba2b3b7b8a7125ed2e5f1bac04e5c63f1814d2eeb82d9bea"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "de0ecf509b921a1567c7381c9f425f71ab68bdd7865a6fb7dc4d4551fd08a098"
       },
-      "fit": {"sizes": [9.95, 16.65], "card": {"angle": 154, "stops": [[0.0, "#40414a"], [0.9, "#16171d"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.14,
+          21.9
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1d1f26"
+            ],
+            [
+              1.0,
+              "#101218"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "hermes": {
       "source": "upstream:hermes",
@@ -1080,25 +2112,63 @@
       "author": "Nous Research",
       "license": "MIT",
       "licenseUrl": "https://github.com/hermes-agent-org/hermes/blob/036cbdfa0a3158454a0a2a7a7388cf70353326b4/LICENSE",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
+      "changes": "Velo thickened the serpent strokes, normalized wing opacity, tightened the viewport, and converted the SVG to Android vector format.",
       "notices": [
         "Copyright (c) 2025 Nous Research"
       ],
       "conditions": "This is the agent registry icon supplied by the Hermes Agent project. Preserve the complete design. Include the MIT license and copyright notice with copies.",
       "treatment": "original",
-      "fit": {"sizes": [11.35, 18.95], "card": {"angle": 158, "stops": [[0.0, "#3e3329"], [1.0, "#271912"]]}, "detailPx": 15}
+      "fit": {
+        "sizes": [
+          12.78,
+          21.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1a1529"
+            ],
+            [
+              1.0,
+              "#100d1c"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "heroku": {
       "source": "drawn:ic_drawn_heroku",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "9c5d9ef46dfb31921bfdce0bfbb1586e18bbc95c0756720cc599b309a55fdbce"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "be5ee567c74c746bca658d0764765053bcaf251956ded191dd44c9ded6c27ac0"
       },
-      "fit": {"sizes": [9.5, 16.05], "card": {"angle": 154, "stops": [[0.0, "#7953c6"], [0.9, "#522694"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          11.0,
+          18.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#6b48b8"
+            ],
+            [
+              1.0,
+              "#513296"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "homey": {
       "source": "drawn:ic_drawn_homey",
@@ -1110,7 +2180,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "4d2997f2af69c8c4b9fc93a5a89d054aa27cbb00715ae8e3ba12d0c9a7d771d6"
       },
-      "fit": {"sizes": [9.48, 15.76], "card": {"angle": 154, "stops": [[0.0, "#237dde"], [0.9, "#1555af"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          10.74,
+          17.9
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#237dde"
+            ],
+            [
+              0.9,
+              "#1555af"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "htop": {
       "source": "upstream:htop",
@@ -1128,19 +2217,58 @@
       "notices": [],
       "conditions": "The project installs this SVG as its scalable application icon under GPL version 2 or later. Preserve the original gradients, filter and proportions. Include the license, applicable notices and corresponding source for this separately licensed icon, including any conversion or modifications.",
       "treatment": "original",
-      "fit": {"sizes": [10.4, 17], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 24, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.4,
+          17
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#101321"
+            ],
+            [
+              1.0,
+              "#080b11"
+            ]
+          ]
+        },
+        "detailPx": 24,
+        "plainFill": true
+      }
     },
     "hugging-face": {
       "source": "drawn:ic_drawn_hugging_face",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "cb7e31fa8e219a285b47f9f6d9c74cd3e39f5a20c53c7ba1c571aa9d05161450"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "95c011df0a5d6e445954bd535e817fa92a6b68359c399d2d01ed2787931a964f"
       },
-      "fit": {"sizes": [9.55, 15.95], "card": {"angle": 154, "stops": [[0.0, "#51412b"], [0.9, "#38291c"]]}, "ink": "#ffda5b"}
+      "fit": {
+        "sizes": [
+          12.78,
+          21.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#262015"
+            ],
+            [
+              1.0,
+              "#15120c"
+            ]
+          ]
+        },
+        "ink": "#ffd21e"
+      }
     },
     "hunk": {
       "source": "upstream:hunk",
@@ -1154,7 +2282,7 @@
       "license": "MIT",
       "licenseUrl": "https://github.com/modem-dev/hunk/blob/5547a0cf1f58da1cd053e2f8b461287ae07229a9/LICENSE",
       "termsUrl": "https://www.hunk.dev/brand",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
+      "changes": "Velo thickened the interior cutout walls, normalized the monochrome fills to pure black and white, tightened the viewport, and converted the SVG to Android vector format.",
       "notices": [
         "Copyright (c) Modem Labs Inc."
       ],
@@ -1172,7 +2300,26 @@
         "artworkUrl": "https://raw.githubusercontent.com/modem-dev/hunk/5547a0cf1f58da1cd053e2f8b461287ae07229a9/website/public/brand/downloads/logo-mark-paper.svg",
         "artworkSha256": "aec42516536ef2cd2a868cd1792cec4f55faa7bce89346e7fba4e9577b15262b"
       },
-      "fit": {"sizes": [11.6, 17.4], "offsetY": 0.65, "detailPx": 14}
+      "fit": {
+        "sizes": [
+          9.66,
+          16.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1a1812"
+            ],
+            [
+              1.0,
+              "#100f0b"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "hx": {
       "source": "upstream:hx",
@@ -1190,19 +2337,44 @@
       "notices": [],
       "conditions": "The Helix project’s logo-specific answer confirms MPL 2.0. Cite the designer, include the license and make the exact corresponding source available. Keep any changes to the covered file under MPL 2.0. Use solely to identify the editor, with no endorsement or transfer of branding rights.",
       "treatment": "original",
-      "fit": {"sizes": [10.8, 17.55], "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.6,
+          21.0
+        ],
+        "plainFill": true
+      }
     },
     "ibm-bob": {
       "source": "drawn:ic_drawn_ibm_bob",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "69ff89ab285f922612aab751c22159ee5509a1c352a45feeff5e0867c7b1e2b6"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "9f8ba72134af21a645ba01b56b80d503aab209ce53db7263b477a618dc3a834e"
       },
-      "fit": {"sizes": [9.38, 15.78], "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          14.1,
+          23.5
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#5046e5"
+            ],
+            [
+              1.0,
+              "#372ec2"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "inspector": {
       "source": "drawn:ic_drawn_inspector",
@@ -1214,27 +2386,58 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "501901d3af5c22cdeba49e2e05d54515143d03c2f6d45aba82043ee10fb2b6b6"
       },
-      "fit": {"sizes": [9.6, 16], "card": {"angle": 154, "stops": [[0.0, "#3678ee"], [0.9, "#224ec8"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          11.4,
+          19.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#3678ee"
+            ],
+            [
+              0.9,
+              "#224ec8"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "jj": {
-      "source": "upstream:jj",
-      "review": "verified",
-      "programUrl": "https://www.jj-vcs.dev/latest/",
+      "source": "drawn:ic_drawn_jj",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/jj-vcs/jj/0ffe8b92b8f78913f73bda000b7a4745b87cfd54/docs/images/jj-logo.svg",
-      "artworkSha256": "36461ac6cb98c1652c3f1b40aa021635b90cd69b00199c3055e3dbb68dd32e29",
-      "title": "Jujutsu logo",
-      "author": "J. Jennings, SVG adaptation by Lucas Garron",
-      "license": "CC-BY-4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "termsUrl": "https://github.com/jj-vcs/jj/blob/0ffe8b92b8f78913f73bda000b7a4745b87cfd54/docs/images/LICENSE",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
-      "notices": [
-        "Copyright © 2025 J. Jennings. SVG adaptation by Lucas Garron."
-      ],
-      "conditions": "The image directory names this file specifically. Credit the designer and SVG adapter, include the source and license and indicate any changes.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 18}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "68a8966a9cd997b378244526a5c331da4a26582683ea9a28cda7941bc5ea9308"
+      },
+      "fit": {
+        "sizes": [
+          14.1,
+          23.5
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1768b4"
+            ],
+            [
+              1.0,
+              "#105294"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -0.97
+      }
     },
     "julia": {
       "source": "upstream:julia",
@@ -1254,7 +2457,26 @@
       ],
       "conditions": "Keep all three circles and their original colours. Credit Stefan Karpinski, link the original and license, and disclose changes. Use only for noncommercial purposes and license adaptations on the same terms. Commercial distributors need separate permission or must omit these marks.",
       "treatment": "original",
-      "fit": {"sizes": [11.1, 17.2], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "offsetY": -0.86, "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.12,
+          20.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#fbfcfe"
+            ],
+            [
+              1.0,
+              "#f2f5fa"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "junie": {
       "source": "upstream:junie",
@@ -1273,7 +2495,25 @@
       ],
       "conditions": "Use the official product icon for Junie references only. Keep the original colours, proportions and spacing. Link to https://www.jetbrains.com/ in the credits and keep the icon secondary to Velo.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#282828"], [1.0, "#101010"]]}}
+      "fit": {
+        "sizes": [
+          9.9,
+          16.5
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#282828"
+            ],
+            [
+              1.0,
+              "#101010"
+            ]
+          ]
+        }
+      }
     },
     "jupyter": {
       "source": "upstream:jupyter",
@@ -1307,26 +2547,58 @@
         "artworkUrl": "https://raw.githubusercontent.com/jupyter/design/969b623cd3b7428822a758952b8a7d6646fff658/logos/Logo%20Mark/logomark-orangebody-whitemoons/logomark-orangebody-whitemoons.svg",
         "artworkSha256": "eb4162779b2b6a285059ba65352320d85a2ac2dec7db17cfe5e06a080498d9d3"
       },
-      "fit": {"sizes": [12.25, 20.2], "card": {"angle": 160, "stops": [[0.0, "#383946"], [1.0, "#1e222b"]]}, "detailPx": 23, "plainFill": true}
+      "fit": {
+        "sizes": [
+          13.44,
+          22.4
+        ],
+        "card": {
+          "angle": 160,
+          "stops": [
+            [
+              0.0,
+              "#383946"
+            ],
+            [
+              1.0,
+              "#1e222b"
+            ]
+          ]
+        },
+        "detailPx": 23,
+        "plainFill": true
+      }
     },
     "k9s": {
-      "source": "upstream:k9s",
-      "review": "verified",
-      "programUrl": "https://k9scli.io/",
+      "source": "drawn:ic_drawn_k9s",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/derailed/k9s/abdf5a755d45b99df4eaca10cd8257bbea3c0fce/assets/logo.png",
-      "artworkSha256": "9071cc7521adb5d347b9c55563c8807f8dd0981e6da7067ee5589f14f4a9f2e8",
-      "title": "K9s logo",
-      "author": "Imhotep Software LLC and contributors",
-      "license": "Apache-2.0",
-      "licenseUrl": "https://github.com/derailed/k9s/blob/abdf5a755d45b99df4eaca10cd8257bbea3c0fce/LICENSE",
-      "changes": "Velo bundles the original PNG without changes.",
-      "notices": [
-        "Copyright © 2019, Imhotep Software LLC <fernand@imhotep.io> and other contributors."
-      ],
-      "conditions": "The project publishes its standalone logo as a PNG in its assets, with no equivalent official SVG in that distribution. Use the complete PNG unchanged. Its ASCII strokes can disappear at tile size. Verify readability at each density and fall back to the monogram if the strokes disappear. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
-      "treatment": "original",
-      "fit": {"sizes": [14.4, 23.2], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 156}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "6823daa7fea1727eafc121397bb4e6847af6da8b2788ca7011f7801da7ff06fb"
+      },
+      "fit": {
+        "sizes": [
+          12.78,
+          21.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1d4275"
+            ],
+            [
+              1.0,
+              "#11284b"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "kakoune": {
       "source": "upstream:kakoune",
@@ -1343,7 +2615,26 @@
       "notices": [],
       "conditions": "Use the Kakoune documentation logo distributed with the project under the Unlicense. Preserve its native appearance and include the public domain dedication.",
       "treatment": "original",
-      "fit": {"sizes": [11, 18.75], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 14}
+      "fit": {
+        "sizes": [
+          10.8,
+          18.0
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#101321"
+            ],
+            [
+              1.0,
+              "#080b11"
+            ]
+          ]
+        },
+        "detailPx": 14
+      }
     },
     "kimi": {
       "source": "upstream:kimi",
@@ -1371,7 +2662,27 @@
         "artworkUrl": "https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/67b20b1315f96d05f3192b24050635745abd3d90/scenarios/04-k-only/k-only-color.svg",
         "artworkSha256": "e3bfdae8de20c075c7c1e11c225d481466bf168aba578e7b666720161d38b404"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#282828"], [1.0, "#101010"]]}, "offsetY": -0.5, "plainFill": true}
+      "fit": {
+        "sizes": [
+          9.3,
+          15.65
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#282828"
+            ],
+            [
+              1.0,
+              "#101010"
+            ]
+          ]
+        },
+        "offsetY": -0.5,
+        "plainFill": true
+      }
     },
     "kiro": {
       "source": "drawn:ic_drawn_kiro",
@@ -1385,7 +2696,26 @@
         "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
         "pathSha256": "e6fbfeedb54a7b504efc0db08355b338e29b66296af7ca67bd8fd530bede6cce"
       },
-      "fit": {"sizes": [9.65, 16.35], "card": {"angle": 154, "stops": [[0.0, "#9853ed"], [0.9, "#6624ac"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          9.65,
+          16.35
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#9853ed"
+            ],
+            [
+              0.9,
+              "#6624ac"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "kotlin": {
       "source": "upstream:kotlin",
@@ -1425,7 +2755,26 @@
           "member": "Kotlin Ecosystem Logos/Kotlin/Secondary/Light/Kotlin icon.svg"
         }
       },
-      "fit": {"sizes": [9.2, 15.7], "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.8,
+          18.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#ffffff"
+            ],
+            [
+              1.0,
+              "#fdfcfe"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "kube": {
       "source": "upstream:kube",
@@ -1455,15 +2804,35 @@
         "artworkUrl": "https://raw.githubusercontent.com/cncf/artwork/acef155dbb7da76edabeedfd290e98f186104100/projects/kubernetes/icon/white/kubernetes-icon-white.svg",
         "artworkSha256": "d569b160f7482362cb6369447d77ddf02909e4072b60509329992d0a86106157"
       },
-      "fit": {"sizes": [10.4, 17.2], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}, "detailPx": 18}
+      "fit": {
+        "sizes": [
+          10.92,
+          18.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#060b18"
+            ],
+            [
+              1.0,
+              "#03060f"
+            ]
+          ]
+        },
+        "plainFill": true,
+        "detailPx": 18
+      }
     },
     "ladybird": {
       "source": "upstream:ladybird",
       "review": "verified",
       "programUrl": "https://ladybird.org/",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-bright.svg",
-      "artworkSha256": "98b204f9d3bfdfee1777396c295b4f03ece3bed1b14e1bb00d8db69e0da23332",
+      "artworkUrl": "https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-dark.svg",
+      "artworkSha256": "8562b3881c57b3ca1b51a20b54216b69edc9e511ada9771d1f1edb7a428fccc6",
       "title": "Ladybird browser logomark",
       "author": "Ladybird developers",
       "license": "BSD-2-Clause",
@@ -1475,10 +2844,29 @@
       "conditions": "The browser distributes this logomark as an application resource for its about pages. Retain the copyright, both conditions and full disclaimer. Preserve all gradients and proportions.",
       "treatment": "original",
       "onDark": {
-        "artworkUrl": "https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-dark.svg",
-        "artworkSha256": "8562b3881c57b3ca1b51a20b54216b69edc9e511ada9771d1f1edb7a428fccc6"
+        "artworkUrl": "https://raw.githubusercontent.com/LadybirdBrowser/ladybird/2d359e75eeaa648793935d93ae7556ca068956fa/Base/res/ladybird/about-pages/logomark-bright.svg",
+        "artworkSha256": "98b204f9d3bfdfee1777396c295b4f03ece3bed1b14e1bb00d8db69e0da23332"
       },
-      "fit": {"sizes": [10.7, 17.75], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "detailPx": 24, "plainFill": true}
+      "fit": {
+        "sizes": [
+          11.52,
+          19.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#141322"
+            ],
+            [
+              1.0,
+              "#0b0a14"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "llama-cpp": {
       "source": "upstream:llama-cpp",
@@ -1511,7 +2899,12 @@
         "artworkUrl": "https://raw.githubusercontent.com/ggml-org/llama-brand/b2f89a9a4b3ff4c05a82365627c97af62d69a75b/logo/svg/icon/icon-dark.svg",
         "artworkSha256": "78bbb16ce08f25baf0bc2c8f0c765e85d933f537ba92625b844528cb02aa249b"
       },
-      "fit": {"sizes": [9.3, 15.65]}
+      "fit": {
+        "sizes": [
+          9.78,
+          16.3
+        ]
+      }
     },
     "log": {
       "source": "drawn:ic_drawn_log",
@@ -1523,19 +2916,57 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "c6e6088b0986b4150933b83e2717a4bff5474b5240b0dcae5170b0d1861d4edc"
       },
-      "fit": {"sizes": [9.4, 15.9], "card": {"angle": 164, "stops": [[0.0, "#343a42"], [0.86, "#1d2228"]]}, "ink": "#91efab"}
+      "fit": {
+        "sizes": [
+          11.88,
+          19.8
+        ],
+        "card": {
+          "angle": 164,
+          "stops": [
+            [
+              0.0,
+              "#343a42"
+            ],
+            [
+              0.86,
+              "#1d2228"
+            ]
+          ]
+        },
+        "ink": "#91efab"
+      }
     },
     "maki": {
       "source": "drawn:ic_drawn_maki",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1030,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1030#issuecomment-7748679022",
-        "sheetSha256": "9904d601d84e2713e4f7c2df61811775592d1bac34aea9b61243bfa00c5ae3b5",
-        "pathSha256": "9e4135f33b599ecf95e4b5f67a7c319bd8023af705cd47e008b5deb4866298f8"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "b6ae6437127814eaf1bc37fc137c60a41f9b011822ba8bd62b4f2bbc26fcc745"
       },
-      "fit": {"sizes": [9.44, 15.85], "ink": "#394675"}
+      "fit": {
+        "sizes": [
+          13.44,
+          22.4
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#242a3e"
+            ],
+            [
+              1.0,
+              "#151929"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "mastra": {
       "source": "upstream:mastra",
@@ -1548,25 +2979,63 @@
       "author": "Kepler Software, Inc.",
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/mastra-ai/mastra/blob/0f39af2e4640fb86a03e05b9eae733a85d79e127/LICENSE.md",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
+      "changes": "Velo removed the outer black squircle plate, tightened the viewport to the geometric mark, and converted the SVG to a single-ink Android vector.",
       "notices": [
         "Copyright (c) 2025 Kepler Software, Inc."
       ],
       "conditions": "Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. The publisher’s own factory UI mark is outside ee/.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}}
+      "treatment": "tintable",
+      "fit": {
+        "sizes": [
+          10.98,
+          18.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1a1b24"
+            ],
+            [
+              1.0,
+              "#0f1017"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "meta": {
       "source": "drawn:ic_drawn_meta",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "0b995c63713fb7b1b0a36587da5ee53d9c84aaa7880da7cd86c1315cb3b5bbf6"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "c8fd8b4e60785106b658493ad991c9079aab6facc7636fcd084ea408237705ff"
       },
-      "fit": {"sizes": [9.65, 16.05], "card": {"angle": 154, "stops": [[0.0, "#f5f9ff"], [0.9, "#d4e8ff"]]}, "ink": "#155bc4"}
+      "fit": {
+        "sizes": [
+          13.56,
+          22.6
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#0963d3"
+            ],
+            [
+              1.0,
+              "#0550b3"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "micro": {
       "source": "upstream:micro",
@@ -1579,48 +3048,94 @@
       "author": "Zachary Yedidia and contributors",
       "license": "MIT",
       "licenseUrl": "https://github.com/micro-editor/micro/blob/8ceb2874bc76c906977a4ad418cad8a061c018dd/LICENSE",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
+      "changes": "Velo removed the blue circular backdrop, tightened the viewport to the mu glyph, and converted the SVG to a single-ink Android vector.",
       "notices": [
         "Copyright (c) 2016-2020: Zachary Yedidia, et al."
       ],
       "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}}
+      "treatment": "tintable",
+      "fit": {
+        "sizes": [
+          13.32,
+          22.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#2b369c"
+            ],
+            [
+              1.0,
+              "#1d2678"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "minimal": {
       "source": "drawn:ic_drawn_minimal",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1029,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
-        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
-        "pathSha256": "8ba12c607747791dcc96f2bd8b04e0db7fe84a1a5c46dbc2871bcac8c5a10b87"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "2254bf568790a99cf0bacd2e9924fb48f9b44df073c33b1fb7409e84766fbcd2"
       },
-      "fit": {"sizes": [9.4, 15.8], "ink": "#285556"}
+      "fit": {
+        "sizes": [
+          13.98,
+          23.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f6f5f0"
+            ],
+            [
+              1.0,
+              "#e6e4dc"
+            ]
+          ]
+        },
+        "ink": "#192026"
+      }
     },
     "mise": {
-      "source": "upstream:mise",
-      "review": "verified",
-      "programUrl": "https://mise.jdx.dev/",
+      "source": "drawn:ic_drawn_mise",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/jdx/mise/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/public/logo-light.svg",
-      "artworkSha256": "e4a37c1531f5f7d7fcb0ba2e7f55ec37c1ff88d9124f226bea397451e70c5873",
-      "title": "mise logo",
-      "author": "jdx",
-      "license": "MIT",
-      "licenseUrl": "https://github.com/jdx/mise/blob/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/LICENSE",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
-      "notices": [
-        "Copyright (c) 2024 jdx"
-      ],
-      "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the official dark asset on dark surfaces.",
-      "treatment": "original",
-      "onDark": {
-        "artworkSha256": "cf028030054326cf7ef668a53052173aa8761d2f716fbcf8de1dc4ee13249f3a",
-        "artworkUrl": "https://raw.githubusercontent.com/jdx/mise/f980c6d7acf63691b72c9c5d3b4155d727859eda/docs/public/logo-dark.svg"
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "8abed53919bb80c3710dd3bb1651671d4656eadf9497e0f06c25a94470d04801"
       },
-      "fit": {"sizes": [11, 18.25], "detailPx": 24}
+      "fit": {
+        "sizes": [
+          14.4,
+          24.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#853164"
+            ],
+            [
+              1.0,
+              "#5e1f46"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "mistral": {
       "source": "upstream:mistral",
@@ -1639,7 +3154,25 @@
       ],
       "conditions": "Use the official gradient icon solely to identify the Mistral Vibe CLI. Keep its clear space, proportions and colours on a neutral background. Do not recolour, deform, rotate, frame or combine with other elements.",
       "treatment": "original",
-      "fit": {"sizes": [10.5, 17.2], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}}
+      "fit": {
+        "sizes": [
+          13.74,
+          22.9
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#181819"
+            ],
+            [
+              1.0,
+              "#09090c"
+            ]
+          ]
+        }
+      }
     },
     "modal": {
       "source": "drawn:ic_drawn_modal",
@@ -1651,7 +3184,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "fe65a53dc3dcf6aff410a8ffed1860ae9d70ebb231a0b6549b5c07620869e592"
       },
-      "fit": {"sizes": [9.65, 16.25], "card": {"angle": 154, "stops": [[0.0, "#2e3731"], [0.9, "#181e1b"]]}, "ink": "#afe98c"}
+      "fit": {
+        "sizes": [
+          11.34,
+          18.9
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#2e3731"
+            ],
+            [
+              0.9,
+              "#181e1b"
+            ]
+          ]
+        },
+        "ink": "#afe98c"
+      }
     },
     "mole": {
       "source": "drawn:ic_drawn_mole",
@@ -1663,7 +3215,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "7c4bb9c0ba299bb0d3c00472f607d007e619838cef453cb02e361abd8dc00a3e"
       },
-      "fit": {"sizes": [9.6, 16.1], "card": {"angle": 154, "stops": [[0.0, "#526c4e"], [0.9, "#324834"]]}, "ink": "#f7faeb"}
+      "fit": {
+        "sizes": [
+          11.52,
+          19.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#526c4e"
+            ],
+            [
+              0.9,
+              "#324834"
+            ]
+          ]
+        },
+        "ink": "#f7faeb"
+      }
     },
     "moon": {
       "source": "upstream:moon",
@@ -1682,7 +3253,26 @@
       ],
       "conditions": "Bundle the MIT terms and copyright notice. Use the supplied vector path as a tintable mask only to identify moon.",
       "treatment": "tintable",
-      "fit": {"sizes": [9.3, 15.65], "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.8,
+          18.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#211938"
+            ],
+            [
+              1.0,
+              "#140f24"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "nano": {
       "source": "drawn:ic_drawn_nano",
@@ -1694,7 +3284,27 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "1ddb5ed17978283d758b13ec84ef84687d62aa83e08dcf24a9a1785f15b3e635"
       },
-      "fit": {"sizes": [9.3, 15.7], "card": {"angle": 154, "stops": [[0.0, "#9856da"], [0.75, "#682cbd"]]}, "offsetY": 0.2, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          10.98,
+          18.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#9856da"
+            ],
+            [
+              0.75,
+              "#682cbd"
+            ]
+          ]
+        },
+        "offsetY": 0.2,
+        "ink": "#ffffff"
+      }
     },
     "nanoc": {
       "source": "drawn:ic_drawn_nanoc",
@@ -1706,7 +3316,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "d69bde6171b87e229591aaeb1679530794c61cc62257cd8d00ac51a8420ec006"
       },
-      "fit": {"sizes": [9.7, 16.2], "card": {"angle": 154, "stops": [[0.0, "#f1ece5"], [0.9, "#d9cec2"]]}, "ink": "#625444"}
+      "fit": {
+        "sizes": [
+          11.82,
+          19.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f1ece5"
+            ],
+            [
+              0.9,
+              "#d9cec2"
+            ]
+          ]
+        },
+        "ink": "#625444"
+      }
     },
     "neovim": {
       "source": "upstream:neovim",
@@ -1724,7 +3353,27 @@
       "notices": [],
       "conditions": "Credit Jason Long and link the source and CC BY 3.0 license. Use the original flat mark on a contrasting surface in colour. In monochrome display the same three paths in a single neutral ink. Disclose that change.",
       "treatment": "original",
-      "fit": {"sizes": [10.35, 16.85], "card": {"angle": 155, "stops": [[0.0, "#203343"], [1.0, "#101926"]]}, "detailPx": 10, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.35,
+          16.85
+        ],
+        "card": {
+          "angle": 155,
+          "stops": [
+            [
+              0.0,
+              "#203343"
+            ],
+            [
+              1.0,
+              "#101926"
+            ]
+          ]
+        },
+        "detailPx": 10,
+        "plainFill": true
+      }
     },
     "netlify": {
       "source": "upstream:netlify",
@@ -1747,7 +3396,26 @@
         "artworkUrl": "https://raw.githubusercontent.com/netlify/cli/02cecf0c58ed0866db15af89d5b28902afedec7b/site/public/favicon.svg",
         "artworkSha256": "74373229623eef16a6c0b2aa14ac7abf1a93116ca5d449f1d030eca536c9c842"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.18,
+          20.3
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#213f40"
+            ],
+            [
+              1.0,
+              "#0b222b"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "nextflow": {
       "source": "upstream:nextflow",
@@ -1774,7 +3442,27 @@
         "artworkUrl": "https://raw.githubusercontent.com/nextflow-io/trademark/d23659daca6162680544f84d20d56b708ead047a/nextflow-icon-white.svg",
         "artworkSha256": "4980d52f710a65c2fce1ba2d138cfb388a4d76c2c5a43fa7b5f6252d4136284c"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}, "detailPx": 18, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.44,
+          17.4
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#213f40"
+            ],
+            [
+              1.0,
+              "#0b222b"
+            ]
+          ]
+        },
+        "detailPx": 18,
+        "plainFill": true
+      }
     },
     "nix": {
       "source": "upstream:nix",
@@ -1805,7 +3493,26 @@
         "artworkSha256": "1618d90f8bbe589b81bcce8ec3db31613fd9aea788b1746be0aa491787ea5ff9",
         "artworkUrl": "https://brand.nixos.org/logos/nixos-logomark-white-flat-minimal.svg"
       },
-      "fit": {"sizes": [8.75, 15], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          16.32,
+          27.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#080c16"
+            ],
+            [
+              1.0,
+              "#04070e"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "node": {
       "source": "upstream:node",
@@ -1832,50 +3539,119 @@
         "artworkUrl": "https://raw.githubusercontent.com/nodejs/nodejs.org/e00da3d8ece58e1681dba6e0ddb69ce466cf0f2e/apps/site/public/static/logos/jsIconWhite.svg",
         "artworkSha256": "380d83312ecd545b1eaace6b7320178b27bdbf667cff3a4ab1d64f0b199afd91"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}, "detailPx": 18}
+      "fit": {
+        "sizes": [
+          9.3,
+          15.65
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#213f40"
+            ],
+            [
+              1.0,
+              "#0b222b"
+            ]
+          ]
+        },
+        "detailPx": 18
+      }
     },
     "nomad": {
       "source": "drawn:ic_drawn_nomad",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "53e082cb680346e9f3bf9d8f2713e36de5cc1120103172211504a62f55e687d1"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "e2066335fd2f1547212b5eb5211a8c50b41aaecb9d096676b952c3fd6625f6f6"
       },
-      "fit": {"sizes": [9.48, 15.88], "card": {"angle": 154, "stops": [[0.0, "#0c966d"], [0.9, "#00664c"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          12.24,
+          20.4
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#0d7752"
+            ],
+            [
+              1.0,
+              "#096142"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "notion": {
       "source": "drawn:ic_drawn_notion",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "5b12ddd06ada63fd67aada8de8da444e6d18cf93e59b35a0b785abd398708ad3"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "7f54947e00bc2832784c3437fd5ad6e419eb5c488a127f389a30872e8b1f3b62"
       },
-      "fit": {"sizes": [9.7, 16.22], "card": {"angle": 154, "stops": [[0.0, "#fbfbf9"], [0.9, "#dfdfde"]]}, "ink": "#29292d"}
+      "fit": {
+        "sizes": [
+          12.66,
+          21.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f8f8fa"
+            ],
+            [
+              1.0,
+              "#e7e8ee"
+            ]
+          ]
+        },
+        "ink": "#181920"
+      }
     },
     "nushell": {
-      "source": "upstream:nushell",
-      "review": "verified",
-      "programUrl": "https://www.nushell.sh/",
+      "source": "drawn:ic_drawn_nushell",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/nushell/nushell/fb26f5595f6033f57d9eb33292fe264b860d701b/assets/icons/nushell-original.png",
-      "artworkSha256": "1c402c4c128f9d0e300ba2e8e8630e6103805b470c0d4f94e631cf9a990fd840",
-      "title": "Nushell icon",
-      "author": "Nushell Project Developers",
-      "license": "MIT",
-      "licenseUrl": "https://github.com/nushell/nushell/blob/fb26f5595f6033f57d9eb33292fe264b860d701b/LICENSE",
-      "changes": "Velo bundles the original PNG without changes.",
-      "notices": [
-        "Copyright (c) 2019 - 2025 The Nushell Project Developers"
-      ],
-      "conditions": "The project ships this icon as a PNG in its application assets. No equivalent standalone SVG was found there. Preserve the original PNG bytes. Include the MIT license and copyright notice with copies.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#f9fafb"]]}}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "1a0f8e267523e5f0f761a01cf844ac5de504746fea3e73c805bbb057beb494bd"
+      },
+      "fit": {
+        "sizes": [
+          12.9,
+          21.5
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1f7d3c"
+            ],
+            [
+              1.0,
+              "#145a29"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "ollama": {
       "source": "upstream:ollama",
@@ -1906,7 +3682,14 @@
         "artworkUrl": "https://raw.githubusercontent.com/ollama/ollama/d39d880cf1b3223993fb83033cff4f31885e9bb9/docs/favicon.svg",
         "artworkSha256": "2f6db007fa834e49532a5a5f26091c733ab4856452d3e94b22f33d3682f8417c"
       },
-      "fit": {"sizes": [10.7, 17.4], "offsetY": 0.75, "detailPx": 25}
+      "fit": {
+        "sizes": [
+          12.72,
+          21.2
+        ],
+        "offsetY": 0.75,
+        "detailPx": 25
+      }
     },
     "omnigent": {
       "source": "upstream:omnigent",
@@ -1927,7 +3710,28 @@
       ],
       "conditions": "Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
       "treatment": "original",
-      "fit": {"sizes": [10.8, 18.0], "card": {"angle": 158, "stops": [[0.0, "#343942"], [1.0, "#191e27"]]}, "offsetY": -0.65, "detailPx": 15, "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.84,
+          21.4
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#090b12"
+            ],
+            [
+              1.0,
+              "#04060a"
+            ]
+          ]
+        },
+        "offsetY": -0.65,
+        "detailPx": 15,
+        "plainFill": true
+      }
     },
     "omp": {
       "source": "upstream:omp",
@@ -1950,7 +3754,25 @@
       ],
       "conditions": "The project distributes this application icon in its web client. It matches the icon served by omp.sh byte for byte. Keep the original gradient and backing. Include the MIT license and copyright notice with copies.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#ffffff"]]}}
+      "fit": {
+        "sizes": [
+          9.3,
+          15.65
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#ffffff"
+            ],
+            [
+              1.0,
+              "#ffffff"
+            ]
+          ]
+        }
+      }
     },
     "openclaw": {
       "source": "upstream:openclaw",
@@ -1970,7 +3792,25 @@
       ],
       "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the transparent standalone master from the official brand kit.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}}
+      "fit": {
+        "sizes": [
+          10.92,
+          18.2
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#fafbfc"
+            ],
+            [
+              1.0,
+              "#e3e6eb"
+            ]
+          ]
+        }
+      }
     },
     "opencode": {
       "source": "upstream:opencode",
@@ -1995,7 +3835,12 @@
         "artworkUrl": "https://raw.githubusercontent.com/anomalyco/opencode/e2d0f93a181a2bb066779611000860821a4f0d1d/services/site/public/brand/files/opencode-logo-dark.svg",
         "artworkSha256": "c6e736136fe3c57f98ea73228907c6ac7cc1ced6216ddef1feb637d84737a2b5"
       },
-      "fit": {"sizes": [8.75, 15]}
+      "fit": {
+        "sizes": [
+          8.75,
+          15
+        ]
+      }
     },
     "opscope": {
       "source": "drawn:ic_drawn_opscope",
@@ -2007,7 +3852,30 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "521dcd5ad68246e77b8900019e0b1825b7178eccc1b616da8365fe543ec78938"
       },
-      "fit": {"sizes": [10.3, 17.3], "card": {"angle": 158, "stops": [[0.0, "#6084ab"], [0.6, "#42678d"], [1.0, "#335178"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          11.58,
+          19.3
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#6084ab"
+            ],
+            [
+              0.6,
+              "#42678d"
+            ],
+            [
+              1.0,
+              "#335178"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "orbstack": {
       "source": "drawn:ic_drawn_orbstack",
@@ -2019,39 +3887,88 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "92fbe82b6d1af122065ebcef0df90a1efb637bbd29301c69ae638db0fb681252"
       },
-      "fit": {"sizes": [9.65, 16.23], "card": {"angle": 154, "stops": [[0.0, "#e4f3ff"], [0.9, "#b8daff"]]}, "ink": "#6740b9"}
+      "fit": {
+        "sizes": [
+          12.12,
+          20.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#e4f3ff"
+            ],
+            [
+              0.9,
+              "#b8daff"
+            ]
+          ]
+        },
+        "ink": "#6740b9"
+      }
     },
     "oxide": {
-      "source": "upstream:oxide",
-      "review": "verified",
-      "programUrl": "https://github.com/oxidecomputer/oxide.rs",
+      "source": "drawn:ic_drawn_oxide",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://oxide.computer/favicon.svg",
-      "artworkSha256": "04dbc6f2d44d7557319f1b4e298f2ee40fc5b8446ee8cd66d1b6eb3d493b7ff5",
-      "title": "Oxide icon",
-      "author": "Oxide Computer Company",
-      "license": "LicenseRef-Oxide-Brand",
-      "licenseUrl": "https://oxide.computer/press",
-      "termsUrl": "https://oxide.computer/press",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
-      "notices": [
-        "Oxide is a mark of Oxide Computer Company."
-      ],
-      "conditions": "Identify the Oxide CLI with the publisher’s original compact website icon, shown at adequate contrast. Retain the green plate and dark mark. Do not imply endorsement or affiliation.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "plainFill": true}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "1807c22531ca6acb812a96ec52721a668a4a077fdd03d3d74eac86e4b8d86993"
+      },
+      "fit": {
+        "sizes": [
+          13.38,
+          22.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#48d597"
+            ],
+            [
+              1.0,
+              "#35b87e"
+            ]
+          ]
+        },
+        "ink": "#081012"
+      }
     },
     "pack": {
       "source": "drawn:ic_drawn_pack",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1029,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
-        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
-        "pathSha256": "dc84587e0aec1f343b93a2259e2a6ad740221520464ffda402a5919d2f2b4e83"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "329514cb913f432340b61ce00bd9ee47fbd673d03e3dca45225991fd4b0bcd3b"
       },
-      "fit": {"sizes": [9.0, 15.15], "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          12.78,
+          21.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#3a3f9e"
+            ],
+            [
+              1.0,
+              "#252973"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "packer": {
       "source": "drawn:ic_drawn_packer",
@@ -2063,7 +3980,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "fc88dde5b0b0baf8788282f69aeecb828db2e0835cac6aea2568e8f363dff43e"
       },
-      "fit": {"sizes": [9.6, 16.1], "card": {"angle": 154, "stops": [[0.0, "#0a85cf"], [0.9, "#045ba4"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          10.62,
+          17.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#0a85cf"
+            ],
+            [
+              0.9,
+              "#045ba4"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "php": {
       "source": "upstream:php",
@@ -2083,7 +4019,27 @@
       ],
       "conditions": "Credit the author, link the original and license, disclose changes, and share adaptations of the artwork under CC BY-SA 4.0. Keep the full original SVG as source. For small tiles use only its original three letter shapes in a single contrasting ink.",
       "treatment": "tintable",
-      "fit": {"sizes": [16.7, 27.6], "card": {"angle": 160, "stops": [[0.0, "#6879c1"], [1.0, "#455397"]]}, "ink": "#ffffff", "detailPx": 23}
+      "fit": {
+        "sizes": [
+          17.82,
+          29.7
+        ],
+        "card": {
+          "angle": 160,
+          "stops": [
+            [
+              0.0,
+              "#6879c1"
+            ],
+            [
+              1.0,
+              "#455397"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "detailPx": 23
+      }
     },
     "pi": {
       "source": "upstream:pi",
@@ -2105,38 +4061,89 @@
       ],
       "conditions": "The Pi app distributes this three-colour logo in its application icon assets. Preserve its original palette and proportions. Include the MIT license and copyright notice with copies.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          9.3,
+          15.65
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#1e2331"
+            ],
+            [
+              1.0,
+              "#10131a"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "pixi": {
-      "source": "upstream:pixi",
-      "review": "verified",
-      "programUrl": "https://pixi.prefix.dev/latest/",
+      "source": "drawn:ic_drawn_pixi",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/prefix-dev/pixi/4ecf1b7484d8a9ceb6953d29c82f2e16e3560c67/docs/assets/pixi-logo.svg",
-      "artworkSha256": "df29faeed127a19abacb68fdb8b89d4e0d133d7b7ed945afb1a6cf05c4966aa0",
-      "title": "Pixi logo",
-      "author": "prefix.dev GmbH",
-      "license": "BSD-3-Clause",
-      "licenseUrl": "https://github.com/prefix-dev/pixi/blob/4ecf1b7484d8a9ceb6953d29c82f2e16e3560c67/LICENSE",
-      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
-      "notices": [
-        "Copyright (c) 2023, prefix.dev GmbH"
-      ],
-      "conditions": "Reproduce the copyright, conditions and disclaimer, with no implied endorsement. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}, "detailPx": 17}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "7f76259e7c3c6d72c2a4aaa06a34d9cb9d244230ef0a63cf816c6194927feca4"
+      },
+      "fit": {
+        "sizes": [
+          12.18,
+          20.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1d4078"
+            ],
+            [
+              1.0,
+              "#11284f"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -0.85
+      }
     },
     "placeholder": {
       "source": "drawn:ic_drawn_placeholder",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1029,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
-        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
-        "pathSha256": "c39fd0c83d4b71553858a70ae94266b8c249cab153ebaeff94aa4c3c302412ec"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "680495f6fea2094d74c1870d81701c56cfb53d10e72e0931adb1fecd0b3acf90"
       },
-      "fit": {"sizes": [9.1, 15.45], "card": {"angle": 154, "stops": [[0.0, "#727b8d"], [0.9, "#525c6b"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          14.4,
+          24.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#505664"
+            ],
+            [
+              1.0,
+              "#383d48"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "planetscale": {
       "source": "upstream:planetscale",
@@ -2165,7 +4172,25 @@
         "artworkUrl": "https://planetscale.com/brand/planetscale-logo-mark-white.svg",
         "artworkSha256": "3e5b5040981d45b6b91200deda703cc67f40af47a10c0d655ba2a1c1b93e1ebd"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#282828"], [1.0, "#101010"]]}}
+      "fit": {
+        "sizes": [
+          11.16,
+          18.6
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#282828"
+            ],
+            [
+              1.0,
+              "#101010"
+            ]
+          ]
+        }
+      }
     },
     "pnpm": {
       "source": "upstream:pnpm",
@@ -2189,24 +4214,58 @@
         "artworkUrl": "https://raw.githubusercontent.com/pnpm/pnpm.io/27a5c5cf4697005459240ea80c4908f09d706c60/static/docs-assets/12.x/img/logos/pnpm-light-no-text.svg",
         "artworkSha256": "803a44f9ad010770ee3de60a629852b5aecebb7a9657a95bf777351d0f38f8eb"
       },
-      "fit": {"sizes": [9.45, 15.6], "card": {"angle": 158, "stops": [[0.0, "#36373e"], [1.0, "#22242b"]]}, "detailPx": 19, "plainFill": true}
+      "fit": {
+        "sizes": [
+          9.45,
+          15.6
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#36373e"
+            ],
+            [
+              1.0,
+              "#22242b"
+            ]
+          ]
+        },
+        "detailPx": 19,
+        "plainFill": true
+      }
     },
     "podman": {
-      "source": "upstream:podman",
-      "review": "verified",
-      "programUrl": "https://podman.io/",
+      "source": "drawn:ic_drawn_podman",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/containers/podman/743e50d1c0f5cb26d451a7010e25633738b30d65/logo/podman-logo-source.svg",
-      "artworkSha256": "9d7820c3f743425198fbb98daf2dcd76bf046047e30cc176a49de835d69cec1a",
-      "title": "Podman logo",
-      "author": "Podman contributors",
-      "license": "Apache-2.0",
-      "licenseUrl": "https://github.com/containers/podman/blob/743e50d1c0f5cb26d451a7010e25633738b30d65/LICENSE",
-      "changes": "Velo rendered the original SVG artwork as lossless PNGs at five display densities.",
-      "notices": [],
-      "conditions": "Use the project’s complete logo source, including the wordmark. Do not substitute the separate Podman Desktop product icon. Retain Apache 2.0, applicable notices and a record of any changes. Use only to identify the project.",
-      "treatment": "original",
-      "fit": {"sizes": [15.7, 26.3], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#ffffff"]]}, "detailPx": 90}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "ac911e7b2969f17469219b4eeadfdc220c55b44bada24f25f546155a0926a66d"
+      },
+      "fit": {
+        "sizes": [
+          13.98,
+          23.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#7a30ae"
+            ],
+            [
+              1.0,
+              "#591e84"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "poolside-icon": {
       "source": "drawn:ic_drawn_poolside_icon",
@@ -2218,43 +4277,119 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "42c70ad5323dfe41d07db258053f663f4a7b7d002394fde51a18571bccf812e1"
       },
-      "fit": {"sizes": [9.75, 16.4], "card": {"angle": 154, "stops": [[0.0, "#5547f1"], [0.9, "#332ab8"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          12.06,
+          20.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#5547f1"
+            ],
+            [
+              0.9,
+              "#332ab8"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "porter": {
       "source": "drawn:ic_drawn_porter",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "946a945af8569089c3ddd455b1ec791ad5b1fbfbabb2a5697dd49db7cae4ec24"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "c28721bba5440641843c81c80e1af46a9ef3e789dd7fef911761a329058c6cd2"
       },
-      "fit": {"sizes": [9.35, 15.5], "card": {"angle": 154, "stops": [[0.0, "#4b4431"], [0.9, "#28271e"]]}, "ink": "#f9e66c"}
+      "fit": {
+        "sizes": [
+          13.38,
+          22.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#26231c"
+            ],
+            [
+              1.0,
+              "#171510"
+            ]
+          ]
+        },
+        "ink": "#e8c95a"
+      }
     },
     "postgres": {
       "source": "drawn:ic_drawn_postgres",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "52e59a6dcec4e0fb9d2f130dc3c9be219e595adf3a88a2a21c835b94ae2deb76"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "298c2e95e937e7db769d0dd0ab68ab054bbc4e05be5c7b2c3d92435d6645faec"
       },
-      "fit": {"sizes": [9.63, 16.05], "card": {"angle": 154, "stops": [[0.0, "#447ead"], [0.9, "#23517c"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.38,
+          22.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#356b96"
+            ],
+            [
+              1.0,
+              "#234c6e"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "prime-agent": {
       "source": "drawn:ic_drawn_prime_agent",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "b329b541d431d1be6d8642d7437af82e860dbceaec700b82132ba3157d9cd3b5"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "a9d3aa9c1173879a87edbe4aed67dace5ff6611fd3f3db6246c4849da2b3c50b"
       },
-      "fit": {"sizes": [9.49, 16], "card": {"angle": 154, "stops": [[0.0, "#373944"], [0.9, "#171920"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.02,
+          21.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1e2230"
+            ],
+            [
+              1.0,
+              "#11141e"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "proto": {
       "source": "upstream:proto",
@@ -2273,16 +4408,21 @@
       ],
       "conditions": "Bundle the MIT terms and copyright notice. Use the supplied vector path as a tintable mask only to identify proto.",
       "treatment": "tintable",
-      "fit": {"sizes": [9.3, 15.65]}
+      "fit": {
+        "sizes": [
+          9.78,
+          16.3
+        ]
+      }
     },
     "proton-drive": {
       "source": "upstream:proton-drive",
       "review": "verified",
       "programUrl": "https://developer.proton.me/drive-cli",
       "extraCommands": [],
-      "artworkUrl": "https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/drive/drive-badge.svg",
-      "artworkSha256": "c7ecfb6d0b25d92fcfb1ff92f3fc4b8dc2fff8b27329145f7d9df6e6abad7b8a",
-      "title": "Proton Drive badge",
+      "artworkUrl": "https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/drive/drive-icon.svg",
+      "artworkSha256": "36b0126fc35dc2e77cfbacf5e54aac8fdeea74ab641613a772f7cc67646b65ab",
+      "title": "Proton Drive icon",
       "author": "Proton AG",
       "license": "LicenseRef-Proton-Media-Kit",
       "licenseUrl": "https://proton.me/media/kit",
@@ -2292,16 +4432,35 @@
       ],
       "conditions": "The media kit permits use with a reference back to proton.me. Keep the official Drive glyph and colours intact. Include a link to https://proton.me/ in the credits.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.8,
+          18.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#161229"
+            ],
+            [
+              1.0,
+              "#0d0a1a"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "proton-pass": {
       "source": "upstream:proton-pass",
       "review": "verified",
       "programUrl": "https://proton.me/pass",
       "extraCommands": [],
-      "artworkUrl": "https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/pass/pass-badge.svg",
-      "artworkSha256": "1882d9c1cf33c32caa4dc8c26b3c029398e843d9436d1acf7982bca0a5db9b8d",
-      "title": "Proton Pass badge",
+      "artworkUrl": "https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/pass/pass-icon.svg",
+      "artworkSha256": "5037af1e9769835a6dbade141cafe8e7765e3e52ca2424b2c65e30a909261a09",
+      "title": "Proton Pass icon",
       "author": "Proton AG",
       "license": "LicenseRef-Proton-Media-Kit",
       "licenseUrl": "https://proton.me/media/kit",
@@ -2312,7 +4471,26 @@
       ],
       "conditions": "Provide a link back to https://proton.me/ alongside the credit. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          9.66,
+          16.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#161229"
+            ],
+            [
+              1.0,
+              "#0d0a1a"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "pulumi": {
       "source": "drawn:ic_drawn_pulumi",
@@ -2324,7 +4502,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "c51050bb901e96f2afaf2dc96d55d5dc514ec6a779424a52cefdac2ec426cee5"
       },
-      "fit": {"sizes": [9.4, 15.9], "card": {"angle": 154, "stops": [[0.0, "#393448"], [0.9, "#1c1926"]]}, "ink": "#f6d9ff"}
+      "fit": {
+        "sizes": [
+          10.86,
+          18.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#393448"
+            ],
+            [
+              0.9,
+              "#1c1926"
+            ]
+          ]
+        },
+        "ink": "#f6d9ff"
+      }
     },
     "python": {
       "source": "upstream:python",
@@ -2347,19 +4544,57 @@
       ],
       "conditions": "Use the unaltered PSF logo solely to identify the Python interpreter under the public nominative-use policy. Show Python® at the first prominent mention and ™ with the logo label. Keep the attribution and its clarification together.",
       "treatment": "original",
-      "fit": {"sizes": [11.25, 18], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          11.25,
+          18
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#101321"
+            ],
+            [
+              1.0,
+              "#080b11"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "railway": {
       "source": "drawn:ic_drawn_railway",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "91c4209b33a248794c5577c6d232a9e6b4c02e6399e305ccbf1034e15229838c"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "1859d858b37aaa7d53ee2b20ffac77921336c1e074fdaaea91888b95c9686637"
       },
-      "fit": {"sizes": [9.35, 15.6], "card": {"angle": 154, "stops": [[0.0, "#3c4049"], [0.9, "#15161d"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.38,
+          22.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1f2028"
+            ],
+            [
+              1.0,
+              "#121319"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "rclone": {
       "source": "upstream:rclone",
@@ -2386,19 +4621,59 @@
         "artworkUrl": "https://raw.githubusercontent.com/rclone/rclone/ef60470c51e7256375de14f0cf7276f2b32e230a/graphics/logo/svg/logo_symbol_on_dark_mono.svg",
         "artworkSha256": "1f79798f28126cf1a0f6833a9739f774bfd131223023fa886ee922cc6bb9fc9b"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "offsetY": -0.55, "detailPx": 26, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.44,
+          17.4
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#1e2331"
+            ],
+            [
+              1.0,
+              "#10131a"
+            ]
+          ]
+        },
+        "offsetY": -0.55,
+        "detailPx": 26,
+        "plainFill": true
+      }
     },
     "redis": {
       "source": "drawn:ic_drawn_redis",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "8b7cfed6998aaf98fc370a3ed9f3d2f8d972789774220e9ceef5311fc53239ab"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "869af0a88d97afec3c369b93efdba0b2de03343a71bef74443741a6665efccbe"
       },
-      "fit": {"sizes": [9.56, 15.95], "card": {"angle": 154, "stops": [[0.0, "#e74135"], [0.9, "#ab241e"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.08,
+          21.8
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#c22a21"
+            ],
+            [
+              1.0,
+              "#941a13"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "render": {
       "source": "drawn:ic_drawn_render",
@@ -2410,19 +4685,57 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "bf1e16901c07f6be9662f2758276f5613fc901a2c650c97c52d4b92baf251d1e"
       },
-      "fit": {"sizes": [9.64, 16.05], "card": {"angle": 154, "stops": [[0.0, "#fafbf9"], [0.9, "#dadfdb"]]}, "ink": "#273332"}
+      "fit": {
+        "sizes": [
+          12.0,
+          20.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#fafbf9"
+            ],
+            [
+              0.9,
+              "#dadfdb"
+            ]
+          ]
+        },
+        "ink": "#273332"
+      }
     },
     "rex": {
       "source": "drawn:ic_drawn_rex",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "cfde4cd75bb5a3e0c250bb4fb17692a71a963c99d45ac8e2fbd59215ac657705"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "3e08377d287df32fd7e4943de9f484734548aab1b8c503d62a15abbc3e6bdcf9"
       },
-      "fit": {"sizes": [9.35, 15.65], "card": {"ellipse": [0.95, -0.1, 1.2, 1.4], "stops": [[0.0, "#f98142"], [0.43, "#d84671"], [0.71, "#9a43b3"], [1.0, "#5549ce"]]}, "offsetY": 0.2, "ink": "#ffffff", "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.66,
+          21.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#b83073"
+            ],
+            [
+              1.0,
+              "#992266"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "ruby": {
       "source": "upstream:ruby",
@@ -2442,7 +4755,25 @@
       ],
       "conditions": "Credit the creator, link the source and license and indicate changes. Use CC BY-SA 2.5 for adaptations of this artwork. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#ffffff"], [1.0, "#ffffff"]]}}
+      "fit": {
+        "sizes": [
+          9.0,
+          15.0
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#ffffff"
+            ],
+            [
+              1.0,
+              "#ffffff"
+            ]
+          ]
+        }
+      }
     },
     "rust": {
       "source": "upstream:rust",
@@ -2467,7 +4798,13 @@
         "artworkSha256": "c7a5fb03c8c4ddedcf2d2aa99ac607ee30cd266df7fa39b3d355d16efabcfcca",
         "artworkUrl": "https://raw.githubusercontent.com/rust-lang/rust-artwork/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/rust-logo-white-outline.svg"
       },
-      "fit": {"sizes": [10.35, 17.25], "detailPx": 25}
+      "fit": {
+        "sizes": [
+          11.16,
+          18.6
+        ],
+        "detailPx": 25
+      }
     },
     "sail": {
       "source": "drawn:ic_drawn_sail",
@@ -2479,7 +4816,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "5235856b9d611091c8a504ffab98aec806f0ccf12bd59990b8ea2e156795caf1"
       },
-      "fit": {"sizes": [9.72, 16.26], "card": {"angle": 154, "stops": [[0.0, "#3d5bc4"], [0.9, "#203893"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          11.88,
+          19.8
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#3d5bc4"
+            ],
+            [
+              0.9,
+              "#203893"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "sanity": {
       "source": "upstream:sanity",
@@ -2492,13 +4848,32 @@
       "author": "Sanity.io",
       "license": "MIT",
       "licenseUrl": "https://github.com/sanity-io/sanity/blob/a6cd0d4d7da3eb91a1170de384ac70cca9ddc53e/LICENSE",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
+      "changes": "Velo removed the black square backdrop and clip rect, tightened the viewport to the S mark, and converted the SVG to a single-ink Android vector.",
       "notices": [
         "Copyright (c) 2016 - 2026 Sanity.io"
       ],
       "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Use the publisher’s Studio favicon, including the original plate and monogram.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}}
+      "treatment": "tintable",
+      "fit": {
+        "sizes": [
+          10.92,
+          18.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#be3122"
+            ],
+            [
+              1.0,
+              "#a42418"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "shell-container": {
       "source": "drawn:ic_drawn_shell_container",
@@ -2510,7 +4885,26 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "99174df7a98ece5ffe89eaae5a11bbca2e04285ecfd371243cf1cfd3f55f663c"
       },
-      "fit": {"sizes": [9.65, 15.6], "card": {"angle": 164, "stops": [[0.0, "#343a42"], [0.86, "#1d2228"]]}, "ink": "#91efab"}
+      "fit": {
+        "sizes": [
+          10.2,
+          17.0
+        ],
+        "card": {
+          "angle": 164,
+          "stops": [
+            [
+              0.0,
+              "#343a42"
+            ],
+            [
+              0.86,
+              "#1d2228"
+            ]
+          ]
+        },
+        "ink": "#91efab"
+      }
     },
     "shell-curl": {
       "source": "drawn:ic_drawn_shell_curl",
@@ -2522,7 +4916,26 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "e9425c1d43b7c19017ba0eea25cfea49f35612562405c03b9e7c842a0e4c6f34"
       },
-      "fit": {"sizes": [9.5, 16.1], "card": {"angle": 164, "stops": [[0.0, "#343a42"], [0.86, "#1d2228"]]}, "ink": "#91efab"}
+      "fit": {
+        "sizes": [
+          11.52,
+          19.2
+        ],
+        "card": {
+          "angle": 164,
+          "stops": [
+            [
+              0.0,
+              "#343a42"
+            ],
+            [
+              0.86,
+              "#1d2228"
+            ]
+          ]
+        },
+        "ink": "#91efab"
+      }
     },
     "shell-manual": {
       "source": "drawn:ic_drawn_shell_manual",
@@ -2534,19 +4947,58 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "a1eee749fc77492538e5e0812091bb5e49920f9be136a80672d822b3e7b9a933"
       },
-      "fit": {"sizes": [9.15, 15.45], "card": {"angle": 164, "stops": [[0.0, "#343a42"], [0.86, "#1d2228"]]}, "ink": "#91efab"}
+      "fit": {
+        "sizes": [
+          11.6,
+          19.4
+        ],
+        "card": {
+          "angle": 164,
+          "stops": [
+            [
+              0.0,
+              "#343a42"
+            ],
+            [
+              0.86,
+              "#1d2228"
+            ]
+          ]
+        },
+        "ink": "#91efab"
+      }
     },
     "shopify": {
       "source": "drawn:ic_drawn_shopify",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "8e999e3ae023d01441d1efc8209bf4f1018d44ea017520d49054b2ebbbb61d01"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "92af531aea689a43a871e059272c8866561ceb0d711c97de112c12d6be8e1b2b"
       },
-      "fit": {"sizes": [9.35, 15.7], "card": {"angle": 154, "stops": [[0.0, "#478b3f"], [0.9, "#28632f"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          14.4,
+          24.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#297439"
+            ],
+            [
+              1.0,
+              "#1e5e2c"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -1.0
+      }
     },
     "sleep": {
       "source": "drawn:ic_drawn_sleep",
@@ -2558,7 +5010,26 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "49f77d1e1db9844f157c3c5eeaab42b62ff1b22a4bf964f37b6342501aa01ebb"
       },
-      "fit": {"sizes": [9.45, 15.8], "card": {"angle": 164, "stops": [[0.0, "#343a42"], [0.86, "#1d2228"]]}, "ink": "#91efab"}
+      "fit": {
+        "sizes": [
+          10.74,
+          17.9
+        ],
+        "card": {
+          "angle": 164,
+          "stops": [
+            [
+              0.0,
+              "#343a42"
+            ],
+            [
+              0.86,
+              "#1d2228"
+            ]
+          ]
+        },
+        "ink": "#91efab"
+      }
     },
     "snowflake": {
       "source": "upstream:snowflake",
@@ -2583,15 +5054,26 @@
       "treatment": "original",
       "minWidthPx": 20,
       "minHeightPx": 20,
-      "onDark": {
-        "artworkUrl": "https://www.snowflake.com/wp-content/uploads/2021/04/Snowflake-Logo-Package.zip",
-        "artworkSha256": "606fe76e11a190ec3f4720b893562cd26f60270393f7bc4bc541324177a473c3",
-        "archive": {
-          "sha256": "95bd008419d3b82a87f7474c82c85b60ea92e1a17387888b7d0266f30bdc03c4",
-          "member": "Snowflake Logo/Digital/SVG/snowflake-bug-reverse-rgb.svg"
-        }
-      },
-      "fit": {"sizes": [8.75, 15], "card": {"angle": 158, "stops": [[0.0, "#383838"], [1.0, "#191919"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.38,
+          17.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#101e2e"
+            ],
+            [
+              1.0,
+              "#0a1420"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "sofka": {
       "source": "drawn:ic_drawn_sofka",
@@ -2603,63 +5085,152 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "93fc032cee39b62aaf7df256c7b4eac9c5980c67e800cd134f13e6a24aefdf3a"
       },
-      "fit": {"sizes": [9.52, 16.24], "card": {"angle": 154, "stops": [[0.0, "#323042"], [0.9, "#171725"]]}, "ink": "#d4c3ff"}
+      "fit": {
+        "sizes": [
+          10.86,
+          18.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#323042"
+            ],
+            [
+              0.9,
+              "#171725"
+            ]
+          ]
+        },
+        "ink": "#d4c3ff"
+      }
     },
     "sqlite": {
       "source": "drawn:ic_drawn_sqlite",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "21cf4052848534454fcd8a175f81681ae2314a59a30e7b857581a4684b888a1e"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "fe4d89be0f88fd55be68f4e34cc2ecea427c589a4ec47ac6d3a3030a9b45acd8"
       },
-      "fit": {"sizes": [9.2, 15.56], "card": {"angle": 154, "stops": [[0.0, "#1a81c0"], [0.9, "#075398"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.68,
+          22.8
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1268b0"
+            ],
+            [
+              1.0,
+              "#0a4a82"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "stripe": {
-      "source": "upstream:stripe",
-      "review": "verified",
-      "programUrl": "https://docs.stripe.com/stripe-cli",
+      "source": "drawn:ic_drawn_stripe",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://images.stripeassets.com/fzn2n1nzq965/1hgcBNd12BfT9VLgbId7By/01d91920114b124fb4cf6d448f9f06eb/favicon.svg",
-      "artworkSha256": "7253e3eb4657773723a696a1f4ad9c8f62794191b9f09c1359db74a51d2d3ae5",
-      "title": "Stripe icon",
-      "author": "Stripe, Inc.",
-      "license": "LicenseRef-Stripe-Marks",
-      "licenseUrl": "https://stripe.com/legal/marks",
-      "termsUrl": "https://stripe.com/newsroom/information",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
-      "notices": [
-        "Stripe and its marks belong to Stripe, Inc."
-      ],
-      "conditions": "Limit use to the part of the app identifying the Stripe CLI. Keep the official icon unchanged and secondary to Velo. Do not suggest endorsement, alter the colours or transfer rights. Remove on withdrawal.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#fafbfc"], [1.0, "#e3e6eb"]]}}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "2dababecc38ebc286014271ae87b4341fd94ed0f43fbdabf2352db5d7baa0832"
+      },
+      "fit": {
+        "sizes": [
+          13.68,
+          22.8
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#5b43ff"
+            ],
+            [
+              1.0,
+              "#432bdb"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -0.4
+      }
     },
     "sublime": {
       "source": "drawn:ic_drawn_sublime",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "334177c6e7eb27896bb07c4465538b600707d01d0559d12dd332267f45df985f"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "a70093b8f78e4ffedc2c94a1b0ee1e3b7de43c6dfb4ff1dfd8a5f2be270c00ff"
       },
-      "fit": {"sizes": [9.61, 16.17], "card": {"angle": 154, "stops": [[0.0, "#454749"], [0.9, "#282828"]]}, "ink": "#ffb341"}
+      "fit": {
+        "sizes": [
+          13.02,
+          21.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#24262e"
+            ],
+            [
+              1.0,
+              "#15171d"
+            ]
+          ]
+        },
+        "ink": "#ff9e2c"
+      }
     },
     "swift": {
       "source": "drawn:ic_drawn_swift",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "98b18fc8fc41f855d49d20b1941ea7c00333b98357ce62ac6dcba3ac40215787"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "6a3f9829ab436591a2a979c939b61a21682bd296999e9b3c9e2959a8b3e7ece4"
       },
-      "fit": {"sizes": [9.57, 16.27], "card": {"angle": 154, "stops": [[0.0, "#ea5729"], [0.9, "#b0311d"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.38,
+          22.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#bd4019"
+            ],
+            [
+              1.0,
+              "#a63310"
+            ]
+          ]
+        },
+        "ink": "#ffffff",
+        "offsetY": -1.0
+      }
     },
     "tailscale": {
       "source": "upstream:tailscale",
@@ -2692,7 +5263,27 @@
           "member": "Tailscale Logo/svg/Wht/Tailscale_icon_wht_rgb.svg"
         }
       },
-      "fit": {"sizes": [8.75, 15]}
+      "fit": {
+        "sizes": [
+          13.98,
+          23.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#181a20"
+            ],
+            [
+              1.0,
+              "#0e1015"
+            ]
+          ]
+        },
+        "plainFill": true,
+        "offsetY": -0.73
+      }
     },
     "tart": {
       "source": "drawn:ic_drawn_tart",
@@ -2704,7 +5295,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "107ac5110907e7f1cff93156d0d4836dee2618cab6f9aaf7503cade652b7c343"
       },
-      "fit": {"sizes": [9.4, 15.9], "card": {"angle": 154, "stops": [[0.0, "#523b2d"], [0.9, "#2f241d"]]}, "ink": "#ffcf47"}
+      "fit": {
+        "sizes": [
+          10.86,
+          18.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#523b2d"
+            ],
+            [
+              0.9,
+              "#2f241d"
+            ]
+          ]
+        },
+        "ink": "#ffcf47"
+      }
     },
     "task": {
       "source": "upstream:task",
@@ -2727,31 +5337,88 @@
         "artworkUrl": "https://raw.githubusercontent.com/go-task/task/84fa80987d1aaf9a3f60d0f628ac954c92fcd1d4/website/src/public/img/logo_mono.svg",
         "artworkSha256": "5f6a5df99577532ae8254c927b18d6f3f81e96fcc5ed9906d307f28f6854bb8e"
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#213f40"], [1.0, "#0b222b"]]}, "detailPx": 18}
+      "fit": {
+        "sizes": [
+          9.66,
+          16.1
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#213f40"
+            ],
+            [
+              1.0,
+              "#0b222b"
+            ]
+          ]
+        },
+        "detailPx": 18
+      }
     },
     "terminal": {
       "source": "drawn:ic_drawn_terminal",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1029,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1029#issuecomment-7748470622",
-        "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
-        "pathSha256": "817448ad800b67fbeea0abba2233a6b191e6ca61479118f897d36ef4fee90c30"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "4fb3a2c998973f7ea8cb4ac4c44cd28d5adfb787faeb055d397ac9be9a7fa653"
       },
-      "fit": {"sizes": [9.6, 16.3], "card": {"angle": 164, "stops": [[0.0, "#343a42"], [0.86, "#1d2228"]]}, "ink": "#91efab"}
+      "fit": {
+        "sizes": [
+          9.6,
+          16.3
+        ],
+        "card": {
+          "angle": 164,
+          "stops": [
+            [
+              0.0,
+              "#343a42"
+            ],
+            [
+              0.86,
+              "#1d2228"
+            ]
+          ]
+        },
+        "ink": "#91efab"
+      }
     },
     "terraform": {
       "source": "drawn:ic_drawn_terraform",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "80f4ebb55d699ae88bbd9c1bb9c82cdde09ccf3d48defbaaac04138f5fa2766c"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "b991dfaf46952724f65dee95e1f79486db73fe62e99cad619e568f4f17f37bd3"
       },
-      "fit": {"sizes": [9.7, 16.18], "card": {"angle": 154, "stops": [[0.0, "#8950d7"], [0.9, "#5e29b4"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.92,
+          23.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#6a44eb"
+            ],
+            [
+              1.0,
+              "#4d2bbf"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "tessl": {
       "source": "drawn:ic_drawn_tessl",
@@ -2763,7 +5430,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "303cc4de0d5c066a2cc191079810e730d4b35cb8fb6b41610a355d9f6e0c7010"
       },
-      "fit": {"sizes": [9.02, 15.28], "card": {"angle": 154, "stops": [[0.0, "#f4f3ef"], [0.9, "#dbdcd9"]]}, "ink": "#293437"}
+      "fit": {
+        "sizes": [
+          11.4,
+          19.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#f4f3ef"
+            ],
+            [
+              0.9,
+              "#dbdcd9"
+            ]
+          ]
+        },
+        "ink": "#293437"
+      }
     },
     "tilt": {
       "source": "upstream:tilt",
@@ -2777,15 +5463,34 @@
       "license": "Apache-2.0",
       "licenseUrl": "https://github.com/tilt-dev/tilt.build/blob/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/LICENSE",
       "termsUrl": "https://github.com/tilt-dev/tilt.build/blob/a92f66435f2fe4ea3bd8d011d7ce158a08cd15fa/NOTICE",
-      "changes": "Velo converted the SVG artwork to Android vector format.",
+      "changes": "Velo removed the green circular badge and background rect, tightened the viewport to the mark, and converted the SVG to a single-ink Android vector.",
       "notices": [
         "Tilt landing page, docs page, and blog page",
         "Copyright 2022 Docker, Inc.",
         "This product includes software developed at Docker, Inc. (https://www.docker.com)."
       ],
       "conditions": "Bundle the Apache 2.0 license and applicable notices. Mark any converted files. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied.",
-      "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
+      "treatment": "tintable",
+      "fit": {
+        "sizes": [
+          10.86,
+          18.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#147a32"
+            ],
+            [
+              1.0,
+              "#0d5b24"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "top": {
       "source": "drawn:ic_drawn_top",
@@ -2797,7 +5502,26 @@
         "sheetSha256": "11e63602a7d6eaa726b94c2fd019ba640c6e41a5f278218684648482f08f833a",
         "pathSha256": "9ea891bc21700ab6cc3192a32fa2ebcd33db13baf5f1d397bb908f7121499cc7"
       },
-      "fit": {"sizes": [9.45, 16.05], "card": {"angle": 164, "stops": [[0.0, "#343a42"], [0.86, "#1d2228"]]}, "ink": "#91efab"}
+      "fit": {
+        "sizes": [
+          11.1,
+          18.5
+        ],
+        "card": {
+          "angle": 164,
+          "stops": [
+            [
+              0.0,
+              "#343a42"
+            ],
+            [
+              0.86,
+              "#1d2228"
+            ]
+          ]
+        },
+        "ink": "#91efab"
+      }
     },
     "turborepo": {
       "source": "upstream:turborepo",
@@ -2828,7 +5552,27 @@
           "member": "TURBO/turborepo/icon/dark-background/turborepo-icon-dark-background.svg"
         }
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#181819"], [1.0, "#09090c"]]}, "detailPx": 24, "plainFill": true}
+      "fit": {
+        "sizes": [
+          11.16,
+          18.6
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#181819"
+            ],
+            [
+              1.0,
+              "#09090c"
+            ]
+          ]
+        },
+        "detailPx": 24,
+        "plainFill": true
+      }
     },
     "typst": {
       "source": "upstream:typst",
@@ -2849,19 +5593,57 @@
       "conditions": "Use the official mask icon solely to refer to the Typst compiler. Preserve the #239DAD mask colour specified by the publisher. Do not use it as Velo branding. Commercial distributors must obtain separate permission or remove the icon.",
       "treatment": "original",
       "colorHex": 2334125,
-      "fit": {"sizes": [11.9, 19.4], "card": {"angle": 158, "stops": [[0.0, "#343942"], [1.0, "#191e27"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          15.12,
+          25.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#0e2226"
+            ],
+            [
+              1.0,
+              "#081619"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "unreal-engine": {
       "source": "drawn:ic_drawn_unreal_engine",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "7ff6183747e77a931e4cddf0f4d55cb4e032bf52d979019b12f99c338b908c10"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "07d6521350d3d350aba59013fb54ca65e17e6196b12498436a40cec13c85c762"
       },
-      "fit": {"sizes": [9.66, 16.13], "card": {"angle": 154, "stops": [[0.0, "#343b40"], [0.9, "#10141a"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          12.42,
+          20.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#20232c"
+            ],
+            [
+              1.0,
+              "#12141b"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "uv": {
       "source": "upstream:uv",
@@ -2881,31 +5663,88 @@
       ],
       "conditions": "The uv project supplies this lettermark in its documentation assets. Keep its official purple. Include the MIT license and copyright notice with copies.",
       "treatment": "original",
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.8,
+          18.0
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1c1428"
+            ],
+            [
+              1.0,
+              "#110c1a"
+            ]
+          ]
+        },
+        "plainFill": true
+      }
     },
     "vagrant": {
       "source": "drawn:ic_drawn_vagrant",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "85a425b02aad58a03174067e7cebb085019e4455cfe317064a78792aba0b4f3b"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "7463f9811ace76d2b7f85b7cb0e84f65a5000c99fa46b8cf5e24b2da2d34d607"
       },
-      "fit": {"sizes": [9.65, 16.23], "card": {"angle": 154, "stops": [[0.0, "#316fea"], [0.9, "#1b47b1"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.98,
+          23.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1867c0"
+            ],
+            [
+              1.0,
+              "#0f4b91"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "vakna": {
       "source": "drawn:ic_drawn_vakna",
       "review": "approved",
       "extraCommands": [],
       "approval": {
-        "issue": 1031,
-        "commentUrl": "https://github.com/yhzion/velo-android/issues/1031#issuecomment-7748834608",
-        "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
-        "pathSha256": "67a687da426070d6347246c39619009f2f65175e7eae6ef1b9a2207d3705c317"
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "dd483f717f1204bdafd09d5352d679ffe92caf9cec3d4b8a13a2d2b4f98d61d6"
       },
-      "fit": {"sizes": [9.53, 15.96], "card": {"angle": 154, "stops": [[0.0, "#df5038"], [0.9, "#ae301d"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          13.98,
+          23.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#c43322"
+            ],
+            [
+              1.0,
+              "#992216"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "vault": {
       "source": "drawn:ic_drawn_vault",
@@ -2917,7 +5756,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "ac80826fde2521c95efc5a65e4acc8faab74faec582b9040bb484171a0ca4ee5"
       },
-      "fit": {"sizes": [9.12, 15.48], "card": {"angle": 154, "stops": [[0.0, "#494336"], [0.9, "#28251e"]]}, "ink": "#ffda55"}
+      "fit": {
+        "sizes": [
+          11.58,
+          19.3
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#494336"
+            ],
+            [
+              0.9,
+              "#28251e"
+            ]
+          ]
+        },
+        "ink": "#ffda55"
+      }
     },
     "vercel": {
       "source": "upstream:vercel",
@@ -2964,7 +5822,26 @@
           "member": "Vercel/icon/dark/vercel-icon-dark.svg"
         }
       },
-      "fit": {"sizes": [9.3, 15.65], "card": {"angle": 158, "stops": [[0.0, "#282828"], [1.0, "#101010"]]}, "offsetY": -1}
+      "fit": {
+        "sizes": [
+          10.56,
+          17.6
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#282828"
+            ],
+            [
+              1.0,
+              "#101010"
+            ]
+          ]
+        },
+        "offsetY": -1.0
+      }
     },
     "vim": {
       "source": "upstream:vim",
@@ -2982,7 +5859,27 @@
       "notices": [],
       "conditions": "The SVG metadata identifies its creator and the Vim license. Section I permits distribution of unmodified parts with the entire license text. Include the unmodified SVG, preserve all details and provide the source of any technical conversion.",
       "treatment": "original",
-      "fit": {"sizes": [10.3, 17.2], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 21, "plainFill": true}
+      "fit": {
+        "sizes": [
+          10.3,
+          17.2
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#1e2331"
+            ],
+            [
+              1.0,
+              "#10131a"
+            ]
+          ]
+        },
+        "detailPx": 21,
+        "plainFill": true
+      }
     },
     "vite": {
       "source": "upstream:vite",
@@ -3013,7 +5910,27 @@
         "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite/vite-icon-mono-light.svg",
         "artworkSha256": "0439b3084aa689d234f5db0d10bb0ab1d30a5d4c0a9841fd60298b092bfc884d"
       },
-      "fit": {"sizes": [11.25, 18.8], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 15, "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.6,
+          21.0
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#101321"
+            ],
+            [
+              1.0,
+              "#080b11"
+            ]
+          ]
+        },
+        "detailPx": 15,
+        "plainFill": true
+      }
     },
     "vite-plus": {
       "source": "upstream:vite-plus",
@@ -3045,7 +5962,27 @@
         "artworkSha256": "c06f139ab4e9f854e4d7e2bc6eeea86faa91b3d638a6e2dc42257cdc0b708880",
         "artworkUrl": "https://raw.githubusercontent.com/voidzero-dev/community-design-resources/6395a5db8e726625f36483d1cd64f6dcd210d3c5/brand-assets/vite%2B/vite%2B-icon-mono-light.svg"
       },
-      "fit": {"sizes": [11.25, 18.8], "card": {"angle": 158, "stops": [[0.0, "#101321"], [1.0, "#080b11"]]}, "detailPx": 17, "plainFill": true}
+      "fit": {
+        "sizes": [
+          12.6,
+          21.0
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#101321"
+            ],
+            [
+              1.0,
+              "#080b11"
+            ]
+          ]
+        },
+        "detailPx": 17,
+        "plainFill": true
+      }
     },
     "waypoint": {
       "source": "drawn:ic_drawn_waypoint",
@@ -3057,7 +5994,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "97cf35fa0664fb1d3e51b50e4238b6730c4a6b9a03bbd8324c68fdf65943a382"
       },
-      "fit": {"sizes": [9.6, 16.24], "card": {"angle": 154, "stops": [[0.0, "#07898e"], [0.9, "#06676c"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          11.34,
+          18.9
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#07898e"
+            ],
+            [
+              0.9,
+              "#06676c"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "xcode": {
       "source": "drawn:ic_drawn_xcode",
@@ -3069,26 +6025,57 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "57537ad87db1b34563a658201f30ed97b22e27c38c235ec909d7c03c35a9007b"
       },
-      "fit": {"sizes": [9.6, 16.15], "card": {"angle": 154, "stops": [[0.0, "#1982e1"], [0.9, "#165aca"]]}, "ink": "#ffffff"}
+      "fit": {
+        "sizes": [
+          10.86,
+          18.1
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1982e1"
+            ],
+            [
+              0.9,
+              "#165aca"
+            ]
+          ]
+        },
+        "ink": "#ffffff"
+      }
     },
     "yazi": {
-      "source": "upstream:yazi",
-      "review": "verified",
-      "programUrl": "https://yazi-rs.github.io/",
+      "source": "drawn:ic_drawn_yazi",
+      "review": "approved",
       "extraCommands": [],
-      "artworkUrl": "https://raw.githubusercontent.com/sxyazi/yazi/0899718b86c1923d37d16544c70f897a130c8d95/assets/logo.png",
-      "artworkSha256": "7df01d685d6727dcf165f2de5d9145dedca89d38e18f526209a9ec6346ab9915",
-      "title": "Yazi logo",
-      "author": "sxyazi",
-      "license": "MIT",
-      "licenseUrl": "https://github.com/sxyazi/yazi/blob/0899718b86c1923d37d16544c70f897a130c8d95/LICENSE",
-      "changes": "Velo bundles the original PNG without changes.",
-      "notices": [
-        "Copyright (c) 2023 - sxyazi"
-      ],
-      "conditions": "Bundle the MIT terms and copyright notice. Preserve the publisher’s artwork and proportions. Use only to identify the program, with no endorsement implied. Keep the original PNG bytes. Both the project and documentation publish raster logos.",
-      "treatment": "original",
-      "fit": {"sizes": [10, 16.5], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 14}
+      "approval": {
+        "issue": 1051,
+        "commentUrl": "https://github.com/yhzion/velo-android/issues/1051#issuecomment-7757246919",
+        "sheetSha256": "a9220efc56b0dca9bf464e0431bc87e7a09c0c0744a56cbeec1cfa11e65b803a",
+        "pathSha256": "3e3201b5f5b866a0f9ee26f5b42bb598946f2354ca833f1e0c9f7ed37233a44c"
+      },
+      "fit": {
+        "sizes": [
+          13.62,
+          22.7
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#1a2236"
+            ],
+            [
+              1.0,
+              "#0f1524"
+            ]
+          ]
+        },
+        "ink": "#ffd43b"
+      }
     },
     "zed-delta": {
       "source": "drawn:ic_drawn_zed_delta",
@@ -3100,7 +6087,26 @@
         "sheetSha256": "65080a8e4ced410c5dd6a5e0052634c5b03b4fb04c4224a6d7792921e8456db5",
         "pathSha256": "2eec5f568e8c1fb481285e350534d9946f6e270b5f9a8b7022ed4a40f6c41230"
       },
-      "fit": {"sizes": [9.55, 16.1], "card": {"angle": 154, "stops": [[0.0, "#fcf3e9"], [0.9, "#f3dfd0"]]}, "ink": "#ad402c"}
+      "fit": {
+        "sizes": [
+          11.52,
+          19.2
+        ],
+        "card": {
+          "angle": 154,
+          "stops": [
+            [
+              0.0,
+              "#fcf3e9"
+            ],
+            [
+              0.9,
+              "#f3dfd0"
+            ]
+          ]
+        },
+        "ink": "#ad402c"
+      }
     },
     "zig": {
       "source": "upstream:zig",
@@ -3126,7 +6132,26 @@
         "artworkSha256": "72570828f8e6d4ca009aa19e5b1558788f85ea60a14921733c5bc3ba0a6ea1a1",
         "artworkUrl": "https://raw.githubusercontent.com/ziglang/logo/4f97e7a9ebce12fa48511c0b6502b6190005bc0e/zig-mark-neg-white.svg"
       },
-      "fit": {"sizes": [11.05, 17.1], "card": {"angle": 158, "stops": [[0.0, "#36363e"], [1.0, "#23222b"]]}, "detailPx": 29}
+      "fit": {
+        "sizes": [
+          11.1,
+          17.6
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#36363e"
+            ],
+            [
+              1.0,
+              "#23222b"
+            ]
+          ]
+        },
+        "detailPx": 29
+      }
     },
     "zsh": {
       "source": "upstream:zsh",
@@ -3154,7 +6179,27 @@
         "artworkUrl": "https://raw.githubusercontent.com/Zsh-art/logo/17617f2f6c70c65943a48745c91d997e7561f19d/svg/white_logomark.svg",
         "artworkSha256": "11fb062063ac5f7c54603b60752eedffe5ffc1938028bae5394037248c0dcbbe"
       },
-      "fit": {"sizes": [12, 20.25], "card": {"angle": 158, "stops": [[0.0, "#1e2331"], [1.0, "#10131a"]]}, "detailPx": 16, "plainFill": true}
+      "fit": {
+        "sizes": [
+          12,
+          20.25
+        ],
+        "card": {
+          "angle": 158,
+          "stops": [
+            [
+              0.0,
+              "#1e2331"
+            ],
+            [
+              1.0,
+              "#10131a"
+            ]
+          ]
+        },
+        "detailPx": 16,
+        "plainFill": true
+      }
     }
   }
 }

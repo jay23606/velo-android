@@ -148,8 +148,8 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
 
     SettingEntry("Show colored icons", "컬러 아이콘 표시", Appearance, tag = "appearance-icon-color",
         words = "program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백"),
-    SettingEntry("Shell icon theme", "셸 아이콘 테마", Appearance, tag = "appearance-shell-theme",
-        words = "program icons, terminal, default artwork, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색"),
+    SettingEntry("Shell icon color", "셸 아이콘 색상", Appearance, tag = "appearance-shell-theme",
+        words = "program icons, terminal, default artwork, text color, accent color, shell icon theme, 셸 아이콘 테마, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색"),
 
     SettingEntry("Overview", "전체 보기", Workspace, tag = "workspace-overview", subtitle = OverviewCaption, words = "overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드"),
     SettingEntry("Rail position", "레일 위치", Workspace, tag = "workspace-rail-position", subtitle = RailCaption,

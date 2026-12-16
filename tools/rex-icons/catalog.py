@@ -158,9 +158,10 @@ def drawing_paths(data):
 # One digest binds every (glyph, issue, comment, sheet, path) in a checked drawing batch.
 # This is deliberately independent of the editable approval fields in the shape map.
 DRAWING_RECORDS = {
-    1029: "ce0e89ebae6e45d94f68937e7f48e7ccf144ed7089d101729508532a6b1b18d4",
-    1030: "b5a99a5d6b0e5cb366754844a3aa950ab4db69bdab4e53ab48706d3a55e823bc",
-    1031: "c54274665baf6d9a8a5d66adfaa494df15e996c8f11fa52af2c90b64cae45c39",
+    1029: "c6dfa69af20daf3a33e600afd6229f870e9b2e130d3a609121c42dbec0939159",
+    1030: "a5fa1097981bae40062b3597e2e059ae219cf0204312bacdd2fbd311a09f29bb",
+    1031: "6ba61330dfe212dae75ecb06c6af0e518fde7dbb84a0f51ae5ebf5d29d4d878a",
+    1051: "28bead3aa23bdadc55670a29c9756e75796a18cb9d0f9d65277f2adb31054828",
 }
 
 

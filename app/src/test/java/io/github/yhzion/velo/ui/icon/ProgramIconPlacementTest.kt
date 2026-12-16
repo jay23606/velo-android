@@ -18,8 +18,8 @@ class ProgramIconPlacementTest {
 
     @Test fun approvedFittingUsesTheEntireViewport() {
         // The Zig caption needs 29 physical pixels at 420 dpi to keep the three paths distinct.
-        val sizes = mapOf("browser" to (9.75f to 15.9f), "jupyter" to (12.25f to 20.2f), "neovim" to (10.35f to 16.85f),
-            "git" to (10.1f to 16.8f), "php" to (16.7f to 27.6f), "cua" to (13.85f to 22.65f), "zig" to (11.05f to 17.1f))
+        val sizes = mapOf("browser" to (12.9f to 21.5f), "jupyter" to (13.44f to 22.4f), "neovim" to (10.35f to 16.85f),
+            "git" to (10.1f to 16.8f), "php" to (17.82f to 29.7f), "cua" to (13.62f to 22.7f), "zig" to (11.1f to 17.6f))
         for ((glyph, pair) in sizes) {
             assertEquals(pair.first, mark(glyph, 18f).side, 0.001f)
             assertEquals(pair.second, mark(glyph).side, 0.001f)
@@ -42,17 +42,14 @@ class ProgramIconPlacementTest {
             assertEquals("O", mark("opencode", 30f, density).monogram)
             assertEquals("O", mark("opencode", 18f, density).monogram)
         }
-        assertNull(mark("nix", dpi = 420).resource)
-        assertNotNull(mark("nix", dpi = 480).resource)
-        assertNull(mark("tailscale", dpi = 560).resource)
-        assertNotNull(mark("tailscale", dpi = 640).resource)
-        assertNull(mark("tailscale", 18f, 640).resource)
-        assertNull(mark("snowflake", dpi = 160).resource)
-        assertNotNull(mark("snowflake", dpi = 240).resource)
-        assertNull(mark("dotnet", dpi = 560).resource)
-        assertNotNull(mark("dotnet", dpi = 640).resource)
-        assertNull(mark("mise", 18f, 160).resource)
-        assertNotNull(mark("mise", 18f, 420).resource)
+        assertNull(mark("nix", 18f, dpi = 160).resource)
+        assertNotNull(mark("nix", 18f, dpi = 420).resource)
+        assertNotNull(mark("nix", 30f, dpi = 420).resource)
+        assertNull(mark("tailscale", 30f, dpi = 320).resource)
+        assertNotNull(mark("tailscale", 30f, dpi = 420).resource)
+        assertNull(mark("tailscale", 18f, dpi = 480).resource)
+        assertNull(mark("snowflake", 30f, dpi = 160).resource)
+        assertNotNull(mark("snowflake", 30f, dpi = 240).resource)
     }
 
     @Test fun narrowFeaturesNeedEnoughPhysicalPixelsEvenOnALargeCard() {
@@ -65,7 +62,7 @@ class ProgramIconPlacementTest {
         assertNotNull(mark("cua", 18f, 420).resource)
         assertNotNull(mark("jupyter", 18f, 320).resource)
         assertNotNull(mark("php", 18f, 240).resource)
-        assertEquals("K", mark("k9s", 30f, 640).monogram)
+        assertNotNull(mark("k9s", 30f, 420).resource)
         assertNotNull(mark("goose", 30f, 420, mono = true, dark = false).resource)
         assertEquals(R.drawable.ic_glyph_rust, mark("rust", 30f, 420, mono = true).resource)
     }
@@ -90,7 +87,7 @@ class ProgramIconPlacementTest {
                 val art = (catalog.resolve(id).shape as? ProgramIconShape.Upstream)?.artwork ?: continue
                 val resource = placed.resource ?: continue
                 assertTrue(description, art.fits(resource, placed.side.toDouble(), dpi / 160.0))
-                if (art.treatment == IconTreatment.Tintable || (mono && id == "neovim")) continue
+                if (art.treatment == IconTreatment.Tintable || (mono && id in setOf("neovim", "uv", "btop"))) continue
                 assertEquals(description, art.colorHex, placed.tint?.toArgb()?.and(0xffffff))
             }
         }
