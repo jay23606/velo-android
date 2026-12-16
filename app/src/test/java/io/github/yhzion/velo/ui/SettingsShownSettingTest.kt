@@ -1,15 +1,29 @@
 package io.github.yhzion.velo.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -23,9 +37,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
@@ -216,9 +234,14 @@ class SettingsShownSettingTest {
 
     @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
     fun scrollingDuringTheChangedHostsReadCancelsTheAutomationSearch() =
-        retryAutomation("새 탭 시작 명령", "remote-details-tab-starts", drag = true)
+        retryAutomation("새 탭 시작 명령", "remote-details-tab-starts") { performTouchInput { swipeUp() } }
 
-    private fun retryAutomation(words: String, target: String, drag: Boolean = false) {
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aWheelDuringTheChangedHostsReadCancelsTheAutomationSearch() =
+        retryAutomation("Rex의 링크와 질문", "remote-details-open-links") { performMouseInput { moveTo(center); scroll(3f) } }
+
+    private fun retryAutomation(words: String, target: String, cancel: (SemanticsNodeInteraction.() -> Unit)? = null) {
         val lab = Remote("lab", "Lab", "ssh://me@lab.example")
         val retry = AtomicBoolean(false)
         val started = CountDownLatch(1)
@@ -254,17 +277,17 @@ class SettingsShownSettingTest {
             val hit = searchSettings(words, host.settings, host.saved, host.tailnetState).single { it.route.setting == target }
             compose.onNodeWithTag("settings-search-hit-${hit.key}").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(target, session.shown.tag) }
-            if (drag) {
-                compose.onNodeWithTag("remote-details-content", true).performTouchInput { swipeUp() }
+            if (cancel != null) {
+                compose.onNodeWithTag("remote-details-content", true).cancel()
                 compose.runOnIdle { assertNull(session.shown.tag) }
             }
             compose.mainClock.advanceTimeBy(4_000)
-            compose.runOnIdle { assertEquals("during retry", if (drag) null else target, session.shown.tag) }
+            compose.runOnIdle { assertEquals("during retry", if (cancel != null) null else target, session.shown.tag) }
             release.countDown()
             compose.awaitHostKeyRow()
             compose.mainClock.advanceTimeBy(4_000)
             compose.runOnIdle { assertNull(session.shown.tag) }
-            if (!drag) {
+            if (cancel == null) {
                 val row = assertVisible(target).fetchSemanticsNode()
                 assertEquals("$target clipped", row.size.height.toFloat(), row.boundsInRoot.height, 1f)
             }
@@ -382,19 +405,128 @@ class SettingsShownSettingTest {
         compose.waitForIdle()
     }
 
+    // Count actual child requests, even when the row would already fit. No input or change in
+    // scroll position is needed to distinguish a repeated jump from a continuing highlight.
+    private class Receiver(var record: () -> Unit) : Modifier.Node(), BringIntoViewModifierNode {
+        override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) = record()
+    }
+
+    private data class CountRequests(val record: () -> Unit) : ModifierNodeElement<Receiver>() {
+        override fun create() = Receiver(record)
+        override fun update(node: Receiver) { node.record = record }
+    }
+
     @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
-    fun draggingDuringAHostKeyRefreshKeepsThePageWhereTheUserLeftIt() {
+    fun aHostKeyJumpIsConsumedOnceWithoutInput() = countJumps("remote-details-host-key")
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun anOpenLinksJumpIsConsumedOnceWithoutInput() = countJumps("remote-details-open-links")
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aTabStartsJumpIsConsumedOnceWithoutInput() = countJumps("remote-details-tab-starts")
+
+    private fun countJumps(target: String) {
+        val lab = Remote("lab", "Lab", "ssh://me@lab.example")
+        val route = SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = lab.id, setting = target)
+        val attached = mutableStateOf(true)
+        var calls = 0
+        lateinit var session: SettingsSession
+        compose.setContent {
+            val context = LocalContext.current
+            val fake = remember { FakeSettingsHost(context).apply { saved = listOf(lab) } }
+            val host = remember {
+                object : SettingsHost by fake {
+                    @Composable override fun RemoteDetails(remote: Remote, onDismiss: () -> Unit) {
+                        Box(CountRequests { calls++ }) {
+                            if (attached.value) fake.RemoteDetails(remote, onDismiss)
+                        }
+                    }
+                }
+            }
+            session = rememberSettingsSession(route.copy(setting = null))
+            SettingsShellFrame(host, fake, FoldedWidth, session)
+        }
+        awaitKeyFor("lab.example")
+        compose.runOnIdle { session.go(route) }
+        compose.waitForIdle()
+        val first = session.shown
+        val counts = mutableListOf(calls)
+        assertNull(first.pendingTag)
+        assertEquals(target, first.tag)
+        try {
+            compose.runOnIdle { ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example") }
+            awaitKeyFor("jump.example")
+            counts += calls
+            compose.runOnIdle { attached.value = false }
+            compose.onNodeWithTag("remote-details-content", true).assertDoesNotExist()
+            compose.runOnIdle { attached.value = true }
+            awaitKeyFor("jump.example")
+            counts += calls
+            compose.runOnIdle { session.go(route) }
+            compose.waitForIdle()
+            assertNotSame(first, session.shown)
+            counts += calls
+            assertEquals("first, refresh, reattach, select again", listOf(1, 1, 1, 2), counts)
+            assertNull(session.shown.pendingTag)
+            compose.mainClock.advanceTimeBy(4_000)
+            compose.runOnIdle { assertNull(session.shown.tag) }
+        } finally {
+            compose.runOnIdle { ConnectionEnds.forget(lab.url) }
+        }
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun draggingDuringAHostKeyRefreshKeepsThePageWhereTheUserLeftIt() =
+        keepPosition("호스트 키", "remote-details-host-key", Move.Drag)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun wheelingDuringAHostKeyRefreshKeepsThePageWhereTheUserLeftIt() =
+        keepPosition("호스트 키", "remote-details-host-key", Move.Wheel)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun pagingDuringAHostKeyRefreshKeepsThePageWhereTheUserLeftIt() =
+        keepPosition("호스트 키", "remote-details-host-key", Move.PageUp)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun pagingDuringATabStartsRefreshKeepsThePageWhereTheUserLeftIt() =
+        keepPosition("새 탭 시작 명령", "remote-details-tab-starts", Move.PageUp)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun pagingDuringAnOpenLinksRefreshKeepsThePageWhereTheUserLeftIt() =
+        keepPosition("Rex의 링크와 질문", "remote-details-open-links", Move.PageUp)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun pagingDownDuringAHostKeyRefreshKeepsThePageWhereTheUserLeftIt() =
+        keepPosition("호스트 키", "remote-details-host-key", Move.PageDown)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun focusingAnotherRowReleasesAutomationEvenWhenNewSecurityRowsArrive() =
+        keepPosition("새 탭 시작 명령", "remote-details-tab-starts", Move.Focus, firstReadFails = true)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun wheelingDuringAnOpenLinksRefreshKeepsThePageWhereTheUserLeftIt() =
+        keepPosition("Rex의 링크와 질문", "remote-details-open-links", Move.Wheel)
+
+    private enum class Move { Drag, Wheel, PageUp, PageDown, Focus }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun keepPosition(words: String, target: String, move: Move, firstReadFails: Boolean = false) {
+        lateinit var inputMode: InputModeManager
+        val fail = AtomicBoolean(firstReadFails)
         val lab = Remote("lab", "Lab", "ssh://me@lab.example")
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         lateinit var session: SettingsSession
+        lateinit var host: FakeSettingsHost
         compose.setContent {
+            inputMode = LocalInputModeManager.current
             val context = LocalContext.current
-            val host = remember {
+            host = remember {
                 FakeSettingsHost(context).apply {
                     saved = listOf(lab)
                     val kept = readSsh
                     readSsh = { url ->
+                        if (fail.getAndSet(false)) error("first read failed")
                         if (url != lab.url) {
                             started.countDown()
                             assertTrue(release.await(10, TimeUnit.SECONDS))
@@ -406,31 +538,53 @@ class SettingsShownSettingTest {
             session = rememberSettingsSession()
             SettingsShellFrame(host, host, FoldedWidth, session, height = 360)
         }
-        compose.searchInput().performTextInput("호스트 키")
-        compose.onNodeWithTag("settings-search-hit-host-key@lab").performScrollTo().performClick()
-        compose.awaitHostKeyRow()
+        compose.searchInput().performTextInput(words)
+        val hit = searchSettings(words, host.settings, host.saved, host.tailnetState).single { it.route.setting == target }
+        compose.onNodeWithTag("settings-search-hit-${hit.key}").performScrollTo().performClick()
+        if (firstReadFails) {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(SSH_DETAILS_UNREAD), true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+        } else compose.awaitHostKeyRow()
         val scroll = compose.onNode(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
                 hasAnyDescendant(hasTestTag("remote-details-content")),
         )
         fun offset() = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
-        val row = assertVisible("remote-details-host-key")
+        val row = assertVisible(target)
         assertTrue(offset() > 0f)
         assertNull(session.shown.pendingTag)
-        row.performTouchInput { click() }
-        compose.runOnIdle { assertEquals("a tap is not a drag", "remote-details-host-key", session.shown.tag) }
+        if (move == Move.Drag) {
+            row.performTouchInput { click() }
+            compose.runOnIdle { assertEquals("a tap is not a drag", target, session.shown.tag) }
+        }
         try {
             compose.runOnIdle { ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example") }
             compose.waitForIdle()
             assertTrue(started.await(5, TimeUnit.SECONDS))
-            scroll.performTouchInput { swipeDown() }
-            assertEquals(0f, offset(), 1f)
+            val before = offset()
+            when (move) {
+                Move.Drag -> scroll.performTouchInput { swipeDown() }
+                Move.Wheel -> scroll.performMouseInput { moveTo(center); scroll(-8f) }
+                else -> {
+                    compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+                    val advanced = compose.onNodeWithTag("remote-details-advanced-row").requestFocus().assertIsFocused()
+                    if (move != Move.Focus) {
+                        val focused = offset()
+                        advanced.performKeyInput { pressKey(if (move == Move.PageUp) Key.PageUp else Key.PageDown) }
+                        assertTrue("key did not scroll", offset() != focused)
+                    }
+                }
+            }
+            if (move == Move.Wheel) compose.mainClock.advanceTimeBy(500)
+            val moved = offset()
+            assertTrue("expected a scroll from $before, got $moved", moved != before)
+            if (move == Move.Drag) assertEquals(0f, moved, 1f)
             row.assertIsNotDisplayed()
-            compose.mainClock.advanceTimeBy(4_000)
+            if (move == Move.Drag) compose.mainClock.advanceTimeBy(4_000)
             release.countDown()
             awaitKeyFor("jump.example")
             compose.mainClock.advanceTimeBy(4_000)
-            assertEquals("refresh repeated the jump", 0f, offset(), 1f)
+            assertEquals("refresh repeated the jump", moved, offset(), 1f)
             row.assertIsNotDisplayed()
             assertNull(session.shown.tag)
         } finally {

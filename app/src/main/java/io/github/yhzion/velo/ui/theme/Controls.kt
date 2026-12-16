@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
+import io.github.yhzion.velo.ui.isAsyncRemoteSetting
 import kotlinx.coroutines.delay
 
 // The controls of a settings sheet, as the redesign's Controls board draws them: a group and its
@@ -210,9 +211,10 @@ internal fun tagged(tag: String?, part: String): Modifier = if (tag != null) Mod
  */
 @Stable
 internal class ShownSetting(initial: String?) {
+    val revealOnce = isAsyncRemoteSetting(initial)
     var tag by mutableStateOf(initial)
         private set
-    // A page with asynchronous groups can move the marked row while its highlight is still visible.
+    // Layout changes above a pending row can interrupt its first scroll.
     var pageOffset by mutableIntStateOf(0)
 
     // Once the first scroll finishes, the page's saved position takes precedence over the mark.
@@ -237,20 +239,33 @@ internal val LocalShownSetting = staticCompositionLocalOf<ShownSetting?> { null 
 internal fun Modifier.shownSetting(tag: String?): Modifier {
     if (tag == null) return this
     val shown = LocalShownSetting.current?.takeIf { it.tag == tag } ?: return this
-    val requester = remember { BringIntoViewRequester() }
     val mark = remember(shown) { Animatable(1f) }
-    // Asked once the row has its place: a request before the first layout has no rectangle to bring into view.
-    var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(shown, placed, shown.pageOffset) {
-        if (!placed) return@LaunchedEffect
-        requester.bringIntoView()
-        shown.reachedRow()
+    val color = VeloTheme.surface.selected.copy(alpha = mark.value)
+    suspend fun fade() {
         delay(2_000)
         mark.animateTo(0f, tween(1_000))
-        shown.shown()
+    }
+    // The mark may outlive the scroll. It owns no requester and ends when its row leaves.
+    if (shown.revealOnce && shown.pendingTag == null) {
+        LaunchedEffect(shown) {
+            try { fade() } finally { shown.shown() }
+        }
+        return background(color)
+    }
+    // Asked once the row has its place: a request before the first layout has no rectangle to bring into view.
+    val requester = remember { BringIntoViewRequester() }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(shown, placed, shown.pageOffset) {
+        if (!placed || (shown.revealOnce && shown.pendingTag != tag)) return@LaunchedEffect
+        requester.bringIntoView()
+        shown.reachedRow()
+        if (!shown.revealOnce) {
+            fade()
+            shown.shown()
+        }
     }
     return this.onGloballyPositioned { if (!placed) placed = true }
-        .bringIntoViewRequester(requester).background(VeloTheme.surface.selected.copy(alpha = mark.value))
+        .bringIntoViewRequester(requester).background(color)
 }
 
 /**

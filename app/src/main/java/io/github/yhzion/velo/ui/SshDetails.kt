@@ -3,7 +3,6 @@ package io.github.yhzion.velo.ui
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +61,7 @@ import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.OverlayHost
 import io.github.yhzion.velo.ui.theme.PopoverSurface
 import io.github.yhzion.velo.ui.theme.SettingLine
+import io.github.yhzion.velo.ui.theme.ShownSetting
 import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloDialog
@@ -69,7 +70,7 @@ import io.github.yhzion.velo.ui.theme.VeloTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -472,6 +473,11 @@ private class SshDetailsRead(val keyHost: String) {
     var loaded by mutableStateOf(false)
 }
 
+private fun isAutomationSetting(tag: String?) = tag == "remote-details-open-links" || tag == "remote-details-tab-starts"
+
+/** These rows can be replaced or offered again as the current SSH read changes. */
+internal fun isAsyncRemoteSetting(tag: String?) = tag == SshDetail.HostKey.tag || isAutomationSetting(tag)
+
 @Composable
 private fun rememberSshDetailsRead(app: AppController, remote: Remote): SshDetailsRead {
     // A changed key can be a jump host's (#887). When the pool starts the socket also gains its Forget (#292).
@@ -490,19 +496,7 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
     val ssh = isSshLocator(remote.url)
     val security = if (ssh) rememberSshDetailsRead(app, remote) else null
     val request = LocalShownSetting.current
-    val automation = when (request?.tag) {
-        "remote-details-open-links", "remote-details-tab-starts" -> request
-        else -> null
-    }
-    // A refresh can restart a Host key mark. A drag cancels only a search that already
-    // reached its row. A first read or a new selection still has a pending jump.
-    val scroll = LocalPageScroll.current?.state
-    if (scroll != null && request != null && request.tag == SshDetail.HostKey.tag) {
-        LaunchedEffect(request, scroll) {
-            scroll.interactionSource.interactions.first { it is DragInteraction.Start && request.pendingTag == null }
-            request.shown()
-        }
-    }
+    val automation = request?.takeIf { isAutomationSetting(it.tag) }
     // A late read must not take the page back from someone already scrolling or editing it.
     val follow = if (automation == null) Modifier else Modifier.pointerInput(automation) {
         awaitPointerEventScope {
@@ -534,19 +528,42 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
             }
         }
         GroupHeader(AUTOMATION, Modifier.testTag("remote-details-automation-header"))
-        // Diagnostics and later SSH reads can move this group even after its first placement. Its position
-        // in the page changes when rows arrive above it, but not when the page itself scrolls.
-        val anchor = if (automation == null) Modifier else Modifier.onGloballyPositioned {
-            automation.pageOffset = it.positionInParent().y.toInt()
-        }
+        val anchor = if (automation == null) Modifier else automationAnchor(automation)
         GroupCard(anchor.testTag("remote-details-automation-group")) {
-            val jump = if (security == null || security.loaded) request else null
+            // Only a pending jump waits for this read. An existing mark keeps its original deadline.
+            val jump = if (security == null || security.loaded || request?.pendingTag == null) request else null
             CompositionLocalProvider(LocalShownSetting provides jump) {
                 OpenLinksRow(app, remote, divided = false)
                 TabStartsEditor(app.store, remote)
             }
         }
     }
+}
+
+/**
+ * Keep Automation in place when SSH rows replace an error above it. Its position in the
+ * page changes with the layout, but not when the page scrolls. Once the page moves
+ * independently, stop compensating for layout changes for the rest of this mark.
+ */
+@Composable
+private fun automationAnchor(request: ShownSetting): Modifier {
+    val scroll = LocalPageScroll.current?.state
+    if (scroll != null && request.pendingTag == null) {
+        LaunchedEffect(request, scroll) {
+            var top = request.pageOffset
+            var position = scroll.value
+            snapshotFlow { request.pageOffset to scroll.value }
+                .takeWhile { (_, offset) -> request.tag != null && offset == position && !scroll.isScrollInProgress }
+                .collect { (next, _) ->
+                    if (next != top) {
+                        scroll.scrollTo(position + next - top)
+                        position = scroll.value
+                        top = next
+                    }
+                }
+        }
+    }
+    return Modifier.onGloballyPositioned { request.pageOffset = it.positionInParent().y.toInt() }
 }
 
 /** The details as the sidebar's menu opens them: a popover over the workspace, closed by Done, Back or a tap beside it. */

@@ -66,6 +66,22 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun theFormerAppearanceCategoryCanFollowTheTitleAndSpacesCanRepeat() {
+        for (category in listOf("Appearance", "외관")) {
+            for ((name, title) in listOf("Custom color" to "Custom color", "강조 색" to "Highlight color", "강조색" to "Highlight color")) {
+                val expected = find("$category $name", emptyList())
+                val spaced = name.replace(" ", "  ")
+                for (query in listOf("$name $category", "$category $spaced", "$category  $spaced", "  $spaced  $category  ")) {
+                    val hits = find(query, emptyList())
+                    assertEquals(query, title, hits.first().title)
+                    assertEquals(query, expected.map { it.key }.sorted(), hits.map { it.key }.sorted())
+                }
+            }
+        }
+        assertEquals("Show colored icons", first("color  Appearance").title)
+        assertEquals("Shell icon color", first("강조  외관").title)
+    }
+
     @Test fun theKoreanWordsFindTheSameSettings() {
         assertEquals("workspace-undo-close", first("되돌리기").route.setting)
         assertEquals("keyboard-joystick-delay", first("조이스틱").route.setting)

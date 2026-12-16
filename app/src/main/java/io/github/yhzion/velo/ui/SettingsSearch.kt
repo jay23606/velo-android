@@ -398,14 +398,18 @@ private fun score(words: String, title: String, ko: String, others: List<String>
         names.any { name -> tokens.all { it in name } } -> 2
         // Only break keyword/path ties for titles moved from Appearance. Its former category
         // is a separate search field, even when the new path contains "Customize tabs".
-        AppearanceWords in others && matchesAppearanceTitle(words, title, ko) -> 3
+        AppearanceWords in others && matchesAppearanceTitle(tokens, title, ko) -> 3
         else -> 4
     }
 }
 
-private fun matchesAppearanceTitle(words: String, title: String, ko: String): Boolean {
-    val category = AppearanceWords.split(", ").firstOrNull { words.startsWith("$it ", ignoreCase = true) }
-    val name = if (category == null) words else words.drop(category.length).trimStart()
+private fun matchesAppearanceTitle(tokens: List<String>, title: String, ko: String): Boolean {
+    val categories = AppearanceWords.lowercase().split(", ")
+    val name = when {
+        tokens.first() in categories -> tokens.drop(1)
+        tokens.last() in categories -> tokens.dropLast(1)
+        else -> tokens
+    }.joinToString(" ")
     return name.equals(title, ignoreCase = true) || name.replace(" ", "").equals(ko.replace(" ", ""), ignoreCase = true)
 }
 
