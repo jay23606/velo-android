@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui
 
+import androidx.compose.runtime.saveable.SaverScope
 import io.github.yhzion.velo.FakePrefs
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.TailnetState
@@ -186,6 +187,25 @@ class SettingsSearchTest {
         assertEquals("tailscale-node", first("paused while velo").route.setting)
     }
 
+    @Test fun pendingCustomColorSearchRestoresTheSwatchOrPickerOnlyOnHighlight() {
+        for (tag in listOf("appearance-highlight-custom", "appearance-highlight-picker")) {
+            if (tag == "appearance-highlight-picker") settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
+            for (words in listOf("사용자 지정 색", "Custom color")) {
+                val session = SettingsSession(SettingsRoute(), 7).apply {
+                    query = words
+                    go(first(words).route)
+                }
+                val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
+                assertEquals(listOf("Workspace", "Highlight", null, null, words, 7, tag), saved)
+                val restored = SettingsSession.Saver.restore(saved)!!
+                assertEquals(SettingsLevel.Highlight, restored.level)
+                assertEquals(words, tag, restored.shown.tag)
+                val wrong = arrayListOf("Workspace", "CustomizePanes", null, null, words, 7, tag)
+                assertNull(SettingsSession.Saver.restore(wrong)!!.shown.tag)
+            }
+        }
+    }
+
     @Test fun aButtonThatChangesASettingAndTheLinesUnderItAreFoundAndGoToItsRow() {
         val sshKey = { tag: String -> SettingsRoute(SettingsCategory.Remotes, SettingsLevel.SshKey, setting = tag) }
         assertEquals(sshKey("ssh-replace-key"), first("replace key").route)
@@ -263,6 +283,20 @@ class SettingsSearchTest {
         assertEquals(queries.mapValues { listOf(settingRoute(it.value)) }, routes)
         assertTrue(find("작업공간 전체보기 zebra", emptyList()).isEmpty())
         assertTrue(find("Appearance fontsize", emptyList()).isEmpty())
+    }
+
+    @Test fun koreanRowNamesIncludingAnEnglishWordCanOmitSpacesAfterTheCategory() {
+        val queries = mapOf(
+            "원격 SSH키" to SettingsRoute(SettingsCategory.Remotes, SettingsLevel.SshKey),
+            "원격 Rex의링크와질문" to SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails,
+                setting = "remote-details-open-links", remoteId = ssh.id),
+            "원격 Tailscale에로그보내기" to settingRoute("tailscale-send-logs"),
+            "정보 GitHub소스코드" to settingRoute("about-source"),
+        )
+        val routes = queries.keys.associateWith { query -> find(query, listOf(ssh)).map { it.route } }
+        assertEquals(queries.mapValues { listOf(it.value) }, routes)
+        assertTrue(find("정보 GitHub소스코드 zebra", emptyList()).isEmpty())
+        assertTrue(find("정보 GitHub소스코드github", emptyList()).isEmpty())
     }
 
     @Test fun formerCategoriesAndCurrentHeadingsFindOneResultPerControl() {

@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -43,6 +44,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import io.github.yhzion.velo.TerminalFont
 import io.github.yhzion.velo.core.Remote
@@ -464,6 +466,57 @@ class SettingsShellTest {
         compose.mainClock.advanceTimeBy(2_000)
         assertNull(session.shown.tag)
         compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun restoringDuringTheHighlightKeepsTheManualScrollInsteadOfRepeatingTheJump() =
+        restoreManualScroll(interrupt = false)
+
+    @Test fun draggingBackDuringTheJumpStopsItBeingRestored() = restoreManualScroll(interrupt = true)
+
+    private fun restoreManualScroll(interrupt: Boolean) {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            val context = LocalContext.current
+            val host = remember { FakeSettingsHost(context) }
+            session = rememberSettingsSession()
+            SettingsShellFrame(host, host, FoldedWidth, session, height = 420)
+        }
+        compose.searchInput().performTextInput("클립보드")
+        val hit = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("settings-search-results")))[0]
+        hit.assertIsDisplayed()
+        compose.mainClock.autoAdvance = !interrupt
+        hit.performClick()
+        val tag = "remotes-program-copy"
+        val row = compose.onNodeWithTag("$tag-row", true)
+        val scroll = scrollOf("$tag-row")
+        if (interrupt) {
+            // Stop on the first frame that has moved. Until the drag, this jump still needs restoring.
+            fun offset() = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            for (frame in 1..12) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.waitForIdle()
+                if (compose.onAllNodes(hasTestTag("$tag-row")).fetchSemanticsNodes().isNotEmpty() && offset() > 0f) break
+            }
+            assertTrue("jump has started", offset() > 0f)
+            row.assertIsNotDisplayed()
+            val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
+            assertEquals(tag, SettingsSession.Saver.restore(saved)!!.shown.tag)
+            scroll.performTouchInput { swipeDown() }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals(0f, offset(), 1f)
+        } else {
+            compose.mainClock.advanceTimeBy(500)
+            row.assertIsDisplayed()
+            scroll.performScrollToNode(hasTestTag("appearance-terminal-header"))
+            assertEquals(tag, session.shown.tag)
+        }
+        row.assertIsNotDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        assertNull(session.shown.tag)
+        compose.mainClock.advanceTimeBy(3_500)
+        row.assertIsNotDisplayed()
+        compose.onNodeWithTag("appearance-terminal-header", true).assertIsDisplayed()
     }
 
     @Test fun aPageFoundBySearchOpensAtItsTopWhileMovingByHandKeepsWhereItWas() {

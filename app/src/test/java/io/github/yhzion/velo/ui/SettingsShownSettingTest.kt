@@ -196,6 +196,74 @@ class SettingsShownSettingTest {
     fun aPreviousHostsKeyCannotAnswerASearchWhenTheJumpHostReadFails() =
         retryKeySearch(importKey = false, succeeds = false, previousHostKey = true)
 
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun tabStartsSearchWaitsForTheChangedHostAfterAnUnreadableLogin() =
+        retryAutomation("새 탭 시작 명령", "remote-details-tab-starts")
+
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun openLinksSearchWaitsForTheChangedHostAfterAnUnreadableLogin() =
+        retryAutomation("Rex의 링크와 질문", "remote-details-open-links")
+
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun scrollingDuringTheChangedHostsReadCancelsTheAutomationSearch() =
+        retryAutomation("새 탭 시작 명령", "remote-details-tab-starts", drag = true)
+
+    private fun retryAutomation(words: String, target: String, drag: Boolean = false) {
+        val lab = Remote("lab", "Lab", "ssh://me@lab.example")
+        val retry = AtomicBoolean(false)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        lateinit var session: SettingsSession
+        lateinit var host: FakeSettingsHost
+        compose.setContent {
+            val context = LocalContext.current
+            host = remember {
+                FakeSettingsHost(context).apply {
+                    saved = listOf(lab)
+                    val kept = readSsh
+                    readSsh = { url ->
+                        if (!retry.get()) error("first read failed")
+                        started.countDown()
+                        assertTrue(release.await(10, TimeUnit.SECONDS))
+                        kept(url)
+                    }
+                }
+            }
+            session = rememberSettingsSession(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = lab.id))
+            SettingsShellFrame(host, host, UnfoldedWidth, session, height = 640)
+        }
+        try {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText(SSH_DETAILS_UNREAD), true).fetchSemanticsNodes().isNotEmpty() }
+            compose.runOnIdle {
+                retry.set(true)
+                ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example")
+            }
+            compose.waitForIdle()
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            compose.searchInput().performTextInput(words)
+            val hit = searchSettings(words, host.settings, host.saved, host.tailnetState).single { it.route.setting == target }
+            compose.onNodeWithTag("settings-search-hit-${hit.key}").performScrollTo().performClick()
+            compose.runOnIdle { assertEquals(target, session.shown.tag) }
+            if (drag) {
+                compose.onNodeWithTag("remote-details-content", true).performTouchInput { swipeUp() }
+                compose.runOnIdle { assertNull(session.shown.tag) }
+            }
+            compose.mainClock.advanceTimeBy(4_000)
+            compose.runOnIdle { assertEquals("during retry", if (drag) null else target, session.shown.tag) }
+            release.countDown()
+            compose.awaitHostKeyRow()
+            compose.mainClock.advanceTimeBy(4_000)
+            compose.runOnIdle { assertNull(session.shown.tag) }
+            if (!drag) {
+                val row = assertVisible(target).fetchSemanticsNode()
+                assertEquals("$target clipped", row.size.height.toFloat(), row.boundsInRoot.height, 1f)
+            }
+        } finally {
+            release.countDown()
+            compose.runOnIdle { ConnectionEnds.forget(lab.url) }
+        }
+    }
+
     private fun retryKeySearch(importKey: Boolean, succeeds: Boolean, previousHostKey: Boolean = false) {
         val lab = Remote("lab", "Lab", "ssh://me@lab.example")
         val words = if (importKey) "키 가져오기" else "호스트 키"

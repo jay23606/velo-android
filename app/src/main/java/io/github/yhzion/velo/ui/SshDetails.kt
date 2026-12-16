@@ -465,6 +465,18 @@ internal fun RemoteDetailsPanel(app: AppController, remote: Remote, onDismiss: (
     if (LocalSettingsSession.current != null) RemoteDetailsPage(app, remote) else RemoteDetailsPopover(app, remote, onDismiss)
 }
 
+/** Host key and Automation both wait for this read, even when an earlier one left rows or an error on screen. */
+private class SshDetailsRead(val keyHost: String) {
+    var loaded by mutableStateOf(false)
+}
+
+@Composable
+private fun rememberSshDetailsRead(app: AppController, remote: Remote): SshDetailsRead {
+    // A changed key can be a jump host's (#887). When the pool starts the socket also gains its Forget (#292).
+    val keyHost = ConnectionEnds.changedKeyHost(remote.url) ?: remote.url
+    return remember(remote.id, remote.url, app.sshPoolReady, keyHost) { SshDetailsRead(keyHost) }
+}
+
 /**
  * A saved remote's page in the settings, in three groups: [DIAGNOSTICS] (the server, and how the connection last ended),
  * [SECURITY_ROUTE] for an ssh login (its jump hosts, proxy and what the phone remembers) and [AUTOMATION] (links and
@@ -474,7 +486,7 @@ internal fun RemoteDetailsPanel(app: AppController, remote: Remote, onDismiss: (
 private fun RemoteDetailsPage(app: AppController, remote: Remote) {
     val c = VeloTheme.surface
     val ssh = isSshLocator(remote.url)
-    var securityReady by remember(remote.id, remote.url) { mutableStateOf(!ssh) }
+    val security = if (ssh) rememberSshDetailsRead(app, remote) else null
     val request = LocalShownSetting.current
     val automation = when (request?.tag) {
         "remote-details-open-links", "remote-details-tab-starts" -> request
@@ -503,11 +515,11 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
             ServerDetail("Last connection ended", ended)
             node?.let { ServerDetail("Built-in node at that time", listOf(it)) }
         }
-        if (ssh) {
+        if (security != null) {
             GroupHeader(SECURITY_ROUTE, Modifier.testTag("remote-details-security-header"))
             GroupCard(Modifier.testTag("remote-details-security-group")) {
                 SshRouteSetting(app, remote)
-                SshDetails(app, remote) { securityReady = true }
+                SshDetails(app, remote, security)
             }
         }
         GroupHeader(AUTOMATION, Modifier.testTag("remote-details-automation-header"))
@@ -517,7 +529,7 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
             automation.pageOffset = it.positionInParent().y.toInt()
         }
         GroupCard(anchor.testTag("remote-details-automation-group")) {
-            val jump = if (securityReady) request else null
+            val jump = if (security == null || security.loaded) request else null
             CompositionLocalProvider(LocalShownSetting provides jump) {
                 OpenLinksRow(app, remote, divided = false)
                 TabStartsEditor(app.store, remote)
@@ -666,7 +678,7 @@ private fun ServerDetail(label: String, value: List<String>, said: String? = nul
  * focus never reached it ([focusRowAfterMove]).
  */
 @Composable
-private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit = {}) {
+private fun SshDetails(app: AppController, remote: Remote, attempt: SshDetailsRead = rememberSshDetailsRead(app, remote)) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val c = VeloTheme.surface
@@ -674,8 +686,7 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
     var read by remember(remote.id, remote.url) { mutableStateOf<KeptRead?>(null) }
     val kept = read?.kept
 
-    /** The host whose key the **Host key** row shows and forgets: a jump host's while the remote's last reported failure was its changed key (#887), else the remote's own. */
-    val keyHost = ConnectionEnds.changedKeyHost(remote.url) ?: remote.url
+    val keyHost = attempt.keyHost
 
     /** What the phone keeps now, read off the main thread; null when it cannot be read (the rows stay as they were). The host key is [host]'s; the rest the remote's own. */
     val keptOf = LocalSshKeptReader.current ?: app::sshKept
@@ -698,17 +709,12 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
         read = current
         return true
     }
-    // Read again once the pool runs (#292): the panel may open before it does, and until then
-    // the server socket has no Forget ([SshKept.poolRuns]).
-    val poolReady = app.sshPoolReady
-    // A previous failure cannot stand in for the read started for a new pool or key host.
-    var loaded by remember(remote.id, remote.url, poolReady, keyHost) { mutableStateOf(false) }
-    LaunchedEffect(remote.id, remote.url, poolReady, keyHost) {
+    val loaded = attempt.loaded
+    LaunchedEffect(attempt) {
         // Keep the rows in place during the read so Automation below them does not jump.
         // On failure only a previous read of this same host can still supply its rows.
         if (!show(readKept(keyHost)) && read?.host != currentKeyHost) read = null
-        loaded = true
-        onLoaded()
+        attempt.loaded = true
     }
     var forgetting by remember(remote.id, remote.url) { mutableStateOf(false) }
     // The host key's Forget, waiting for its question's answer ([hostKeyForgetQuestion]): of the remote and the host it was asked about.

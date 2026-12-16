@@ -306,6 +306,11 @@ private val searchable = SettingsCatalog + SettingsNavigationEntries
 /** The setting whose row is [tag] (the page's own, not a saved remote's); null for a tag no setting has. */
 internal fun catalogEntry(tag: String): SettingEntry? = SettingsCatalog.firstOrNull { it.tag == tag && it.perRemote == null }
 
+/** The Custom swatch is a search destination without a catalog row of its own. */
+internal fun isSettingOnPage(tag: String, category: SettingsCategory?, level: SettingsLevel?): Boolean =
+    SettingsCatalog.any { it.tag == tag && it.category == category && it.level == level } ||
+        (tag == customHighlight.tag && category == customHighlight.category && level == customHighlight.level)
+
 /** The page and row of the setting [tag], as the catalog places it. */
 internal fun settingRoute(tag: String): SettingsRoute {
     val entry = requireNotNull(catalogEntry(tag)) { "No setting has the tag $tag" }
@@ -379,11 +384,12 @@ private fun score(words: String, title: String, ko: String, others: List<String>
     val fields = names + others.map { it.lowercase() }
     val all = fields.joinToString(" ")
     if (!tokens.all { it in all } && words.replace(" ", "") !in all.replace(" ", "")) {
-        // A Korean category and row can each omit spaces independently. A joined token
-        // must still come from one field. Rank the original names and words below.
+        // Korean names can include English words (SSH 키). A joined token must still
+        // come from one field. Rank the original names and words below.
         for (token in tokens) {
             if (token in all) continue
-            if (!token.all { it in '가'..'힣' } || fields.none { token in it.replace(" ", "") }) return null
+            if (token.none { it in '가'..'힣' } || !token.all { it in '가'..'힣' || it in 'a'..'z' }) return null
+            if (fields.none { token in it.replace(" ", "") }) return null
         }
     }
     return when {

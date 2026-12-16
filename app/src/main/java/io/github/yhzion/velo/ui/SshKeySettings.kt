@@ -405,18 +405,19 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
     val form = session?.slot(KeyFormSlot) { KeyForm() } ?: remember { KeyForm() }
     val feedback = rememberCopyFeedback()
     val c = VeloTheme.surface
-    // Keep existing rows and their menus during a refresh, but only the current read can
-    // answer a search. Reset completion in composition, before a new effect can run.
+    // Keep existing rows and their menus during a refresh. The resume observer and the
+    // search must agree about which read finished, even between two composition frames.
     val attempt = form.reads
     var list by remember(secrets) { mutableStateOf<KeyList>(KeyList.Loading) }
-    var loaded by remember(secrets, attempt) { mutableStateOf(false) }
-    LaunchedEffect(secrets, attempt) {
+    var completed by remember(secrets, form) { mutableIntStateOf(-1) }
+    val loaded = completed == attempt
+    LaunchedEffect(secrets, form, attempt) {
         list = withContext(io) { readKeys(secrets::keys) }
-        loaded = true
+        completed = attempt
     }
     // Back on screen: keys the Keystore could not open are tried again.
-    LifecycleResumeEffect(Unit) {
-        if (loaded && list == KeyList.Unavailable) form.reads++
+    LifecycleResumeEffect(secrets, form) {
+        if (completed == form.reads && list == KeyList.Unavailable) form.reads++
         onPauseOrDispose {}
     }
     var busy by form::busy

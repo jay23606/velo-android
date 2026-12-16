@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import android.content.Context
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.AddedRemoteOffer
 import io.github.yhzion.velo.FakeKeys
@@ -59,7 +62,9 @@ import io.github.yhzion.velo.SshKeyTool
 import io.github.yhzion.velo.SshSecrets
 import io.github.yhzion.velo.keyFile
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlin.math.abs
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -583,6 +588,82 @@ class RemotesPageTest {
         gate.countDown()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("ssh-imported-key-row-2", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertFalse(form.busy)
+    }
+
+    @Test fun resumingRetriesTheFailureAfterAChangeSupersedesTheReopenedPagesFirstRead() =
+        resumeKeyRead(reopen = true)
+
+    @Test fun repeatedResumesDoNotSupersedeAKeyReadAlreadyUnderWay() =
+        resumeKeyRead(reopen = false)
+
+    private fun resumeKeyRead(reopen: Boolean) {
+        // Queue the page's IO so the change can finish before the reopened page's first read.
+        val pending = ArrayDeque<Runnable>()
+        val io = Executor { pending.addLast(it) }.asCoroutineDispatcher()
+        var unavailable = true
+        val keys = FakeKeys()
+        val secrets = keySecrets(object : SshKeyTool by keys {
+            override fun generate(comment: String): Pair<String, String> {
+                if (unavailable) error("key unavailable")
+                return keys.generate(comment)
+            }
+        })
+        var page by mutableStateOf(true)
+        lateinit var form: KeyForm
+        lateinit var life: LifecycleRegistry
+        compose.setContent {
+            life = LocalLifecycleOwner.current.lifecycle as LifecycleRegistry
+            VeloTheme(UiSize.Medium) {
+                val session = rememberSettingsSession()
+                form = session.slot(KeyFormSlot) { KeyForm() }
+                CompositionLocalProvider(LocalSettingsSession provides session) {
+                    if (page) Column(Modifier.verticalScroll(rememberScrollState())) { SshKeySettings(secrets, io) }
+                }
+            }
+        }
+        fun next() {
+            compose.runOnIdle { pending.removeFirst().run() }
+            compose.waitForIdle()
+        }
+        fun resume() {
+            life.currentState = Lifecycle.State.STARTED
+            life.currentState = Lifecycle.State.RESUMED
+        }
+        next()
+        compose.onNodeWithContentDescription(KEYS_UNAVAILABLE).assertExists()
+        if (reopen) {
+            compose.onNodeWithTag("ssh-replace-key-button").performScrollTo().performClick()
+            compose.onNodeWithText("Replace key").performClick()
+            compose.runOnIdle {
+                assertTrue(form.busy)
+                page = false
+            }
+            compose.runOnIdle { page = true }
+            compose.runOnIdle { assertEquals(2, pending.size) }
+            next() // Replace failed and requested a fresh read.
+            assertEquals(1, form.reads)
+            next() // Cancelled read on re-entry.
+            next() // The current read failed too.
+            compose.onNodeWithContentDescription(KEYS_UNAVAILABLE).assertExists()
+        }
+        val before = form.reads
+        unavailable = false
+        compose.runOnIdle {
+            resume()
+            if (reopen) resume() // A second resume before the next frame.
+        }
+        compose.runOnIdle {
+            assertEquals("retry after failure", before + 1, form.reads)
+            repeat(2) { resume() }
+        }
+        compose.runOnIdle {
+            assertEquals("retry still pending", before + 1, form.reads)
+            assertEquals(1, pending.size)
+        }
+        next()
+        compose.onNodeWithTag("ssh-import-key-button").assertExists()
+        compose.runOnIdle { resume() }
+        compose.runOnIdle { assertTrue(pending.isEmpty()) }
     }
 
     @Test fun aKeyThatIsOpenedWhileThePageStaysIsListedWhenItIsDone() {

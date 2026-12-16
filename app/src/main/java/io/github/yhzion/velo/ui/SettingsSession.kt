@@ -150,8 +150,8 @@ internal class SettingsSession(start: SettingsRoute, generation: Int) {
                 val saved = listOf(
                     session.category?.name, session.level?.name, session.license, session.remoteId, session.query, session.generation,
                 )
-                // Keep the original six fields once the row has taken the request.
-                session.shown.tag?.let { saved + it } ?: saved
+                // The highlight can outlast the jump. Restore only a scroll still owed to the page.
+                session.shown.pendingTag?.let { saved + it } ?: saved
             },
             restore = { saved ->
                 // These are the original enum names, independent of the labels in the sidebar.
@@ -172,7 +172,7 @@ internal class SettingsSession(start: SettingsRoute, generation: Int) {
                 // A pending tag may mark a row only on the page we actually restored. Never
                 // infer another page or a missing remote from an old or mismatched tag.
                 val pending = (saved.getOrNull(6) as? String)?.let(::settingTag)?.takeIf { tag ->
-                    SettingsCatalog.any { it.tag == tag && it.category == parent && it.level == page }
+                    isSettingOnPage(tag, parent, page)
                 }
                 val route = SettingsRoute(parent, page, license, setting = pending, remoteId = remote)
                 SettingsSession(route, saved.getOrNull(5) as? Int ?: 0).apply {

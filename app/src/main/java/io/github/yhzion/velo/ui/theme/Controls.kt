@@ -215,6 +215,10 @@ internal class ShownSetting(initial: String?) {
     // A page with asynchronous groups can move the marked row while its highlight is still visible.
     var pageOffset by mutableIntStateOf(0)
 
+    // Once the first scroll finishes, the page's saved position takes precedence over the mark.
+    private var reached by mutableStateOf(false)
+    val pendingTag get() = if (reached) null else tag
+    fun reachedRow() { reached = true }
 
     /** The row is in view and was marked: coming back to the page scrolls nowhere. */
     fun shown() { tag = null }
@@ -240,6 +244,7 @@ internal fun Modifier.shownSetting(tag: String?): Modifier {
     LaunchedEffect(shown, placed, shown.pageOffset) {
         if (!placed) return@LaunchedEffect
         requester.bringIntoView()
+        shown.reachedRow()
         delay(2_000)
         mark.animateTo(0f, tween(1_000))
         shown.shown()
