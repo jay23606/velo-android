@@ -87,17 +87,16 @@ private fun Typography(host: SettingsHost, openFont: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Leave eight knob widths for each stacked slider, plus the card insets.
         val minControls = VeloTheme.sizes.sliderKnob * 8 + space.s16 * 2
-        if (pane != null && pane.fontPx > basePx && density.fontScale <= 1f &&
-            maxWidth >= minControls + space.s8 + ZoomSampleWidth) {
-            FontSizePreview(host, pane) { TypographyRows(host, openFont) }
-        } else {
-            Column { TypographyRows(host, openFont) { FontSizePreview(host, pane) } }
+        val beside = pane != null && pane.fontPx > basePx && density.fontScale <= 1f &&
+            maxWidth >= minControls + space.s8 + ZoomSampleWidth
+        FontSizePreview(host, pane, beside) { inlinePreview ->
+            TypographyRows(host, openFont, inlinePreview)
         }
     }
 }
 
 @Composable
-private fun TypographyRows(host: SettingsHost, openFont: () -> Unit, inlinePreview: (@Composable () -> Unit)? = null) {
+private fun TypographyRows(host: SettingsHost, openFont: () -> Unit, inlinePreview: (@Composable () -> Unit)?) {
     val space = VeloTheme.space
     GroupHeader("Typography", Modifier.testTag("appearance-terminal-header"), top = 0.dp, bottom = space.s4)
     GroupCard(Modifier.testTag("appearance-terminal-group")) {

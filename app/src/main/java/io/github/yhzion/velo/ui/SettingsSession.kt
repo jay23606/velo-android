@@ -146,7 +146,13 @@ internal class SettingsSession(start: SettingsRoute, generation: Int) {
 
     companion object {
         val Saver = listSaver<SettingsSession, Any?>(
-            save = { listOf(it.category?.name, it.level?.name, it.license, it.remoteId, it.query, it.generation) },
+            save = { session ->
+                val saved = listOf(
+                    session.category?.name, session.level?.name, session.license, session.remoteId, session.query, session.generation,
+                )
+                // Keep the original six fields once the row has taken the request.
+                session.shown.tag?.let { saved + it } ?: saved
+            },
             restore = { saved ->
                 // These are the original enum names, independent of the labels in the sidebar.
                 // A surviving level knows its current parent, even if the saved category is gone.
@@ -162,7 +168,13 @@ internal class SettingsSession(start: SettingsRoute, generation: Int) {
                     SettingsLevel.RemoteDetails -> level.takeIf { remote != null }
                     else -> level
                 }
-                val route = SettingsRoute(level?.category ?: category, page, license, remoteId = remote)
+                val parent = level?.category ?: category
+                // A pending tag may mark a row only on the page we actually restored. Never
+                // infer another page or a missing remote from an old or mismatched tag.
+                val pending = (saved.getOrNull(6) as? String)?.let(::settingTag)?.takeIf { tag ->
+                    SettingsCatalog.any { it.tag == tag && it.category == parent && it.level == page }
+                }
+                val route = SettingsRoute(parent, page, license, setting = pending, remoteId = remote)
                 SettingsSession(route, saved.getOrNull(5) as? Int ?: 0).apply {
                     query = saved.getOrNull(4) as? String ?: ""
                 }

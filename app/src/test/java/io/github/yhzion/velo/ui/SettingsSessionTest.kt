@@ -47,6 +47,46 @@ class SettingsSessionTest {
         assertNull(restore("About", "Gone", license = "go-modules").license)
     }
 
+    @Test fun onlyPendingRowsSurviveAndTheOriginalSixFieldsStayInPlace() {
+        fun save(session: SettingsSession) = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
+        val host = SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = "lab", setting = "remote-details-host-key")
+        for (route in listOf(host, settingRoute("ssh-import-key"), settingRoute("remotes-program-copy"), settingRoute("workspace-minimized"))) {
+            val page = SettingsSession(SettingsRoute(), 17).apply {
+                query = "검색"
+                go(route)
+            }
+            if (route.level == SettingsLevel.SshKey) page.slot(KeyFormSlot) { KeyForm() }.locked = "private draft"
+            val original = arrayListOf(route.category?.name, route.level?.name, null, route.remoteId, page.query, 17)
+            assertNull(SettingsSession.Saver.restore(original)!!.shown.tag)
+            val pending = save(page)
+            assertEquals(original + route.setting, pending)
+            val restored = SettingsSession.Saver.restore(pending)!!
+            assertEquals(route, SettingsRoute(restored.category, restored.level, remoteId = restored.remoteId, setting = restored.shown.tag))
+            assertEquals(17, restored.generation)
+            assertEquals(page.query, restored.query)
+            restored.shown.shown()
+            assertEquals(original, save(restored))
+            assertNull(SettingsSession.Saver.restore(save(restored))!!.shown.tag)
+        }
+    }
+
+    @Test fun aStaleRowCannotRedirectTheSavedPageOrSupplyAMissingRemote() {
+        fun restore(level: String?, remote: String?, tag: String) =
+            SettingsSession.Saver.restore(arrayListOf("Remotes", level, null, remote, "", 0, tag))!!
+        val missing = restore("RemoteDetails", null, "remote-details-host-key")
+        assertNull(missing.level)
+        assertNull(missing.shown.tag)
+        for (tag in listOf("remotes-program-copy", "ssh-import-key", "unknown")) {
+            val page = restore("RemoteDetails", "lab", tag)
+            assertEquals(SettingsLevel.RemoteDetails, page.level)
+            assertEquals("lab", page.remoteId)
+            assertNull(page.shown.tag)
+        }
+        val list = restore(null, null, "remotes-program-copy")
+        assertEquals(SettingsCategory.Remotes, list.category)
+        assertNull(list.shown.tag)
+    }
+
     @Test fun savedNamesAreIndependentOfLabels() {
         for (level in SettingsLevel.entries) {
             val page = SettingsSession(SettingsRoute(level.category, level, license = "go-modules", remoteId = "r1"), 3)

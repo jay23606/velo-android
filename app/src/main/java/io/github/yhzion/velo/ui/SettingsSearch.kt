@@ -376,8 +376,16 @@ private fun keyOf(title: String) = title.lowercase().replace(Regex("[^a-z0-9]+")
 private fun score(words: String, title: String, ko: String, others: List<String>): Int? {
     val names = listOf(title.lowercase(), ko.lowercase()).filter { it.isNotEmpty() }
     val tokens = words.split(' ').filter { it.isNotEmpty() }
-    val all = (names + others.map { it.lowercase() }).joinToString(" ")
-    if (!tokens.all { it in all } && words.replace(" ", "") !in all.replace(" ", "")) return null
+    val fields = names + others.map { it.lowercase() }
+    val all = fields.joinToString(" ")
+    if (!tokens.all { it in all } && words.replace(" ", "") !in all.replace(" ", "")) {
+        // A Korean category and row can each omit spaces independently. A joined token
+        // must still come from one field. Rank the original names and words below.
+        for (token in tokens) {
+            if (token in all) continue
+            if (!token.all { it in '가'..'힣' } || fields.none { token in it.replace(" ", "") }) return null
+        }
+    }
     return when {
         names.any { it == words } -> 0
         names.any { it.startsWith(words) } -> 1

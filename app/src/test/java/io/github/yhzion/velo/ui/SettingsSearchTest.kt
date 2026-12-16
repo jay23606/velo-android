@@ -159,7 +159,7 @@ class SettingsSearchTest {
         assertEquals("alert-work-completed", first("작업 완료").route.setting)
         assertEquals("alert-work-completed-sound", first("Activity sound, Work completed").route.setting)
         val saved = listOf(ssh)
-        for (entry in SettingsCatalog) {
+        for (entry in SettingsCatalog + SettingsNavigationEntries) {
             assertEquals(entry.title, entry.title, first(entry.title, saved).title)
             assertEquals(entry.ko, entry.title, first(entry.ko, saved).title)
         }
@@ -249,6 +249,20 @@ class SettingsSearchTest {
                 assertEquals(query, listOf(settingRoute(tag)), find(query, emptyList()).map { it.route })
             }
         }
+    }
+
+    @Test fun koreanCategoryAndRowCanEachOmitSpacesIndependently() {
+        val queries = mapOf(
+            "작업공간 전체 보기" to "workspace-overview",
+            "작업 공간 전체보기" to "workspace-overview",
+            "작업공간 전체보기" to "workspace-overview",
+            "외관 글꼴크기" to "appearance-font-size",
+            "터미널 글꼴크기" to "appearance-font-size",
+        )
+        val routes = queries.keys.associateWith { query -> find(query, emptyList()).map { it.route } }
+        assertEquals(queries.mapValues { listOf(settingRoute(it.value)) }, routes)
+        assertTrue(find("작업공간 전체보기 zebra", emptyList()).isEmpty())
+        assertTrue(find("Appearance fontsize", emptyList()).isEmpty())
     }
 
     @Test fun formerCategoriesAndCurrentHeadingsFindOneResultPerControl() {

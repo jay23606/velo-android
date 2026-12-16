@@ -30,6 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import android.provider.Settings.Global
+import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.Offset
@@ -54,6 +55,7 @@ class AppearancePagesTest {
     private val padding = mutableListOf<Float>()
 
     private var paneScale by mutableStateOf<Float?>(1f)
+    private var textScale by mutableFloatStateOf(1f)
 
     private fun show(category: SettingsCategory = SettingsCategory.Workspace) {
         val density = compose.density
@@ -62,13 +64,15 @@ class AppearancePagesTest {
             override fun pushSetting(key: String, value: Any) { pushes += key to value }
             override fun focusedPaneText(): PaneText? {
                 val zoom = paneScale ?: return null
-                val px = fake.settings.fontSize * (density.density * density.fontScale)
+                val px = fake.settings.fontSize * (density.density * textScale)
                 return PaneText(px * zoom, IntSize(840, 1230))
             }
         }
         compose.setContent {
             session = rememberSettingsSession(SettingsRoute(category))
-            SettingsShellFrame(host, fake, width, session)
+            CompositionLocalProvider(LocalDensity provides Density(density.density, textScale)) {
+                SettingsShellFrame(host, fake, width, session)
+            }
         }
     }
 
@@ -200,6 +204,52 @@ class AppearancePagesTest {
             }
         }
         assertTrue(pushes.isEmpty())
+    }
+
+    @Test fun zoomedSlidersKeepKeyboardFocusAcrossTheWidthBoundary() = changePlacement(resize = true)
+
+    @Test fun zoomedSlidersKeepKeyboardFocusWhenTextGrowsAndShrinks() = changePlacement(resize = false)
+
+    private fun changePlacement(resize: Boolean) {
+        paneScale = 2f
+        show()
+        tag("settings-back").performClick()
+        tag("settings-nav-terminal").performClick()
+        fun checkPlacement(beside: Boolean) {
+            val sample = tag("appearance-font-sample").getUnclippedBoundsInRoot()
+            val group = tag("appearance-terminal-group").getUnclippedBoundsInRoot()
+            assertEquals(beside, sample.left >= group.right)
+            if (!beside) {
+                assertTrue(sample.top >= tag("appearance-font-size-slider").getUnclippedBoundsInRoot().bottom)
+                assertTrue(sample.bottom <= tag("appearance-line-height-slider").getUnclippedBoundsInRoot().top)
+            }
+        }
+        checkPlacement(true)
+        for (font in listOf(true, false)) {
+            val slider = tag(if (font) "appearance-font-size-slider" else "appearance-line-height-slider")
+            slider.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+            for (beside in listOf(false, true)) {
+                compose.runOnIdle {
+                    if (resize) width = if (beside) 393 else 391
+                    else textScale = if (beside) 1f else 1.1f
+                }
+                checkPlacement(beside)
+                val before = if (font) fake.settings.fontSize else fake.settings.lineHeightScale
+                val count = pushes.size
+                slider.assertIsFocused().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+                slider.performKeyPress(hardwareKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
+                slider.performKeyPress(hardwareKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT))
+                compose.waitForIdle()
+                assertEquals(count + 1, pushes.size)
+                if (font) {
+                    assertEquals(before + 1f, fake.settings.fontSize, 0f)
+                    assertEquals("fontSize" to fake.settings.fontSize, pushes.last())
+                } else {
+                    assertEquals(before + .1f, fake.settings.lineHeightScale, .001f)
+                    assertEquals("fontLineHeight" to effectiveLineHeight(fake.rasterizer.lineHeight, fake.settings.lineHeightScale), pushes.last())
+                }
+            }
+        }
     }
 
     @Test fun zoomedTypographyKeepsTheTracksStillAndShowsBothLinesAtMaximumSpacing() {

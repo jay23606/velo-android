@@ -67,7 +67,10 @@ internal val ZoomSampleWidth = 96.dp
  * Both follow the focused pane's pinch scale, so they show what that pane will show.
  */
 @Composable
-internal fun FontSizePreview(host: SettingsHost, pane: PaneText?, controls: (@Composable () -> Unit)? = null) {
+internal fun FontSizePreview(
+    host: SettingsHost, pane: PaneText?, beside: Boolean,
+    controls: @Composable (inlinePreview: (@Composable () -> Unit)?) -> Unit,
+) {
     val settings = host.settings
     val font = settings.font
     val rasterizer = host.rasterizer
@@ -100,7 +103,7 @@ internal fun FontSizePreview(host: SettingsHost, pane: PaneText?, controls: (@Co
     val tallest = ceil(fontPx * effectiveLineHeight(fontLineHeight, LineHeightScaleRange.endInclusive))
     val least = with(density) { (tallest * 2).toDp() } + inset * 2
     val sampleBox = @Composable {
-        val side = if (controls == null) VeloTheme.space.s14 else VeloTheme.space.s4
+        val side = if (beside) VeloTheme.space.s4 else VeloTheme.space.s14
         BoxWithConstraints(
             Modifier.fillMaxWidth().testTag("appearance-font-sample").heightIn(min = least).clip(shape).background(backdrop.surface)
                 .border(sizes.edge, VeloTheme.surface.divider, shape).padding(horizontal = side, vertical = inset)
@@ -108,7 +111,7 @@ internal fun FontSizePreview(host: SettingsHost, pane: PaneText?, controls: (@Co
                     if (failure != null) liveRegion = LiveRegionMode.Polite
                     contentDescription = failure ?: if (face == null) "Loading preview…" else "Preview of ${font.label} at $shown"
                 },
-            contentAlignment = if (controls == null) Alignment.TopStart else Alignment.Center,
+            contentAlignment = if (beside) Alignment.Center else Alignment.TopStart,
         ) {
             if (failure != null) {
                 Text(failure, style = VeloTheme.type.caption, color = VeloTheme.surface.dangerText)
@@ -148,11 +151,7 @@ internal fun FontSizePreview(host: SettingsHost, pane: PaneText?, controls: (@Co
             }
         }
     }
-    Column(Modifier.fillMaxWidth()) {
-        if (controls == null) sampleBox() else Row(Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f).padding(end = VeloTheme.space.s8)) { controls() }
-            Column(Modifier.width(ZoomSampleWidth).align(Alignment.CenterVertically)) { sampleBox() }
-        }
+    val gridSize = @Composable {
         val paneSize = pane?.paneSize
         if (paneSize != null) {
             val grid = gridFit(paneSize.width, paneSize.height, fontPx, lineHeight, pad * density.density)
@@ -161,5 +160,22 @@ internal fun FontSizePreview(host: SettingsHost, pane: PaneText?, controls: (@Co
                 Modifier.padding(top = inset).testTag("appearance-font-grid"), style = VeloTheme.type.caption, color = VeloTheme.surface.secondary,
             )
         }
+    }
+    val inlinePreview = @Composable {
+        Column(Modifier.fillMaxWidth()) {
+            sampleBox()
+            gridSize()
+        }
+    }
+    // Only the sample moves. The controls keep the same composition and the focused slider
+    // stays attached when a resize or larger type puts the sample back between the sliders.
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f).padding(end = if (beside) VeloTheme.space.s8 else 0.dp)) {
+                controls(if (beside) null else inlinePreview)
+            }
+            if (beside) Column(Modifier.width(ZoomSampleWidth).align(Alignment.CenterVertically)) { sampleBox() }
+        }
+        if (beside) gridSize()
     }
 }

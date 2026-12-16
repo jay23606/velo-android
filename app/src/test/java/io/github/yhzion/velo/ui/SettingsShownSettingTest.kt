@@ -8,17 +8,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.yhzion.velo.FakeKeys
 import io.github.yhzion.velo.FakePrefs
 import io.github.yhzion.velo.FakeSealer
@@ -50,6 +56,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A settings page opened at one of its settings ([SettingsRoute.setting], as a `rex://settings/…` link asks, #860) on
@@ -173,6 +180,168 @@ class SettingsShownSettingTest {
         assertNull(session.shown.tag)
     }
 
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun importSearchWaitsForTheResumedReadToSucceed() = retryKeySearch(importKey = true, succeeds = true)
+
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun importSearchWaitsForTheResumedReadToFail() = retryKeySearch(importKey = true, succeeds = false)
+
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun hostKeySearchWaitsForTheChangedHostToLoad() = retryKeySearch(importKey = false, succeeds = true)
+
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun hostKeySearchWaitsForTheChangedHostToFail() = retryKeySearch(importKey = false, succeeds = false)
+
+    @Test @Config(qualifiers = "w900dp-h640dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aPreviousHostsKeyCannotAnswerASearchWhenTheJumpHostReadFails() =
+        retryKeySearch(importKey = false, succeeds = false, previousHostKey = true)
+
+    private fun retryKeySearch(importKey: Boolean, succeeds: Boolean, previousHostKey: Boolean = false) {
+        val lab = Remote("lab", "Lab", "ssh://me@lab.example")
+        val words = if (importKey) "키 가져오기" else "호스트 키"
+        val target = if (importKey) "ssh-import-key" else "remote-details-host-key"
+        val reason = if (importKey) hasContentDescription(KEYS_UNAVAILABLE) else hasText(SSH_DETAILS_UNREAD)
+        val retry = AtomicBoolean(false)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        fun read() {
+            if (!retry.get()) {
+                if (previousHostKey) return
+                error("first read failed")
+            }
+            started.countDown()
+            assertTrue(release.await(10, TimeUnit.SECONDS))
+            if (!succeeds) error("retry failed")
+        }
+        lateinit var session: SettingsSession
+        lateinit var fake: FakeSettingsHost
+        lateinit var life: LifecycleRegistry
+        compose.setContent {
+            life = LocalLifecycleOwner.current.lifecycle as LifecycleRegistry
+            val context = LocalContext.current
+            fake = remember {
+                FakeSettingsHost(context).apply {
+                    saved = listOf(lab)
+                    val kept = readSsh
+                    readSsh = { url ->
+                        read()
+                        kept(url)
+                    }
+                }
+            }
+            val host = remember {
+                val keys = FakeKeys()
+                object : SettingsHost by fake {
+                    override val io = kotlinx.coroutines.Dispatchers.IO
+                    override val sshSecrets = SshSecrets(FakePrefs(), FakeSealer(), object : SshKeyTool by keys {
+                        override fun generate(comment: String): Pair<String, String> {
+                            read()
+                            return keys.generate(comment)
+                        }
+                    })
+                }
+            }
+            session = rememberSettingsSession()
+            SettingsShellFrame(host, fake, UnfoldedWidth, session, height = 640)
+        }
+        compose.searchInput().performTextInput(words)
+        val hit = searchSettings(words, fake.settings, fake.saved, fake.tailnetState).single { it.route.setting == target }
+        val result = compose.onNodeWithTag("settings-search-hit-${hit.key}")
+        val forget = compose.onNode(hasContentDescription(SshDetail.HostKey.forgetDescription))
+        try {
+            result.performScrollTo().performClick()
+            val first = if (previousHostKey) hasText("lab.example:22 · ED25519") else reason
+            compose.waitUntil(5_000) { compose.onAllNodes(first, true).fetchSemanticsNodes().isNotEmpty() }
+            compose.mainClock.advanceTimeBy(4_000)
+            compose.runOnIdle { assertNull(session.shown.tag) }
+            val previous = session.shown
+            retry.set(true)
+            if (importKey) {
+                compose.runOnIdle { life.currentState = Lifecycle.State.STARTED }
+                compose.runOnIdle { life.currentState = Lifecycle.State.RESUMED }
+            } else {
+                compose.runOnIdle { ConnectionEnds.recordError(lab.url, FailureReason.KeyChanged, "ssh://jump.example") }
+            }
+            compose.waitForIdle()
+            assertTrue("retry did not start", started.await(5, TimeUnit.SECONDS))
+            result.performClick()
+            assertNotSame(previous, session.shown)
+            compose.mainClock.advanceTimeBy(4_000)
+            compose.runOnIdle { assertEquals("previous read took the new search", target, session.shown.tag) }
+            compose.onNode(reason, true).assertDoesNotExist()
+            compose.onNodeWithTag("ssh-import-key-button").assertDoesNotExist()
+            if (previousHostKey) forget.assertIsNotEnabled() else forget.assertDoesNotExist()
+            release.countDown()
+            val destination = when {
+                !succeeds -> reason
+                importKey -> hasTestTag("ssh-import-key-button")
+                else -> hasText("jump.example:22 · ED25519")
+            }
+            compose.waitUntil(5_000) { compose.onAllNodes(destination, true).fetchSemanticsNodes().isNotEmpty() }
+            compose.mainClock.advanceTimeBy(4_000)
+            compose.runOnIdle { assertNull(session.shown.tag) }
+            compose.onNode(destination, true).assertIsDisplayed()
+            if (succeeds) {
+                assertVisible(target)
+                compose.onNode(reason, true).assertDoesNotExist()
+            } else {
+                compose.onNodeWithTag("ssh-import-key-button").assertDoesNotExist()
+                forget.assertDoesNotExist()
+            }
+            if (importKey) compose.onNodeWithTag("ssh-replace-key-button").assertExists()
+            else assertEquals(lab.id, session.remoteId)
+        } finally {
+            release.countDown()
+            if (!importKey) compose.runOnIdle { ConnectionEnds.forget(lab.url) }
+        }
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun restoringAPendingHostKeySearchKeepsItsRemoteAndDoesNotRepeatAConsumedJump() {
+        val lab = Remote("lab", "Lab", "ssh://me@lab.example")
+        val other = Remote("other", "Other", "ssh://me@other.example")
+        val release = CountDownLatch(1)
+        val restoration = StateRestorationTester(compose)
+        lateinit var session: SettingsSession
+        restoration.setContent {
+            val context = LocalContext.current
+            val host = remember {
+                FakeSettingsHost(context).apply {
+                    saved = listOf(other, lab)
+                    val kept = readSsh
+                    readSsh = { url ->
+                        assertTrue(release.await(10, TimeUnit.SECONDS))
+                        kept(url)
+                    }
+                }
+            }
+            session = rememberSettingsSession(generation = 7)
+            SettingsShellFrame(host, host, FoldedWidth, session, generation = 7, height = 420)
+        }
+        try {
+            compose.searchInput().performTextInput("호스트 키")
+            compose.onNodeWithTag("settings-search-hit-host-key@lab").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals("remote-details-host-key", session.shown.tag)
+            restoration.emulateSavedInstanceStateRestore()
+            assertEquals(lab.id, session.remoteId)
+            assertEquals("호스트 키", session.query)
+            assertEquals("remote-details-host-key", session.shown.tag)
+        } finally {
+            release.countDown()
+        }
+        compose.awaitHostKeyRow()
+        compose.mainClock.advanceTimeBy(4_000)
+        assertVisible("remote-details-host-key")
+        assertNull(session.shown.tag)
+        restoration.emulateSavedInstanceStateRestore()
+        assertNull(session.shown.tag)
+        assertEquals(lab.id, session.remoteId)
+        compose.awaitHostKeyRow()
+        compose.onNodeWithTag("settings-back").performClick()
+        compose.onNodeWithTag("settings-page-title", true).assertTextEquals("Remote Hosts")
+    }
+
     private fun delayedSecurity() {
         val lab = Remote("lab", "Lab", "ssh://me@lab.example")
         lateinit var session: SettingsSession
@@ -196,7 +365,7 @@ class SettingsShownSettingTest {
                 val remote = lab.copy(id = "$tag-$failed")
                 val started = CountDownLatch(1)
                 val release = CountDownLatch(1)
-                val unavailable = java.util.concurrent.atomic.AtomicBoolean(failed)
+                val unavailable = AtomicBoolean(failed)
                 compose.runOnIdle {
                     host.saved = listOf(remote)
                     host.readSsh = { url ->

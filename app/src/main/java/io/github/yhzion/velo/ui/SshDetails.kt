@@ -690,7 +690,6 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
             null
         }
     }
-    var loaded by remember(remote.id, remote.url) { mutableStateOf(false) }
     // The host the row shows now, for a read that ends later: it is kept only if it is of that host.
     val currentKeyHost by rememberUpdatedState(keyHost)
     // The rows as the last read of the current host gives them; a read of another host leaves them as they are.
@@ -702,8 +701,12 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
     // Read again once the pool runs (#292): the panel may open before it does, and until then
     // the server socket has no Forget ([SshKept.poolRuns]).
     val poolReady = app.sshPoolReady
+    // A previous failure cannot stand in for the read started for a new pool or key host.
+    var loaded by remember(remote.id, remote.url, poolReady, keyHost) { mutableStateOf(false) }
     LaunchedEffect(remote.id, remote.url, poolReady, keyHost) {
-        show(readKept(keyHost))
+        // Keep the rows in place during the read so Automation below them does not jump.
+        // On failure only a previous read of this same host can still supply its rows.
+        if (!show(readKept(keyHost)) && read?.host != currentKeyHost) read = null
         loaded = true
         onLoaded()
     }
@@ -769,16 +772,19 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
     sshDetailsUnread(loaded, kept)?.let {
         Text(it, Modifier.shownSetting(SshDetail.HostKey.tag), style = VeloTheme.type.body, color = c.text)
     }
-    for (row in rows.orEmpty()) {
-        GroupDivider()
-        // The host key's Forget waits until the row is of the host it would forget: after the changed key moves to or from a jump host, the rows are read again first.
-        val forgettable = !forgetting && (row.detail != SshDetail.HostKey || askAboutHostKey(remote, keyHost, read) != null)
-        DetailRow(row, rowFocus.getValue(row.detail), takesFocus = focusRow == row.detail,
-            onFocus = { has ->
-                if (has) focused[0] = row.detail else if (focused[0] == row.detail) focused[0] = null
-                if (!has && focusRow == row.detail) focusRow = null
-            }, forgetEnabled = forgettable) {
-            if (row.detail == SshDetail.HostKey) asking = askAboutHostKey(remote, keyHost, read) else forget(row.detail, keyHost)
+    // A successful read can also leave rows on screen while the next one is pending.
+    CompositionLocalProvider(LocalShownSetting provides LocalShownSetting.current.takeIf { loaded }) {
+        for (row in rows.orEmpty()) {
+            GroupDivider()
+            // The host key's Forget waits until the row is of the host it would forget: after the changed key moves to or from a jump host, the rows are read again first.
+            val forgettable = !forgetting && (row.detail != SshDetail.HostKey || askAboutHostKey(remote, keyHost, read) != null)
+            DetailRow(row, rowFocus.getValue(row.detail), takesFocus = focusRow == row.detail,
+                onFocus = { has ->
+                    if (has) focused[0] = row.detail else if (focused[0] == row.detail) focused[0] = null
+                    if (!has && focusRow == row.detail) focusRow = null
+                }, forgetEnabled = forgettable) {
+                if (row.detail == SshDetail.HostKey) asking = askAboutHostKey(remote, keyHost, read) else forget(row.detail, keyHost)
+            }
         }
     }
     question?.let { ask ->
