@@ -242,6 +242,87 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun completingTheTitleKeepsTheWholeHostEvenWhenItStartsWithACategory() {
+        for (name in listOf("원격 개발", "Remotes 개발", "Remote  Hosts 개발", "Remote Hosts › 개발")) {
+            inBothOrders(ssh.copy(label = name), ssh2.copy(label = "개발")) { saved ->
+                val other = saved.single { it.label == "개발" }.id
+                for (query in listOf("$name › Prox", "$name › Proxy", "프록시›$name", "${name.uppercase()} Proxy",
+                    "Remote Hosts › $name › Proxy", "Proxy $name Remote Hosts", "Remote Hosts › $name Proxy")) {
+                    assertDetail(saved, name, query, "Proxy", "remote-details-advanced")
+                    assertTrue(query, find(query, saved).none { it.route.remoteId == other })
+                }
+            }
+        }
+    }
+
+    @Test fun aCategoryInAWebHostsNameCannotRedirectAnEditOrAnSshAction() {
+        inBothOrders(web.copy(label = "원격 개발"), ssh.copy(label = "개발")) { saved ->
+            for (query in listOf("원격 개발 › 새 탭 시작 명령", "New Tab with › 원격 개발", "원격 개발 New Tab with")) {
+                assertDetail(saved, "원격 개발", query, "New Tab with", "remote-details-tab-starts")
+            }
+            for (query in listOf("원격 개발 › Proxy", "프록시 › 원격 개발", "원격 개발 socks",
+                "Remote Hosts › 원격 개발 Proxy", "Proxy 원격 개발 › Remote Hosts", "원격 개발 proxy socks")) {
+                assertTrue(query, find(query, saved).isEmpty())
+            }
+        }
+    }
+
+    @Test fun typingAnotherWordOfAHostKeepsItsPageAndItsCategoryResults() {
+        for ((short, name) in listOf("Lab" to "Lab North", "Build" to "Build 12", "개발" to "개발 장비")) {
+            inBothOrders(web.copy(label = short), ssh.copy(label = name)) { saved ->
+                val id = saved.single { it.label == name }.id
+                for (end in short.length + 2..name.length) {
+                    val prefix = name.take(end)
+                    assertDestination(prefix, name, SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails,
+                        remoteId = id), saved)
+                    for (query in listOf("Remote Hosts $prefix", "$prefix 원격", "Remote Hosts › $prefix",
+                        prefix.replace(" ", "  "), "Remote Hosts " + prefix.replace(" ", "  "))) {
+                        assertTrue(query, find(query, saved).any { it.route.remoteId == id })
+                    }
+                }
+                assertDetail(saved, name, "Remote Hosts $name", REMOTE_OPEN_LINKS, "remote-details-open-links")
+            }
+        }
+    }
+
+    @Test fun aCategoryAndFieldStaySearchableDespiteHostsNamedAfterTheirWords() {
+        for (name in listOf("Remote", "Hosts", "Remote Hosts", "Remotes", "원격", "Host", "key", "Proxy")) {
+            inBothOrders(web.copy(label = name), ssh) { saved ->
+                val lab = saved.single { it.label == "Lab" }.id
+                for (query in listOf("Remote Hosts Proxy", "Proxy REMOTE   HOSTS", "Remote Hosts › Proxy",
+                    "Remotes 프록시", "원격 Proxy", "Proxy 원격")) {
+                    assertDetail(saved, "Lab", query, "Proxy", "remote-details-advanced")
+                }
+                for (query in listOf("Remote Hosts Host key", "호스트키 Remote Hosts", "Host key 원격")) {
+                    assertDetail(saved, "Lab", query, "Host key", "remote-details-host-key")
+                }
+                for (query in listOf("Remote Hosts Prox", "지문 원격", "Remote Hosts socks", "Host ke Remote Hosts")) {
+                    assertTrue(query, find(query, saved).any { it.route.remoteId == lab })
+                }
+                assertTrue(find("Remote Hosts proxy socks", saved).any { it.route.remoteId == lab })
+            }
+        }
+    }
+
+    @Test fun aRepeatedCategoryOrAnExplicitTitleCanIdentifyAnOtherwiseAmbiguousHost() {
+        inBothOrders(web.copy(label = "Remote Hosts"), ssh) { saved ->
+            assertDetail(saved, "Lab", "Remote Hosts Proxy", "Proxy", "remote-details-advanced")
+            assertTrue(find("Remote Hosts › Remote Hosts › Proxy", saved).isEmpty())
+        }
+        inBothOrders(ssh.copy(label = "Proxy"), ssh2.copy(label = "Host key")) { saved ->
+            assertDetail(saved, "Proxy", "Proxy › Host key", "Host key", "remote-details-host-key")
+            assertDetail(saved, "Host key", "Host key › Proxy", "Proxy", "remote-details-advanced")
+        }
+        for (name in listOf("Hosts", "Proxy")) {
+            inBothOrders(web.copy(label = name), ssh.copy(label = "$name East")) { saved ->
+                val sibling = saved.single { it.label != name }.id
+                for (query in listOf("Remote Hosts $name Prox", "Prox $name Remote Hosts", "$name › Proxy")) {
+                    assertTrue(query, find(query, saved).none { it.route.remoteId == sibling })
+                }
+            }
+        }
+    }
+
     @Test fun aLocationAloneStillListsOtherMatchingHosts() {
         inBothOrders(ssh, ssh2.copy(label = "Lab › SSH")) { saved ->
             val ids = find("Remote Hosts › Lab", saved).filter { it.title == "Proxy" }.map { it.route.remoteId }
