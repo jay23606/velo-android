@@ -487,6 +487,85 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun aLongerNameCannotTakeWordsFromACompleteDetailTitle() {
+        val name = "Lab 7"
+        val details = SettingsCatalog.filter { it.perRemote != null }
+        fun verify(entry: SettingEntry, title: String, long: String, rest: String, reversed: Boolean) {
+            val anotherTitle = details.any { rest == it.title || rest == it.ko }
+            for ((target, other) in listOf(ssh to web, web to ssh)) {
+                inBothOrders(target.copy(label = name), other.copy(label = long)) { saved ->
+                    val id = saved.single { it.label == name }.id
+                    for (gap in listOf(" ", "  ", " › ", "›")) {
+                        val q = if (reversed) "$title$gap$name" else "$name$gap$title"
+                        val hits = find(q, saved)
+                        if (target == ssh || entry.perRemote == PerRemote.Any) {
+                            assertTrue("$q ($long): $hits", hits.any {
+                                it.title == entry.title && it.route.remoteId == id && it.route.setting == entry.tag
+                            })
+                        } else {
+                            // The SSH host is eligible only if it independently has a whole title.
+                            assertTrue(q, hits.none { it.route.setting == "remotes-add-remote-row" || it.route.remoteId == id })
+                            if (!anotherTitle || '›' in gap) assertTrue("$q ($long): $hits", hits.none { it.route.remoteId != null })
+                        }
+                    }
+                }
+            }
+        }
+        for (entry in details) for (title in listOf(entry.title, entry.ko)) {
+            for (cut in title.indices.filter { title[it] == ' ' }) {
+                val left = title.take(cut)
+                val right = title.drop(cut + 1)
+                verify(entry, title, "$name $left", right, reversed = false)
+                verify(entry, title, "$right $name", left, reversed = true)
+            }
+        }
+    }
+
+    @Test fun equallyCompleteReadingsKeepEachTitleWithItsOwnHost() {
+        // The Korean names of Add jump host and Jump hosts share the first two words.
+        inBothOrders(ssh, ssh2.copy(label = "추가 Lab")) { saved ->
+            val hits = find("점프 호스트 추가 Lab", saved)
+            for ((name, title) in listOf("Lab" to "Add jump host", "추가 Lab" to "Jump hosts")) {
+                val id = saved.single { it.label == name }.id
+                assertTrue(hits.any { it.title == title && it.route.remoteId == id && it.place.endsWith("› $name") })
+            }
+            assertEquals(hits.size, hits.distinctBy { it.key }.size)
+        }
+        inBothOrders(ssh.copy(label = "Proxy"), ssh2.copy(label = "New Tab with")) { saved ->
+            val hits = find("Proxy New Tab with", saved)
+            for (remote in saved) {
+                val title = saved.single { it != remote }.label
+                assertTrue(hits.any { it.title == title && it.route.remoteId == remote.id })
+            }
+            assertDetail(saved, "Proxy", "Proxy › New Tab with", "New Tab with", "remote-details-tab-starts")
+        }
+        inBothOrders(web.copy(label = "New Tab with"), ssh.copy(label = "Proxy")) { saved ->
+            val hits = find("New Tab with Proxy", saved)
+            val compatible = saved.single { it.label == "Proxy" }
+            assertTrue(hits.any { it.title == "New Tab with" && it.route.remoteId == compatible.id })
+            assertTrue(hits.none { it.route.remoteId != null && it.route.remoteId != compatible.id })
+            assertTrue(find("New Tab with › Proxy", saved).none { it.route.remoteId != null })
+        }
+    }
+
+    @Test fun completeTitlesRespectLiteralSpellingAndIncompleteTermsKeepTheLongerHost() {
+        val short = web.copy(label = "Lab 7")
+        val long = ssh.copy(label = "Lab 7 Host")
+        for (alias in listOf("LAB 7", "Lab7", "Lab  7")) {
+            inBothOrders(short, long, ssh2.copy(label = alias)) { saved ->
+                for (q in listOf("Lab 7 Host key", "Lab 7 HOST KEY", "Lab 7 › Host key")) {
+                    assertTrue(q, find(q, saved).none { it.route.remoteId != null || it.route.setting == "remotes-add-remote-row" })
+                }
+                assertDetail(saved, alias, "$alias Host key", "Host key", "remote-details-host-key")
+                val id = saved.single { it.label == long.label }.id
+                for (q in listOf("Lab 7 Hos", "Lab 7 Host", "Lab 7 Host ke", "Lab 7 Host key finger")) {
+                    assertTrue(q, find(q, saved).any { it.route.remoteId == id })
+                }
+                assertTrue(find("Lab 7 › Host key finger", saved).none { it.route.remoteId != null })
+            }
+        }
+    }
+
     @Test fun aFullKoreanBreadcrumbNamesTheRowWhileAPagePrefixKeepsItsOriginalOrder() {
         settings.saveTapGestures(true)
         for (query in listOf("키보드 › Tap gestures › 두 번 탭", "키보드›탭제스처›두번탭")) {
