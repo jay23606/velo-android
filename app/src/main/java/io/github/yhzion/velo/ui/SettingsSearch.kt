@@ -469,7 +469,7 @@ private class HostMatch(
  *    chevron separates whole segments before any split on spaces. Never
  *    use another host for a missing or unsupported detail.
  * 3. Preserve name prefixes while typing. Without chevrons, keep every
- *    complete literal name + title pair before trying a longer name with
+ *    whole name + complete title pair before trying a longer name with
  *    a partial field. Only then resolve fuzzy matches at each end.
  */
 private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
@@ -524,10 +524,11 @@ private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
         consider(right, left, arrow, true)
     }
 
-    // "Lab Host key" names Lab's Host key even with a host called Lab Host.
+    // "lab host key" names Lab's Host key even with a host called Lab Host.
+    // lookup prefers exact spelling. Exclude aliases that only match without spaces.
     // Two complete readings can name different rows on different hosts.
     if (plain) {
-        val complete = matches.filter { it.name in labels && it.exact != null }
+        val complete = matches.filter { it.exact != null && it.name.lowercase() in folded }
         if (complete.isNotEmpty()) return RemoteQuery(scopes = buildMap {
             for (match in complete) for (host in match.hosts) put(host, match)
         })

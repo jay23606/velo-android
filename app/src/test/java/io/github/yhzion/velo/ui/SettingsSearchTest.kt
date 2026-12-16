@@ -495,8 +495,8 @@ class SettingsSearchTest {
             for ((target, other) in listOf(ssh to web, web to ssh)) {
                 inBothOrders(target.copy(label = name), other.copy(label = long)) { saved ->
                     val id = saved.single { it.label == name }.id
-                    for (gap in listOf(" ", "  ", " › ", "›")) {
-                        val q = if (reversed) "$title$gap$name" else "$name$gap$title"
+                    for (typed in listOf(name, name.lowercase(), name.uppercase())) for (gap in listOf(" ", "  ", " › ", "›")) {
+                        val q = if (reversed) "$title$gap$typed" else "$typed$gap$title"
                         val hits = find(q, saved)
                         if (target == ssh || entry.perRemote == PerRemote.Any) {
                             assertTrue("$q ($long): $hits", hits.any {
@@ -518,6 +518,21 @@ class SettingsSearchTest {
                 verify(entry, title, "$name $left", right, reversed = false)
                 verify(entry, title, "$right $name", left, reversed = true)
             }
+        }
+    }
+
+    @Test fun completeTitlesUseTheBestSpellingBeforeFilteringByProtocol() {
+        val longer = Remote("r4", "CI 7 Host", "ssh://me@long.example")
+        inBothOrders(ssh.copy(label = "CI 7"), web.copy(label = "Ci 7"), ssh2.copy(label = "CI7"), longer) { saved ->
+            fun owners(query: String) = find(query, saved).mapNotNull { it.route.remoteId }.toSet()
+            val id = saved.single { it.label == "CI 7" }.id
+            assertEquals(setOf(id), owners("ci 7 host key"))
+            assertEquals(setOf(id), owners("CI 7 host key"))
+            assertTrue(owners("Ci 7 host key").isEmpty())
+            assertDetail(saved, "CI7", "ci7 host key", "Host key", "remote-details-host-key")
+            // With two spaces, only compact aliases match. Keep the longer host.
+            val longId = saved.single { it.label == longer.label }.id
+            assertEquals(setOf(longId), owners("ci  7 host key"))
         }
     }
 
