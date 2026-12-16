@@ -785,6 +785,7 @@ const UrlKept = struct {
     kind: ?url_open.Kind,
     deadline: i64,
     callback: ?CallbackConsent = null,
+    callback_scan: ?u64 = null,
 
     fn call(self: UrlKept) []const u8 {
         return self.text[0..self.call_len];
@@ -1029,6 +1030,8 @@ const Pending = union(enum) {
     ask: *Ask,
     /// The caller stopped waiting for a sign-in tunnel create. Close its eventual answer.
     late_callback_tunnel: []u8,
+    /// The originating pane's port scan, before a callback is shown for approval.
+    callback_ports,
     callback_reply,
     /// `com.superlogical.terminal.ports` of the pane whose ports the app follows, read again on its `ports_changed`
     /// (#799): the follow's serial (`PortsWatch.serial`).
@@ -1472,6 +1475,7 @@ const CallbackConsent = struct {
     hint: url_open.Callback,
     generation: u64,
     seq: i64,
+    watch: ?CallbackWatch = null,
 
     fn init(gpa: Allocator, pane_id: []const u8, hint: url_open.Callback, generation: u64, seq: i64) !CallbackConsent {
         const block = try gpa.dupe(u8, pane_id);
@@ -1488,6 +1492,7 @@ const CallbackConsent = struct {
         gpa.free(self.pane);
         gpa.free(self.hint.host);
         gpa.free(self.hint.address);
+        if (self.watch) |w| w.deinit(gpa);
     }
 
     fn matches(self: CallbackConsent, pane_id: []const u8, hint: url_open.Callback) bool {
@@ -1496,7 +1501,7 @@ const CallbackConsent = struct {
     }
 };
 
-/// An OAuth forward belongs to the listener that was present when the person approved it.
+/// An OAuth forward belongs to the listener found before Velo asked for approval.
 const CallbackWatch = struct {
     call: []u8,
     pane: []u8,
@@ -1840,6 +1845,8 @@ pub const Core = struct {
     download_cancel: std.atomic.Value(u64) = .init(0),
     /// The port forwards (#226), in the order they were made.
     forwards: std.ArrayList(*Forward) = .empty,
+    /// While a sign-in tunnel is made, the sweep must not close its block as an orphan.
+    callback_setup: union(enum) { idle, creating, checking: []const u8 } = .idle,
     /// The pane whose ports the app follows (#799), as its last `panePorts` left it.
     ports_watch: PortsWatch = .{},
     dock_tab: ?DockTab = null,
@@ -4487,11 +4494,15 @@ pub const Core = struct {
             errdefer self.gpa.free(selected);
             if (callback) |c| {
                 if (!self.callbackAllowed(c.call) or !self.callback_consent.?.matches(block, c.hint)) return error.Canceled;
+                if (self.callback_consent.?.watch == null) return error.Canceled;
                 callback_epoch = self.epoch;
                 try self.ask(&ports, protocol.methods.terminalPorts, try protocol.blockCall(self.gpa, selected, block), null, 3000);
                 if (!self.callbackAllowed(c.call) or self.epoch != callback_epoch or !self.isSelected(selected) or self.shownEntry(block) == null) return error.Canceled;
+                const expected = self.callback_consent.?.watch orelse return error.Canceled;
                 const matched = url_open.callbackListener(ports.ports_payload orelse .null, c.hint) orelse return error.ListenerUnavailable;
-                watch = try .init(self.gpa, c.call, block, matched);
+                if (!sameCallback(expected, matched)) return error.ListenerUnavailable;
+                watch = expected;
+                self.callback_consent.?.watch = null;
                 remote_host = matched.target;
             }
             self.lock.unlock();
@@ -4515,7 +4526,14 @@ pub const Core = struct {
 
         self.lock.lock();
         defer self.release();
-        if (callback) |c| if (!self.callbackAllowed(c.call) or self.epoch != callback_epoch or !self.isSelected(session) or self.shownEntry(block) == null) return error.Canceled;
+        if (callback) |c| {
+            if (!self.callbackAllowed(c.call) or self.epoch != callback_epoch or self.callback_setup != .idle) return error.Canceled;
+            self.callback_setup = .creating;
+        }
+        defer if (callback != null) {
+            self.callback_setup = .idle;
+            self.lock.signal();
+        };
         var made: Ask = .{};
         defer made.deinit(self.gpa);
         if (callback != null) {
@@ -4545,6 +4563,8 @@ pub const Core = struct {
         };
         if (callback) |c| {
             if (!self.callbackAllowed(c.call) or self.epoch != callback_epoch) return error.Canceled;
+            self.callback_setup = .{ .checking = tunnel_block };
+            self.lock.signal();
             const expected = watch.?;
             const hint: url_open.Callback = .{ .port = port, .host = remote_host, .address = expected.bind, .pid = expected.pid };
             // `remote_host` can point into `ports`, the original scan's arena.
@@ -4651,7 +4671,8 @@ pub const Core = struct {
     }
 
     fn sameCallback(watch: CallbackWatch, matched: ?url_open.CallbackListener) bool {
-        return if (matched) |port| std.mem.eql(u8, port.since, watch.since) else false;
+        return if (matched) |port| port.pid == watch.pid and
+            std.mem.eql(u8, port.bind, watch.bind) and std.mem.eql(u8, port.since, watch.since) else false;
     }
 
     /// Blocking, on an app thread: asks the terminal `block`, a pane of the selected session, for
@@ -4834,6 +4855,7 @@ pub const Core = struct {
         self.lock.lock();
         defer self.release();
         if (!self.ready) return error.NotConnected;
+        const epoch = self.epoch;
         // Copied: the list may change while the core waits for answers.
         var sessions: std.ArrayList([]u8) = .empty;
         defer {
@@ -4861,14 +4883,25 @@ pub const Core = struct {
             for (blocks.array.items) |b| {
                 if (!std.mem.eql(u8, model.str(model.get(b, "flavor")) orelse "", protocol.tunnel_dial)) continue;
                 const id = model.str(model.get(b, "block_id")) orelse continue;
-                if (self.forwardOfBlock(id) != null) continue;
+                if (self.heldForwardBlock(id)) continue;
                 try self.ask(&info, protocol.methods.tunnelInfo, try protocol.blockCall(gpa, session, id), null, ticket_wait_ms);
                 if (!self.isMe(info.string(arena.allocator(), "last_owner"))) continue;
-                // A tap may have made it a forward while the core waited.
-                if (self.forwardOfBlock(id) != null) continue;
+                // The create reply can follow the sweep's read. Wait until we know
+                // which block the callback owns, then check again before closing it.
+                while (self.callback_setup == .creating) {
+                    if (self.epoch != epoch or !self.ready or self.quit) return error.NotConnected;
+                    ds.timedWait(&self.lock, 2000);
+                }
+                if (self.epoch != epoch or !self.ready or self.quit) return error.NotConnected;
+                if (self.heldForwardBlock(id)) continue;
                 _ = self.sendRequest(protocol.methods.closeBlock, try protocol.closeBlock(gpa, session, id), .close);
             }
         }
+    }
+
+    fn heldForwardBlock(self: *const Core, id: []const u8) bool {
+        if (self.callback_setup == .checking and std.mem.eql(u8, self.callback_setup.checking, id)) return true;
+        return self.forwardOfBlock(id) != null;
     }
 
     /// The forward's accept loop, until the forward ends.
@@ -5488,6 +5521,7 @@ pub const Core = struct {
             self.declareActions();
             if (!self.remote_control) {
                 if (self.callback_consent != null) self.urlOpened(self.url_call.?, "off", "");
+                self.cancelKeptCallback(url_open.outcome(.callback, "off", "").?);
                 for (self.forwards.items) |fwd| if (fwd.callback != null) {
                     fwd.callback_until = 0;
                     fwd.gone = true;
@@ -5510,7 +5544,10 @@ pub const Core = struct {
             // Velo left with a request unfinished, which the core keeps or the person is asked
             // about: the one behind it in the server's line is made once it ends, and was asked
             // while Velo was away (#563).
-            if (!shown and (self.url_kept != null or self.url_call != null)) self.url_gate.left(self.url_seq);
+            if (!shown and (self.url_kept != null or self.url_call != null)) {
+                self.url_gate.left(self.url_seq);
+                self.cancelKeptCallback(words(url_open.action).away);
+            }
         } else if (std.mem.eql(u8, name, "autoBalanceSplits")) {
             // Balance a tab after a split or a close made on this phone (#666). Off, the
             // splits and closes on their way are balanced no more.
@@ -6783,6 +6820,7 @@ pub const Core = struct {
                 const close = protocol.closeBlock(gpa, session, block) catch return;
                 _ = self.sendRequest(protocol.methods.closeBlock, close, .close);
             },
+            .callback_ports => self.callbackPorts(request_id, if (err == null) payload else null),
             .callback_reply => self.callbackReplied(request_id, err == null),
             .pane_write_check => |op| self.paneWriteChecked(op, payload, err),
             .pane_write_owner => |op| self.paneWriteOwned(op, payload, err),
@@ -8005,16 +8043,64 @@ pub const Core = struct {
         if (self.url_gate.answered(mark, seq, self.event_seq) == .checked) self.urlPassed();
     }
 
-    /// The request kept here was not over when the server read its mark: the app gets it.
+    /// The caller still waited when Rex read the mark. For a callback, pin the listener
+    /// before asking the person, rather than approving whatever happens to own the port later.
     fn urlPassed(self: *Core) void {
-        const kept = self.url_kept orelse return;
-        self.url_kept = null;
-        // Velo left the screen meanwhile.
-        if (!self.url_gate.open()) {
-            defer kept.free(self.gpa);
-            return self.replyPerformed(kept.call(), words(kept.action).away, .null);
+        var kept = self.takeUrlKept() orelse return;
+        if (!self.url_gate.open()) return self.refuseKept(kept, words(kept.action).away);
+        if (kept.callback) |c| {
+            if (self.callbackScanRefusal(kept, c)) |refusal| return self.refuseKept(kept, refusal);
+            const payload = protocol.blockCall(self.gpa, self.selected.?, c.pane) catch
+                return self.refuseKept(kept, words(kept.action).untaken);
+            const id = self.next_id;
+            if (!self.sendRequest(protocol.methods.terminalPorts, payload, .callback_ports))
+                return self.refuseKept(kept, words(kept.action).untaken);
+            kept.callback_scan = id;
+            self.url_kept = kept;
+            return;
         }
         self.handAction(kept);
+    }
+
+    fn callbackScanRefusal(self: *Core, kept: UrlKept, consent: CallbackConsent) ?url_open.Refusal {
+        if (!self.remote_control) return url_open.outcome(.callback, "off", "");
+        if (!self.url_gate.open()) return words(kept.action).away;
+        if (ds.nowMs(self.io) >= kept.deadline) return words(kept.action).late;
+        const selected = self.selected orelse return wrongCallbackPane;
+        if (self.composerGeneration(selected, consent.pane) != consent.generation) return wrongCallbackPane;
+        return null;
+    }
+
+    fn callbackPorts(self: *Core, id: u64, reply: ?json.Value) void {
+        var kept = self.url_kept orelse return;
+        if (kept.callback_scan != id) return;
+        self.url_kept = null;
+        const consent = &kept.callback.?;
+        if (self.callbackScanRefusal(kept, consent.*)) |refusal| return self.refuseKept(kept, refusal);
+        const matched = url_open.callbackListener(reply orelse .null, consent.hint) orelse
+            return self.refuseKept(kept, .{ .code = .refused, .message = "Velo could not find the sign-in listener in the requesting pane." });
+        consent.watch = CallbackWatch.init(self.gpa, kept.call(), consent.pane, matched) catch
+            return self.refuseKept(kept, words(kept.action).untaken);
+        self.handAction(kept);
+    }
+
+    fn refuseKept(self: *Core, kept: UrlKept, refusal: url_open.Refusal) void {
+        defer kept.free(self.gpa);
+        self.replyPerformed(kept.call(), refusal, .null);
+    }
+
+    fn takeUrlKept(self: *Core) ?UrlKept {
+        const kept = self.url_kept orelse return null;
+        self.url_kept = null;
+        if (kept.callback_scan) |id| _ = self.pending.remove(id);
+        return kept;
+    }
+
+    fn cancelKeptCallback(self: *Core, refusal: url_open.Refusal) void {
+        const kept = self.url_kept orelse return;
+        if (kept.callback == null) return;
+        self.url_gate.over();
+        self.refuseKept(self.takeUrlKept().?, refusal);
     }
 
     /// A `client_performed` event: a `client.perform` request of some client ended. The event
@@ -8036,23 +8122,21 @@ pub const Core = struct {
         }
         const kept = self.url_kept orelse return;
         if (!std.mem.eql(u8, action, kept.action) or !std.mem.eql(u8, requester, kept.requester)) return;
+        if (kept.callback) |c| if (self.event_seq <= c.seq) return;
         self.lateUrlKept();
     }
 
     /// The request kept here is over. It is answered: the server drops an answer to a call
     /// that ended, and a caller that waits after all hears why nothing opened.
     fn lateUrlKept(self: *Core) void {
-        const kept = self.url_kept orelse return;
-        self.url_kept = null;
-        defer kept.free(self.gpa);
+        const kept = self.takeUrlKept() orelse return;
         self.url_gate.over();
-        self.replyPerformed(kept.call(), words(kept.action).late, .null);
+        self.refuseKept(kept, words(kept.action).late);
     }
 
     /// The link dropped: the request kept here has no call to answer.
     fn dropUrlKept(self: *Core) void {
-        if (self.url_kept) |kept| kept.free(self.gpa);
-        self.url_kept = null;
+        if (self.takeUrlKept()) |kept| kept.free(self.gpa);
         self.url_gate.over();
     }
 

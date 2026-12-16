@@ -17784,16 +17784,13 @@ test "OAuth callback consent expires when Rex reports that its caller stopped wa
     const core = try withUrlTaker(&recorder, true);
     defer core.destroy();
     defer UrlTaker.reset();
-    const args =
-        \\{"url":"https://login.example/authorize","forward":{"port":4567,"host":"127.0.0.1","address":"127.0.0.1","pid":77}}
-    ;
-    try performRequested(core, "callback-request", url_open.action, args, from_pane);
-    try answerMark(core);
+    const fixture: CallbackFixture = .{ .port = 4567 };
+    try fixture.prepare(core);
     try testing.expect(core.callbackReady("callback-request"));
     try testing.expect(std.mem.indexOf(u8, UrlTaker.last().?, "\"callback\":{\"port\":4567") != null);
     const hint: url_open.Callback = .{ .host = "127.0.0.1", .port = 4568, .address = "127.0.0.1", .pid = 77 };
     try testing.expectError(error.Canceled, core.callbackForward(testing.allocator, "callback-request", term_block, hint));
-    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.terminalPorts));
+    try testing.expectEqual(@as(usize, 1), queued(core, protocol.methods.terminalPorts));
     // An older end from the same CLI does not invalidate the current request.
     try performEndedAt(core, 8, "client:me", "client:cli", url_open.action, "timeout");
     try testing.expect(core.callbackReady("callback-request"));
@@ -17806,35 +17803,126 @@ test "OAuth callback consent expires when Rex reports that its caller stopped wa
 
 const CallbackFixture = struct {
     port: u16,
+    port_only: bool = false,
     result: ?[]u8 = null,
     err: ?anyerror = null,
 
-    fn prepare(self: *const CallbackFixture, core: *Core) !void {
+    fn request(self: *const CallbackFixture, core: *Core) !u64 {
         var buf: [256]u8 = undefined;
         const args = try std.fmt.bufPrint(&buf,
-            \\{{"url":"https://login.example/authorize","forward":{{"port":{d},"host":"127.0.0.1","address":"127.0.0.1","pid":77}}}}
-        , .{self.port});
+            \\{{"url":"https://login.example/authorize","forward":{{"port":{d}{s}}}}}
+        , .{ self.port, if (self.port_only) "" else ",\"host\":\"127.0.0.1\",\"address\":\"127.0.0.1\",\"pid\":77" });
         try performRequested(core, "callback-request", url_open.action, args, from_pane);
         try answerMark(core);
+        try testing.expect(UrlTaker.last() == null);
+        return requestId(core, protocol.methods.terminalPorts, term_block);
+    }
+
+    fn prepare(self: *const CallbackFixture, core: *Core) !void {
+        try self.reportAt(core, try self.request(core), 77);
         try testing.expect(core.callbackReady("callback-request"));
     }
 
     fn open(self: *CallbackFixture, core: *Core) void {
-        self.result = core.callbackForward(testing.allocator, "callback-request", term_block,
-            .{ .host = "127.0.0.1", .port = self.port, .address = "127.0.0.1", .pid = 77 }) catch |err| {
+        const hint: url_open.Callback = .{
+            .host = if (self.port_only) "localhost" else "127.0.0.1",
+            .port = self.port,
+            .address = if (self.port_only) "" else "127.0.0.1",
+            .pid = if (self.port_only) null else 77,
+        };
+        self.result = core.callbackForward(testing.allocator, "callback-request", term_block, hint) catch |err| {
             self.err = err;
             return;
         };
     }
 
     fn report(self: CallbackFixture, core: *Core, pid: u32) !void {
+        return self.reportAt(core, try waitAskFor(core, protocol.methods.terminalPorts, term_block), pid);
+    }
+
+    fn reportAt(self: CallbackFixture, core: *Core, id: u64, pid: u32) !void {
         var buf: [280]u8 = undefined;
         const ports = try std.fmt.bufPrint(&buf,
             \\{{"status":"ok","ports":[{{"port":{d},"protocol":"tcp","address":"127.0.0.1","pid":{d},"first_seen_at":"2026-12-16T00:00:00Z"}}]}}
         , .{ self.port, pid });
-        try answer(core, try waitAskFor(core, protocol.methods.terminalPorts, term_block), ports);
+        try answer(core, id, ports);
     }
 };
+
+test "OAuth callback never asks for consent after its caller ends during the port scan" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withUrlTaker(&recorder, true);
+    defer core.destroy();
+    defer UrlTaker.reset();
+    const fixture: CallbackFixture = .{ .port = 4567, .port_only = true };
+    const scan = try fixture.request(core);
+    try performEnded(core, "client:me", "client:cli", "timeout");
+    try fixture.reportAt(core, scan, 77);
+    try testing.expect(!core.callbackReady("callback-request"));
+    try testing.expect(UrlTaker.last() == null);
+}
+
+test "OAuth callback with only a port hint refuses a listener that changed during consent" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withUrlTaker(&recorder, true);
+    defer core.destroy();
+    defer UrlTaker.reset();
+    var fixture: CallbackFixture = .{ .port = try freePort(), .port_only = true };
+    defer if (fixture.result) |s| testing.allocator.free(s);
+    try fixture.prepare(core);
+    {
+        const worker = try std.Thread.spawn(.{}, CallbackFixture.open, .{ &fixture, core });
+        defer worker.join();
+        try fixture.report(core, 78);
+    }
+    try testing.expectEqual(@as(?anyerror, error.ListenerUnavailable), fixture.err);
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.newBlock));
+}
+
+test "OAuth callback's setup keeps the startup sweep from closing its tunnel" {
+    const Sweeper = struct {
+        err: ?anyerror = null,
+        fn run(w: *@This(), core: *Core) void {
+            core.forwardSweep() catch |err| {
+                w.err = err;
+            };
+        }
+    };
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withUrlTaker(&recorder, true);
+    defer core.destroy();
+    defer UrlTaker.reset();
+    var fixture: CallbackFixture = .{ .port = try freePort() };
+    defer if (fixture.result) |s| testing.allocator.free(s);
+    try fixture.prepare(core);
+    var sweeper: Sweeper = .{};
+    {
+        const sweep = try std.Thread.spawn(.{}, Sweeper.run, .{ &sweeper, core });
+        defer sweep.join();
+        const blocks = try waitAskFor(core, protocol.methods.listBlocks, "session:a");
+        defer core.forwardClose("block:callback") catch {};
+        try answer(core, blocks,
+            \\{"blocks":[{"block_id":"block:callback","flavor":"com.superlogical.tunnel.dial"}]}
+        );
+        const info = try waitAskFor(core, protocol.methods.tunnelInfo, "block:callback");
+        const worker = try std.Thread.spawn(.{}, CallbackFixture.open, .{ &fixture, core });
+        defer worker.join();
+        try fixture.report(core, 77);
+        const make = try waitAskFor(core, protocol.methods.newBlock, "tunnel.dial");
+        try answer(core, info, "{\"last_owner\":\"client:me\"}");
+        try answer(core, make, "{\"block_id\":\"block:callback\"}");
+        // The sweep moves on while the opener still waits for its second scan.
+        try answer(core, try waitAskFor(core, protocol.methods.listBlocks, "session:b"), "{\"blocks\":[]}");
+        try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.closeBlock));
+        try fixture.report(core, 77);
+    }
+    try testing.expectEqual(@as(?anyerror, null), sweeper.err);
+    try testing.expectEqual(@as(?anyerror, null), fixture.err);
+    try testing.expect(fixture.result != null);
+}
 
 test "OAuth callback refuses an occupied port or a listener replaced during setup" {
     for ([_]bool{ true, false }) |occupied| {

@@ -116,6 +116,10 @@ pub fn listenerTarget(address: []const u8, local: []const u8) ?[]const u8 {
 
 pub const CallbackListener = struct { bind: []const u8, target: []const u8, pid: i64, since: []const u8 };
 
+fn canonicalBind(address: []const u8) []const u8 {
+    return if (std.mem.eql(u8, address, "[::1]")) "::1" else address;
+}
+
 /// A full scan of the original pane must name a single matching TCP listener. A remote hint
 /// cannot substitute for a live listener, and a later process does not inherit its forward.
 pub fn callbackListener(reply: json.Value, hint: Callback) ?CallbackListener {
@@ -125,11 +129,12 @@ pub fn callbackListener(reply: json.Value, hint: Callback) ?CallbackListener {
     for (model.items(model.get(reply, "ports"))) |entry| {
         if (model.int(model.get(entry, "port")) != hint.port or
             !std.mem.eql(u8, model.str(model.get(entry, "protocol")) orelse "", "tcp")) continue;
-        const bind = model.str(model.get(entry, "address")) orelse continue;
-        if (hint.address.len != 0 and !std.mem.eql(u8, bind, hint.address)) continue;
+        const bind = canonicalBind(model.str(model.get(entry, "address")) orelse continue);
+        if (hint.address.len != 0 and !std.mem.eql(u8, bind, canonicalBind(hint.address))) continue;
         const target = listenerTarget(bind, hint.host) orelse continue;
         const pid = model.int(model.get(entry, "pid")) orelse return null;
-        if (pid <= 0 or (hint.pid != null and hint.pid.? != pid)) return null;
+        if (pid <= 0) return null;
+        if (hint.pid) |expected| if (pid != expected) continue;
         const since = model.str(model.get(entry, "first_seen_at")) orelse return null;
         if (since.len == 0 or since.len > 64 or found != null) return null;
         found = .{ .bind = bind, .target = target, .pid = pid, .since = since };
@@ -1995,4 +2000,40 @@ test "OAuth callback is separate from the browser URL and needs a matching remot
     const lan = try json.parseFromSliceLeaky(json.Value, a, "{\"port\":4567,\"host\":\"192.168.1.2\"}", .{});
     try testing.expect(decideWithForward(action, "https://login.example/authorize", lan, facts) == .refuse);
     try testing.expect(decideWithForward(action, "http://localhost:4567/", hint, facts).open == .loopback);
+}
+
+test "OAuth callback compares IPv6 bind spellings without accepting a wildcard for a literal" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const hint = Callback.parse(try json.parseFromSliceLeaky(json.Value, a,
+        \\{"port":4567,"host":"::1","address":"[::1]"}
+    , .{})).?;
+    const literal = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"::1","pid":77,"first_seen_at":"now"}]}
+    , .{});
+    try testing.expectEqualStrings("::1", callbackListener(literal, hint).?.bind);
+    const wildcard = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"::","pid":77,"first_seen_at":"now"}]}
+    , .{});
+    try testing.expect(callbackListener(wildcard, hint) == null);
+}
+
+test "OAuth callback selects a known PID before judging ambiguity" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var hint: Callback = .{ .port = 4567, .host = "localhost", .address = "", .pid = 77 };
+    const distinct = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"127.0.0.1","pid":77,"first_seen_at":"now"},
+        \\{"port":4567,"protocol":"tcp","address":"::1","pid":78,"first_seen_at":"now"}]}
+    , .{});
+    try testing.expectEqualStrings("127.0.0.1", callbackListener(distinct, hint).?.target);
+    const unknown = try json.parseFromSliceLeaky(json.Value, a,
+        \\{"status":"ok","ports":[{"port":4567,"protocol":"tcp","address":"127.0.0.1","pid":77,"first_seen_at":"now"},
+        \\{"port":4567,"protocol":"tcp","address":"::1","first_seen_at":"now"}]}
+    , .{});
+    try testing.expect(callbackListener(unknown, hint) == null);
+    hint.pid = null;
+    try testing.expect(callbackListener(distinct, hint) == null);
 }
