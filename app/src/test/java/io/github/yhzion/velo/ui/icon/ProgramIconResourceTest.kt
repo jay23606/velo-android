@@ -34,13 +34,13 @@ class ProgramIconResourceTest {
         assertEquals("tart", catalog.resolve("tart").glyphID)
         assertEquals("shell-container", catalog.resolve("shell-container").glyphID)
         val shapes = catalog.glyphIDs.map { catalog.resolve(it).shape }
-        assertEquals(86, shapes.count { it is ProgramIconShape.Drawn })
-        assertEquals(87, shapes.count { it is ProgramIconShape.Upstream })
+        assertEquals(99, shapes.count { it is ProgramIconShape.Drawn })
+        assertEquals(74, shapes.count { it is ProgramIconShape.Upstream })
         assertFalse(shapes.any { it is ProgramIconShape.Placeholder })
         val resources = shapes.filterIsInstance<ProgramIconShape.Upstream>().flatMap {
             with(it.artwork) { listOfNotNull(primary, onDark, mono, monoOnLight, monoOnDark) }
         }
-        assertEquals(165, resources.size)
+        assertEquals(149, resources.size)
         assertEquals(ProgramIconDefinitions.geometry.keys, resources.toSet())
     }
 

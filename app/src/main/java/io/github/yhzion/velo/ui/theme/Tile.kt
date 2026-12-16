@@ -36,7 +36,6 @@ import io.github.yhzion.velo.ui.icon.ProgramIconInfo
 import io.github.yhzion.velo.ui.icon.ProgramMark
 import io.github.yhzion.velo.ui.icon.TabTileConfiguration
 import io.github.yhzion.velo.ui.icon.TileAttentionScope
-import io.github.yhzion.velo.ui.icon.tileCard
 import io.github.yhzion.velo.ui.tileAttention
 import io.github.yhzion.velo.ui.icon.cardGeometry
 import io.github.yhzion.velo.ui.icon.neutral
@@ -121,10 +120,10 @@ fun tileBehind(face: ProgramIconInfo, others: List<ProgramIconInfo>, panes: Int)
     }
 }
 
-/** Put the ring at the edge, clear of the larger fitted marks. */
+/** Put the ring at the outer corner, clear of marks up to 74% across at all densities. */
 fun tileDotRect(size: Float, dot: Float = (size * 0.30f).coerceIn(5f, 9f)): Rect {
-    val left = size - dot * 0.60f
-    val top = tileBox(size) - size - dot * 0.22f
+    val left = size - dot * 0.42f
+    val top = tileBox(size) - size - dot * 0.42f
     return Rect(left, top, left + dot, top + dot)
 }
 
@@ -209,17 +208,16 @@ fun TabTile(
         for (layer in tileBackLayers(count.coerceAtMost(configuration.maxIcons), s)) {
             val r = tileLayerRect(layer, s)
             val program = behind.getOrNull(layer.number - 2) ?: icon
-            // Match the front silhouette so a narrow card never disappears behind a square face.
-            val height = if (classic == null) geometry.height else s
-            val base = Modifier.offset(u(r.left), u(r.top + (s - height) / 2))
-                .size(u(r.width), u(height * layer.scale)).tagged("layer-${layer.number}")
+            val base = Modifier.offset(u(r.left), u(r.top))
+                .size(u(r.width), u(r.height)).tagged("layer-${layer.number}")
                 .graphicsLayer { alpha = layer.alpha }
             val back = classicIcon(program.glyphID)
             if (back != null) {
                 ClassicLayer(back, size, layer, program.neutral(configuration), base)
             } else {
-                Box(base.tileCard(program.plate(configuration), u(geometry.radius * layer.scale),
-                    configuration, u(layer.scale), layer.brightness))
+                val backPlate = program.plate(configuration)
+                val shaped = if (backPlate.fillOpacity < 1f) base.graphicsLayer { alpha = layer.alpha * backPlate.fillOpacity } else base
+                Box(shaped.veloPlate(backPlate, u(geometry.radius * layer.scale), colors.glassEdge, u(layer.scale), layer.brightness))
             }
         }
         // Keep the badge and pane count attached to the reporting face for either scope.
@@ -230,7 +228,10 @@ fun TabTile(
                 } else {
                     val mark = icon.place(configuration, s, unit, density.density)
                     val plate = if (progress == null || mono) mark.plate else IconPlate(colors.glass, colors.ok, null, false)
-                    Box(Modifier.size(u(geometry.width), u(geometry.height)).tileCard(plate, u(geometry.radius), configuration, u(1f)))
+                    val plateModifier = Modifier.size(u(geometry.width), u(geometry.height))
+                        .let { if (plate.fillOpacity < 1f) it.graphicsLayer { alpha = plate.fillOpacity } else it }
+                        .veloPlate(plate, u(geometry.radius), colors.glassEdge, u(1f))
+                    Box(plateModifier)
                     if (progress != null) {
                         val pie = tilePie(s)
                         Box(Modifier.size(u(pie.ring * 2)).tagged("pie").drawBehind {

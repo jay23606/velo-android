@@ -1,12 +1,13 @@
 """Compile audited SVG editions, preserving publisher PNGs byte for byte."""
 
+import io
 from copy import deepcopy
 from importlib import metadata
 from pathlib import Path
 
 import resvg_py
 from lxml import etree as ET
-from PIL import ImageChops
+from PIL import Image, ImageChops
 
 from catalog import RES, ROLES, basename, digest, need, roles
 from optics import probe
@@ -18,7 +19,7 @@ from vector import RasterRequired, color, drawable, fmt
 # The largest 30 dp Medium face scales to 35.3 dp. Oversample even at density boundaries.
 DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 RASTER_DP = 64
-PNG_ORIGINALS = {"clang", "k9s", "nushell", "yazi"}
+PNG_ORIGINALS = {"clang"}
 
 
 def versions():
@@ -73,7 +74,37 @@ def palette(root):
     return sorted(result)
 
 
-def presentation(key, row, root):
+def _svg_canvas(box, size):
+    x, y, w, h = box
+    return ET.Element(
+        SVG + "svg",
+        viewBox=f"{fmt(x)} {fmt(y)} {fmt(w)} {fmt(h)}",
+        width=fmt(size[0]),
+        height=fmt(size[1]),
+    )
+
+
+def _lift_clang_png(raw):
+    im = png(raw).convert("RGBA")
+    lifted = Image.new("RGBA", im.size)
+    pixels = [
+        (
+            min(255, int(92 + r * 0.64)),
+            min(255, int(156 + g * 0.39)),
+            min(255, int(186 + b * 0.27)),
+            a,
+        )
+        if a
+        else (0, 0, 0, 0)
+        for r, g, b, a in im.getdata()
+    ]
+    lifted.putdata(pixels)
+    buf = io.BytesIO()
+    lifted.save(buf, format="PNG")
+    return buf.getvalue(), lifted
+
+
+def presentation(key, row, root, role="primary"):
     if key == "php":
         paths = root.findall(".//" + SVG + "path")
         selected = [node for node in paths if node.get("fill") == "#000000"]
@@ -81,6 +112,117 @@ def presentation(key, row, root):
         for node in paths:
             if node.get("fill") is not None and node not in selected:
                 node.set("fill", "none")
+    elif key == "goose":
+        rects = root.findall(".//" + SVG + "rect")
+        groups = root.findall(SVG + "g")
+        need(len(rects) == 1 and len(groups) == 1, "unexpected Goose structure")
+        canvas = _svg_canvas((454, 416, 1160, 1158), (1160, 1158))
+        group = deepcopy(groups[0])
+        for p in group.findall(".//" + SVG + "path"):
+            p.set("fill", "#000000")
+        canvas.append(group)
+        root = canvas
+    elif key == "sanity":
+        paths = root.findall(".//" + SVG + "path")
+        need(len(paths) == 1, "unexpected Sanity path set")
+        canvas = _svg_canvas((66, 98, 378, 314), (378, 314))
+        p = deepcopy(paths[0])
+        p.set("fill", "#000000")
+        canvas.append(p)
+        root = canvas
+    elif key == "mastra":
+        groups = root.findall(SVG + "g")
+        need(len(groups) == 1 and len(root.findall(SVG + "path")) == 1, "unexpected Mastra structure")
+        canvas = _svg_canvas((38, 98, 324, 204), (324, 204))
+        group = deepcopy(groups[0])
+        for p in group.findall(".//" + SVG + "path"):
+            p.set("fill", "#000000")
+        canvas.append(group)
+        root = canvas
+    elif key == "micro":
+        paths = root.findall(".//" + SVG + "path")
+        need(len(paths) == 2 and paths[1].get("fill") == "#ffffff", "unexpected Micro path set")
+        canvas = _svg_canvas((27, 26, 50.5, 61.5), (50.5, 61.5))
+        p = deepcopy(paths[1])
+        p.set("fill", "#000000")
+        p.attrib.pop("stroke-width", None)
+        canvas.append(p)
+        root = canvas
+    elif key == "tilt":
+        paths = root.findall(".//" + SVG + "path")
+        need(len(paths) == 2 and paths[1].get("fill") == "white", "unexpected Tilt path set")
+        canvas = _svg_canvas((5.6, 5.6, 12.8, 12.8), (12.8, 12.8))
+        p = deepcopy(paths[1])
+        p.set("fill", "#000000")
+        canvas.append(p)
+        root = canvas
+    elif key == "emacs":
+        paths = root.findall(".//" + SVG + "path")
+        need(len(paths) == 4 and paths[3].get("fill") == "#ffffff", "unexpected Emacs path set")
+        canvas = _svg_canvas((99, 80, 292, 344), (292, 344))
+        p = deepcopy(paths[3])
+        p.set("fill", "#000000")
+        p.attrib.pop("fill-opacity", None)
+        canvas.append(p)
+        root = canvas
+    elif key == "btop":
+        paths = root.findall(".//" + SVG + "path")
+        need(
+            len(paths) == 3 and paths[2].get("fill") == "url(#red-stripes)",
+            "unexpected btop path set",
+        )
+        canvas = _svg_canvas((0, 0, 49, 80), (49, 80))
+        defs = ET.SubElement(canvas, SVG + "defs")
+        grad = ET.SubElement(
+            defs, SVG + "linearGradient", id="btop-red", x1="0", y1="0", x2="0", y2="1"
+        )
+        for offset, stop_color in (
+            ("0", "#FF6E63"),
+            ("0.25", "#FF554A"),
+            ("0.5", "#F53E32"),
+            ("0.75", "#E02E24"),
+            ("1", "#CC241C"),
+        ):
+            ET.SubElement(grad, SVG + "stop", {"offset": offset, "stop-color": stop_color})
+        p = deepcopy(paths[2])
+        p.set("fill", "url(#btop-red)")
+        canvas.append(p)
+        root = canvas
+    elif key == "d2":
+        paths = root.findall(".//" + SVG + "path")
+        need(len(paths) == 8, "unexpected D2 path set")
+        canvas = _svg_canvas((17.4, 22.6, 46, 45.6), (46, 45.6))
+        for src, tint in zip(paths[5:8], ("#5E83FA", "#9DB2FF", "#3C63EB")):
+            p = deepcopy(src)
+            p.set("fill", tint)
+            canvas.append(p)
+        root = canvas
+    elif key == "hermes":
+        strokes = [p for p in root.findall(".//" + SVG + "path") if p.get("stroke-width") == "2.5"]
+        need(len(strokes) == 2, "unexpected Hermes serpent strokes")
+        for p in strokes:
+            p.set("stroke-width", "3.8")
+        for el in root.iter():
+            if isinstance(el.tag, str) and el.get("opacity"):
+                el.set("opacity", "1")
+        root.set("viewBox", "9 5 46 52")
+        root.set("width", "46")
+        root.set("height", "52")
+    elif key == "hunk":
+        paths = root.findall(".//" + SVG + "path")
+        need(
+            len(paths) == 1
+            and paths[0].get("d") == "M0 0h100v99H0zM6 5H46V28H94V93H54V70H46V93H6z",
+            "unexpected Hunk path",
+        )
+        paths[0].set("d", "M0 0h100v99H0zM10 10H45V32H90V89H55V67H45V89H10z")
+        if role == "monoOnLight":
+            paths[0].set("fill", "#000000")
+        elif role == "monoOnDark":
+            paths[0].set("fill", "#FFFFFF")
+        root.set("viewBox", "0 0 100 99")
+        root.set("width", "100")
+        root.set("height", "99")
     if "colorHex" in row:
         need(palette(root) == ["#FF000000"], "expected an uncoloured mask")
         root.set("fill", f"#{row['colorHex']:06X}")
@@ -141,12 +283,17 @@ def compile_role(cache, title, key, row, role, data):
     files = {}
     if raw.startswith(PNG):
         need(key in PNG_ORIGINALS and role == "primary", f"unreviewed PNG for {key}")
-        image = png(raw)
-        meta.update(method="publisher PNG", size=list(image.size))
-        files[("drawable-nodpi", "png")] = raw
+        if key == "clang":
+            out_bytes, image = _lift_clang_png(raw)
+            meta.update(method="adapted PNG", size=list(image.size))
+            files[("drawable-nodpi", "png")] = out_bytes
+        else:
+            image = png(raw)
+            meta.update(method="publisher PNG", size=list(image.size))
+            files[("drawable-nodpi", "png")] = raw
     else:
         need(key not in PNG_ORIGINALS, "unexpected replacement for a publisher PNG")
-        root = presentation(key, row, parse(key, role, raw, data["artworkSha256"]))
+        root = presentation(key, row, parse(key, role, raw, data["artworkSha256"]), role)
         box, size = viewport(root)
         if row.get("source", "").startswith("simple-icons:"):
             simple_path(root)

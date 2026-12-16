@@ -21,7 +21,7 @@ class BrandIconsTest {
         val old = File("src/main/res/drawable").listFiles()!!.filter { file ->
             listOf("ic_brand_", "ic_agent_", "ic_mark_").any { file.name.startsWith(it) }
         }
-        assertEquals(26, old.size)
+        assertEquals(25, old.size)
         val xml = old.single { it.name == "ic_brand_tailscale.xml" }.readText()
         assertTrue("android:viewportWidth=\"24\"" in xml && "android:viewportHeight=\"24\"" in xml)
         assertEquals(1, Regex("<path\\b").findAll(xml).count())
@@ -30,7 +30,7 @@ class BrandIconsTest {
         for (s in listOf("login card", "Settings", "Tailscale", "Simple Icons 16.38.1", "CC0 1.0", "trademarks", "no endorsement")) {
             assertTrue(s, s in section)
         }
-        assertTrue("ic_agent_omp.xml" in section && "ic_mark_pi.xml" in section && "CC BY-SA 3.0" in section)
+        assertTrue("ic_agent_omp.xml" in section && "ic_mark_pi.xml" in section && "CC BY 3.0" in section)
     }
 
     @Test fun originalProgramsKeepTheirTilesAndNewProgramsUseTheCatalog() {
@@ -54,19 +54,20 @@ class BrandIconsTest {
             "fish" to R.drawable.ic_mark_fish,
             "bun" to R.drawable.ic_brand_bun,
             "pnpm" to R.drawable.ic_brand_pnpm,
-            "neovim" to R.drawable.ic_brand_neovim,
+            "neovim" to R.drawable.ic_glyph_neovim,
             "docker" to R.drawable.ic_brand_docker,
             "zsh" to R.drawable.ic_brand_zsh,
             "htop" to R.drawable.ic_brand_htop,
             "python" to R.drawable.ic_brand_python,
             "git" to R.drawable.ic_brand_git,
+            "azure" to R.drawable.ic_drawn_azure,
+            "heroku" to R.drawable.ic_drawn_heroku,
+            "terminal" to R.drawable.ic_drawn_terminal,
         )
         for ((key, drawable) in originals) {
             assertEquals(key, drawable, classicIcon(programIcon(key).glyphID)?.logo)
         }
-        assertEquals("A", classicIcon("azure")?.letter)
-        assertEquals("H", classicIcon("heroku")?.letter)
-        assertEquals(">_", classicIcon(programIcon(null).glyphID)?.letter)
+        assertEquals(R.drawable.ic_drawn_terminal, classicIcon(programIcon(null).glyphID)?.logo)
         for (key in listOf("btop", "jupyter", "browser", "cua")) {
             assertNull(key, classicIcon(programIcon(key).glyphID))
         }

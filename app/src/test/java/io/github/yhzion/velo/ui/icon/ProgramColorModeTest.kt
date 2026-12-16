@@ -113,8 +113,8 @@ class ProgramColorModeTest {
     }
 
     @Test fun themesRespectTheWholeShellGroupAndThePermittedArtworkEditions() {
-        val flexible = setOf("terminal", "top", "log", "sleep", "caffeinate", "shell-manual", "shell-container", "shell-curl")
-        val fixed = setOf("bash", "fish", "zsh", "nushell")
+        val flexible = setOf("terminal", "top", "log", "sleep", "caffeinate", "shell-manual", "shell-container", "shell-curl", "nushell")
+        val fixed = setOf("bash", "fish", "zsh")
         assertEquals(flexible + fixed, ProgramIconDefinitions.catalog.glyphIDs.filter(::isShell).toSet())
         for (palette in listOf(VeloPalettes.dark, ReferencePalettes.light)) for (style in ShellIconTheme.entries) {
             val original = TabTileConfiguration(darkSurface = palette.dark, shellColors = palette.chrome)

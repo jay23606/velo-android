@@ -32,17 +32,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.luminance
 import io.github.yhzion.velo.R
+import io.github.yhzion.velo.ui.icon.IconPlate
 import io.github.yhzion.velo.ui.icon.ShellIconTheme
 import io.github.yhzion.velo.ui.icon.TabTileConfiguration
+import io.github.yhzion.velo.ui.icon.brush
 import io.github.yhzion.velo.ui.icon.isShell
+import io.github.yhzion.velo.ui.icon.sourceBrush
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val ClaudeFill = Brush.verticalGradient(0f to Color(0xFFD59773), 0.6f to Color(0xFFC27649), 1f to Color(0xFFBB7146))
+private val ClaudeFill = Brush.verticalGradient(0f to Color(0xFFB55A2E), 0.6f to Color(0xFFA34B22), 1f to Color(0xFF96421B))
 private val CodexFill = Brush.verticalGradient(listOf(Color.White, Color(0xFFE3E3E3)))
 /** omp's and pi's fills: the marks the app drew for them before the redesign. */
 private val OmpFill = Brush.linearGradient(listOf(Color(0xFFEC5FCD), Color(0xFF696AFF)))
 private val PiFill = SolidColor(Color(0xFF30556B))
+private val AzureFill = Brush.verticalGradient(listOf(Color(0xFF0072C6), Color(0xFF005596)))
+private val HerokuFill = Brush.verticalGradient(listOf(Color(0xFF6B48B8), Color(0xFF513296)))
 
 /** A filled face's top highlight and a layer's rim (Tile board). */
 private val FaceHighlight = Color.White.copy(alpha = 0.25f)
@@ -58,37 +66,39 @@ internal class ClassicIcon(
     val ink: Color? = null,
     val fill: Brush? = null,
     val monospace: Boolean = false,
+    val scale: Float = 0.6f,
+    val tintable: Boolean = true,
 )
 
 private val classicIcons = mapOf(
     "claude" to ClassicIcon(R.drawable.ic_brand_claude, ink = Color.White, fill = ClaudeFill),
-    "antigravity" to ClassicIcon(R.drawable.ic_agent_antigravity),
+    "antigravity" to ClassicIcon(R.drawable.ic_agent_antigravity, scale = 0.68f),
     "codex" to ClassicIcon(R.drawable.ic_agent_openai, ink = Color.Black, fill = CodexFill),
     "omp" to ClassicIcon(R.drawable.ic_agent_omp, ink = Color.White, fill = OmpFill),
-    "pi" to ClassicIcon(R.drawable.ic_mark_pi, ink = Color.White, fill = PiFill),
-    "gemini" to ClassicIcon(R.drawable.ic_brand_googlegemini, ink = Color(0xFF8E75B2)),
+    "pi" to ClassicIcon(R.drawable.ic_mark_pi, ink = Color.White, fill = PiFill, scale = 0.68f),
+    "gemini" to ClassicIcon(R.drawable.ic_brand_googlegemini, ink = Color(0xFFA88FE2), scale = 0.74f),
     "opencode" to ClassicIcon(R.drawable.ic_brand_opencode),
     "copilot" to ClassicIcon(R.drawable.ic_mark_copilot),
     "cursor" to ClassicIcon(R.drawable.ic_brand_cursor),
-    "kiro" to ClassicIcon(R.drawable.ic_mark_kiro, ink = Color(0xFFB794FF)),
-    "amp" to ClassicIcon(R.drawable.ic_mark_amp, ink = Color(0xFFFF906B)),
+    "kiro" to ClassicIcon(R.drawable.ic_mark_kiro, ink = Color(0xFFB794FF), scale = 0.66f),
+    "amp" to ClassicIcon(R.drawable.ic_mark_amp, ink = Color(0xFFFF906B), scale = 0.74f),
     "kimi" to ClassicIcon(R.drawable.ic_brand_kimi),
-    "bash" to ClassicIcon(R.drawable.ic_mark_bash, ink = Color(0xFF81C76B)),
-    "vim" to ClassicIcon(R.drawable.ic_brand_vim, ink = Color(0xFF64B76D)),
+    "bash" to ClassicIcon(R.drawable.ic_mark_bash, ink = Color(0xFF81C76B), scale = 0.66f),
+    "vim" to ClassicIcon(R.drawable.ic_brand_vim, ink = Color(0xFF5FC46B), scale = 0.62f),
     "node" to ClassicIcon(R.drawable.ic_brand_nodedotjs, ink = Color(0xFF78B65F)),
-    "github" to ClassicIcon(R.drawable.ic_brand_github),
-    "fish" to ClassicIcon(R.drawable.ic_mark_fish, ink = Color(0xFF71C6C2)),
+    "github" to ClassicIcon(R.drawable.ic_brand_github, scale = 0.64f),
+    "fish" to ClassicIcon(R.drawable.ic_mark_fish, ink = Color(0xFF71C6C2), scale = 0.76f),
     "bun" to ClassicIcon(R.drawable.ic_brand_bun),
     "pnpm" to ClassicIcon(R.drawable.ic_brand_pnpm, ink = Color(0xFFF69220)),
-    "neovim" to ClassicIcon(R.drawable.ic_brand_neovim, ink = Color(0xFF57A143)),
+    "neovim" to ClassicIcon(R.drawable.ic_glyph_neovim, ink = Color(0xFF57A143), scale = 0.62f, tintable = false),
     "docker" to ClassicIcon(R.drawable.ic_brand_docker, ink = Color(0xFF2496ED)),
-    "zsh" to ClassicIcon(R.drawable.ic_brand_zsh, ink = Color(0xFFF15A24)),
-    "htop" to ClassicIcon(R.drawable.ic_brand_htop, ink = Color(0xFF009020)),
-    "python" to ClassicIcon(R.drawable.ic_brand_python, ink = Color(0xFF3776AB)),
-    "git" to ClassicIcon(R.drawable.ic_brand_git, ink = Color(0xFFF03C2E)),
-    "azure" to ClassicIcon(letter = "A"),
-    "heroku" to ClassicIcon(letter = "H"),
-    "terminal" to ClassicIcon(letter = ">_", monospace = true),
+    "zsh" to ClassicIcon(R.drawable.ic_brand_zsh, ink = Color(0xFFFF6E3B), scale = 0.76f),
+    "htop" to ClassicIcon(R.drawable.ic_brand_htop, ink = Color(0xFF3CD466), scale = 0.66f),
+    "python" to ClassicIcon(R.drawable.ic_brand_python, ink = Color(0xFF5CA8E8)),
+    "git" to ClassicIcon(R.drawable.ic_brand_git, ink = Color(0xFFFF594B)),
+    "azure" to ClassicIcon(R.drawable.ic_drawn_azure, ink = Color.White, fill = AzureFill, scale = 0.76f),
+    "heroku" to ClassicIcon(R.drawable.ic_drawn_heroku, ink = Color.White, fill = HerokuFill, scale = 0.74f),
+    "terminal" to ClassicIcon(R.drawable.ic_drawn_terminal, scale = 0.80f),
 )
 
 internal fun classicIcon(glyphID: String): ClassicIcon? = classicIcons[glyphID]
@@ -106,7 +116,7 @@ internal fun ClassicLayer(icon: ClassicIcon, size: Dp, layer: TileLayer, mono: B
 }
 
 internal fun ClassicIcon.side(width: Float): Int = (width * when {
-    logo != null -> 0.6f
+    logo != null -> scale
     monospace -> 0.4f
     else -> 0.56f
 }).roundToInt()
@@ -124,7 +134,8 @@ internal fun ClassicIcon.foreground(glyphID: String, mono: Boolean, config: TabT
 @Composable
 internal fun ClassicFace(icon: ClassicIcon, glyphID: String, size: Dp, mono: Boolean, config: TabTileConfiguration, tag: String?) {
     ClassicPlate(icon, size, mono, config.darkSurface)
-    ClassicMark(icon, size, icon.foreground(glyphID, mono, config), tag)
+    val ink = if (!icon.tintable && !mono) Color.Unspecified else icon.foreground(glyphID, mono, config)
+    ClassicMark(icon, size, ink, tag)
 }
 
 @Composable
@@ -184,13 +195,48 @@ private fun topHighlight(size: Size, radius: Float, line: Float): TopHighlight {
 }
 
 /** The face: the fill, and a filled tile's [highlight] or a glass tile's rim. */
-private fun DrawScope.drawFace(fill: Brush, corner: Float, highlight: TopHighlight?, rim: Color) {
+private fun DrawScope.drawFace(fill: Brush, corner: Float, highlight: TopHighlight?, rim: Color, strokeWidth: Float = 1.dp.toPx()) {
     val radius = CornerRadius(corner)
     drawRoundRect(fill, cornerRadius = radius)
     if (highlight != null) {
         clipPath(highlight.outline) { drawPath(highlight.band, FaceHighlight) }
     } else {
-        val line = 1.dp.toPx()
-        drawRoundRect(rim, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(corner - line / 2), Stroke(line))
+        drawRoundRect(rim, Offset(strokeWidth / 2, strokeWidth / 2), Size(size.width - strokeWidth, size.height - strokeWidth), CornerRadius((corner - strokeWidth / 2).coerceAtLeast(0f)), Stroke(strokeWidth))
+    }
+}
+
+/** Unified Velo square plate matching ClassicPlate's silhouette, corner radius, and quiet finish. */
+internal fun Modifier.veloPlate(
+    plate: IconPlate,
+    radius: Dp,
+    glassEdge: Color,
+    unit: Dp = 1.dp,
+    brightness: Float = 1f,
+) = drawWithCache {
+    if (size.minDimension <= 0f) return@drawWithCache onDrawBehind {}
+    val r = radius.toPx().coerceIn(0f, size.minDimension / 2f)
+    val line = unit.toPx()
+    val mono = plate.monochrome
+    val fill = when {
+        mono -> SolidColor(if (plate.darkInkSurface) Color(0xFF353535) else Color(0xFFDEDEDE))
+        plate.source != null -> plate.source.sourceBrush(size, neutral = false)
+        else -> plate.brush(size)
+    }
+    val bg = plate.background
+    val chroma = max(bg.red, max(bg.green, bg.blue)) - min(bg.red, min(bg.green, bg.blue))
+    val darkGlass = !mono && plate.rim == null && bg.luminance() < 0.055f && chroma < 0.12f
+    val rim = when {
+        mono -> if (plate.darkInkSurface) LayerRim else Color.Black.copy(alpha = 0.14f)
+        plate.rim != null -> plate.rim
+        else -> glassEdge
+    }
+    val isBack = brightness < 1f
+    val highlight = if (!isBack && !mono && !darkGlass && plate.rim == null) topHighlight(size, r, line) else null
+    onDrawBehind {
+        if (isBack) {
+            drawLayer(fill, null, r, brightness, line)
+        } else {
+            drawFace(fill, r, highlight, rim, line)
+        }
     }
 }

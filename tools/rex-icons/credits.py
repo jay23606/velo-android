@@ -10,6 +10,7 @@ def edition(method):
     return {
         "VectorDrawable": "Android vector conversion",
         "publisher PNG": "unmodified publisher PNG",
+        "adapted PNG": "lossless contrast-lifted PNG derived from the original PNG",
         "rendered PNG": "lossless PNG renders of the original SVG",
     }[method]
 
@@ -72,6 +73,7 @@ def verify_credits(project, shapes, resources):
             expected = {
                 "VectorDrawable": "Android vector",
                 "rendered PNG": "lossless PNG",
+                "adapted PNG": "lossless PNG",
                 "publisher PNG": "original PNG",
             }[entry["method"]]
             need(expected in shapes[key]["changes"], f"disclose the technical conversion for {key}")

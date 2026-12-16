@@ -56,7 +56,7 @@ class TabTileStackDrawTest {
         Triple(t, 8, listOf(o, c, x, c, o, c, c)),
         Triple(c, 4, listOf(t, programIcon("neovim"), programIcon("docker"))),
         Triple(programIcon("btop"), 2, listOf(c)),
-        Triple(t, 2, listOf(programIcon("btop"))),
+        Triple(t, 2, listOf(programIcon("ollama"))),
     )
 
     private val size = 44f

@@ -84,14 +84,18 @@ class ProgramCardPaintTest {
         compose.setContent {
             val panel = state
             val config = panel.config
-            val geometry = cardGeometry(panel.width.toFloat(), config)
+            // Apple replay reference samples use the 1.30:1 horizontal card geometry.
+            val s = (panel.width - 2f) / 1.30f
+            val cardW = panel.width.toFloat()
+            val cardH = s + 2f
+            val radius = (cardH * config.cornerRadiusRatio).toInt().toFloat()
             CompositionLocalProvider(LocalDensity provides Density(4f)) {
                 Column(Modifier.testTag("cards").background(panel.surface)) {
                     for (group in panel.keys.chunked(9)) Row {
                         for (key in group) Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                             val base = programIcon(key).plate(config, fit = null)
-                            Box(Modifier.size(geometry.width.dp, geometry.height.dp)
-                                .tileCard(base, geometry.radius.dp, config))
+                            Box(Modifier.size(cardW.dp, cardH.dp)
+                                .tileCard(base, radius.dp, config))
                         }
                     }
                 }
@@ -160,17 +164,16 @@ class ProgramCardPaintTest {
             val key = "stack-$id-$width-$dark"
             val origin = bounds("box-$key").center
             val geometry = cardGeometry(width.toFloat(), Panel(width, dark, controls).config)
-            val cardHeight = if (width == 18) 14.307692f else 23.538462f
             val step = if (width == 18) 2.5f else 3.45f
-            assertEquals(cardHeight, geometry.height, 0.0001f)
-            val height = if (id == "claude") width.toFloat() else cardHeight
+            assertEquals(width.toFloat(), geometry.height, 0.0001f)
+            val height = width.toFloat()
             if (id == "claude") {
                 val side = if (width == 18) 11f else 18f
                 assertEquals(side * 4, bounds("$key-logo").width, 1f)
                 assertEquals(side * 4, bounds("$key-logo").height, 1f)
             }
-            assertEquals(if (width == 18) 4f else 7f, geometry.radius)
-            assertEquals(if (width == 18) 8.75f else 15f, geometry.slot)
+            assertEquals(if (width == 18) 5f else 8f, geometry.radius)
+            assertEquals(if (width == 18) 11.25f else 18.75f, geometry.slot)
             for (part in listOf("face", "logo")) {
                 val center = bounds("$key-$part").center
                 assertEquals("$key $part x", origin.x, center.x, 1f)
@@ -190,7 +193,7 @@ class ProgramCardPaintTest {
     @Test fun partialCardAlphaCompositesOnceAndTheBackingFillsItsOwnMask() {
         val config = Panel(30, true, controls).config
         val base = programIcon("claude").plate(config, fit = null)
-        val backing = checkNotNull(programIcon("moon").place(config, 30f, 1f, 4f).backing)
+        val backing = MarkBacking(Color(0xFF1639D1), round = true)
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(4f)) {
                 Row(Modifier.testTag("samples").background(Color.Black)) {
