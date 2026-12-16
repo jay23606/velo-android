@@ -101,7 +101,7 @@ private fun shownLinkTap(link: TerminalLink): LinkTap? {
 }
 
 /** The notice for a `rex://` link Velo does not open, such as a pairing link's: it says what Velo does open. */
-internal const val REX_LINK_REFUSED = "Velo opens a rex link only to a tab or to a Settings page."
+internal const val REX_LINK_REFUSED = "Velo opens a rex link only to a session, a tab or a Settings page."
 
 /**
  * What a tap on a `rex://` link does ([RexLink]): Velo opens the link itself, as Rex's clients do, and asks no app
@@ -114,10 +114,12 @@ internal fun rexTap(uri: String): RexTap = rexLink(uri)?.let(RexTap::Rex) ?: Rex
  * id the link names, which opens as a home-screen shortcut's tab does (#860). One Velo does not open says so on the
  * connection's notice, and nothing is launched.
  */
-internal fun openRexTap(conn: HostConnection, tap: RexTap, settings: (RexLink.Settings) -> Unit, tab: (String) -> Unit) {
+internal fun openRexTap(conn: HostConnection, tap: RexTap, settings: (RexLink.Settings) -> Unit,
+                        session: (RexLink.Session) -> Unit, tab: (String) -> Unit) {
     when (tap) {
         is RexTap.Rex -> when (val link = tap.link) {
             is RexLink.Settings -> settings(link)
+            is RexLink.Session -> session(link)
             is RexLink.Tab -> tab(link.window)
         }
         is RexTap.Refused -> conn.error = tap.notice

@@ -586,7 +586,8 @@ internal fun Workspace(
             app.ownConnection(r)?.let { c ->
                 val online = c.connected
                 StripRemote(r.id, r.label.ifEmpty { "Remote" }, active = c === conn, connected = online, icon = r.icon,
-                    chips = sessionChips(c.state) { row -> wantsAttention(c.activityReadState.activity(row, online)) })
+                    chips = sessionChips(c.state) { row -> wantsAttention(c.activityReadState.activity(row, online)) },
+                    instance = c.state.serverInstanceId)
             }
         })
     })
@@ -1312,7 +1313,8 @@ internal fun Workspace(
                                             }
                                             is LinkTap.File -> files.open(c, block, tap.target, notAFile)
                                             // A `rex://` link: Velo opens it, or says that it does not; no other app is asked for it (#860).
-                                            is RexTap -> openRexTap(c, tap, settings = { onSettings(it) }) { launches.open(it, LaunchKind.RexTab) }
+                                            is RexTap -> openRexTap(c, tap, settings = { onSettings(it) },
+                                                session = { launches.open(it.url(), LaunchKind.RexSession) }) { launches.open(it, LaunchKind.RexTab) }
                                             is LinkTap.Forward -> forward(tap.link, hidden = false)
                                             // The terminal did not show where it goes: the question does, and Open goes on as for a shown link.
                                             is LinkTap.Hidden -> when (val then = tap.then) {

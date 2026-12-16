@@ -180,14 +180,75 @@ class RexLinkGateTest {
         assertNull(rexTabPlace(a1, listOf(gone)) { up })
     }
 
+    @Test fun aShareLinkRequiresTheExactSessionTabAndInstanceWithoutChoosingAnAmbiguousRemote() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val a = Remote("remote:a", "A", "https://a.example")
+        val b = Remote("remote:b", "B", "https://b.example")
+        val same = listTheTabs().copy(serverInstanceId = "live")
+        val onA = fakeConnection(context, same)
+        val onB = fakeConnection(context, same.copy(serverInstanceId = "other"))
+        shadowOf(Looper.getMainLooper()).idle()
+        fun locate(link: RexLink.Session, remotes: List<Remote> = listOf(a, b)) =
+            rexSessionPlace(link, remotes) { if (it.id == a.id) onA else onB }
+        assertEquals(RexSessionPlace.Found(a, onA), locate(RexLink.Session("session:a", "live", a2)))
+        assertEquals(RexSessionPlace.Ambiguous, locate(RexLink.Session("session:a", window = a2)))
+        assertNull(locate(RexLink.Session("session:gone", "live", a2)))
+        assertNull(locate(RexLink.Session("session:a", "old", a2)))
+        assertNull(locate(RexLink.Session("session:a", "live", "window:gone")))
+        assertNull(locate(RexLink.Session("session:a", "live", a2), listOf(a.copy(disconnected = true), b)))
+    }
+
+    @Test fun aShareLinkWaitsForTheListedTabThenNavigatesOnlyToIt() {
+        val before = listTheTabs().copy(serverInstanceId = "live")
+        val link = RexLink.Session("session:a", "live", a2)
+        fun selections() = ShadowVeloCore.commands.filter { "\"op\":\"selectWindow\"" in it }
+        compose.runOnIdle {
+            ShadowVeloCore.commands.clear()
+            conn.publish(before.copy(sessions = emptyList()))
+        }
+        compose.setContent {
+            VeloTheme(size = UiSize.Medium) { rexSessionGate(app, link, 20_000L, leave = { left++ }).notice?.invoke() }
+        }
+        compose.onNodeWithText("Opening the tab…").assertIsDisplayed()
+        assertTrue(selections().isEmpty())
+        compose.runOnIdle { conn.publish(before) }
+        compose.waitForIdle()
+        assertEquals(listOf("{\"op\":\"selectWindow\",\"session\":\"session:a\",\"window\":\"$a2\"}"), selections())
+        assertEquals(0, left)
+        compose.runOnIdle { conn.publish(before.copy(window = a2)) }
+        awaitLeft()
+    }
+
+    @Test fun aVanishedTabDoesNotLeaveThePreviousRemote() {
+        lateinit var other: HostConnection
+        val target = listTheTabs().copy(serverInstanceId = "other")
+        compose.runOnIdle {
+            conn.publish(listTheTabs().copy(serverInstanceId = "live"))
+            app.addRemote("Other", "https://other.example.com")
+            other = checkNotNull(app.connectionOf(app.saved.last()))
+            other.publish(target)
+        }
+        compose.setContent {
+            VeloTheme(size = UiSize.Medium) {
+                rexSessionGate(app, RexLink.Session("session:a", "other", a2), 20_000L, leave = { left++ }).notice?.invoke()
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(app.active === other)
+        compose.runOnIdle { other.publish(target.copy(sessions = emptyList())) }
+        compose.onNodeWithText("Velo couldn't open this tab.").assertIsDisplayed()
+        assertTrue(app.active === conn)
+        assertEquals(0, left)
+    }
+
     @Test fun aTapOnASettingsLinkOpensSettingsAndATabLinkOpensItsTab() {
         val settings = mutableListOf<RexLink.Settings>()
         val tabs = mutableListOf<String>()
         val c = fakeConnection(ApplicationProvider.getApplicationContext<Application>(), UiState(status = "connected"))
-        openRexTap(c, rexTap("rex://settings/terminal/cursor"), { settings += it }, { tabs += it })
+        openRexTap(c, rexTap("rex://settings/terminal/cursor"), { settings += it }, { error("not a session link") }, { tabs += it })
         assertEquals(listOf(RexLink.Settings(listOf("terminal", "cursor"))), settings)
         assertEquals(emptyList<String>(), tabs)
-        openRexTap(c, rexTap("rex://tab/$a2"), { settings += it }, { tabs += it })
+        openRexTap(c, rexTap("rex://tab/$a2"), { settings += it }, { error("not a session link") }, { tabs += it })
         assertEquals(listOf(a2), tabs)
         assertEquals(1, settings.size)
         assertNull(c.error)
@@ -197,7 +258,8 @@ class RexLinkGateTest {
         val settings = mutableListOf<RexLink.Settings>()
         val tabs = mutableListOf<String>()
         val c = fakeConnection(ApplicationProvider.getApplicationContext<Application>(), UiState(status = "connected"))
-        openRexTap(c, linkTap(TerminalLink("url", "rex://pair?a=1&n=studio&t=2")) as RexTap, { settings += it }, { tabs += it })
+        openRexTap(c, linkTap(TerminalLink("url", "rex://pair?a=1&n=studio&t=2")) as RexTap,
+            { settings += it }, { error("pairing is not navigation") }, { tabs += it })
         assertEquals(REX_LINK_REFUSED, c.error)
         assertTrue(settings.isEmpty())
         assertTrue(tabs.isEmpty())
