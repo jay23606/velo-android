@@ -59,9 +59,6 @@ internal class SettingsSession(start: SettingsRoute, generation: Int) {
     var generation = generation
         internal set
 
-    /** Whether the settings last drew the unfolded layout, where a category is always shown. */
-    internal var wasExpanded = false
-
     /**
      * The scope of the open settings: work started in it lasts while they are open, whatever page is shown, and stops
      * when they close.

@@ -149,9 +149,14 @@ fun Modifier.groupInset(): Modifier {
  */
 @Composable
 fun GroupHeader(text: String, modifier: Modifier = Modifier, first: Boolean = false) {
+    GroupHeader(text, modifier, top = VeloTheme.medium(if (first) 12.dp else 20.dp), bottom = VeloTheme.space.s8)
+}
+
+@Composable
+internal fun GroupHeader(text: String, modifier: Modifier, top: Dp, bottom: Dp) {
     Text(
         text,
-        modifier.fillMaxWidth().padding(start = VeloTheme.space.s16, end = VeloTheme.space.s12, top = VeloTheme.medium(if (first) 12.dp else 20.dp), bottom = VeloTheme.space.s8)
+        modifier.fillMaxWidth().padding(start = VeloTheme.space.s16, end = VeloTheme.space.s12, top = top, bottom = bottom)
             .lineBoxOrTaller(VeloTheme.type.caption).semantics { heading() },
         style = VeloTheme.type.caption, fontWeight = FontWeight.Medium, color = VeloTheme.colors.textOnRaised,
     )

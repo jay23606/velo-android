@@ -1,8 +1,10 @@
 package io.github.yhzion.velo.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,12 +13,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.effectiveLineHeight
 import io.github.yhzion.velo.ui.theme.GroupCard
@@ -50,40 +54,66 @@ internal const val REMOTE_PROGRAM_COPY_NOTE = "Each remote has its own Links and
 @Composable
 internal fun TerminalSettings(host: SettingsHost) {
     val session = checkNotNull(LocalSettingsSession.current)
-    Column(Modifier.fillMaxWidth().testTag("terminal-content").padding(bottom = VeloTheme.space.s24)) {
-        GroupHeader("Typography", Modifier.testTag("appearance-terminal-header"), first = true)
-        GroupCard(Modifier.testTag("appearance-terminal-group")) {
-            TypographyRows(host) { session.openLevel(SettingsLevel.Font) }
-        }
-        GroupHeader("Colors", Modifier.testTag("terminal-colors-header"))
+    val space = VeloTheme.space
+    // Leave room for two full terminal lines by tightening only the gaps between groups.
+    Column(Modifier.fillMaxWidth().testTag("terminal-content").padding(bottom = space.s24)) {
+        Typography(host) { session.openLevel(SettingsLevel.Font) }
+        GroupHeader("Colors", Modifier.testTag("terminal-colors-header"), top = space.s8, bottom = space.s4)
         GroupCard(Modifier.testTag("terminal-colors-group")) { ColorRows(host) }
         // The single navigation row names this group and reads the current cursor once.
-        GroupCard(Modifier.padding(top = VeloTheme.space.s12)) { CursorRow(host) }
+        GroupCard(Modifier.padding(top = space.s8)) { CursorRow(host) }
         // What programs on a remote may do on this phone (#650): nothing until the person turns it on.
         // Opening links from Rex is each saved remote's own switch, in its details (#557).
-        GroupHeader("Permissions", Modifier.testTag("remotes-control-header"))
+        GroupHeader("Permissions", Modifier.testTag("remotes-control-header"), top = space.s8, bottom = space.s4)
         GroupCard(Modifier.testTag("remotes-control-group")) {
             SwitchRow(REMOTE_PROGRAM_COPY, host.settings.programCopy, { on ->
                 host.settings.saveProgramCopy(on)
                 host.pushSetting("programCopy", on)
             }, subtitle = REMOTE_PROGRAM_COPY_LINE, tag = "remotes-program-copy", paragraph = true)
         }
-        Text(REMOTE_PROGRAM_COPY_NOTE, Modifier.fillMaxWidth().testTag("remotes-program-copy-note").padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.space.s8),
+        Text(REMOTE_PROGRAM_COPY_NOTE, Modifier.fillMaxWidth().testTag("remotes-program-copy-note").padding(start = space.s4, end = space.s4, top = space.s4),
             style = VeloTheme.type.caption, color = VeloTheme.surface.secondary)
     }
 }
 
 @Composable
-private fun TypographyRows(host: SettingsHost, openFont: () -> Unit) {
-    val s = host.settings
-    NavigationRow("Font", openFont, tag = "appearance-font") {
-        // Imported family names are unbounded. Keep the full text in semantics and in the picker.
-        SettingSummary(s.font.label, "appearance-font-value", maxLines = 2)
+private fun Typography(host: SettingsHost, openFont: () -> Unit) {
+    val pane = host.focusedPaneText()
+    val density = LocalDensity.current
+    val basePx = (host.settings.fontSize * (density.density * density.fontScale)).coerceAtLeast(4f)
+    val space = VeloTheme.space
+    // A pinched pane can use nearly 300dp for two lines. Choose the layout by zoom, not by
+    // the slider value: the track must not change position or width during a drag.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Leave eight knob widths for each stacked slider, plus the card insets.
+        val minControls = VeloTheme.sizes.sliderKnob * 8 + space.s16 * 2
+        if (pane != null && pane.fontPx > basePx && density.fontScale <= 1f &&
+            maxWidth >= minControls + space.s8 + ZoomSampleWidth) {
+            FontSizePreview(host, pane) { TypographyRows(host, openFont) }
+        } else {
+            Column { TypographyRows(host, openFont) { FontSizePreview(host, pane) } }
+        }
     }
-    GroupDivider()
-    FontSizeSetting(host)
-    GroupDivider()
-    LineHeightSetting(host)
+}
+
+@Composable
+private fun TypographyRows(host: SettingsHost, openFont: () -> Unit, inlinePreview: (@Composable () -> Unit)? = null) {
+    val space = VeloTheme.space
+    GroupHeader("Typography", Modifier.testTag("appearance-terminal-header"), top = 0.dp, bottom = space.s4)
+    GroupCard(Modifier.testTag("appearance-terminal-group")) {
+        // Allow an extra control height for the name so the narrower row keeps its tap area.
+        val sizes = VeloTheme.sizes
+        val row = if (inlinePreview == null) Modifier.heightIn(min = sizes.row + sizes.control) else Modifier
+        NavigationRow("Font", openFont, row, tag = "appearance-font") {
+            // Imported family names are unbounded. Keep the full text in semantics and in the picker.
+            SettingSummary(host.settings.font.label, "appearance-font-value", maxLines = 2)
+        }
+        GroupDivider()
+        FontSizeSetting(host)
+        if (inlinePreview != null) Box(Modifier.padding(end = space.s4)) { inlinePreview() }
+        GroupDivider()
+        LineHeightSetting(host)
+    }
 }
 
 @Composable
@@ -277,7 +307,6 @@ private val FontSizeStops = FontSizes.joinToString("\n") { fontSizeValue(it.toFl
 @Composable
 private fun FontSizeSetting(host: SettingsHost) {
     val s = host.settings
-    val space = VeloTheme.space
     TerminalSlider("appearance-font-size", FontSizeName, fontSizeValue(s.fontSize), FontSizeStops) { modifier ->
         VeloSlider(
             s.fontSize, { s.saveFontSize(it.roundToInt().toFloat()) },
@@ -286,7 +315,6 @@ private fun FontSizeSetting(host: SettingsHost) {
             onValueChangeFinished = { host.pushSetting("fontSize", s.fontSize) },
         )
     }
-    Box(Modifier.padding(end = space.s4)) { FontSizePreview(host) }
 }
 
 /** What the font size slider is called, by a screen reader as on the row. */

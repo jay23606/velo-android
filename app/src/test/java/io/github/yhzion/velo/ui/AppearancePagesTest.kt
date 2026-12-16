@@ -12,7 +12,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.TerminalFont
+import io.github.yhzion.velo.cellLineHeight
+import io.github.yhzion.velo.effectiveLineHeight
+import kotlin.math.ceil
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.UiSize
@@ -49,11 +53,18 @@ class AppearancePagesTest {
 
     private val padding = mutableListOf<Float>()
 
+    private var paneScale by mutableStateOf<Float?>(1f)
+
     private fun show(category: SettingsCategory = SettingsCategory.Workspace) {
+        val density = compose.density
         val host = object : SettingsHost by fake {
             override fun pushDisplay() { padding += panePaddingDp(fake.settings.paneStyle) }
             override fun pushSetting(key: String, value: Any) { pushes += key to value }
-            override fun focusedPaneText() = PaneText(34f, IntSize(840, 1230))
+            override fun focusedPaneText(): PaneText? {
+                val zoom = paneScale ?: return null
+                val px = fake.settings.fontSize * (density.density * density.fontScale)
+                return PaneText(px * zoom, IntSize(840, 1230))
+            }
         }
         compose.setContent {
             session = rememberSettingsSession(SettingsRoute(category))
@@ -145,6 +156,70 @@ class AppearancePagesTest {
         beside("appearance-line-height", "slider")
         assertTrue(pushes.isEmpty())
         assertTrue(padding.isEmpty())
+    }
+
+    @Test fun terminalFitsAtMaximumFontSizeWithAndWithoutAFocusedPane() {
+        fake.settings.saveFontSize(24f)
+        fake.settings.saveCursorStyle(CursorStyle.Underline)
+        fake.settings.saveBoldBright(BoldBright.Light)
+        show(SettingsCategory.Terminal)
+        val density = compose.density
+        assertEquals(2.625f, density.density, 0f)
+        assertEquals(1f, density.fontScale, 0f)
+        val font = TerminalFont.JETBRAINS
+        val line = cellLineHeight(fake.rasterizer.regularFaceOf(font))
+        val targets = listOf("appearance-font-row", "appearance-font-size-slider", "appearance-line-height-slider",
+            "appearance-text-contrast-row", "appearance-bold-bright-menu", "appearance-cursor-row", "remotes-program-copy-row")
+        for (long in listOf(false, true)) {
+            val areas = mutableMapOf<String, Int>()
+            for (zoom in listOf(null, 1f, 2f, HostConnection.MAX_SCALE)) {
+                compose.runOnIdle {
+                    paneScale = zoom
+                    fake.settings.saveFont(if (long) font.copy(label = "Monospace Extended ".repeat(7)) else font)
+                }
+                val name = "Terminal 393dp Medium at 24, zoom=$zoom long=$long"
+                tag("appearance-font-value").assertTextEquals(fake.settings.font.label)
+                val preview = tag("appearance-font-sample").assertContentDescriptionEquals("Preview of ${fake.settings.font.label} at 24")
+                if (zoom == null) tag("appearance-font-grid").assertDoesNotExist()
+                else tag("appearance-font-grid").assertIsDisplayed()
+                val sample = compose.textLayout("appearance-font-lines")
+                assertEquals(2, sample.lineCount)
+                assertFalse(name, sample.hasVisualOverflow)
+                val px = 24f * density.density * (zoom ?: 1f)
+                assertEquals(name, ceil(px * effectiveLineHeight(line, 1f)), with(density) { sample.layoutInput.style.lineHeight.toPx() }, .01f)
+                val height = tag("terminal-content").getUnclippedBoundsInRoot().height
+                println("$name: $height, preview ${preview.getUnclippedBoundsInRoot().height}")
+                assertTrue("$name: $height", height <= 720.dp)
+                for (id in targets) {
+                    val target = tag(id).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).fetchSemanticsNode()
+                    assertEquals("$name $id clipped", target.size.height.toFloat(), target.boundsInRoot.height, 1f)
+                    assertEquals("$name $id clipped", target.size.width.toFloat(), target.boundsInRoot.width, 1f)
+                    val area = target.size.width * target.size.height
+                    assertTrue("$name $id lost tap area", area >= areas.getOrPut(id) { area })
+                }
+            }
+        }
+        assertTrue(pushes.isEmpty())
+    }
+
+    @Test fun zoomedTypographyKeepsTheTracksStillAndShowsBothLinesAtMaximumSpacing() {
+        paneScale = HostConnection.MAX_SCALE
+        show(SettingsCategory.Terminal)
+        val size = tag("appearance-font-size-slider")
+        val start = size.getUnclippedBoundsInRoot()
+        for (value in listOf(8f, 24f)) {
+            size.performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+            assertEquals(start, size.getUnclippedBoundsInRoot())
+            assertEquals("fontSize" to value, pushes.last())
+        }
+        val spacing = tag("appearance-line-height-slider")
+        val before = spacing.getUnclippedBoundsInRoot()
+        spacing.performSemanticsAction(SemanticsActions.SetProgress) { it(1.5f) }
+        assertEquals(before, spacing.getUnclippedBoundsInRoot())
+        val sample = compose.textLayout("appearance-font-lines")
+        assertEquals(2, sample.lineCount)
+        assertFalse(sample.hasVisualOverflow)
+        assertTrue(tag("terminal-content").getUnclippedBoundsInRoot().height <= 720.dp)
     }
 
     @Test fun theExistingPaneStylePushesPaddingAndAllFourCornersRemainLocal() {

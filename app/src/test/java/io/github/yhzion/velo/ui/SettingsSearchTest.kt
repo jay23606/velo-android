@@ -225,6 +225,32 @@ class SettingsSearchTest {
         }
     }
 
+    @Test fun oldCategoryAndControlNamesWorkTogetherInEitherLanguage() {
+        settings.saveRailPosition(RailPosition.Dynamic)
+        val cases = listOf(
+            Triple("Workspace Rail position", "작업 공간 레일 위치", "workspace-rail-position"),
+            Triple("Workspace Switch action", "작업 공간 전환 동작", "workspace-rail-switch-action"),
+            Triple("Workspace Overview", "작업 공간 전체 보기", "workspace-overview"),
+            Triple("Workspace Session on last tab closed", "작업 공간 마지막 탭 닫기", "workspace-last-tab"),
+            Triple("Workspace Minimized windows", "작업 공간 최소화된 창", "workspace-minimized"),
+            Triple("Workspace Balance splits", "작업 공간 분할 균형", "workspace-auto-balance"),
+            Triple("Workspace Undo Close", "작업 공간 닫기 되돌리기", "workspace-undo-close"),
+            Triple("Workspace Keep screen on", "작업 공간 화면 켜짐 유지", "workspace-keep-screen-on"),
+            Triple("Appearance colored icons", "외관 컬러 아이콘", "appearance-icon-color"),
+            Triple("Appearance Shell icon color", "외관 셸 아이콘 색상", "appearance-shell-theme"),
+            Triple("Appearance Pane style", "외관 패널 스타일", "appearance-pane-style"),
+            Triple("Appearance Font size", "외관 글꼴 크기", "appearance-font-size"),
+            Triple("Remotes Import key", "원격 키 가져오기", "ssh-import-key"),
+            Triple("Remotes clipboard", "원격 클립보드", "remotes-program-copy"),
+            Triple("About Check for updates automatically", "정보 업데이트 자동 확인", "updates-auto-check"),
+        )
+        for ((english, korean, tag) in cases) {
+            for (query in listOf(english, korean)) {
+                assertEquals(query, listOf(settingRoute(tag)), find(query, emptyList()).map { it.route })
+            }
+        }
+    }
+
     @Test fun formerCategoriesAndCurrentHeadingsFindOneResultPerControl() {
         val cases = mapOf(
             "Appearance Typography 글꼴 크기" to "appearance-font-size",

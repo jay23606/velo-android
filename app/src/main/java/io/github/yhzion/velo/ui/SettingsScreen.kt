@@ -250,13 +250,10 @@ internal fun SettingsPanel(
 
     val listWidth = settingsListWidth(windowSize.width, windowSize.height)
     val expanded = listWidth != null
-    // Unfolded, a category is always shown; folding the screen goes on showing it rather than the categories.
-    val category = session.category ?: SettingsCategory.Workspace.takeIf { expanded || session.wasExpanded }
-    SideEffect {
-        if (!expanded && category != null) session.keep(category)
-        session.wasExpanded = expanded
-    }
+    val category = session.category
     val shown = category ?: SettingsCategory.Workspace
+    // Remember the default as soon as it is shown. The next frame can be a folded, restored session.
+    if (expanded && category == null) SideEffect { session.keep(shown) }
     val licensed = session.license?.takeIf { session.level == SettingsLevel.License }?.let { findLicense(it, catalog) }
     val remote = session.remoteId?.let { id -> host.saved.firstOrNull { it.id == id } }
     // A license that is no longer listed falls back to the list, and a saved remote that is gone to the remotes.

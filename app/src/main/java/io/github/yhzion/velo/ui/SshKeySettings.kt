@@ -547,7 +547,11 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
         val phone = rows.firstOrNull { it.key.phone }
         if (phone != null) PhoneKeyCard(phone, feedback.note(phone.key.id), ::act)
         // One node while the keys load and after they could not be read: it says so by a change.
-        else LiveText(if (shown == KeyList.Unavailable) KEYS_UNAVAILABLE else "", c.secondary)
+        else {
+            val unavailable = shown == KeyList.Unavailable
+            LiveText(if (unavailable) KEYS_UNAVAILABLE else "", c.secondary,
+                Modifier.shownSetting(if (unavailable) "ssh-import-key" else null))
+        }
         // While the passphrase question is open it says so itself, over the page.
         if (busy && locked == null) KeyBusyLine()
         Text(AUTHORIZED_KEYS_TEXT, Modifier.fillMaxWidth().testTag("ssh-install-hint").padding(start = VeloTheme.space.s6, end = VeloTheme.space.s6, top = VeloTheme.space.s10),

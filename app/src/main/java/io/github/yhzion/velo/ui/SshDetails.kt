@@ -766,7 +766,9 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
     val rows = kept?.let { k ->
         sshDetailRows(k.hostPort, k.hostKey, k.remembered, k.password, System.currentTimeMillis() / 1000, time = { dateAndTime(context, it) }, socketForgettable = k.poolRuns)
     }
-    sshDetailsUnread(loaded, kept)?.let { Text(it, style = VeloTheme.type.body, color = c.text) }
+    sshDetailsUnread(loaded, kept)?.let {
+        Text(it, Modifier.shownSetting(SshDetail.HostKey.tag), style = VeloTheme.type.body, color = c.text)
+    }
     for (row in rows.orEmpty()) {
         GroupDivider()
         // The host key's Forget waits until the row is of the host it would forget: after the changed key moves to or from a jump host, the rows are read again first.

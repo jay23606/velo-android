@@ -27,6 +27,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -236,6 +237,33 @@ class SettingsShellTest {
         width = UnfoldedWidth
         compose.waitForIdle()
         assertEquals(unfolded, scrolled(), 1f)
+    }
+
+    @Test fun restoringOnTheCoverKeepsTheUnchosenInterfaceButNotAfterBackToHome() {
+        val restoration = StateRestorationTester(compose)
+        // Read the new width only in the new composition. The old session never sees a live fold.
+        var launchWidth = UnfoldedWidth
+        restoration.setContent {
+            val context = LocalContext.current
+            val fake = remember { FakeSettingsHost(context) }
+            session = rememberSettingsSession()
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                SettingsShellFrame(fake, fake, remember { launchWidth }, session, height = 620)
+            }
+        }
+        title().assertTextEquals("Interface")
+        pageScroll().performScrollToNode(hasTestTag("workspace-undo-close-row"))
+        val before = scrolled()
+        assertTrue(before > 0f)
+        launchWidth = FoldedWidth
+        restoration.emulateSavedInstanceStateRestore()
+        title().assertTextEquals("Interface")
+        assertEquals(before, scrolled(), 1f)
+        compose.onNodeWithTag("settings-back").performClick()
+        title().assertTextEquals("Settings")
+        restoration.emulateSavedInstanceStateRestore()
+        title().assertTextEquals("Settings")
+        assertNull(session.category)
     }
 
     @Test fun aLinkThatComesWhileTheSettingsAreOpenGoesToItsPageAndTheSameLinkAgainToo() {

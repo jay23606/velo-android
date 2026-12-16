@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +19,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import io.github.yhzion.velo.FakeKeys
+import io.github.yhzion.velo.FakePrefs
+import io.github.yhzion.velo.FakeSealer
+import io.github.yhzion.velo.SshKeyTool
+import io.github.yhzion.velo.SshSecrets
 import io.github.yhzion.velo.TailnetState
 import io.github.yhzion.velo.core.ConnectionEnds
 import io.github.yhzion.velo.core.FailureReason
@@ -105,6 +111,67 @@ class SettingsShownSettingTest {
 
     @Test @Config(qualifiers = "w900dp-h760dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
     fun delayedSecurityRowsDoNotDisplaceAutomationInTheSheet() = delayedSecurity()
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun unavailableKeysShowTheReasonForTheMissingImportAction() = failedKeySearch(importKey = true)
+
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun unreadableSshDetailsShowTheReasonForTheMissingHostKey() = failedKeySearch(importKey = false)
+
+    private fun failedKeySearch(importKey: Boolean) {
+        val lab = Remote("lab", "Lab", "ssh://me@lab.example")
+        val words = if (importKey) "키 가져오기" else "호스트 키"
+        val target = if (importKey) "ssh-import-key" else "remote-details-host-key"
+        val reason = if (importKey) hasContentDescription(KEYS_UNAVAILABLE) else hasText(SSH_DETAILS_UNREAD)
+        val release = CountDownLatch(1)
+        fun unavailable(): Nothing {
+            assertTrue(release.await(10, TimeUnit.SECONDS))
+            error("unavailable")
+        }
+        lateinit var session: SettingsSession
+        lateinit var fake: FakeSettingsHost
+        compose.setContent {
+            val context = LocalContext.current
+            fake = remember {
+                FakeSettingsHost(context).apply {
+                    saved = listOf(lab)
+                    readSsh = { unavailable() }
+                }
+            }
+            val host = remember {
+                object : SettingsHost by fake {
+                    override val io = kotlinx.coroutines.Dispatchers.IO
+                    override val sshSecrets = SshSecrets(FakePrefs(), FakeSealer(), object : SshKeyTool by FakeKeys() {
+                        override fun generate(comment: String) = unavailable()
+                    })
+                }
+            }
+            session = rememberSettingsSession()
+            SettingsShellFrame(host, fake, FoldedWidth, session, height = 420)
+        }
+        compose.runOnIdle { session.query = words }
+        val hit = searchSettings(words, fake.settings, fake.saved, fake.tailnetState).single { it.route.setting == target }
+        try {
+            compose.onNodeWithTag("settings-search-hit-${hit.key}").performScrollTo().performClick()
+            compose.mainClock.advanceTimeBy(4_000)
+            compose.onNode(reason, true).assertDoesNotExist()
+            assertEquals("consumed while loading", target, session.shown.tag)
+        } finally {
+            release.countDown()
+        }
+        compose.waitUntil(5_000) { compose.onAllNodes(reason, true).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.waitForIdle()
+        if (importKey) {
+            compose.onNodeWithTag("ssh-import-key-button").assertDoesNotExist()
+            compose.onNodeWithTag("ssh-replace-key-button").assertExists()
+        } else {
+            assertEquals(lab.id, session.remoteId)
+            compose.onNode(hasContentDescription(SshDetail.HostKey.forgetDescription)).assertDoesNotExist()
+        }
+        compose.onNode(reason, true).assertIsDisplayed()
+        assertNull(session.shown.tag)
+    }
 
     private fun delayedSecurity() {
         val lab = Remote("lab", "Lab", "ssh://me@lab.example")
