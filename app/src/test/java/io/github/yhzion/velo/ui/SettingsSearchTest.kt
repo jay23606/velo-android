@@ -113,6 +113,86 @@ class SettingsSearchTest {
         assertEquals("Shell icon color", first("강조  외관").title)
     }
 
+    private fun assertDestination(query: String, title: String, route: SettingsRoute, saved: List<Remote>) {
+        val hit = find(query, saved).firstOrNull()
+        assertEquals(query, title, hit?.title)
+        assertEquals(query, route, hit!!.route)
+        val session = SettingsSession(SettingsRoute(), 0).apply { go(hit.route) }
+        assertEquals(query, route.category, session.category)
+        assertEquals(query, route.level, session.level)
+        assertEquals(query, route.remoteId, session.remoteId)
+        assertEquals(query, route.setting, session.shown.tag)
+        assertEquals(query, route.setting == null, session.top != null)
+    }
+
+    @Test fun thePanesHeadingAndCustomColorOpenTheSwatchOrPickerBeforeTabIconKeywords() {
+        for (tag in listOf("appearance-highlight-custom", "appearance-highlight-picker")) {
+            if (tag == "appearance-highlight-picker") settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
+            val route = SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight, setting = tag)
+            for (saved in listOf(emptyList(), listOf(ssh, web))) {
+                for (query in listOf("Panes Custom color", "Custom  color  Panes", "Panes › Custom color",
+                    "Interface › Panes › Custom color", "Interface›Panes›Customcolor", "사용자지정색 패널")) {
+                    assertDestination(query, "Custom color", route, saved)
+                }
+            }
+        }
+        assertEquals(listOf("Show colored icons", "Shell icon color", "Custom color"),
+            find("Appearance Custom", emptyList()).map { it.title })
+        assertEquals("Show colored icons", first("Panes color").title)
+    }
+
+    @Test fun exactNavigationPathsOpenThePageTopAndKeepEquallyNamedHostsFirst() {
+        for (page in SettingsNavigationEntries) for (name in listOf(page.title, page.ko)) {
+            val path = "${page.place} › $name"
+            for (query in setOf(path, path.replace(" ", ""), "$name ${page.category.title}")) {
+                val route = SettingsRoute(page.category, page.level)
+                assertDestination(query, page.title, route, listOf(ssh, web))
+                val hosts = listOf(ssh.copy(label = query), web.copy(label = query))
+                val hits = find(query, hosts)
+                assertEquals(query, hosts.map { it.id }, hits.take(2).map { it.route.remoteId })
+                assertEquals(query, route, hits[2].route)
+            }
+        }
+    }
+
+    @Test fun aRemoteDetailCanBeQualifiedByTheSavedHeadingOrTheActualHost() {
+        val route = SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails,
+            setting = "remote-details-host-key", remoteId = ssh.id)
+        for (query in listOf("Remote Hosts Host key", "Saved Host key", "호스트키 원격", "Lab Host key",
+            "Host key Lab", "RemoteHosts›Lab›Hostkey", "Remote Hosts › Lab › 호스트 키")) {
+            assertDestination(query, "Host key", route, listOf(web, ssh, ssh2))
+        }
+        assertDestination("Remote Hosts › Saved › Host key", "Host key", settingRoute("remotes-add-remote-row"), listOf(web))
+    }
+
+    @Test fun aFullKoreanBreadcrumbNamesTheRowWhileAPagePrefixKeepsItsOriginalOrder() {
+        settings.saveTapGestures(true)
+        for (query in listOf("키보드 › Tap gestures › 두 번 탭", "키보드›탭제스처›두번탭")) {
+            assertDestination(query, "Double tap", settingRoute("keyboard-double-tap"), emptyList())
+        }
+        assertEquals("Key feel & sounds", first("Keyboard›Keyfeel").title)
+        assertDestination("Keyboard›Keyfeel&sounds›Keyfeel", "Key feel", settingRoute("keyboard-feel"), emptyList())
+    }
+
+    @Test fun eachExactTitleWithItsHeadingOrPathOpensTheNamedDestinationFirst() {
+        for (entry in SettingsCatalog + SettingsNavigationEntries) {
+            val route = entry.needs(settings, TailnetState.Off)?.route ?: SettingsRoute(entry.category, entry.level,
+                setting = entry.tag, remoteId = ssh.id.takeIf { entry.perRemote != null })
+            for (name in setOf(entry.title, entry.ko, entry.ko.replace(" ", ""))) {
+                for (heading in entry.place.split(" › ") + entry.formerCategory?.split(", ").orEmpty()) {
+                    assertDestination("$heading $name", entry.title, route, listOf(ssh))
+                    assertDestination("$name $heading", entry.title, route, listOf(ssh))
+                }
+                // A root row has no page separator to search for.
+                if ('›' in entry.path) {
+                    val path = "${entry.place} › $name"
+                    assertDestination(path, entry.title, route, listOf(ssh))
+                    assertDestination(path.replace(" ", ""), entry.title, route, listOf(ssh))
+                }
+            }
+        }
+    }
+
     @Test fun oldPathsFindThePageInBothLanguagesWithoutRepeatingItsTitleOnScreen() {
         val pages = mapOf(
             "Keyboard" to listOf("Key bar", "Macros", "Key feel & sounds", "Tap gestures"),

@@ -95,6 +95,35 @@ internal class SettingEntry(
     val place = listOfNotNull(category.title, heading, level?.title?.takeUnless { it.isEmpty() || it == title }, subsection).joinToString(" › ")
     // A breadcrumb query still names the page itself, even when the result shows only its parent.
     val path = if (level?.title == title) "$place › $title" else place
+
+    // Only a title and its own headings qualify. A keyword, hint or child's
+    // location can still match, but cannot stand in for the destination.
+    private val names = listOfNotNull(title, ko, level?.title?.takeIf { tag == null }).map { it.compact() }
+    private val locations = buildSet {
+        for (aliases in listOfNotNull(formerCategory, sectionWords)) {
+            for (alias in aliases.split(", ")) add(alias.compact())
+        }
+        val parts = place.compact().split('›')
+        for (start in parts.indices) for (end in start + 1..parts.size) {
+            val location = parts.subList(start, end).joinToString("›")
+            add(location)
+            add(location.replace("›", ""))
+        }
+    }
+
+    fun namesDestination(query: String, remote: String? = null): Boolean {
+        fun here(location: String) = location in locations || oldPagePaths[location]?.contains(this) == true ||
+            remote != null && (location == remote || location == "${Remotes.title.compact()}›$remote")
+        if ('›' in query) {
+            // Root rows without a breadcrumb cannot supply a separator.
+            return '›' in path && (query.substringAfterLast('›') in names && here(query.substringBeforeLast('›')) ||
+                query.substringBefore('›') in names && here(query.substringAfter('›')))
+        }
+        return names.any { name ->
+            query == name || query.startsWith(name) && here(query.removePrefix(name)) ||
+                query.endsWith(name) && here(query.removeSuffix(name))
+        }
+    }
 }
 
 /** [prerequisite], while [on] is false with the settings: the row waits for it. */
@@ -375,8 +404,8 @@ private fun SettingEntry.hit(settings: Settings, tailnet: TailnetState): Setting
 }
 
 /**
- * The settings [query] finds, the best first: a name, English or Korean, that is the words, then one that starts with
- * them, then one holding them, then the other words, the lines written about it and the place. Every word of the
+ * The settings [query] finds, the best first: an exact English or Korean name, a name qualified by its location,
+ * a prefix, then a substring, then other words, the lines written about it and the place. Every word of the
  * query must be found. A row hidden behind another setting, with these [settings] and the node in [tailnet]
  * ([SettingEntry.needs]), is found with that setting's hint, and goes to it. A saved remote's own settings are listed
  * for each remote in [saved], and none is chosen for the person when there is none.
@@ -391,6 +420,8 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
     // Only add missing hits while typing. Keep ordinary keyword matches and their scores.
     val partial = if (compact != null && page == null)
         oldPagePaths.filterKeys { it.startsWith(compact) }.values.flatten().toSet() else emptySet()
+    // While typing an old breadcrumb keep its original page and child order.
+    val destination = if (partial.isEmpty()) compact ?: words.compact() else null
     // Keep the separator as a required token even in a partial path.
     val tokens = (if (path) words.replace("›", " › ") else words).split(' ').filter { it.isNotEmpty() }
     // For old breadcrumbs, a saved name must supply the separator itself. Preserve
@@ -398,8 +429,8 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
     val oldPath = compact?.substringBefore('›') in oldCategories
     val remoteTokens = if (oldPath) words.split(' ').filter { it.isNotEmpty() } else tokens
     val found = mutableListOf<Pair<Int, SettingsHit>>()
-    fun offerRemote(title: String, ko: String, others: List<String>, joined: String, hit: () -> SettingsHit) {
-        score(words, remoteTokens, title, ko, others, joined, joinKorean = !oldPath)?.let { found += it to hit() }
+    fun offerRemote(title: String, ko: String, others: List<String>, joined: String, exact: Boolean = false, hit: () -> SettingsHit) {
+        score(words, remoteTokens, title, ko, others, joined, exact, joinKorean = !oldPath)?.let { found += it to hit() }
     }
     for (entry in searchable) {
         // A complete path fixes the catalog results, but can also be a saved remote's name.
@@ -414,6 +445,8 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
             else -> entry.formerCategory
         } else entry.formerCategory
         val joined = compactCatalog[entry].orEmpty()
+        fun exact(remote: String? = null) = destination != null && !(oldPath && entry.perRemote != null) &&
+            entry.namesDestination(destination, remote)
         val others = if (oldPath && entry.perRemote != null)
             listOfNotNull(entry.words, entry.subtitle, RemotesWords.substringBefore(',')) + entry.notes
         else listOfNotNull(entry.words, entry.sectionWords, entry.subtitle, if (path) entry.path else entry.place, category) + entry.notes
@@ -424,16 +457,17 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
         }
         when {
             remotes == null -> {
-                val rank = score(words, tokens, entry.title, entry.ko, others, joined)
+                val rank = score(words, tokens, entry.title, entry.ko, others, joined, exact())
                 if (rank != null || entry in partial) found += (rank ?: PathScore) to entry.hit(settings, tailnet)
             }
-            remotes.isEmpty() -> offerRemote(entry.title, entry.ko, others, joined) {
+            remotes.isEmpty() -> offerRemote(entry.title, entry.ko, others, joined, exact()) {
                 val hint = if (entry.perRemote == PerRemote.Ssh) "In an SSH remote's details" else "In a saved remote's details"
                 SettingsHit(keyOf(entry.title), entry.title, Remotes.title, hint, settingRoute("remotes-add-remote-row"))
             }
             else -> for (remote in remotes) {
                 val name = remoteName(remote)
-                offerRemote(entry.title, entry.ko, others + name, joined + name.compact()) {
+                val label = name.compact()
+                offerRemote(entry.title, entry.ko, others + name, joined + label, exact(label)) {
                     SettingsHit(keyOf(entry.title) + "@" + remote.id, entry.title, "${Remotes.title} › $name", null,
                         SettingsRoute(Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id, setting = entry.tag))
                 }
@@ -457,12 +491,16 @@ private fun keyOf(title: String) = title.lowercase().replace(Regex("[^a-z0-9]+")
 
 /**
  * How well [words] name a setting called [title] and, in Korean, [ko], whose [others] are its other words; null when
- * they do not. Only [joined] allows a compact match to span fields. Either exact name comes first, then a prefix, then a substring.
+ * they do not. A literal name (including a saved host) beats a qualified title, then a prefix, then a substring.
  */
 private fun score(
-    words: String, tokens: List<String>, title: String, ko: String, others: List<String>, joined: String, joinKorean: Boolean = true,
+    words: String, tokens: List<String>, title: String, ko: String, others: List<String>, joined: String, exact: Boolean, joinKorean: Boolean = true,
 ): Int? {
     val names = listOf(title.lowercase(), ko.lowercase()).filter { it.isNotEmpty() }
+    if (words in names) return 0
+    // A compact path may join words within each segment. Plain searches
+    // still have to match the original fields before their rank changes.
+    if (exact && '›' in words) return 1
     val fields = names + others.map { it.lowercase() }
     val all = fields.joinToString(" ")
     val compact = words.replace(" ", "")
@@ -477,25 +515,11 @@ private fun score(
         }
     }
     return when {
-        names.any { it == words } -> 0
-        names.any { it.startsWith(words) } -> 1
-        names.any { name -> tokens.all { it in name } } -> 2
-        // Only break keyword/path ties for titles moved from Appearance. Its former category
-        // is a separate search field, even when the new path contains "Customize tabs".
-        AppearanceWords in others && matchesAppearanceTitle(tokens.filterNot { it == "›" }, title, ko) -> 3
+        exact -> 1
+        names.any { it.startsWith(words) } -> 2
+        names.any { name -> tokens.all { it in name } } -> 3
         else -> PathScore
     }
-}
-
-private fun matchesAppearanceTitle(tokens: List<String>, title: String, ko: String): Boolean {
-    if (tokens.isEmpty()) return false
-    val categories = AppearanceWords.lowercase().split(", ")
-    val name = when {
-        tokens.first() in categories -> tokens.drop(1)
-        tokens.last() in categories -> tokens.dropLast(1)
-        else -> tokens
-    }.joinToString(" ")
-    return name.equals(title, ignoreCase = true) || name.replace(" ", "").equals(ko.replace(" ", ""), ignoreCase = true)
 }
 
 /** The settings' search field, over the categories: its words are the [session]'s, so folding the screen keeps them. */
