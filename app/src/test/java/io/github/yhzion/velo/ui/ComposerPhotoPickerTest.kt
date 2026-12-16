@@ -48,6 +48,7 @@ import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -117,11 +118,18 @@ class ComposerPhotoPickerTest {
     }
 
     /** A photo that reads nothing until [release] opens. */
-    private fun heldPhoto(release: CountDownLatch) = shadowOf(resolver).registerInputStream(photo, object : InputStream() {
+    private fun heldPhoto(release: CountDownLatch, entered: CountDownLatch? = null, interrupted: CountDownLatch? = null) =
+        shadowOf(resolver).registerInputStream(photo, object : InputStream() {
         val bytes = "photo".toByteArray()
         var at = 0
         override fun read(): Int {
-            release.await(30, TimeUnit.SECONDS)
+            entered?.countDown()
+            try {
+                release.await(30, TimeUnit.SECONDS)
+            } catch (e: InterruptedException) {
+                interrupted?.countDown()
+                throw e
+            }
             return if (at < bytes.size) bytes[at++].toInt() else -1
         }
     })
@@ -174,21 +182,30 @@ class ComposerPhotoPickerTest {
 
     @Test fun aReadThatNeverReturnsEndsAtTheLimitAndSendIsHadBackOnceItIsRemoved() {
         val release = CountDownLatch(1)
-        heldPhoto(release)
+        val entered = CountDownLatch(1)
+        val interrupted = CountDownLatch(1)
+        heldPhoto(release, entered, interrupted)
         show(DocumentPhotoFallback())
         compose.onNode(hasSetTextAction()).performTextInput("hello")
         pick(photo)
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Loading photo.png…").fetchSemanticsNodes().isNotEmpty() }
-        compose.runOnIdle { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(READ_LIMIT_MS + 1)) }
+        try {
+            assertTrue("the provider started reading", entered.await(5, TimeUnit.SECONDS))
+            compose.runOnIdle { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(READ_LIMIT_MS + 1)) }
+            assertTrue("the provider worker was interrupted", interrupted.await(5, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+        }
         loading().assertCountEquals(0)
         compose.onNodeWithText("Could not read the file.").assertIsDisplayed()
         // The failed load keeps Send off until it is taken away.
         compose.onNodeWithText("Send").assertIsNotEnabled()
+        pick(uri = null)
+        compose.onNodeWithText("Could not read the file.").assertIsDisplayed()
+        compose.onNodeWithText("Send").assertIsNotEnabled()
         compose.onNodeWithText("Attach…").assertIsEnabled().performClick()
         compose.onNodeWithText("Remove").performClick()
         compose.onNodeWithText("Send").assertIsEnabled()
-        // The read returns at last: nothing more is attached.
-        release.countDown()
         compose.onAllNodesWithContentDescription("Attachment photo.png").assertCountEquals(0)
     }
 }

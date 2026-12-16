@@ -81,6 +81,30 @@ class ShellUploadQueueTest {
 
     private fun idleFor(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
+    private class HeldRead {
+        val entered = CountDownLatch(1)
+        val interrupted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+
+        fun waitForRelease() {
+            entered.countDown()
+            try {
+                check(release.await(30, TimeUnit.SECONDS))
+            } catch (e: InterruptedException) {
+                interrupted.countDown()
+                throw e
+            }
+        }
+
+        fun assertInterrupted() {
+            try {
+                assertTrue("abandoned provider read was interrupted", interrupted.await(5, TimeUnit.SECONDS))
+            } finally {
+                release.countDown()
+            }
+        }
+    }
+
     @Test fun itemsGoOneAtATimeEachUnderItsOwnTokenAndTheConnectionIsClaimedForTheRun() {
         host.answer = ShellUploadOutcome.Inserted("/srv/a")
         val queue = queue("a.txt", "b.txt")
@@ -129,22 +153,22 @@ class ShellUploadQueueTest {
     }
 
     @Test fun cancelOfAnItemBeingReadDropsItsLateResultAndTheRunGoesOn() {
-        val release = CountDownLatch(1)
+        val held = HeldRead()
         reading = { item, _ ->
-            if (item.name == "slow.txt") release.await(30, TimeUnit.SECONDS)
+            if (item.name == "slow.txt") held.waitForRelease()
             ShellArchive(item.name, ByteArray(1536), 1, 0)
         }
         host.answer = ShellUploadOutcome.Inserted("/srv/fast.txt")
         val queue = queue("slow.txt", "fast.txt")
         val slow = queue.items[0]
         queue.start()
-        await { queue.inFlight === slow }
+        await { held.entered.count == 0L }
         queue.cancel(slow)
         assertEquals(UploadResult.NotUploaded(UPLOAD_CANCELED), slow.done())
         assertEquals(UPLOAD_CANCELED, (slow.state as UploadState.Done).result.let { (it as UploadResult.NotUploaded).reason })
         // The next item starts at once; nothing of the slow one is ever sent.
         assertTrue(queue.inFlight === queue.items[1])
-        release.countDown()
+        held.assertInterrupted()
         await { !queue.running }
         assertEquals(listOf("fast.txt"), host.sends.map { it.archive.name })
         assertEquals(UploadResult.Inserted("/srv/fast.txt"), queue.items[1].done())
@@ -206,18 +230,17 @@ class ShellUploadQueueTest {
     }
 
     @Test fun thePaneChangingUnderAReadDropsTheReadAndEndsTheRun() {
-        val release = CountDownLatch(1)
-        reading = { item, _ -> release.await(30, TimeUnit.SECONDS); ShellArchive(item.name, ByteArray(1536), 1, 0) }
+        val held = HeldRead()
+        reading = { item, _ -> held.waitForRelease(); ShellArchive(item.name, ByteArray(1536), 1, 0) }
         val queue = queue("a.txt", "b.txt")
         queue.start()
-        await { queue.inFlight === queue.items[0] }
+        await { held.entered.count == 0L }
         queue.stop()
         assertEquals(UploadResult.NotUploaded(UPLOAD_TARGET_CHANGED), queue.items[0].done())
         assertEquals(UploadResult.NotUploaded(UPLOAD_TARGET_CHANGED), queue.items[1].done())
         assertFalse(queue.running)
         assertNull(host.uploadOwner)
-        release.countDown()
-        await { !queue.running && queue.inFlight == null }
+        held.assertInterrupted()
         assertTrue(host.sends.isEmpty())
     }
 
@@ -264,26 +287,25 @@ class ShellUploadQueueTest {
     }
 
     @Test fun aReadThatFailsOrNeverReturnsEndsItsItemWithTheReason() {
-        val release = CountDownLatch(1)
+        val held = HeldRead()
         reading = { item, _ ->
             when (item.name) {
                 "big" -> throw IOException(UPLOAD_TOO_LARGE)
-                "stuck" -> release.await(30, TimeUnit.SECONDS)
+                "stuck" -> held.waitForRelease()
             }
             ShellArchive(item.name, ByteArray(1536), 1, 0)
         }
         host.answer = ShellUploadOutcome.Inserted("/srv/ok")
         val queue = queue("big", "stuck", "ok")
         queue.start()
-        await { queue.inFlight === queue.items[1] }
+        await { held.entered.count == 0L }
         assertEquals(UploadResult.NotUploaded(UPLOAD_TOO_LARGE), queue.items[0].done())
         assertTrue(queue.items[1].state is UploadState.Reading)
-        // The limit ends a read that never returned; its late archive is dropped when it does.
+        // The limit settles the row and interrupts the worker, rather than leaving it behind.
         idleFor(READ_LIMIT_MS + 1)
         assertEquals(UploadResult.NotUploaded(UPLOAD_UNREADABLE), queue.items[1].done())
+        held.assertInterrupted()
         await { !queue.running }
-        assertEquals(listOf("ok"), host.sends.map { it.archive.name })
-        release.countDown()
         assertEquals(listOf("ok"), host.sends.map { it.archive.name })
     }
 
@@ -294,8 +316,8 @@ class ShellUploadQueueTest {
         // destroy() of the connection takes the notice and its owner away while the worker still runs.
         host.uploading = null
         host.uploadOwner = null
-        host.sends[0].done(ShellUploadOutcome.Unconfirmed)
-        assertEquals(UploadResult.Unconfirmed(UPLOAD_UNCONFIRMED), queue.items[0].done())
+        host.sends[0].done(ShellUploadOutcome.Saved("/srv/a.txt"))
+        assertEquals(UploadResult.Saved("/srv/a.txt"), queue.items[0].done())
         assertEquals(UploadResult.NotUploaded(UPLOAD_TARGET_CHANGED), queue.items[1].done())
         assertFalse(queue.running)
         assertEquals(1, host.sends.size)

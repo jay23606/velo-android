@@ -214,10 +214,27 @@ class ShellUploadArchiveTest {
         assertThrows(IOException::class.java) { readComposerBytes(ByteArray(COMPOSER_LIMIT + 1).inputStream(), 12) }
     }
 
+    @Test fun providerStreamsCloseOnSuccessAndWhenTheFileExceedsItsLimit() {
+        for (size in listOf(1, UPLOAD_LIMIT)) {
+            var closed = false
+            val file = UploadNode.File(size = null, modified = 0L) {
+                object : ByteArrayInputStream(ByteArray(size)) {
+                    override fun close() { closed = true }
+                }
+            }
+            if (size == 1) {
+                assertEquals(1, archiveUpload("folder", folder("file" to file)).size)
+            } else {
+                assertEquals(UPLOAD_TOO_LARGE, failure { archiveUpload("folder", folder("file" to file)) })
+            }
+            assertTrue("provider stream for $size bytes was closed", closed)
+        }
+    }
+
     @Test fun onlyARefusalKnownToSayNothingWasPublishedSaysNotUploaded() {
         assertEquals(UploadResult.Inserted("/tmp/a"), ShellUploadOutcome.Inserted("/tmp/a").toResult())
         assertEquals(UploadResult.Saved("/tmp/a"), ShellUploadOutcome.Saved("/tmp/a").toResult())
-        for (code in listOf("Canceled", "TargetChanged", "FileExists", "Unsupported", "Busy", "TooLarge", "NoMemory")) {
+        for (code in listOf("Canceled", "TargetChanged", "FileExists", "Unsupported", "Busy", "FileTooLarge", "BadFileName", "BadArchive", "TooManyEntries", "NoMemory")) {
             assertEquals(code, UploadResult.NotUploaded::class, ShellUploadOutcome.Refused(code).toResult()::class)
         }
         assertEquals(UploadResult.NotUploaded(UPLOAD_EXISTS), ShellUploadOutcome.Refused("FileExists").toResult())

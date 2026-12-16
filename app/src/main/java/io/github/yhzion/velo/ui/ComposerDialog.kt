@@ -65,7 +65,9 @@ import io.github.yhzion.velo.ui.theme.glass
 import io.github.yhzion.velo.ui.theme.saidBy
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -129,7 +131,6 @@ internal fun ComposerDialog(
             draft.loading = false
         } else {
             // Read on selection, never as a side effect of Send. Cancel/disposal cannot dispatch a late result.
-            draft.removeLoadError()
             draft.loading = true
             // Set on main only. A read that has not returned after READ_LIMIT_MS ends as unreadable whether or not
             // it ever returns, and its late result is dropped: the row would hold Send off for good.
@@ -144,12 +145,17 @@ internal fun ComposerDialog(
                 if (result == null || failure != null) draft.loadError = failure?.localizedMessage ?: "Could not read the file."
                 else {
                     if (!isCurrent()) draft.invalidate()
+                    draft.removeLoadError()
                     draft.attach(result.getOrThrow())
                 }
             }
-            val limit = Runnable { settle(null) }
-            main.postDelayed(limit, READ_LIMIT_MS)
-            scope.launch {
+            lateinit var reader: Job
+            reader = scope.launch(start = CoroutineStart.LAZY) {
+                val limit = Runnable {
+                    settle(null)
+                    reader.cancel()
+                }
+                main.postDelayed(limit, READ_LIMIT_MS)
                 val result = try {
                     Result.success(runInterruptible(Dispatchers.IO) {
                         context.contentResolver.loadDocument(uri) { name -> main.post { if (!settled) draft.pendingName = name } }
@@ -158,10 +164,12 @@ internal fun ComposerDialog(
                     throw e
                 } catch (e: Exception) {
                     Result.failure(e)
+                } finally {
+                    main.removeCallbacks(limit)
                 }
-                main.removeCallbacks(limit)
                 settle(result)
             }
+            reader.start()
         }
     }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), ::picked)
@@ -171,7 +179,6 @@ internal fun ComposerDialog(
         if (!isCurrent()) return
         if (action == AttachAction.Remove) return draft.removeLoadError()
         if (draft.editable && !draft.loading) {
-            draft.removeLoadError()
             draft.loading = true
             try {
                 if (action == AttachAction.Image) photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

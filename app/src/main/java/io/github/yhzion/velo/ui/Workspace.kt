@@ -314,7 +314,7 @@ internal fun Workspace(
     // opens at once, one to the remote's loopback asks with the forward question, as a tap on one does, and a file
     // of the remote or a mail link asks first too (#791). The file dialogs are questions as well: a request that comes
     // while the question before an app package or a download's dialog waits is answered `busy` (#791).
-    val callbackScreen by rememberUpdatedState(!settingsOpen && !palette && confirm == null && composer == null && !overview.isOpen)
+    val callbackScreen by rememberUpdatedState(!settingsOpen && !palette && confirm == null && composer == null && shellUpload == null && !overview.isOpen)
     val urlOpens = remember(conn) {
         UrlOpens(question = { linkQuestionOnScreen(linkQuestion, forwardPort) }, ask = { linkQuestion = it },
             files = RexFileOpener { block, path, why, done -> files.open(conn, block, path, why = why, done = done) },

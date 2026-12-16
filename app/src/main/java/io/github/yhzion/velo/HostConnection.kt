@@ -704,7 +704,7 @@ open class HostConnection(
      * Main-thread API. [token] is [shellUploadStart]'s, for this archive alone. [done] runs once on
      * main with [ShellUploadOutcome.Unconfirmed] when nothing was confirmed; nothing here sends an
      * archive again by itself. As a composer send, the worker holds the core ([composerRunning]) until
-     * it ends, and after [destroy] the answer is never confirmed.
+     * it ends. A later [destroy] does not change an already confirmed result.
      */
     internal fun shellUpload(
         session: String, block: String, epoch: Long, token: Long, name: String, archive: ByteArray, entries: Int, size: Int,
@@ -714,7 +714,7 @@ open class HostConnection(
         // These checks run before the core is called: nothing of the archive has been sent.
         if (epoch == 0L || destroyed || parked) return refuse("TargetChanged")
         if (composerRunning) return refuse("Busy")
-        if (archive.size > UPLOAD_LIMIT) return refuse("TooLarge")
+        if (archive.size > UPLOAD_LIMIT) return refuse("FileTooLarge")
         composerRunning = true
         shellToken = token
         val worker = Runnable {
@@ -723,8 +723,7 @@ open class HostConnection(
                 composerRunning = false
                 shellToken = null
                 if (destroyed && idle()) destroyCore()
-                // The core went with the connection: whether the archive reached the folder is not known.
-                done(if (destroyed) ShellUploadOutcome.Unconfirmed else HostConnection.shellUploadResult(answer))
+                done(HostConnection.shellUploadResult(answer))
             }
         }
         try {

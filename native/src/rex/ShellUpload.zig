@@ -63,7 +63,7 @@ pub const helper_script =
     \\
     \\def component(n):
     \\    b = os.fsencode(n)
-    \\    return 0 < len(b) <= 255 and n not in (".", "..") and "/" not in n and "\x00" not in n and not n.startswith(".velo-")
+    \\    return 0 < len(b) <= 255 and n not in (".", "..", ".velo-owner") and "/" not in n and "\x00" not in n and not n.startswith(".velo-upload-")
     \\
     \\def hexword(s, n):
     \\    return len(s) == n and all(c in "0123456789abcdef" for c in s)
@@ -139,10 +139,30 @@ pub const helper_script =
     \\        return call(sfd, os.fsencode(src), dfd, os.fsencode(dst), 1)
     \\    number = {"x86_64": 316, "aarch64": 276}.get(os.uname().machine)
     \\    if number is None:
-    \\        fail("Unsupported")
+    \\        ctypes.set_errno(errno.ENOSYS)
+    \\        return -1
     \\    libc.syscall.restype = ctypes.c_long
     \\    libc.syscall.argtypes = [ctypes.c_long, ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
     \\    return libc.syscall(number, sfd, os.fsencode(src), dfd, os.fsencode(dst), 1)
+    \\
+    \\def check_noreplace(sfd):
+    \\    # Probe on the actual destination filesystem, inside the private stage and before sending any data.
+    \\    src, taken, dst = ".velo-check-src", ".velo-check-taken", ".velo-check-dst"
+    \\    os.mkdir(src, 0o700, dir_fd=sfd)
+    \\    try:
+    \\        os.mkdir(taken, 0o700, dir_fd=sfd)
+    \\        try:
+    \\            if renameat2(sfd, src, sfd, taken) == 0 or ctypes.get_errno() != errno.EEXIST:
+    \\                return False
+    \\            return renameat2(sfd, src, sfd, dst) == 0
+    \\        finally:
+    \\            os.rmdir(taken, dir_fd=sfd)
+    \\    finally:
+    \\        for entry in (src, dst):
+    \\            try:
+    \\                os.rmdir(entry, dir_fd=sfd)
+    \\            except FileNotFoundError:
+    \\                pass
     \\
     \\def main():
     \\    a = sys.argv[1:]
@@ -163,23 +183,35 @@ pub const helper_script =
     \\            os.mkdir(stage, 0o700, dir_fd=cfd)
     \\        except OSError:
     \\            fail("StageNotMade")
+    \\        sfd, made_marker = -1, False
+    \\        reason = "StageNotMade"
     \\        try:
     \\            sfd = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=cfd)
-    \\        except OSError:
-    \\            sfd = -1
-    \\        try:
     \\            mfd = os.open(".velo-owner", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=sfd)
-    \\            os.write(mfd, os.fsencode(marker))
-    \\            os.close(mfd)
-    \\            os.close(sfd)
+    \\            made_marker = True
+    \\            try:
+    \\                remaining = os.fsencode(marker)
+    \\                while remaining:
+    \\                    written = os.write(mfd, remaining)
+    \\                    if written <= 0:
+    \\                        raise OSError("incomplete stage marker")
+    \\                    remaining = remaining[written:]
+    \\            finally:
+    \\                os.close(mfd)
+    \\            if not check_noreplace(sfd):
+    \\                reason = "Unsupported"
+    \\                raise OSError("no atomic no-replace rename")
     \\        except OSError:
     \\            try:
-    \\                if sfd >= 0:
-    \\                    os.close(sfd)
+    \\                if made_marker:
+    \\                    os.unlink(".velo-owner", dir_fd=sfd)
     \\                os.rmdir(stage, dir_fd=cfd)
     \\            except OSError:
     \\                pass
-    \\            fail("StageNotMade")
+    \\            fail(reason)
+    \\        finally:
+    \\            if sfd >= 0:
+    \\                os.close(sfd)
     \\        out({"status": "ok"})
     \\        return
     \\    if op == "clean":
@@ -204,20 +236,21 @@ pub const helper_script =
     \\        # The entry already there stays as it is; this upload's copy goes.
     \\        remove_stage(cfd, stage, marker)
     \\        fail("FileExists")
-    \\    try:
-    \\        after = os.stat(name, dir_fd=cfd, follow_symlinks=False)
-    \\    except OSError:
-    \\        fail("Unconfirmed")
-    \\    if (after.st_dev, after.st_ino) != (before.st_dev, before.st_ino):
-    \\        fail("Unconfirmed")
+    \\    path = cwd + name if cwd == "/" else cwd + "/" + name
     \\    try:
     \\        os.unlink(".velo-owner", dir_fd=sfd)
     \\        os.close(sfd)
     \\        os.rmdir(stage, dir_fd=cfd)
     \\    except OSError:
     \\        pass
-    \\    # Where it is now, as this process sees the directory: root takes no second slash.
-    \\    out({"status": "ok", "path": cwd + name if cwd == "/" else cwd + "/" + name})
+    \\    # The path, not just our open parent directory, must still name the published item.
+    \\    try:
+    \\        after = os.stat(path, follow_symlinks=False)
+    \\    except OSError:
+    \\        fail("Unconfirmed")
+    \\    if (after.st_dev, after.st_ino) != (before.st_dev, before.st_ino):
+    \\        fail("Unconfirmed")
+    \\    out({"status": "ok", "path": path})
     \\
     \\try:
     \\    main()

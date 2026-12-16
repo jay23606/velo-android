@@ -67,7 +67,9 @@ import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -107,6 +109,7 @@ internal const val UPLOAD_CHILD_NAME = "A name inside this folder cannot be sent
 internal const val UPLOAD_DUPLICATE = "Two things in this folder have the same name, so one would replace the other."
 internal const val UPLOAD_NAME_TOO_LONG = "A name inside this folder is too long to send."
 internal const val UPLOAD_TOO_MANY = "A folder can hold 256 entries at most in one upload."
+internal const val UPLOAD_BAD_ARCHIVE = "The selected item could not be prepared for upload."
 internal const val UPLOAD_TOO_DEEP = "A folder inside this one is nested too deeply to send."
 internal const val UPLOAD_TOO_LARGE = "Choose a file or folder of 8 MiB or less, archive included."
 internal const val UPLOAD_BUSY = "Another send is still in progress."
@@ -139,9 +142,8 @@ internal sealed interface ShellUploadOutcome {
     /** Published at [path]; the pane did not confirm taking the path. */
     data class Saved(val path: String) : ShellUploadOutcome
     /**
-     * An `error` answer with its [code]. Canceled, TargetChanged, FileExists, Unsupported, Busy,
-     * TooLarge and NoMemory say nothing was published; Timeout, and a code this app does not know,
-     * say nothing sure.
+     * An `error` answer with its [code]. Only a refusal known to precede publication says the item
+     * was not uploaded; another code does not confirm where it is.
      */
     data class Refused(val code: String) : ShellUploadOutcome
     /** No answer: the item may or may not be in the folder. */
@@ -186,7 +188,10 @@ internal fun ShellUploadOutcome.toResult(): UploadResult = when (this) {
         "FileExists" -> UploadResult.NotUploaded(UPLOAD_EXISTS)
         "Unsupported" -> UploadResult.NotUploaded(UPLOAD_UNSUPPORTED)
         "Busy" -> UploadResult.NotUploaded(UPLOAD_BUSY)
-        "TooLarge" -> UploadResult.NotUploaded(UPLOAD_TOO_LARGE)
+        "FileTooLarge" -> UploadResult.NotUploaded(UPLOAD_TOO_LARGE)
+        "BadFileName" -> UploadResult.NotUploaded(UPLOAD_BAD_NAME)
+        "BadArchive" -> UploadResult.NotUploaded(UPLOAD_BAD_ARCHIVE)
+        "TooManyEntries" -> UploadResult.NotUploaded(UPLOAD_TOO_MANY)
         "NoMemory" -> UploadResult.NotUploaded(UPLOAD_NO_MEMORY)
         else -> UploadResult.Unconfirmed(UPLOAD_UNCONFIRMED)
     }
@@ -280,8 +285,8 @@ internal class ShellUploadQueue(
 
     /** The claim on the connection ([ShellUploadHost.uploadOwner]) while a run goes on; null between runs. */
     private var owner: Any? = null
-    /** The reads that were given up (canceled, or the list stopped), so their late result is dropped. */
-    private val givenUp = HashSet<UploadItem>()
+    private var namingJob: Job? = null
+    private var readJob: Job? = null
     /** The token of the item being sent. */
     private var token: Long? = null
 
@@ -301,17 +306,20 @@ internal class ShellUploadQueue(
         if (room <= 0) return
         val taken = uris.take(room)
         naming = true
-        var settled = false
+        lateinit var worker: Job
         fun settle(picked: List<UploadItem>) {
-            if (settled) return
-            settled = true
+            if (namingJob !== worker || stopped) return
+            namingJob = null
             naming = false
-            if (!stopped) items += picked
+            items += picked
         }
-        // A slow provider can delay a display name, not the ability to upload or close the list.
-        val limit = Runnable { settle(taken.map { UploadItem(uploadFallbackName(it), it, folder) }) }
-        main.postDelayed(limit, 2_000L)
-        scope.launch {
+        worker = scope.launch(start = CoroutineStart.LAZY) {
+            // A slow name lookup must not hold the dialog open or tie up another provider read.
+            val limit = Runnable {
+                settle(taken.map { UploadItem(uploadFallbackName(it), it, folder) })
+                worker.cancel()
+            }
+            main.postDelayed(limit, 2_000L)
             try {
                 val picked = runInterruptible(Dispatchers.IO) { taken.map { UploadItem(uploadLabel(resolver, it, folder), it, folder) } }
                 settle(picked)
@@ -319,6 +327,15 @@ internal class ShellUploadQueue(
                 main.removeCallbacks(limit)
             }
         }
+        namingJob = worker
+        worker.start()
+    }
+
+    private fun cancelNaming() {
+        val worker = namingJob
+        namingJob = null
+        naming = false
+        worker?.cancel()
     }
 
     /** Takes an item out of the list before its turn. */
@@ -348,6 +365,7 @@ internal class ShellUploadQueue(
     fun stop() {
         if (stopped) return
         stopped = true
+        cancelNaming()
         val under = inFlight
         if (under != null) when (under.state) {
             is UploadState.Reading -> abandon(under, UPLOAD_TARGET_CHANGED)
@@ -360,9 +378,10 @@ internal class ShellUploadQueue(
     /** The dialog went: the item under way is canceled and the claim is given back at once. */
     fun dispose() {
         stopped = true
+        cancelNaming()
         val under = inFlight
         if (under != null) when (under.state) {
-            is UploadState.Reading -> givenUp += under
+            is UploadState.Reading -> under.state = UploadState.Done(UploadResult.NotUploaded(UPLOAD_TARGET_CHANGED))
             is UploadState.Sending -> cancelSend(under)
             else -> Unit
         }
@@ -381,9 +400,12 @@ internal class ShellUploadQueue(
 
     /** A read that will not be used: its late result is dropped, the item says why, and the run goes on. */
     private fun abandon(item: UploadItem, reason: String) {
-        givenUp += item
+        if (inFlight !== item || item.state !is UploadState.Reading) return
         inFlight = null
+        val worker = readJob
+        readJob = null
         item.state = UploadState.Done(UploadResult.NotUploaded(reason))
+        worker?.cancel()
         next()
     }
 
@@ -407,35 +429,40 @@ internal class ShellUploadQueue(
         inFlight = item
         item.state = UploadState.Reading(0)
         host.uploading = "Uploading ${item.name}…"
-        // A read that never returns would hold the claim, and refuse every paste and insert, for good.
-        val limit = Runnable { settled(item, null) }
-        main.postDelayed(limit, READ_LIMIT_MS)
-        scope.launch {
+        val worker = scope.launch(start = CoroutineStart.LAZY) {
+            // A read that never returns would hold the connection's claim indefinitely.
+            val limit = Runnable { abandon(item, UPLOAD_UNREADABLE) }
+            main.postDelayed(limit, READ_LIMIT_MS)
             val result = try {
                 Result.success(runInterruptible(Dispatchers.IO) {
-                    archive(item) { read -> main.post { if (inFlight === item) item.state = UploadState.Reading(read) } }
+                    archive(item) { read ->
+                        main.post { if (inFlight === item && item.state is UploadState.Reading) item.state = UploadState.Reading(read) }
+                    }
                 })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Result.failure(e)
+            } finally {
+                main.removeCallbacks(limit)
             }
-            main.removeCallbacks(limit)
             settled(item, result)
         }
+        readJob = worker
+        worker.start()
     }
 
     /**
-     * The one end of an item's read: its archive, or null when it did not return in time. A read
-     * that was given up ends here unclaimed. The item stays under way ([inFlight]) into its send,
-     * so Cancel, stop and dispose still find it there.
+     * Only the current read can start a send. Cancel, timeout and disposal stop accepting any
+     * result even when its provider does not honor interruption.
      */
-    private fun settled(item: UploadItem, result: Result<ShellArchive>?) {
-        if (!givenUp.add(item)) return
+    private fun settled(item: UploadItem, result: Result<ShellArchive>) {
+        if (inFlight !== item || item.state !is UploadState.Reading) return
+        readJob = null
         if (host.uploadOwner !== owner) return lost()
-        val failure = result?.exceptionOrNull()
-        if (result == null || failure != null) {
-            item.state = UploadState.Done(UploadResult.NotUploaded(failure?.localizedMessage ?: UPLOAD_UNREADABLE))
+        val failure = result.exceptionOrNull()
+        if (failure != null) {
+            item.state = UploadState.Done(UploadResult.NotUploaded(failure.localizedMessage ?: UPLOAD_UNREADABLE))
             return next()
         }
         send(item, result.getOrThrow())
@@ -488,6 +515,8 @@ internal class ShellUploadQueue(
         running = false
         token = null
         inFlight = null
+        readJob?.cancel()
+        readJob = null
         if (host.uploadOwner === owner) {
             host.uploadOwner = null
             host.uploading = null
@@ -695,7 +724,9 @@ internal fun archiveUpload(name: String, root: UploadNode, onRead: (Long) -> Uni
         // A size that says too much refuses the file before it is opened; the read refuses what a size hid.
         if (most < 0 || (node.size != null && node.size > most)) throw IOException(UPLOAD_TOO_LARGE)
         val before = size
-        val bytes = readBounded(node.open(), node.size, most, { read -> onRead(before + read) }) { IOException(UPLOAD_TOO_LARGE) }
+        val bytes = node.open().use { input ->
+            readBounded(input, node.size, most, { read -> onRead(before + read) }) { IOException(UPLOAD_TOO_LARGE) }
+        }
         tar.header(path, bytes.size, directory = false, modified = node.modified)
         tar.data(bytes)
         size = before + bytes.size

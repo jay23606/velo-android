@@ -8,6 +8,7 @@
 //! `lock` guards every field below it. Host callbacks run outside `lock`, serialized
 //! by `host_lock`, and must not call back into the core.
 const std = @import("std");
+const builtin = @import("builtin");
 const pane = @import("pane");
 const ws_mod = @import("../net/WebSocket.zig");
 const endpoint_mod = @import("../net/Endpoint.zig");
@@ -1029,8 +1030,10 @@ const Pending = union(enum) {
     pane_focused: u64,
     /// A request whose answer a thread other than the control thread waits for (`Core.ask`).
     ask: *Ask,
-    /// The caller stopped waiting for a sign-in tunnel create. Close its eventual answer.
-    late_callback_tunnel: []u8,
+    /// A detached create outlived its waiter. Close the block its eventual answer names.
+    late_close_block: []u8,
+    /// The upload worker stopped waiting, but later input still needs this write's answer.
+    shell_path_result,
     /// The originating pane's port scan, before a callback is shown for approval.
     callback_ports,
     callback_reply,
@@ -1930,8 +1933,14 @@ pub const Core = struct {
     download_cancel: std.atomic.Value(u64) = .init(0),
     /// The port forwards (#226), in the order they were made.
     forwards: std.ArrayList(*Forward) = .empty,
+    /// Ordinary tunnel creates whose returned block is not yet registered.
+    ordinary_forward_creates: usize = 0,
+    sweep_waiters: if (builtin.is_test) usize else void = if (builtin.is_test) 0 else {},
     /// While a sign-in tunnel is made, the sweep must not close its block as an orphan.
     callback_setup: union(enum) { idle, creating, checking: []const u8 } = .idle,
+    /// After the path frame leaves, input waits for its answer or the link's end, even if
+    /// the upload worker finished. Owns `block` until then.
+    shell_path_write: ?struct { id: u64, block: []const u8, deadline: i64, sent: bool = false } = null,
     /// The pane whose ports the app follows (#799), as its last `panePorts` left it.
     ports_watch: PortsWatch = .{},
     dock_tab: ?DockTab = null,
@@ -3671,7 +3680,7 @@ pub const Core = struct {
     /// has checked (`sessionForCommand`).
     fn writeText(self: *Core, block: []const u8, text: []const u8) bool {
         if (self.entries.get(block)) |entry| return self.queueInput(entry, text);
-        if (self.resume_pending) return false;
+        if (self.resume_pending or self.shellPathHeld(block)) return false;
         // Not a terminal this core mirrors: let the server decide.
         const payload = protocol.terminalWrite(self.gpa, self.selected.?, block, text) catch return false;
         return self.sendRequest(protocol.methods.terminalWrite, payload, .command);
@@ -3745,6 +3754,7 @@ pub const Core = struct {
 
     /// The write of a `paneWrite` that passed its checks.
     fn paneWriteSend(self: *Core, w: protocol.PaneWrite) void {
+        if (self.shellPathHeld(w.block)) return self.notePaneWrite(w.tag, .not_sent, "an upload path is still being inserted");
         const gpa = self.gpa;
         const tag = gpa.dupe(u8, w.tag) catch return self.notePaneWrite(w.tag, .not_sent, "out of memory");
         const write = protocol.terminalWrite(gpa, w.session, w.block, w.text) catch {
@@ -4392,6 +4402,7 @@ pub const Core = struct {
         const generation = self.composerGeneration(session, block);
         if (require_paste and generation != 0) {
             const entry = self.entries.get(block).?;
+            if (self.shellPathHeld(block)) return 0;
             if (self.composer != null or self.shell_upload != null or entry.write_inflight or entry.input.items.len != 0 or !pasteMode(entry)) return 0;
         }
         return generation;
@@ -4510,26 +4521,36 @@ pub const Core = struct {
         a.take_ports = std.mem.eql(u8, method, protocol.methods.terminalPorts);
         a.id = self.next_id;
         if (!self.sendRequest(method, payload, .{ .ask = a })) return error.NotConnected;
-        // An answer that comes after the wait gave up finds no request to match.
-        defer _ = self.pending.remove(a.id);
         const epoch = self.epoch;
+        defer self.finishAsk(a.id, if (self.ready and self.epoch == epoch and !self.quit) &close_owned else null);
         const deadline = ds.nowMs(self.io) + wait_ms;
         while (!a.done) {
             if (self.quit) return error.Canceled;
             if (stop) |s| if (s.*) return error.Canceled;
             if (self.epoch != epoch or !self.ready) return error.NotConnected;
             const remaining = deadline - ds.nowMs(self.io);
-            if (remaining <= 0) {
-                if (close_owned) |session| if (self.pending.getPtr(a.id)) |pending| {
-                    pending.* = .{ .late_callback_tunnel = session };
-                    close_owned = null;
-                    // The deferred `remove` now addresses no waiting request.
-                    a.id = 0;
-                };
-                return error.Timeout;
-            }
+            if (remaining <= 0) return error.Timeout;
             ds.timedWait(&self.lock, @intCast(remaining));
         }
+    }
+
+    fn finishAsk(self: *Core, id: u64, late_close: ?*?[]u8) void {
+        if (late_close) |owned| if (owned.*) |session| if (self.pending.getPtr(id)) |pending| {
+            pending.* = .{ .late_close_block = session };
+            owned.* = null;
+            return;
+        };
+        _ = self.pending.remove(id);
+    }
+
+    /// Detached blocks belong to this link; a late answer closes only the block it names.
+    /// Takes the request payload, as `ask` does.
+    fn askBlock(self: *Core, a: *Ask, session: []const u8, payload: []u8, stop: ?*const bool, wait_ms: i64) !void {
+        const late = self.gpa.dupe(u8, session) catch |err| {
+            self.gpa.free(payload);
+            return err;
+        };
+        return self.askOnLink(a, protocol.methods.newBlock, payload, stop, wait_ms, late);
     }
 
     fn findForward(self: *const Core, host: []const u8, port: u16) ?*Forward {
@@ -4627,26 +4648,19 @@ pub const Core = struct {
 
         self.lock.lock();
         defer self.release();
+        const opening_epoch = self.epoch;
         if (callback) |c| {
             if (!self.callbackAllowed(c.call) or self.epoch != callback_epoch or self.callback_setup != .idle) return error.Canceled;
             self.callback_setup = .creating;
-        }
-        defer if (callback != null) {
-            self.callback_setup = .idle;
+        } else self.ordinary_forward_creates += 1;
+        defer {
+            if (callback != null) self.callback_setup = .idle else self.ordinary_forward_creates -= 1;
             self.lock.signal();
-        };
+        }
         var made: Ask = .{};
         defer made.deinit(self.gpa);
-        if (callback != null) {
-            const late = try self.gpa.dupe(u8, session);
-            const payload = protocol.newTunnel(self.gpa, session, remote_host, port, local_port, &self.createKey()) catch |err| {
-                self.gpa.free(late);
-                return err;
-            };
-            try self.askOnLink(&made, protocol.methods.newBlock, payload, null, 3000, late);
-        } else {
-            try self.ask(&made, protocol.methods.newBlock, try protocol.newTunnel(self.gpa, session, remote_host, port, local_port, &self.createKey()), null, ticket_wait_ms);
-        }
+        const tunnel_request = try protocol.newTunnel(self.gpa, session, remote_host, port, local_port, &self.createKey());
+        try self.askBlock(&made, session, tunnel_request, null, if (callback != null) 3000 else ticket_wait_ms);
         var arena: std.heap.ArenaAllocator = .init(self.gpa);
         defer arena.deinit();
         const tunnel_block = made.string(arena.allocator(), "block_id") orelse {
@@ -4657,11 +4671,12 @@ pub const Core = struct {
         };
         // Once the server named the block, every failed exit closes it on this link.
         var discard_tunnel = true;
-        defer if (discard_tunnel and (callback == null or self.epoch == callback_epoch)) {
+        defer if (discard_tunnel and self.epoch == opening_epoch) {
             if (protocol.closeBlock(self.gpa, session, tunnel_block)) |payload| {
                 _ = self.sendRequest(protocol.methods.closeBlock, payload, .close);
             } else |_| {}
         };
+        if (!self.ready or self.epoch != opening_epoch) return error.NotConnected;
         if (callback) |c| {
             if (!self.callbackAllowed(c.call) or self.epoch != callback_epoch) return error.Canceled;
             self.callback_setup = .{ .checking = tunnel_block };
@@ -4987,9 +5002,15 @@ pub const Core = struct {
                 if (self.heldForwardBlock(id)) continue;
                 try self.ask(&info, protocol.methods.tunnelInfo, try protocol.blockCall(gpa, session, id), null, ticket_wait_ms);
                 if (!self.isMe(info.string(arena.allocator(), "last_owner"))) continue;
-                // The create reply can follow the sweep's read. Wait until we know
-                // which block the callback owns, then check again before closing it.
-                while (self.callback_setup == .creating) {
+                // A detached tunnel's create reply can follow the sweep's read.
+                while (self.callback_setup == .creating or self.ordinary_forward_creates != 0) {
+                    if (builtin.is_test) {
+                        self.sweep_waiters += 1;
+                        self.lock.signal();
+                    }
+                    defer if (builtin.is_test) {
+                        self.sweep_waiters -= 1;
+                    };
                     if (self.epoch != epoch or !self.ready or self.quit) return error.NotConnected;
                     ds.timedWait(&self.lock, 2000);
                 }
@@ -5205,6 +5226,7 @@ pub const Core = struct {
         // Nothing is written yet: the app may say so, unlike a TargetChanged that ends a write's wait.
         if (generation == 0 or generation != self.composerGeneration(session, block)) return error.TargetChangedBeforeWrite;
         const entry = self.entries.get(block).?;
+        if (self.shellPathHeld(block)) return error.InputBusy;
         if (self.composer != null or self.shell_upload != null or entry.write_inflight or entry.input.items.len != 0) return error.InputBusy;
         var op: Composer = .{ .core = self, .generation = generation, .session = session, .block = block };
         self.composer = &op;
@@ -5437,22 +5459,53 @@ pub const Core = struct {
         asked.deinit(self.gpa);
         asked.id = self.next_id;
         self.next_id += 1;
+        var late_close: ?[]u8 = if (writing_path) null else try self.gpa.dupe(u8, op.session);
+        defer if (late_close) |session| self.gpa.free(session);
         try self.pending.put(self.gpa, asked.id, .{ .ask = asked });
-        defer _ = self.pending.remove(asked.id);
+        defer self.finishShellEffect(asked.id, op, &late_close);
         op.writing_path = writing_path;
+        const deadline = ds.nowMs(self.io) + ticket_wait_ms;
+        if (writing_path) {
+            if (self.shell_path_write != null) return error.Busy;
+            self.shell_path_write = .{ .id = asked.id, .block = try self.gpa.dupe(u8, op.block), .deadline = deadline };
+        }
         op.effect_frame = try protocol.request(self.gpa, asked.id, method, payload);
         defer if (op.effect_frame) |frame| {
             self.gpa.free(frame);
             op.effect_frame = null;
         };
         self.lock.signal();
-        const deadline = ds.nowMs(self.io) + ticket_wait_ms;
         while (!asked.done) {
             try op.checkEffect();
             const remaining = deadline - ds.nowMs(self.io);
             if (remaining <= 0) return error.Timeout;
             ds.timedWait(&self.lock, @intCast(remaining));
         }
+    }
+
+    fn finishShellEffect(self: *Core, id: u64, op: *const ShellUploadOp, late_close: *?[]u8) void {
+        if (self.shell_path_write) |held| if (held.id == id) {
+            if (held.sent and op.onLink()) {
+                // The worker can go but the server must acknowledge the write before typing continues.
+                if (self.pending.getPtr(id)) |pending| pending.* = .shell_path_result;
+                return;
+            }
+            self.finishShellPath(id);
+        };
+        self.finishAsk(id, if (op.publish_started and op.onLink()) late_close else null);
+    }
+
+    fn shellPathHeld(self: *const Core, block: []const u8) bool {
+        const held = self.shell_path_write orelse return false;
+        return std.mem.eql(u8, held.block, block);
+    }
+
+    fn finishShellPath(self: *Core, id: u64) void {
+        const held = self.shell_path_write orelse return;
+        if (held.id != id) return;
+        self.shell_path_write = null;
+        defer self.gpa.free(held.block);
+        if (self.entries.get(held.block)) |entry| self.flushInput(entry);
     }
 
     /// The last local check before the writer takes a publish or terminal write. Under `lock`.
@@ -5464,7 +5517,7 @@ pub const Core = struct {
             return null;
         };
         op.effect_frame = null;
-        if (!op.writing_path) op.publish_started = true;
+        if (op.writing_path) self.shell_path_write.?.sent = true else op.publish_started = true;
         return frame;
     }
 
@@ -5502,7 +5555,8 @@ pub const Core = struct {
         if (kind == .publish) {
             try self.shellEffect(asked, op, protocol.methods.newBlock, payload, false);
         } else {
-            try self.ask(asked, protocol.methods.newBlock, payload, if (kind == .clean) null else &op.stop, ticket_wait_ms);
+            // Let an already queued mkdir answer so its helper closes before stage cleanup.
+            try self.askBlock(asked, session, payload, null, ticket_wait_ms);
         }
         if (asked.code) |code| {
             // Not found (no such terminal flavor), or the program could not be started
@@ -5598,7 +5652,7 @@ pub const Core = struct {
 
         // The fs block, and its ticket for exactly the stage.
         try op.checkTarget();
-        try self.ask(&asked, protocol.methods.newBlock, try protocol.newFsBlock(self.gpa, session, first.cwd), &op.stop, ticket_wait_ms);
+        try self.askBlock(&asked, session, try protocol.newFsBlock(self.gpa, session, first.cwd), &op.stop, ticket_wait_ms);
         const fs_block = (try shellMadeBlock(&asked, a)) orelse return error.Unsupported;
         try op.remember(self.gpa, fs_block);
         try op.checkTarget();
@@ -6523,6 +6577,9 @@ pub const Core = struct {
     pub fn watchLink(self: *Core, now: i64) Watch {
         const quiet = now - self.last_rx_ms;
         if (quiet >= link_dead_ms) return .drop;
+        // Do not let new typing race an unacknowledged path write. If it never answers,
+        // reconnect without replaying it or the keys held behind it.
+        if (self.shell_path_write) |held| if (held.sent and now >= held.deadline) return .drop;
         // The hold on a kept close is over and nothing said so (#631): said now, once.
         if (self.undoHoldOver(now)) return .deliver;
         // The server stopped waiting for the question the app shows: it closes, once.
@@ -6537,6 +6594,7 @@ pub const Core = struct {
         if (self.loseFloating(now)) return .deliver;
         if (self.probeAwaited(now)) return .sent;
         var next = if (quiet < link_probe_ms and self.ready) link_probe_ms - quiet else link_dead_ms - quiet;
+        if (self.shell_path_write) |held| if (held.sent) { next = @min(next, held.deadline - now); };
         // And until the hold on a kept close ends, for the writer to wake once.
         if (self.undoHoldLeft(now)) |left| next = @min(next, left);
         // And until the question the app shows is over.
@@ -6561,6 +6619,8 @@ pub const Core = struct {
     /// Forget everything tied to the control connection that just ended.
     fn clearLink(self: *Core) void {
         const gpa = self.gpa;
+        if (self.shell_path_write) |held| gpa.free(held.block);
+        self.shell_path_write = null;
         // Before their entries go, and before the creates are set apart: a request that may
         // have made a split lost its answer with the link (#872).
         self.keepUnansweredSplits();
@@ -6696,7 +6756,7 @@ pub const Core = struct {
                 gpa.free(question.cwd);
             },
             .attach, .follow_view, .late_follow, .window_moved, .stash_floated, .split_asked => |session| gpa.free(session),
-            .late_callback_tunnel => |session| gpa.free(session),
+            .late_close_block => |session| gpa.free(session),
             .new_tab => |asked| gpa.free(asked.session),
             .undo_close => |sent| sent.free(gpa),
             .window_transferred => |m| {
@@ -7288,11 +7348,12 @@ pub const Core = struct {
         // its anchor closes at once, and no view shows it.
         if (err == null) if (splitSession(pending)) |session| self.splitMade(session, payload);
         switch (pending) {
-            .late_callback_tunnel => |session| if (err == null) {
+            .late_close_block => |session| if (err == null) {
                 const block = model.str(model.get(payload orelse .null, "block_id")) orelse return;
                 const close = protocol.closeBlock(gpa, session, block) catch return;
                 _ = self.sendRequest(protocol.methods.closeBlock, close, .close);
             },
+            .shell_path_result => self.finishShellPath(request_id),
             .callback_ports => self.callbackPorts(request_id, if (err == null) payload else null),
             .callback_reply => self.callbackReplied(request_id, err == null),
             .pane_write_check => |op| self.paneWriteChecked(op, payload, err),
@@ -7372,6 +7433,7 @@ pub const Core = struct {
                     }
                 }
                 a.done = true;
+                self.finishShellPath(request_id);
                 self.lock.signal();
             },
             .ports_follow => |serial| {
@@ -10727,7 +10789,7 @@ pub const Core = struct {
     fn flushInput(self: *Core, entry: *Entry) void {
         if (!self.ready or self.resume_pending or entry.watched) return;
         if (self.composer) |op| if (std.mem.eql(u8, op.block, entry.id)) return;
-        if (entry.write_inflight or entry.input.items.len == 0) return;
+        if (entry.write_inflight or entry.input.items.len == 0 or self.shellPathHeld(entry.id)) return;
         const session = self.selected orelse return;
         const n = writeChunkLen(entry.input.items, max_write_bytes);
         const payload = protocol.terminalWrite(self.gpa, session, entry.id, entry.input.items[0..n]) catch return;
