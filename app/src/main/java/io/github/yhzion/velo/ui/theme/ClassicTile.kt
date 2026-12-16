@@ -14,9 +14,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -34,6 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.luminance
 import io.github.yhzion.velo.R
+import io.github.yhzion.velo.ui.icon.IconGradient
+import io.github.yhzion.velo.ui.icon.IconGradientStop
+import io.github.yhzion.velo.ui.icon.IconGradientStyle
+import io.github.yhzion.velo.ui.icon.IconMeshPoint
 import io.github.yhzion.velo.ui.icon.IconPlate
 import io.github.yhzion.velo.ui.icon.ShellIconTheme
 import io.github.yhzion.velo.ui.icon.TabTileConfiguration
@@ -46,6 +53,41 @@ import kotlin.math.roundToInt
 
 private val ClaudeFill = Brush.verticalGradient(0f to Color(0xFFB55A2E), 0.6f to Color(0xFFA34B22), 1f to Color(0xFF96421B))
 private val CodexFill = Brush.verticalGradient(listOf(Color.White, Color(0xFFE3E3E3)))
+private val AntigravityFill = Brush.verticalGradient(listOf(Color.White, Color(0xFFEDF2FA)))
+/** Original 9-point Google 4-color mesh flow for Antigravity, tuned for >=4.5:1 contrast on a light card. */
+private val AntigravityGradient = IconGradient(
+    stops = listOf(
+        IconGradientStop(0xF5B400, false, 0.0),
+        IconGradientStop(0xF45D1A, false, 0.125),
+        IconGradientStop(0xEA4335, false, 0.25),
+        IconGradientStop(0x22A84B, false, 0.375),
+        IconGradientStop(0x2968E8, false, 0.5),
+        IconGradientStop(0x4F63E8, false, 0.625),
+        IconGradientStop(0x2563EB, false, 0.75),
+        IconGradientStop(0x2563EB, false, 0.875),
+        IconGradientStop(0x2563EB, false, 1.0),
+    ),
+    angleDegrees = 0.0,
+    style = IconGradientStyle.Mesh,
+    centerX = 0.5,
+    centerY = 0.5,
+    scale = 1.0,
+    meshPoints = listOf(
+        IconMeshPoint(0.286, 0.072, true),
+        IconMeshPoint(0.624, 0.002, true),
+        IconMeshPoint(0.816, 0.204, true),
+        IconMeshPoint(0.164, 0.424, true),
+        IconMeshPoint(0.420, 0.518, true),
+        IconMeshPoint(0.936, 0.491, true),
+        IconMeshPoint(0.125, 0.635, true),
+        IconMeshPoint(0.516, 1.000, true),
+        IconMeshPoint(0.969, 0.701, true),
+    ),
+    meshBackgroundIsWhite = true,
+    meshBackgroundHex = 0x2665DE,
+    meshBackgroundIsDisplayP3 = false,
+    primaryStopIndex = 6,
+)
 /** omp's and pi's fills: the marks the app drew for them before the redesign. */
 private val OmpFill = Brush.linearGradient(listOf(Color(0xFFEC5FCD), Color(0xFF696AFF)))
 private val PiFill = SolidColor(Color(0xFF30556B))
@@ -68,11 +110,15 @@ internal class ClassicIcon(
     val monospace: Boolean = false,
     val scale: Float = 0.6f,
     val tintable: Boolean = true,
+    val markGradient: IconGradient? = null,
 )
 
 private val classicIcons = mapOf(
     "claude" to ClassicIcon(R.drawable.ic_brand_claude, ink = Color.White, fill = ClaudeFill),
-    "antigravity" to ClassicIcon(R.drawable.ic_agent_antigravity, scale = 0.68f),
+    "antigravity" to ClassicIcon(
+        R.drawable.ic_agent_antigravity, ink = Color(0xFF2665DE), fill = AntigravityFill,
+        scale = 0.72f, markGradient = AntigravityGradient,
+    ),
     "codex" to ClassicIcon(R.drawable.ic_agent_openai, ink = Color.Black, fill = CodexFill),
     "omp" to ClassicIcon(R.drawable.ic_agent_omp, ink = Color.White, fill = OmpFill),
     "pi" to ClassicIcon(R.drawable.ic_mark_pi, ink = Color.White, fill = PiFill, scale = 0.68f),
@@ -135,7 +181,7 @@ internal fun ClassicIcon.foreground(glyphID: String, mono: Boolean, config: TabT
 internal fun ClassicFace(icon: ClassicIcon, glyphID: String, size: Dp, mono: Boolean, config: TabTileConfiguration, tag: String?) {
     ClassicPlate(icon, size, mono, config.darkSurface)
     val ink = if (!icon.tintable && !mono) Color.Unspecified else icon.foreground(glyphID, mono, config)
-    ClassicMark(icon, size, ink, tag)
+    ClassicMark(icon, size, ink, tag, useGradient = !mono)
 }
 
 @Composable
@@ -153,12 +199,24 @@ internal fun ClassicPlate(icon: ClassicIcon, size: Dp, mono: Boolean, dark: Bool
 }
 
 @Composable
-internal fun ClassicMark(icon: ClassicIcon, size: Dp, ink: Color, tag: String? = null) {
+internal fun ClassicMark(icon: ClassicIcon, size: Dp, ink: Color, tag: String? = null, useGradient: Boolean = false) {
     val unit = VeloTheme.sizes.unit.value
     val side = icon.side(size.value / unit) * unit
     fun Modifier.tagged(part: String) = if (tag == null) this else testTag("$tag-$part")
     if (icon.logo != null) {
-        Icon(painterResource(icon.logo), null, Modifier.size(side.dp).tagged("logo"), tint = ink)
+        val gradient = icon.markGradient.takeIf { useGradient }
+        val mod = Modifier.size(side.dp).tagged("logo").let { base ->
+            if (gradient == null) base else base.graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+            }.drawWithCache {
+                val brush = gradient.sourceBrush(this.size)
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(brush, blendMode = BlendMode.SrcIn)
+                }
+            }
+        }
+        Icon(painterResource(icon.logo), null, mod, tint = if (gradient != null) Color.White else ink)
     } else {
         Text(
             checkNotNull(icon.letter), Modifier.tagged("letter").semantics { hideFromAccessibility() }

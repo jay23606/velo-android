@@ -185,7 +185,7 @@ internal object ProgramIconDefinitions {
         "bat" to IconFit(13.2, 22.0, inkHex = 0xFFFFFF, card = CardPaint(listOf(IconGradientStop(0x35295C, false, 0.0), IconGradientStop(0x21193D, false, 1.0)), angleDegrees = 154.0)),
         "bazel" to IconFit(12.84, 21.4, inkHex = 0xFFFFFF, card = CardPaint(listOf(IconGradientStop(0x2A752E, false, 0.0), IconGradientStop(0x1E5E23, false, 1.0)), angleDegrees = 154.0)),
         "boundary" to IconFit(13.68, 22.8, inkHex = 0xFFFFFF, card = CardPaint(listOf(IconGradientStop(0xBE2A44, false, 0.0), IconGradientStop(0x941B31, false, 1.0)), angleDegrees = 154.0)),
-        "brew" to IconFit(11.82, 19.7, offsetY = -0.8, detailPx = 16, card = CardPaint(listOf(IconGradientStop(0x1E2331, false, 0.0), IconGradientStop(0x10131A, false, 1.0)), angleDegrees = 158.0)),
+        "brew" to IconFit(12.12, 20.2, offsetY = -0.8, detailPx = 16, card = CardPaint(listOf(IconGradientStop(0x1E2331, false, 0.0), IconGradientStop(0x10131A, false, 1.0)), angleDegrees = 158.0)),
         "browser" to IconFit(12.9, 21.5, inkHex = 0xFFFFFF, card = CardPaint(listOf(IconGradientStop(0x1B6EC6, false, 0.0), IconGradientStop(0x114BB0, false, 1.0)), angleDegrees = 154.0)),
         "btop" to IconFit(11.82, 19.7, plainFill = true, card = CardPaint(listOf(IconGradientStop(0x100C0D, false, 0.0), IconGradientStop(0x090708, false, 1.0)), angleDegrees = 154.0)),
         "buck" to IconFit(12.54, 20.9, offsetY = -0.95, plainFill = true, card = CardPaint(listOf(IconGradientStop(0x181819, false, 0.0), IconGradientStop(0x09090C, false, 1.0)), angleDegrees = 158.0)),
