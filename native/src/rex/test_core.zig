@@ -17775,6 +17775,126 @@ fn openReadAt(core: *Core, seq: i64, call: []const u8, comptime url: []const u8)
 
 const from_pane = "\"session_id\":\"session:a\",\"block_id\":\"" ++ term_block ++ "\",";
 
+test "OAuth callback consent expires when Rex reports that its caller stopped waiting" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withUrlTaker(&recorder, true);
+    defer core.destroy();
+    defer UrlTaker.reset();
+    const args =
+        \\{"url":"https://login.example/authorize","forward":{"port":4567,"host":"127.0.0.1","address":"127.0.0.1","pid":77}}
+    ;
+    try performRequested(core, "callback-request", url_open.action, args, from_pane);
+    try answerMark(core);
+    try testing.expect(core.callbackReady("callback-request"));
+    try testing.expect(std.mem.indexOf(u8, UrlTaker.last().?, "\"callback\":{\"port\":4567") != null);
+    const hint: url_open.Callback = .{ .host = "127.0.0.1", .port = 4568, .address = "127.0.0.1", .pid = 77 };
+    try testing.expectError(error.Canceled, core.callbackForward(testing.allocator, "callback-request", term_block, hint));
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.terminalPorts));
+    // An older end from the same CLI does not invalidate the current request.
+    try performEndedAt(core, 8, "client:me", "client:cli", url_open.action, "timeout");
+    try testing.expect(core.callbackReady("callback-request"));
+    try performEnded(core, "client:me", "client:cli", "timeout");
+    try testing.expect(!core.callbackReady("callback-request"));
+    try testing.expectError(error.Canceled, core.callbackForward(testing.allocator, "callback-request", term_block,
+        .{ .host = "127.0.0.1", .port = 4567, .address = "127.0.0.1", .pid = 77 }));
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.newBlock));
+}
+
+const CallbackFixture = struct {
+    port: u16,
+    result: ?[]u8 = null,
+    err: ?anyerror = null,
+
+    fn prepare(self: *const CallbackFixture, core: *Core) !void {
+        var buf: [256]u8 = undefined;
+        const args = try std.fmt.bufPrint(&buf,
+            \\{{"url":"https://login.example/authorize","forward":{{"port":{d},"host":"127.0.0.1","address":"127.0.0.1","pid":77}}}}
+        , .{self.port});
+        try performRequested(core, "callback-request", url_open.action, args, from_pane);
+        try answerMark(core);
+        try testing.expect(core.callbackReady("callback-request"));
+    }
+
+    fn open(self: *CallbackFixture, core: *Core) void {
+        self.result = core.callbackForward(testing.allocator, "callback-request", term_block,
+            .{ .host = "127.0.0.1", .port = self.port, .address = "127.0.0.1", .pid = 77 }) catch |err| {
+            self.err = err;
+            return;
+        };
+    }
+
+    fn report(self: CallbackFixture, core: *Core, pid: u32) !void {
+        var buf: [280]u8 = undefined;
+        const ports = try std.fmt.bufPrint(&buf,
+            \\{{"status":"ok","ports":[{{"port":{d},"protocol":"tcp","address":"127.0.0.1","pid":{d},"first_seen_at":"2026-12-16T00:00:00Z"}}]}}
+        , .{ self.port, pid });
+        try answer(core, try waitAskFor(core, protocol.methods.terminalPorts, term_block), ports);
+    }
+};
+
+test "OAuth callback refuses an occupied port or a listener replaced during setup" {
+    for ([_]bool{ true, false }) |occupied| {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withUrlTaker(&recorder, true);
+        defer core.destroy();
+        defer UrlTaker.reset();
+        const io = testing.io;
+        var endpoint: std.Io.net.IpAddress = .{ .ip4 = .loopback(0) };
+        var taken = if (occupied) try endpoint.listen(io, .{}) else null;
+        defer if (taken) |*s| s.deinit(io);
+        var fixture: CallbackFixture = .{ .port = if (taken) |s| s.socket.address.getPort() else try freePort() };
+        defer if (fixture.result) |s| testing.allocator.free(s);
+        try fixture.prepare(core);
+        {
+            const worker = try std.Thread.spawn(.{}, CallbackFixture.open, .{ &fixture, core });
+            defer worker.join();
+            try fixture.report(core, 77);
+            if (!occupied) {
+                try answerAsk(core, protocol.methods.newBlock, "tunnel.dial", "{\"block_id\":\"block:callback\"}");
+                try fixture.report(core, 78);
+            }
+        }
+        try testing.expectEqual(@as(?anyerror, if (occupied) error.CallbackPortUnavailable else error.ListenerUnavailable), fixture.err);
+        if (occupied) {
+            try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.newBlock));
+        } else {
+            try expectQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:callback\"");
+            try testing.expectError(error.ConnectionRefused, connectLoopback(fixture.port));
+        }
+    }
+}
+
+test "OAuth callback does not get a stream ticket when Rex refuses the browser handoff" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withUrlTaker(&recorder, true);
+    defer core.destroy();
+    defer UrlTaker.reset();
+    var fixture: CallbackFixture = .{ .port = try freePort() };
+    defer if (fixture.result) |s| testing.allocator.free(s);
+    try fixture.prepare(core);
+    {
+        const worker = try std.Thread.spawn(.{}, CallbackFixture.open, .{ &fixture, core });
+        defer worker.join();
+        try fixture.report(core, 77);
+        try answerAsk(core, protocol.methods.newBlock, "tunnel.dial", "{\"block_id\":\"block:callback\"}");
+        try fixture.report(core, 77);
+    }
+    try testing.expectEqual(@as(?anyerror, null), fixture.err);
+    try testing.expect(std.mem.indexOf(u8, fixture.result.?, "\"status\":\"ok\"") != null);
+    defer core.forwardClose("block:callback") catch {};
+    const browser = try connectLoopback(fixture.port);
+    defer browser.close(testing.io);
+    try waitConnections(&recorder, 1);
+    core.command("{\"op\":\"urlOpened\",\"call\":\"callback-request\",\"outcome\":\"opened\"}");
+    try answerError(core, try requestId(core, reply_method, ""), "not_found");
+    try waitConnections(&recorder, 0);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.dataConnect, "block:callback"));
+    try testing.expect(!core.callbackForwardLive("block:callback"));
+}
+
 /// A request to open `url`, read while its caller waits: the server answers the mark sent after it.
 fn openRequested(core: *Core, call: []const u8, comptime url: []const u8, context: []const u8) !void {
     try openRead(core, call, url, context);

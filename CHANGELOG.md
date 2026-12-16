@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- A remote `rex open` sign-in can forward its callback port temporarily, after you approve it on the phone.
+
 ### Changed
 
 - Discovered servers in the sidebar start collapsed, with a count beside Found on tailnet.

@@ -190,7 +190,7 @@ internal fun openTerminalLink(context: Context, conn: HostConnection, uri: Strin
 }
 
 /** [openTerminalLink], and how it ended: a link a Rex user asked for answers with it ([UrlOpens]). */
-internal fun launchTerminalLink(context: Context, conn: HostConnection, uri: String): LinkLaunch {
+internal fun launchTerminalLink(context: Context, conn: HostConnection, uri: String, privateLink: Boolean = false): LinkLaunch {
     val scheme = uri.substringBefore(':').lowercase()
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addCategory(Intent.CATEGORY_BROWSABLE)
     if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -203,7 +203,7 @@ internal fun launchTerminalLink(context: Context, conn: HostConnection, uri: Str
         conn.error = "No app on this phone opens $scheme links."
         return LinkLaunch.NoApp
     } catch (e: SecurityException) {
-        Log.w("velo.link", "the $scheme link was refused", e)
+        if (privateLink) Log.w("velo.link", "the $scheme link was refused") else Log.w("velo.link", "the $scheme link was refused", e)
         conn.error = "This phone did not let Velo open the link."
         return LinkLaunch.Refused
     }
