@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -197,14 +198,20 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
                 }
             }
         }
-        if (row == null) Column { for (choice in choices) option(choice, Modifier.fillMaxWidth()) }
-        else Box(contentAlignment = Alignment.Center) {
+        if (row != null) {
             Spacer(Modifier.matchParentSize().wrapContentHeight().height(with(density) { row.track.toDp() })
                 .background(colors.glass, Capsule))
-            Row(Modifier.padding(horizontal = inset)) {
-                for ((i, choice) in choices.withIndex()) {
-                    option(choice, with(density) { Modifier.width(row.widths[i].toDp()).height(row.touch.toDp()) })
-                }
+        }
+        // Insets can change the available width independently of the host window. Keep
+        // each selectable in the same composition slot as the choices wrap into a list.
+        FlowRow(
+            modifier = if (row == null) Modifier else Modifier.padding(horizontal = inset),
+            maxItemsInEachRow = if (row == null) 1 else choices.size,
+        ) {
+            for ((i, choice) in choices.withIndex()) {
+                val bounds = if (row == null) Modifier.fillMaxWidth()
+                    else with(density) { Modifier.width(row.widths[i].toDp()).height(row.touch.toDp()) }
+                option(choice, bounds)
             }
         }
     }

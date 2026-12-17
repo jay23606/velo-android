@@ -12,17 +12,27 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -30,6 +40,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.descendants
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
@@ -45,6 +56,8 @@ import io.github.yhzion.velo.ui.FakeRailTapJudges
 import io.github.yhzion.velo.ui.FakeRemoteIconRules
 import io.github.yhzion.velo.ui.NativeRemoteIconRules
 import io.github.yhzion.velo.ui.SplashSeen
+import io.github.yhzion.velo.ui.searchInput
+import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.updates.UpdateSettings
@@ -213,6 +226,163 @@ class MainWindowAppearanceTest {
 
     private fun latest() = compose.runOnIdle {
         ShadowDialog.getLatestDialog().also { assertTrue(it.isShowing) }.window!!
+    }
+
+    private fun schemeChoice(name: String) = compose.onNode(
+        isSelectable() and hasContentDescription(name) and hasAnyAncestor(hasTestTag("appearance-color-scheme-options")),
+        useUnmergedTree = true,
+    )
+
+    private fun withSchemeKeyboard(
+        size: UiSize, fontScale: Float = 1f, check: (ActivityController<MainActivity>, Window) -> Unit,
+    ) {
+        val originalScale = RuntimeEnvironment.getFontScale()
+        if (originalScale != fontScale) RuntimeEnvironment.setFontScale(fontScale)
+        host.settings.saveUiSize(size)
+        SplashSeen.inProcess = true
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            activity.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/interface/appearance/color-scheme")))
+            compose.onNodeWithTag("screen-settings").assertExists()
+            val sheet = latest()
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+            compose.runOnIdle { sheet.decorView.requestFocusFromTouch() }
+            schemeChoice("Light").performScrollTo().requestFocus().assertIsFocused().assertIsSelected()
+            check(activity, sheet)
+        } finally {
+            activity.pause().stop().destroy()
+            if (originalScale != fontScale) RuntimeEnvironment.setFontScale(originalScale)
+        }
+    }
+
+    private fun checkSchemeLayout(row: Boolean) {
+        val (auto, light, dark) = listOf("Auto", "Light", "Dark").map { schemeChoice(it).fetchSemanticsNode().boundsInRoot }
+        if (row) {
+            assertTrue(auto.right <= light.left && light.right <= dark.left)
+            assertEquals(auto.top, dark.top)
+        } else {
+            assertTrue(auto.bottom <= light.top && light.bottom <= dark.top)
+            assertEquals(auto.left, dark.left)
+        }
+    }
+
+    private fun pickDarkWithEnter() {
+        schemeChoice("Light").assertIsSelected()
+        assertEquals(AppColorScheme.Light, host.settings.appColorScheme)
+        val dark = schemeChoice("Dark").assertIsDisplayed().assertIsFocused().assertIsNotSelected()
+        dark.performKeyInput { pressKey(Key.Enter) }
+        dark.assertIsFocused().assertIsSelected()
+        assertEquals(AppColorScheme.Dark, host.settings.appColorScheme)
+    }
+
+    // At 420 dpi a 48 dp navigation bar takes 126 px. Only the dialog insets change.
+    private fun schemeInset(left: Boolean, wideRow: Boolean, insetRow: Boolean) = withSchemeKeyboard(UiSize.Large) { _, sheet ->
+        val width = sheet.decorView.width
+        checkSchemeLayout(wideRow)
+        schemeChoice("Light").performKeyInput { pressKey(if (wideRow) Key.DirectionRight else Key.DirectionDown) }
+        val dark = schemeChoice("Dark").assertIsFocused().assertIsNotSelected()
+        fun bar() = sheet.insets(left = if (left) 126 else 0, right = if (left) 0 else 126)
+        bar()
+        checkSchemeLayout(insetRow)
+        assertEquals(width, sheet.decorView.width)
+        dark.assertIsFocused().assertIsNotSelected()
+        sheet.insets()
+        checkSchemeLayout(wideRow)
+        assertEquals(width, sheet.decorView.width)
+        pickDarkWithEnter()
+
+        // A selected button also keeps focus. Move back one choice before removing the bar.
+        bar()
+        dark.assertIsSelected().assertIsFocused().performKeyInput { pressKey(if (insetRow) Key.DirectionLeft else Key.DirectionUp) }
+        val light = schemeChoice("Light").assertIsFocused().assertIsNotSelected()
+        sheet.insets()
+        light.assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        light.assertIsSelected().assertIsFocused()
+        assertEquals(AppColorScheme.Light, host.settings.appColorScheme)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w640dp-h600dp-land-notnight-420dpi")
+    fun schemeFocusSurvivesLeftNavigationBar() = schemeInset(left = true, wideRow = true, insetRow = false)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w640dp-h600dp-land-notnight-420dpi")
+    fun schemeFocusSurvivesRightNavigationBar() = schemeInset(left = false, wideRow = true, insetRow = false)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w620dp-h600dp-land-notnight-420dpi")
+    fun schemeFocusStaysInList() = schemeInset(left = false, wideRow = false, insetRow = false)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w690dp-h600dp-land-notnight-420dpi")
+    fun schemeFocusStaysInRow() = schemeInset(left = false, wideRow = true, insetRow = true)
+
+    private fun schemeFold(fontScale: Float) = withSchemeKeyboard(UiSize.Medium, fontScale) { activity, sheet ->
+        val main = activity.get()
+        val nav = compose.onNodeWithTag("settings-nav-column")
+        nav.assertDoesNotExist()
+        checkSchemeLayout(row = true)
+        schemeChoice("Light").performKeyInput { pressKey(Key.DirectionRight) }
+        val dark = schemeChoice("Dark").assertIsFocused().assertIsNotSelected()
+        for (width in listOf(900, 393)) {
+            // Let the dialog receive its resize separately. Forcing both roots to resize
+            // together hides the temporary narrow layout as the navigation column appears.
+            compose.runOnIdle {
+                val orientation = if (width == 900) "land" else "port"
+                RuntimeEnvironment.setQualifiers("w${width}dp-h894dp-$orientation-night-420dpi")
+                activity.configurationChange()
+            }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(500)
+            if (width == 900) nav.assertIsDisplayed() else nav.assertDoesNotExist()
+            dark.assertIsFocused()
+            if (width == 393) {
+                // On the way back Robolectric can leave the dialog at 900 dp. Deliver
+                // its resize only after Settings has already moved to a single column.
+                compose.runOnIdle { Shadow.extract<ShadowViewRootImpl>(sheet.decorView.parent).callDispatchResized() }
+            }
+            assertSame(main, activity.get())
+            assertSame(sheet, latest())
+            assertEquals(width, main.resources.configuration.screenWidthDp)
+            assertEquals(fontScale, main.resources.configuration.fontScale)
+            assertEquals(main.resources.displayMetrics.widthPixels, sheet.decorView.width)
+            assertFalse(sheet.decorView.isInTouchMode)
+            dark.assertIsDisplayed().assertIsFocused()
+            if (width == 900) pickDarkWithEnter() else dark.assertIsSelected()
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun schemeFocusAcrossFold() = schemeFold(1f)
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun schemeFocusAcrossFoldAtLargeText() = schemeFold(1.5f)
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun schemeFocusAcrossFoldAtDoubleText() = schemeFold(2f)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w640dp-h600dp-land-notnight-420dpi")
+    fun schemeReflowLeavesSearchMenuAndSshInputAlone() = withSchemeKeyboard(UiSize.Large) { _, sheet ->
+        val search = compose.searchInput().requestFocus().assertIsFocused()
+        sheet.insets(left = 126)
+        checkSchemeLayout(row = false)
+        search.assertIsFocused()
+        val button = compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().requestFocus()
+        button.assertIsFocused().performClick()
+        val menu = latest()
+        assertNotSame(sheet, menu)
+        val option = compose.onNodeWithTag("workspace-undo-close-off-option").requestFocus().assertIsFocused()
+        sheet.insets()
+        option.assertIsFocused()
+        button.assertIsFocused()
+        try {
+            host.sshQuestions.handle(listOf(SshQuestion(1, "prompt", "ssh://user@example.invalid", "Over menu")))
+            compose.onNodeWithText("Over menu").assertExists()
+            val prompt = latest()
+            assertNotSame(menu, prompt)
+            val field = compose.onNode(hasSetTextAction() and !hasAnyAncestor(hasTestTag("screen-settings")), true)
+            field.performTouchInput { click() }.assertIsFocused()
+            prompt.insets(ime = 295)
+            sheet.insets(right = 126)
+            field.assertIsFocused()
+            assertSame(prompt, latest())
+            option.assertIsFocused()
+            button.assertIsFocused()
+            assertEquals(AppColorScheme.Light, host.settings.appColorScheme)
+        } finally {
+            host.sshQuestions.handle(emptyList())
+        }
     }
 
     private val navigationBars = listOf(Insets.of(126, 0, 0, 0), Insets.of(0, 0, 126, 0), Insets.of(0, 0, 0, 90))
