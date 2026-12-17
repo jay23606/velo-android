@@ -2502,6 +2502,153 @@ class ScriptPromptPaletteTest {
         sendImeKey(KeyEvent.KEYCODE_DPAD_LEFT)
     }
 
+    // Press LEFT outside the batch. Shift can change between DOWN and UP without
+    // extending the selection. A repeated DOWN while Shift is held really selects.
+    private fun releaseInBatch(tab: Boolean, range: Boolean, repeat: Boolean = false, fallback: String = "") =
+        withPromptHost { app, _ ->
+            tapField()
+            lateinit var connection: InputConnection
+            ime { connection = this; replace("BAN", "BAn") }
+            val gesture = missedSelection(fallback, range)
+            val results = mutableListOf<Int>()
+            val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+            fun key(start: Long, code: Int, action: Int, meta: Int, count: Int = 0) {
+                val event = KeyEvent(start, SystemClock.uptimeMillis(), action, code, count, meta, 1, 0, 0, InputDevice.SOURCE_KEYBOARD)
+                assertEquals(0, event.unicodeChar)
+                view.dispatchKeyEvent(event)
+            }
+            val leftDown = compose.runOnIdle {
+                SystemClock.uptimeMillis().also { key(it, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.ACTION_DOWN, 0) }
+            }
+            fieldAt("BAn", 2)
+            val shiftDown = compose.runOnIdle {
+                SystemClock.uptimeMillis().also { key(it, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_DOWN, shift) }
+            }
+            compose.runOnIdle {
+                assertTrue(connection.beginBatchEdit())
+                if (repeat) key(leftDown, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.ACTION_DOWN, shift, 1)
+                key(leftDown, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.ACTION_UP, shift)
+            }
+            compose.runOnIdle {
+                key(shiftDown, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_UP, 0)
+                assertTrue(connection.getSelectedText(0).isNullOrEmpty())
+                assertEquals("BA", connection.getTextBeforeCursor(8, 0)?.toString())
+                assertEquals("n", connection.getTextAfterCursor(8, 0)?.toString())
+                if (tab) connection.sendImeKey(KeyEvent.KEYCODE_TAB)
+                connection.performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+                assertTrue(results.isEmpty())
+            }
+            val old = connection
+            if (tab) compose.runOnIdle { assertFalse(old.endBatchEdit()) } else ime { connection = this }
+            val banana = compose.onNodeWithText("Banana").assertIsDisplayed()
+            if (tab) banana.assertIsFocused() else compose.onNode(hasSetTextAction()).assertIsFocused()
+            if (!repeat) fieldAt("BAn", 2)
+            fun replies() = ShadowVeloCore.commands.filter { "promptAnswered" in it || "promptDeclined" in it }
+            compose.runOnIdle {
+                assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED), results)
+                assertFalse(old.performEditorAction(EditorInfo.IME_ACTION_GO))
+                if (repeat) assertEquals("A", connection.getSelectedText(0)?.toString())
+                assertEquals("42", app.scriptPrompt?.prompt?.call)
+                assertTrue(replies().isEmpty())
+                if (tab) postWindowKey(KeyEvent.KEYCODE_ENTER) else connection.go()
+            }
+            if (repeat || fallback.isNotEmpty()) {
+                compose.runOnIdle { assertTrue(replies().isEmpty()) }
+                banana.performTouchInput { click() }
+            }
+            compose.runOnIdle {
+                assertEquals(listOf("""{"op":"promptAnswered","call":"42","answer":{"ids":["visible"]}}"""), replies())
+                assertNull(app.scriptPrompt)
+            }
+        }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun releasingLeftWithShiftAllowsEnterAfterTab() = releaseInBatch(tab = true, range = false)
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun releasingLeftWithShiftAllowsGoAfterRestart() = releaseInBatch(tab = false, range = true)
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aShiftedRepeatBeforeReleaseStillSelects() = releaseInBatch(tab = false, range = false, repeat = true)
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun releaseCannotHideANonemptyFallback() = releaseInBatch(tab = true, range = true, fallback = "a")
+
+    private fun directFallbackOnRestart(lateSelection: Boolean) {
+        show(filtered)
+        tapField()
+        val gesture = missedSelection("")
+        lateinit var old: InputConnection
+        ime {
+            old = this
+            assertTrue(setSelection(3, 3))
+            assertTrue(beginBatchEdit())
+            val results = mutableListOf<Int>()
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+            assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK), results)
+        }
+        if (lateSelection) compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetSelection) {
+            assertTrue(it(1, 3, false))
+        }
+        ime {
+            assertFalse(old.endBatchEdit())
+            if (lateSelection) assertEquals("AN", getSelectedText(0)?.toString())
+            go()
+        }
+        val expected = if (lateSelection) emptyList() else listOf(PromptAnswer.Ids(listOf("visible")))
+        compose.runOnIdle { assertEquals(expected, answers) }
+    }
+
+    @Test fun aDirectEmptyFallbackAtTheCaretAllowsAFreshGo() = directFallbackOnRestart(lateSelection = false)
+    @Test fun aDirectEmptyFallbackCanStillReplaceALateSelection() = directFallbackOnRestart(lateSelection = true)
+
+    private fun supersededBatch(queued: Boolean) {
+        show(filtered)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            if (queued) sendImeKey(KeyEvent.KEYCODE_MOVE_END)
+            assertTrue(commitText("z", 1))
+            go()
+        }
+        compose.onNode(hasSetTextAction()).performTextReplacement("APP")
+        fieldAt("APP", 3)
+        ime {
+            assertTrue(answers.isEmpty())
+            go()
+        }
+        val expected = if (queued) listOf(PromptAnswer.Ids(listOf("raw"))) else emptyList()
+        compose.runOnIdle { assertEquals(expected, answers) }
+    }
+
+    @Test fun replacingTextCancelsTheQueuedWriteAndItsGo() = supersededBatch(queued = true)
+    @Test fun replacingTextCannotRetireAnUnpublishedComposeWrite() = supersededBatch(queued = false)
+
+    // SetText supersedes queued edits, but a range sent directly to Compose
+    // can still target the new contents when the outer batch ends.
+    private fun refillBeforeRestart(composing: Boolean) {
+        show(filtered)
+        tapField()
+        val set = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        val gesture = missedSelection("")
+        ime {
+            assertTrue(beginBatchEdit())
+            if (composing) assertTrue(setComposingRegion(0, 3)) else assertTrue(setSelection(0, 3))
+            assertTrue(set(AnnotatedString("")))
+            val results = mutableListOf<Int>()
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+            assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK), results)
+            assertTrue(set(AnnotatedString("APP")))
+            checkNotNull(view.onCreateInputConnection(EditorInfo())).go()
+            assertFalse(endBatchEdit())
+        }
+        fieldAt("APP", 3)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun anUnpublishedSelectionCanReplaceRefilledText() = refillBeforeRestart(composing = false)
+    @Test fun anUnpublishedCompositionCanReplaceRefilledText() = refillBeforeRestart(composing = true)
+
     private fun partialFallback(fallback: String?, end: Boolean, queued: Boolean = false) {
         show(branchInput)
         tapField()

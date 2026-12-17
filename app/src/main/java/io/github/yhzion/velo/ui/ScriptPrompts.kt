@@ -62,6 +62,7 @@ import io.github.yhzion.velo.ui.theme.SelectMenuItem
 import io.github.yhzion.velo.ui.theme.VeloTextField
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import java.text.BreakIterator
+import java.util.EnumSet
 import java.util.concurrent.Executor
 import java.util.function.IntConsumer
 import kotlinx.serialization.Serializable
@@ -214,14 +215,12 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     private class Delete(val owner: Connection)
     private enum class SubmitBlock { ClosedAfterDelete, DiscardedEdit }
     private enum class KeySource { Window, Ime }
-    // Starting at a caret, only Cursor rules out both a text edit and a new
-    // selection or composing range. A selection gesture itself can create a range.
-    private enum class Effect { Cursor, Range, Text }
+    // An empty fallback at a caret can still delete a range selected before delivery.
+    private enum class Effect { Cursor, Range, EmptyFallback, Text }
     private class Edit(
         val send: () -> Boolean, val cancel: (() -> Unit)? = null,
         val key: KeyEvent? = null, val source: KeySource = KeySource.Ime,
         var effect: Effect = Effect.Range,
-        val checkRangeOnCancel: Boolean = false,
     )
 
     private var current: Connection? = null
@@ -301,16 +300,15 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
     private inner class Connection(private val target: InputConnection) : InputConnectionWrapper(target, false) {
         private var depth = 0
-        private var pendingText = false
-        private var pendingRange = false
         private var textRevision = 0
         private var pendingGo: Submission? = null
         private var supported = true
         val inBatch: Boolean get() = depth > 0
         val ready: Boolean get() = supported && !inBatch
 
-        // Compose publishes batched commands at the outer end. Keep keys and subsequent
-        // commands together until the field has that selection.
+        // Only commands already sent to Compose live until the outer end. Deferred
+        // commands belong solely to the queue: replay or cancellation consumes them.
+        private val batch = EnumSet.noneOf(Effect::class.java)
         private val tail = ArrayDeque<Edit>()
 
         fun cancelStaleGo() {
@@ -329,12 +327,9 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
         private fun edit(effect: Effect = Effect.Text, send: () -> Boolean): Boolean {
             if (current !== this) return false
-            if (tail.isNotEmpty()) tail.add(Edit(send, effect = effect)) else if (!send()) return false
-            if (inBatch) when (effect) {
-                Effect.Text -> pendingText = true
-                Effect.Range -> pendingRange = true
-                Effect.Cursor -> Unit // A move cannot rule out an earlier unpublished range.
-            }
+            if (tail.isNotEmpty()) return tail.add(Edit(send, effect = effect))
+            if (!send()) return false
+            if (inBatch) batch.add(effect)
             return true
         }
 
@@ -375,21 +370,22 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
         private val hasReplacementRange: Boolean get() = !state.selection.collapsed || state.composition != null
 
-        // Remember uncertainty before replay removes earlier commands. Even a selection
-        // or composing region sent straight to Compose may still be awaiting the outer end.
-        private fun canIgnoreEmptyFallback(): Boolean {
-            if (hasReplacementRange || pendingText) return false
-            // Without text, cursor commands have nothing to select. With text, even
-            // a shortcut or a shifted arrow could create a selection before the miss.
-            if (state.text.isEmpty()) return tail.none { it.effect == Effect.Text }
-            return !pendingRange && tail.all { it.effect == Effect.Cursor }
+        private fun pending(effect: Effect, includeKeys: Boolean = true) =
+            effect in batch || tail.any { it.effect == effect && (includeKeys || it.key == null) }
+
+        private fun emptyAtCaret(): Boolean {
+            if (hasReplacementRange || pending(Effect.Text)) return false
+            // On an empty field a deferred gesture has nothing to replace. A new
+            // edit cancels the queue, but not ranges already sent to Compose.
+            if (state.text.isEmpty() && tail.isNotEmpty()) return true
+            // A queued selection gesture can still hit. A fallback already sent to
+            // Compose is a known miss and cannot create a selection of its own.
+            return Effect.Range !in batch && tail.all { it.effect == Effect.Cursor }
         }
 
         // Tab can retire this connection during replay. Recheck the actual replacement
         // range before deciding that cancelling a queued empty fallback loses no text.
-        private fun hasTextEdit() = pendingText || tail.any {
-            it.effect == Effect.Text || (it.checkRangeOnCancel && hasReplacementRange)
-        }
+        private fun hasTextEdit() = pending(Effect.Text) || (pending(Effect.EmptyFallback) && hasReplacementRange)
 
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         override fun performHandwritingGesture(gesture: HandwritingGesture, executor: Executor?, consumer: IntConsumer?) {
@@ -401,16 +397,13 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             if (current !== this) return report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED)
             if (depth == 0) return super.performHandwritingGesture(gesture, executor, consumer)
             val selects = gesture is SelectGesture || gesture is SelectRangeGesture
+            val fallback = if (selects && gesture.fallbackText == "" && emptyAtCaret()) Effect.EmptyFallback else Effect.Text
             if (tail.isNotEmpty()) {
-                // Even an empty fallback can delete the selection if the gesture misses.
-                val emptyAtCaret = selects && gesture.fallbackText == "" && canIgnoreEmptyFallback()
-                val changesText = !selects || (gesture.fallbackText != null && !emptyAtCaret)
-                if (changesText) pendingText = true
                 tail.add(Edit({
                     target.performHandwritingGesture(gesture, executor, consumer)
                     true
                 }, { report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED) },
-                    effect = if (changesText) Effect.Text else Effect.Range, checkRangeOnCancel = emptyAtCaret))
+                    effect = if (selects && gesture.fallbackText == null) Effect.Range else fallback))
                 return
             }
             // The state-based field applies handwriting outside its IME batch. Let Compose
@@ -424,9 +417,9 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                 checkingGesture = false
             }
             when (result) {
-                InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK -> commitText(gesture.fallbackText.orEmpty(), 1)
+                InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK ->
+                    edit(fallback) { target.commitText(gesture.fallbackText.orEmpty(), 1) }
                 InputConnection.HANDWRITING_GESTURE_RESULT_SUCCESS -> {
-                    if (!selects) pendingText = true
                     tail.add(Edit({
                         target.performHandwritingGesture(gesture, null, null)
                         true
@@ -561,14 +554,13 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             // A selection made after the gesture was queued can disappear when Compose
             // publishes a cursor command or replays an arrow, before Tab cancels the gesture.
             if (depth == 0 && tail.isNotEmpty() && hasReplacementRange) {
-                for (edit in tail) if (edit.checkRangeOnCancel) edit.effect = Effect.Text
+                for (edit in tail) if (edit.effect == Effect.EmptyFallback) edit.effect = Effect.Text
             }
             val nested = ifSupported { super.endBatchEdit() }
             // Android returns true while inside a batch and false on the last end.
             if (nested != (depth > 0)) supported = false
             if (ready) {
-                pendingText = false
-                pendingRange = false
+                batch.clear()
                 while (tail.isNotEmpty()) {
                     if (!tail.removeFirst().send()) {
                         submitBlock = SubmitBlock.DiscardedEdit
@@ -644,7 +636,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
         fun finishKeys() {
             pendingGo = null
-            if (pendingText || (inBatch && tail.any { it.checkRangeOnCancel })) {
+            if (inBatch && (pending(Effect.Text, includeKeys = false) || pending(Effect.EmptyFallback))) {
                 // The unfinished transaction owns the IME keys and cursor commands.
                 // Cancel even a harmless fallback instead of executing it on close.
                 retire(keepWindowKeys = true)
@@ -693,6 +685,9 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     }
 
     private val KeyEvent.effect: Effect get() {
+        // Compose edits on DOWN (including repeats). UP only releases that key,
+        // even if Shift or the layout result changed while it was held.
+        if (action == KeyEvent.ACTION_UP) return Effect.Cursor
         // Compose handles a printable layout result before mapping the key code.
         if (action == KeyEvent.ACTION_DOWN && !Character.isISOControl(unicodeChar)) return Effect.Text
         if (KeyEvent.isModifierKey(keyCode)) return Effect.Cursor
