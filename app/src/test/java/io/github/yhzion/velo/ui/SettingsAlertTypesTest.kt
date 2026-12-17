@@ -1002,13 +1002,13 @@ class SettingsAlertTypesTest {
     }
 
     /**
-     * The brightest pixel of the words of the row [tag], in the 40 % of it at its start where its label lies and
-     * neither its switch nor its menu: the colour its words are written in.
+     * The brightest pixel of the label at the start of the row, clear of the switch and menu.
+     * Stay in the middle half vertically: the card's rounded corners can expose a lighter window.
      */
     private fun inkOf(tag: String): Float {
         val image = row(tag).captureToImage().toPixelMap()
         var brightest = 0f
-        for (y in 0 until image.height) for (x in 0 until image.width * 2 / 5) {
+        for (y in image.height / 4 until image.height * 3 / 4) for (x in 0 until image.width * 2 / 5) {
             brightest = maxOf(brightest, image[x, y].red + image[x, y].green + image[x, y].blue)
         }
         return brightest

@@ -197,7 +197,7 @@ class RemoteDisconnectUiTest {
         }
         compose.waitForIdle()
 
-        // Its name and address in the disabled grey, as its sidebar row is; a connected remote's are not.
+        // Its name, address and icon share a muted ink. Its details and menu still open.
         assertEquals(ink("saved-remote-name-home-nas"), ink("saved-remote-address-home-nas"))
         assertEquals(ink("saved-remote-name-home-nas"), ink("saved-remote-icon-home-nas"))
         assertNotEquals(ink("saved-remote-name-home-nas"), ink("saved-remote-name-studio-mac"))

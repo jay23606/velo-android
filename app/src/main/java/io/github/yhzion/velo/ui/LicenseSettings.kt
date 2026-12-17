@@ -147,7 +147,7 @@ private fun LicenseRows(components: List<LicenseComponent>, open: (String) -> Un
                         if (component.license.isNotEmpty()) TagBadge(component.license, Modifier.testTag("license-badge-$id"))
                     },
                 )
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(VeloTheme.sizes.iconRow), tint = c.disabled)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(VeloTheme.sizes.iconRow), tint = c.secondary)
             }
         }
     }
