@@ -211,7 +211,11 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         val inBatch: Boolean get() = text == null
     }
     private class Delete(val owner: Connection)
-    private class Edit(val send: () -> Boolean, val cancel: (() -> Unit)? = null, val isKey: Boolean = false)
+    private enum class KeySource { Window, Ime }
+    private class Edit(
+        val send: () -> Boolean, val cancel: (() -> Unit)? = null,
+        val key: KeyEvent? = null, val source: KeySource = KeySource.Ime,
+    )
 
     private var current: Connection? = null
     private var lastDelete: Delete? = null
@@ -231,17 +235,15 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         }
     }
 
-    // Finish accepted keys while dispatch still targets this field. Once focus has
-    // moved, even a key-only batch must never replay into the next control.
-    fun leavingField() {
+    // Finish accepted keys while dispatch still targets this field. A direct click
+    // on a text answer need not move focus before reading it.
+    fun finishKeys() {
         current?.finishKeys()
     }
 
     fun lostFocus() {
-        current?.let {
-            it.cancelEdits()
-            it.closeConnection()
-        }
+        // Never replay into a different control if focus moved without onExit.
+        current?.retire()
     }
 
     // Order hardware edits with the IME batch. Leave focus traversal, dismissal
@@ -253,7 +255,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         connection.cancelStaleGo()
         if (!connection.inBatch || event.isEnter || event.isSystem ||
             event.keyCode == KeyEvent.KEYCODE_TAB || event.keyCode == KeyEvent.KEYCODE_ESCAPE) return false
-        return connection.deferKey(event)
+        return connection.deferKey(event, KeySource.Window)
     }
 
     // Hardware Enter reaches the field's keyboard action without calling performEditorAction.
@@ -431,12 +433,12 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                 }
                 return true
             }
-            return if (inBatch) deferKey(event) else dispatch(host, event)
+            return if (inBatch) deferKey(event, KeySource.Ime) else dispatch(host, event, KeySource.Ime)
         }
 
         // Android may recycle the event before endBatchEdit. Keep the layout result as
         // well as the key and modifiers. Compose owns shortcuts and dead-key state.
-        fun deferKey(event: KeyEvent): Boolean {
+        fun deferKey(event: KeyEvent, source: KeySource): Boolean {
             val host = view ?: return false
             val key = object : KeyEvent(event) {
                 private val character = event.unicodeChar
@@ -448,14 +450,14 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             val prior = pendingGo
             tail.add(Edit({
                 val before = if (prior?.fromEnter == true && pendingGo === prior) state.text.toString() else null
-                val sent = dispatch(host, key)
+                val sent = dispatch(host, key, source)
                 if (before != null && pendingGo === prior && !state.text.contentEquals(before)) pendingGo = null
                 sent
-            }, isKey = true))
+            }, key = key, source = source))
             return true
         }
 
-        private fun dispatch(host: View, key: KeyEvent): Boolean {
+        private fun dispatch(host: View, key: KeyEvent, source: KeySource): Boolean {
             if (current !== this) return false
             val delete = key.keyCode == KeyEvent.KEYCODE_DEL || key.keyCode == KeyEvent.KEYCODE_FORWARD_DEL
             if (delete && key.hasNoModifiers()) {
@@ -467,7 +469,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                 // next edit overtake this key. Use the focused field right here instead.
                 host.dispatchKeyEvent(key)
             }
-            if (delete && key.action == KeyEvent.ACTION_DOWN) holdGoAfterDelete(host)
+            if (source == KeySource.Ime && delete && key.action == KeyEvent.ACTION_DOWN) holdGoAfterDelete(host)
             return true
         }
 
@@ -485,8 +487,11 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             if (!posted) lastDelete = null
         }
 
-        fun cancelEdits() {
-            while (tail.isNotEmpty()) tail.removeFirst().cancel?.invoke()
+        private fun cancelEdits() {
+            // A cancellation consumer can call the connection again synchronously.
+            val callbacks = tail.mapNotNull { it.cancel }
+            tail.clear()
+            callbacks.forEach { it() }
         }
 
         override fun beginBatchEdit(): Boolean {
@@ -570,10 +575,12 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
         fun finishKeys() {
             pendingGo = null
-            // An editing key belongs to the field even if the IME restarts before
-            // endBatchEdit. Finish key-only batches against their own selection.
-            // Never flush an abandoned text edit or replay keys against newer text.
-            if (!pendingText && tail.any { it.isKey }) {
+            if (pendingText) {
+                // The unfinished transaction owns the IME keys and cursor commands.
+                // Do not end it. Only keys accepted from the window survive.
+                retire(keepWindowKeys = true)
+            } else if (tail.any { it.key != null }) {
+                // A key-only batch retains its own selection, including on IME restart.
                 while (current === this && supported && depth > 0) endBatchEdit()
             }
         }
@@ -581,11 +588,28 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         override fun closeConnection() {
             if (current !== this) return
             finishKeys()
-            if (pendingText) interrupted = true
+            retire()
+        }
+
+        fun retire(keepWindowKeys: Boolean = false) {
+            if (current !== this) return
+            pendingGo = null
             current = null
-            cancelEdits()
-            // BaseInputConnection may itself finish a batch as part of close.
+            if (pendingText || tail.any { it.key != null }) interrupted = true
             ifSupported { super.closeConnection() }
+            // With the old connection detached these take the ordinary hardware path
+            // through the still-focused field, against its last published selection.
+            // A modifier or a move alone cannot authorize the previous answer. Undo
+            // and redo can change the text without running InputTransformation.
+            if (keepWindowKeys && view != null) {
+                val before = state.text.toString()
+                for (edit in tail) {
+                    if (current != null) break
+                    if (edit.source == KeySource.Window && edit.key != null) view.dispatchKeyEvent(edit.key)
+                }
+                if (!state.text.contentEquals(before)) interrupted = false
+            }
+            cancelEdits()
         }
 
         // An editor without a reliable batch boundary cannot safely submit until it is replaced.
@@ -601,10 +625,18 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
 private val KeyEvent.isEnter: Boolean get() = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
 
+// Compose clickable, selectable and toggleable share these activation keys. Check
+// the live editor at dispatch, without changing pointer or accessibility clicks.
+private fun Modifier.promptAction(editor: PromptEditor, current: () -> Boolean = { true }) = onPreviewKeyEvent {
+    val key = it.nativeKeyEvent
+    val activate = key.isEnter || key.keyCode == KeyEvent.KEYCODE_SPACE || key.keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+    activate && (!editor.ready || !current())
+}
+
 @Composable
 private fun PromptWindow(
     state: TextFieldState, onGo: () -> Unit, onDismissRequest: () -> Unit,
-    modifier: Modifier, placeholder: String, keyFocus: () -> Boolean, content: LazyListScope.() -> Unit,
+    modifier: Modifier, placeholder: String, keyFocus: () -> Boolean, content: LazyListScope.(PromptEditor) -> Unit,
 ) {
     // Install inside the window: OverlayLayerBox composes its entries outside the caller's locals.
     OverlayHost(onDismissRequest, scrimTag = "palette-scrim") {
@@ -624,12 +656,12 @@ private fun PromptWindow(
         InterceptPlatformTextInput(interceptor) {
             PaletteFrame(
                 modifier.align(Alignment.TopCenter).padding(VeloTheme.sizes.overlayMargin),
-                focus = false, keyFocus = keyFocus, content = content,
+                focus = false, keyFocus = keyFocus, content = { content(editor) },
             ) { field, icon ->
                 VeloTextField(
                     state, changes,
                     // Observe exit from the field before focus changes. Keep its focus gate on the field itself.
-                    Modifier.focusProperties { onExit = { editor.leavingField() } }.focusGroup()
+                    Modifier.focusProperties { onExit = { editor.finishKeys() } }.focusGroup()
                         .then(field).onFocusChanged { if (!it.isFocused) editor.lostFocus() }
                         .onPreviewKeyEvent { editor.previewKey(it.nativeKeyEvent) },
                     placeholder, icon, tagPrefix = "palette",
@@ -747,7 +779,7 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
         // The question's title is the palette's first line, so the field does not repeat it.
         placeholder = prompt.placeholder?.ifBlank { null } ?: if (prompt.input) "" else "Filter",
         keyFocus = keys.canFocus,
-    ) {
+    ) { editor ->
         item {
             // As the command palette's "No matching command": the palette's own words, not a row.
             Column(Modifier.padding(VeloTheme.sizes.menuPadding)) {
@@ -757,7 +789,12 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
             }
         }
         when {
-            prompt.input -> item { PaletteRow(confirm, modifier = gate, onClick = onGo) }
+            prompt.input -> item {
+                PaletteRow(confirm, modifier = gate.promptAction(editor), onClick = {
+                    editor.finishKeys()
+                    onGo()
+                })
+            }
             else -> {
                 val matches = filter.matches
                 val other = filter.other
@@ -768,10 +805,7 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
                     SelectMenuItem(
                         item.title, selected = prompt.multiple && item.id in chosen, note = note, checkbox = prompt.multiple,
                         // Tab can focus a row just before the field's last key filters it out.
-                        // Block a stale Enter, but keep explicit taps on the still-visible row.
-                        modifier = gate.onPreviewKeyEvent { key ->
-                            key.nativeKeyEvent.isEnter && filter.matches.none { it.index == index }
-                        },
+                        modifier = gate.promptAction(editor) { filter.matches.any { it.index == index } },
                         onClick = {
                             if (!prompt.multiple) onAnswer(PromptAnswer.Ids(listOf(item.id)))
                             else if (!chosen.remove(item.id)) chosen.add(item.id)
@@ -779,8 +813,9 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
                     )
                 }
                 if (other != null) item(key = "other:$other") {
-                    PaletteRow("Use “$other”", modifier = gate, onClick = {
+                    PaletteRow("Use “$other”", modifier = gate.promptAction(editor), onClick = {
                         // The row may still show the previous text while the new filter is pending.
+                        editor.finishKeys()
                         if (other == filter.other) onAnswer(PromptAnswer.Text(other))
                     })
                 }
@@ -788,7 +823,7 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
                     Text("No matching item", Modifier.padding(VeloTheme.sizes.menuPadding), style = VeloTheme.type.body,
                         color = VeloTheme.surface.secondary)
                 }
-                if (prompt.multiple) item { PaletteRow(confirm, modifier = gate, onClick = onGo) }
+                if (prompt.multiple) item { PaletteRow(confirm, modifier = gate.promptAction(editor), onClick = onGo) }
             }
         }
     }

@@ -1002,6 +1002,251 @@ class ScriptPromptPaletteTest {
         compose.runOnIdle { assertTrue(answers.isEmpty()) }
     }
 
+    // Use the window's key map, not an IME key with a hardware-looking device id.
+    // Check DOWN acceptance independently of the eventual field and answer.
+    private fun postWindowKey(code: Int, meta: Int = 0, host: View = editorView()) {
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertTrue(host.post {
+                val key = KeyEvent(now, now + action, action, code, 0, meta, 1, 0, 0, InputDevice.SOURCE_KEYBOARD)
+                val accepted = host.dispatchKeyEvent(key)
+                if (action == KeyEvent.ACTION_DOWN && code in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) assertTrue(accepted)
+            })
+        }
+    }
+
+    private fun mixedTab(
+        prompt: ScriptPrompt, before: Boolean = false, composing: Boolean = false, endFirst: Boolean = false,
+        immediate: Boolean = false, dialog: Boolean = false, spaced: Boolean = false,
+    ) {
+        val start = if (prompt.input) "main" else "BAn"
+        val letter = if (prompt.input) "z" else "n"
+        val expected = start + when {
+            !endFirst -> letter
+            before -> "x$letter"
+            else -> "${letter}x"
+        }
+        show(if (prompt.input) prompt else prompt.copy(value = ""), dialog = dialog)
+        tapField()
+        // The dialog can have no focused view once its final matching row disappears.
+        val host = compose.runOnIdle { editorView() }
+        lateinit var old: InputConnection
+        ime {
+            old = this
+            if (!prompt.input) assertTrue(commitText(start, 1))
+            assertTrue(setSelection(start.length, start.length))
+        }
+        fieldAt(start, start.length)
+        if (!prompt.input) {
+            compose.onNodeWithText("Banana").assertIsDisplayed()
+            compose.onNodeWithText("Plantain").assertIsDisplayed()
+        }
+        fun post(action: InputConnection.() -> Unit) = assertTrue(host.post { old.action() })
+        fun edit() = post { assertTrue(if (composing) setComposingText("x", 1) else commitText("x", 1)) }
+        fun begin() {
+            post { assertTrue(beginBatchEdit()) }
+            if (before) edit()
+            postWindowKey(if (prompt.input) KeyEvent.KEYCODE_Z else KeyEvent.KEYCODE_N)
+        }
+        if (spaced) {
+            compose.runOnIdle { begin() }
+            compose.mainClock.advanceTimeBy(128)
+            compose.waitForIdle()
+        }
+        compose.runOnIdle {
+            if (!spaced) begin()
+            if (!before) edit()
+            if (endFirst) post { assertFalse(endBatchEdit()) }
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+            if (!endFirst) post { assertFalse(endBatchEdit()) }
+            if (immediate) postWindowKey(KeyEvent.KEYCODE_NUMPAD_ENTER)
+        }
+        if (!immediate) {
+            compose.mainClock.advanceTimeBy(128)
+            compose.runOnIdle {
+                assertTrue(answers.isEmpty())
+                postWindowKey(KeyEvent.KEYCODE_ENTER, host = host)
+            }
+        }
+        fieldAt(expected, expected.length)
+        if (prompt.input) {
+            compose.onNodeWithText("Create").assertIsFocused()
+            compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text(expected)), answers) }
+        } else {
+            compose.onNodeWithText("No matching item").assertIsDisplayed()
+            compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        }
+        compose.runOnIdle {
+            assertFalse(old.commitText("late", 1))
+            assertFalse(old.performEditorAction(EditorInfo.IME_ACTION_GO))
+        }
+    }
+
+    @Test fun tabDropsOnlyTheCommitAfterTheHardwareLetter() = mixedTab(filtered)
+    @Test fun tabDropsOnlyTheCommitBeforeTheHardwareLetter() = mixedTab(filtered, before = true)
+    @Test fun tabDropsOnlyThePreeditAfterTheHardwareLetter() = mixedTab(filtered, composing = true)
+    @Test fun tabDropsOnlyThePreeditBeforeTheHardwareLetter() = mixedTab(filtered, before = true, composing = true)
+    @Test fun createKeepsTheLetterBeforeAnAbandonedCommit() = mixedTab(branchInput)
+    @Test fun createKeepsTheLetterAfterAnAbandonedCommit() = mixedTab(branchInput, before = true)
+    @Test fun tabAfterTheOuterEndKeepsTheCommitLast() = mixedTab(filtered, endFirst = true)
+    @Test fun tabAfterTheOuterEndKeepsTheCommitFirst() = mixedTab(filtered, before = true, endFirst = true)
+    @Test fun createKeepsTheCompletedPreeditAfterTheLetter() = mixedTab(branchInput, composing = true, endFirst = true)
+    @Test fun createKeepsTheCompletedPreeditBeforeTheLetter() =
+        mixedTab(branchInput, before = true, composing = true, endFirst = true)
+    @Test fun immediateNumpadEnterCannotPickTheStaleMatch() = mixedTab(filtered, immediate = true)
+    @Test fun immediateNumpadEnterCreatesWithTheAcceptedLetter() = mixedTab(branchInput, immediate = true)
+    @Test fun dialogTabAfterAnIdleLetterCannotPickTheOldRow() = mixedTab(filtered, dialog = true, spaced = true)
+    @Test fun dialogCreateAfterAnIdleLetterKeepsTheEdit() = mixedTab(branchInput, dialog = true, spaced = true)
+
+    private fun twoSources(complete: Boolean) {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(1, 3))
+            assertTrue(beginBatchEdit())
+            assertTrue(setSelection(0, 4))
+            assertTrue(commitText("x", 1))
+            assertTrue(beginBatchEdit())
+            // The source is the API the event arrived through. Both keys carry hardware flags.
+            assertTrue(sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A)))
+            postWindowKey(KeyEvent.KEYCODE_Z)
+            assertTrue(view.post {
+                assertTrue(endBatchEdit())
+                assertTrue(setComposingText("y", 1))
+            })
+            postWindowKey(KeyEvent.KEYCODE_N)
+            if (complete) assertTrue(view.post { assertFalse(endBatchEdit()) })
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+            postWindowKey(KeyEvent.KEYCODE_ENTER)
+        }
+        val expected = if (complete) "xazyn" else "mznn"
+        fieldAt(expected, if (complete) 5 else 3)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text(expected)), answers) }
+    }
+
+    @Test fun abandonedEditsKeepOnlyWindowKeysAtThePublishedSelection() = twoSources(complete = false)
+    @Test fun completedEditsKeepBothKeySourcesInOrder() = twoSources(complete = true)
+
+    @Test fun cancellingHandwritingCannotPublishTheRestOfTheBatch() {
+        show(branchInput)
+        tapField()
+        val results = mutableListOf<Int>()
+        val gesture = InsertGesture.Builder().setInsertionPoint(PointF(-100f, -100f))
+            .setTextToInsert("x").setFallbackText("x").build()
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            postWindowKey(KeyEvent.KEYCODE_Z)
+            assertTrue(view.post {
+                performHandwritingGesture(gesture, Runnable::run) {
+                    results.add(it)
+                    endBatchEdit()
+                }
+                assertTrue(commitText("x", 1))
+                closeConnection()
+            })
+        }
+        fieldAt("mainz", 5)
+        compose.runOnIdle {
+            assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED), results)
+            assertTrue(answers.isEmpty())
+        }
+    }
+
+    @Test fun explicitCreateWithoutTabUsesAcceptedKeysButNotAbandonedText() {
+        show(branchInput)
+        tapField()
+        val create = compose.onNodeWithText("Create").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            postWindowKey(KeyEvent.KEYCODE_Z)
+            assertTrue(view.post {
+                assertTrue(commitText("x", 1))
+                assertTrue(create())
+            })
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mainz")), answers) }
+    }
+
+    private fun staleActivation(code: Int) {
+        show(filtered)
+        tapField()
+        ime {
+            assertTrue(setSelection(3, 3))
+            assertTrue(beginBatchEdit())
+            postWindowKey(KeyEvent.KEYCODE_N)
+            assertTrue(view.post { assertTrue(commitText("x", 1)) })
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+            postWindowKey(code)
+        }
+        fieldAt("BANn", 4)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun spaceCannotPickAFilteredOutRow() = staleActivation(KeyEvent.KEYCODE_SPACE)
+    @Test fun directionCenterCannotPickAFilteredOutRow() = staleActivation(KeyEvent.KEYCODE_DPAD_CENTER)
+
+    private fun abandonedPreedit(prompt: ScriptPrompt, title: String, answer: PromptAnswer) {
+        show(prompt)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            assertTrue(setComposingText("x", 1))
+            postWindowKey(KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.META_SHIFT_ON)
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+        }
+        val action = compose.onNodeWithText(title).assertIsFocused()
+        compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_ENTER) }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        action.performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { assertEquals(listOf(answer), answers) }
+    }
+
+    @Test fun aModifierCannotAuthorizeTheOldChoiceButAnExplicitClickCan() =
+        abandonedPreedit(filtered, "Banana", PromptAnswer.Ids(listOf("visible")))
+    @Test fun anInterruptedCreateNeedsAnEditOrAnExplicitClick() =
+        abandonedPreedit(branchInput, "Create", PromptAnswer.Text("main"))
+    @Test fun anInterruptedOtherAnswerNeedsAnEditOrAnExplicitClick() =
+        abandonedPreedit(filtered.copy(value = "kiwi", allowOther = true), "Use “kiwi”", PromptAnswer.Text("kiwi"))
+
+    @Test fun aCancelledBatchCannotToggleOrConfirmButDirectClicksStillWork() {
+        show(fruitPick.copy(multiple = true, value = "BAN"))
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            assertTrue(commitText("x", 1))
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+            postWindowKey(KeyEvent.KEYCODE_SPACE)
+        }
+        val choice = compose.onNodeWithText("Banana").assertIsFocused().assertIsOff()
+        compose.runOnIdle {
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+            postWindowKey(KeyEvent.KEYCODE_NUMPAD_ENTER)
+        }
+        val confirm = compose.onNodeWithText("Use").assertIsFocused()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        choice.performTouchInput { click() }
+        choice.assertIsOn()
+        confirm.performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("b"))), answers) }
+    }
+
+    @Test fun aStillMatchingChoiceTakesSpaceAfterAMixedBatch() {
+        show(filtered)
+        tapField()
+        ime {
+            assertTrue(setSelection(3, 3))
+            assertTrue(beginBatchEdit())
+            assertTrue(commitText("x", 1))
+            postWindowKey(KeyEvent.KEYCODE_A)
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+            postWindowKey(KeyEvent.KEYCODE_SPACE)
+        }
+        fieldAt("BANa", 4)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers) }
+    }
+
     private fun InputConnection.postUndo(redo: Boolean = false, hardware: Boolean = false, chord: Boolean = false) {
         val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         fun modifier(action: Int, meta: Int) {
