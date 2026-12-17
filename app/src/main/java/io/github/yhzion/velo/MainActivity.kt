@@ -68,6 +68,7 @@ import io.github.yhzion.velo.ui.icon.LocalShellIconTheme
 import io.github.yhzion.velo.ui.icon.LocalTabIconColorMode
 import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.isLight
 import io.github.yhzion.velo.ui.theme.palette
 import io.github.yhzion.velo.updates.AutoUpdateCheck
 import io.github.yhzion.velo.updates.UpdateInstallation
@@ -126,7 +127,8 @@ class MainActivity : ComponentActivity() {
         SplashSeen.inProcess = true
 
         val root = FrameLayout(this)
-        applyWindowColors(root, velo.appearance.palette)
+        val initial = velo.appearance.palette
+        applyWindowColors(root, initial, lightBars = !splash && initial.chrome.isLight)
         // Ask at capture time: switching remote, tab or overview replaces the attached pane views.
         // Compose adds a view to its owner when it is made, so a pane docked by a split comes after
         // a floating one; the stable sort puts the floating panes last, as they are on the screen.
@@ -146,7 +148,6 @@ class MainActivity : ComponentActivity() {
                     LocalShellIconTheme provides app.settings.shellIconTheme,
                 ) {
                     VeloTheme(size = app.settings.uiSize, paneHighlight = app.settings.paneHighlight.override?.let(::opaque)) {
-                        WindowColors(root, VeloTheme.colors)
                         // The Haptic feedback setting, for the library's own haptics too (#309).
                         ProvideHaptics(app.settings.haptics) {
                             key(notificationLaunches.generation) {
@@ -163,7 +164,7 @@ class MainActivity : ComponentActivity() {
                                             else paneNotificationGate(app, token, leave)
                                     }
                                 }
-                                Screens(gate)
+                                Screens(root, gate)
                             }
                             // Over the screens, which start under it: the start screen or the workspace is ready when it goes.
                             if (splash) Splash(animatorScale = animatorScale()) { splash = false }
@@ -201,7 +202,7 @@ class MainActivity : ComponentActivity() {
         root.descendants.filterIsInstance<PaneSurfaceView>().filter { it.isShown }.sortedBy { it.floating }.toList()
 
     @Composable
-    private fun Screens(gate: PaneNotificationGate?) {
+    private fun Screens(root: FrameLayout, gate: PaneNotificationGate?) {
         var settings by rememberSaveable { mutableStateOf(false) }
         // The `rex://settings/…` link Settings opens at, as the link spells its path ([RexLink.Settings.asText]); null: its start.
         var settingsLink by rememberSaveable { mutableStateOf<String?>(null) }
@@ -238,6 +239,15 @@ class MainActivity : ComponentActivity() {
         val notice = gate != null && (!gate.opened || conn == null)
         val openingView = openingView(opening != null && conn != null, connected = conn?.connected == true,
             failed = conn?.failure != null, slow = openingSlow)
+        // The transparent bars look onto the screen, not the IME resize fill. The branded
+        // splash, Start and the workspace stay dark even in Light. Dialogs own their windows.
+        val colors = VeloTheme.colors
+        val edges = when {
+            notice || paired != null || pairing || tailscale -> colors.chrome
+            conn == null || openingView != OpeningView.None -> colors.sidebar
+            else -> colors.backdrop
+        }
+        WindowColors(root, colors, lightBars = !splash && edges.isLight)
         // Opened, failed, or never saved: the workspace (or the start screen) takes over and a later Connect starts again.
         if (opening != null && openingView == OpeningView.None) SideEffect { opening = null }
         when {
@@ -285,18 +295,18 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun WindowColors(root: FrameLayout, colors: VeloColors) {
-        SideEffect { applyWindowColors(root, colors) }
+    private fun WindowColors(root: FrameLayout, colors: VeloColors, lightBars: Boolean) {
+        SideEffect { applyWindowColors(root, colors, lightBars) }
     }
 
-    private fun applyWindowColors(root: FrameLayout, colors: VeloColors) {
+    private fun applyWindowColors(root: FrameLayout, colors: VeloColors, lightBars: Boolean) {
         // Also cover the area exposed between frames during IME resize.
         val fill = colors.chrome.surface.toArgb()
         window.setBackgroundDrawable(ColorDrawable(fill))
         root.setBackgroundColor(fill)
         WindowCompat.getInsetsController(window, window.decorView).run {
-            isAppearanceLightStatusBars = !colors.dark
-            isAppearanceLightNavigationBars = !colors.dark
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
         }
     }
 
