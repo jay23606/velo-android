@@ -8,12 +8,14 @@ import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentDialog
+import androidx.compose.runtime.CompositionLocalMap
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -69,9 +71,12 @@ import io.github.yhzion.velo.ui.FakeRailRules
 import io.github.yhzion.velo.ui.FakeRailShake
 import io.github.yhzion.velo.ui.FakeRailTapJudges
 import io.github.yhzion.velo.ui.FakeRemoteIconRules
+import io.github.yhzion.velo.ui.LocalPageScroll
+import io.github.yhzion.velo.ui.LocalSettingsSession
 import io.github.yhzion.velo.ui.NativeRemoteIconRules
 import io.github.yhzion.velo.ui.SplashSeen
 import io.github.yhzion.velo.ui.searchInput
+import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
@@ -701,7 +706,6 @@ class MainWindowAppearanceTest {
     private fun repeatSchemeLink(
         size: UiSize, font: Float, reflow: (ActivityController<MainActivity>, Window) -> Unit,
     ) = withSchemeKeyboard(size, font, tabToDark = true) { activity, sheet ->
-        val dialog = ShadowDialog.getLatestDialog()
         val dark = schemeChoice("Dark")
         val id = dark.fetchSemanticsNode().id
         compose.mainClock.advanceTimeBy(4200)
@@ -712,10 +716,16 @@ class MainWindowAppearanceTest {
         checkScheme(AppColorScheme.Light)
 
         reflow(activity, sheet)
+        sheet.checkAfterRepeat(id)
+    }
+
+    private fun Window.checkAfterRepeat(id: Int) {
         compose.waitForIdle()
-        assertSame(sheet, latest())
+        assertSame(this, latest())
+        val dialog = ShadowDialog.getLatestDialog()
+        val dark = schemeChoice("Dark")
         assertEquals(id, dark.fetchSemanticsNode().id)
-        sheet.checkDarkVisible()
+        checkDarkVisible()
         dialog.send(KeyEvent.ACTION_DOWN)
         dark.assertIsFocused().assertIsNotSelected()
         checkScheme(AppColorScheme.Light)
@@ -727,18 +737,103 @@ class MainWindowAppearanceTest {
     private fun repeatSchemeLinkAcrossFold(width: Int) = repeatSchemeLink(UiSize.Medium, 1f) { activity, sheet ->
         val nav = compose.onNodeWithTag("settings-nav-column")
         if (width == 900) nav.assertDoesNotExist() else nav.assertIsDisplayed()
-        compose.runOnIdle {
+        activity.changeSchemeWidth(width)
+        sheet.checkSchemeWidth(activity, width)
+    }
+
+    private fun ActivityController<MainActivity>.changeSchemeWidth(width: Int) {
+        compose.runOnUiThread {
             val orientation = if (width == 900) "land" else "port"
-            RuntimeEnvironment.setQualifiers("w${width}dp-h894dp-$orientation-notnight-420dpi")
-            activity.configurationChange()
+            val height = get().resources.configuration.screenHeightDp
+            RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-$orientation-notnight-420dpi")
+            configurationChange()
         }
+    }
+
+    private fun Window.checkSchemeWidth(activity: ActivityController<MainActivity>, width: Int) {
+        val nav = compose.onNodeWithTag("settings-nav-column")
         compose.waitForIdle()
-        if (sheet.decorView.width != activity.get().resources.displayMetrics.widthPixels) {
-            compose.runOnIdle { Shadow.extract<ShadowViewRootImpl>(sheet.decorView.parent).callDispatchResized() }
+        if (decorView.width != activity.get().resources.displayMetrics.widthPixels) {
+            compose.runOnIdle { Shadow.extract<ShadowViewRootImpl>(decorView.parent).callDispatchResized() }
         }
         if (width == 900) nav.assertIsDisplayed() else nav.assertDoesNotExist()
-        assertEquals(activity.get().resources.displayMetrics.widthPixels, sheet.decorView.width)
+        assertEquals(activity.get().resources.displayMetrics.widthPixels, decorView.width)
     }
+
+    // The session accepts the link before the row sees it. Stop on the first frame
+    // with the new request on Dark itself. After a wheel scroll, wait until the
+    // button has come back into view but the row is still moving.
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun pendingSchemeLinkAcrossFold(width: Int, wheel: Boolean = false) =
+        withSchemeKeyboard(UiSize.Medium, if (wheel) 1.5f else 1f, tabToDark = true) { activity, sheet ->
+            val dark = schemeChoice("Dark")
+            val id = dark.fetchSemanticsNode().id
+            fun locals() = ReflectionHelpers.callInstanceMethod<CompositionLocalMap>(
+                dark.fetchSemanticsNode().layoutInfo, "getCompositionLocalMap",
+            )
+            val session = checkNotNull(locals()[LocalSettingsSession])
+            val first = session.shown
+            val generation = session.generation
+            val clock = compose.mainClock
+            clock.advanceTimeBy(4200)
+            assertEquals(null, first.tag)
+            if (wheel) {
+                schemePage.performMouseInput { moveTo(center); scroll(10f) }
+                assertTrue(dark.fetchSemanticsNode().boundsInWindow.isEmpty)
+            }
+            val request = try {
+                clock.autoAdvance = false
+                activity.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/interface/appearance/color-scheme")))
+                val looper = shadowOf(Looper.getMainLooper())
+                fun frame() {
+                    looper.idle()
+                    clock.advanceTimeByFrame()
+                    looper.idleFor(java.time.Duration.ofMillis(16))
+                    compose.waitForIdle()
+                }
+                for (step in 1..18) {
+                    frame()
+                    if (session.shown === first || locals()[LocalShownSetting] !== session.shown) continue
+                    val button = dark.fetchSemanticsNode()
+                    if (!wheel || button.boundsInWindow.height == button.size.height.toFloat()) break
+                }
+                assertSame(session, locals()[LocalSettingsSession])
+                assertEquals(generation + 1, session.generation)
+                assertNotSame(first, session.shown)
+                assertSame(session.shown, locals()[LocalShownSetting])
+                assertEquals("appearance-color-scheme", session.shown.pendingTag)
+                assertTrue(sheet.decorView.hasWindowFocus())
+                val button = dark.assertIsFocused().assertIsNotSelected().fetchSemanticsNode()
+                assertEquals(button.size.height.toFloat(), button.boundsInWindow.height, 1f)
+                if (wheel) assertTrue(checkNotNull(locals()[LocalPageScroll]).state.isScrollInProgress)
+                val pending = session.shown
+                activity.changeSchemeWidth(width)
+                // Drive both clocks until the dialog catches up with the Activity.
+                for (step in 1..12) {
+                    frame()
+                    if (sheet.decorView.width == activity.get().resources.displayMetrics.widthPixels) break
+                }
+                pending
+            } finally {
+                clock.autoAdvance = true
+            }
+            sheet.checkSchemeWidth(activity, width)
+            assertSame(request, session.shown)
+            assertEquals(null, request.pendingTag)
+            sheet.checkAfterRepeat(id)
+        }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w393dp-h894dp-port-notnight-420dpi")
+    fun schemeUnfoldDuringRepeatLink() = pendingSchemeLinkAcrossFold(900)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w900dp-h894dp-land-notnight-420dpi")
+    fun schemeFoldDuringRepeatLink() = pendingSchemeLinkAcrossFold(393)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w393dp-h612dp-port-notnight-420dpi")
+    fun schemeUnfoldDuringRepeatScroll() = pendingSchemeLinkAcrossFold(900, wheel = true)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w900dp-h612dp-land-notnight-420dpi")
+    fun schemeFoldDuringRepeatScroll() = pendingSchemeLinkAcrossFold(393, wheel = true)
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w393dp-h894dp-port-notnight-420dpi")
     fun schemeRepeatLinkThenUnfold() = repeatSchemeLinkAcrossFold(900)

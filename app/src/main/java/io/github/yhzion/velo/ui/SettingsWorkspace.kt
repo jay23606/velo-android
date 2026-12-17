@@ -230,6 +230,9 @@ private class SchemeKeyboard {
     }
 }
 
+// A new measurement can request a reveal only for the navigation that measured it.
+private class SchemeLayout(val owner: SchemeKeyboard)
+
 /** Use the shared segment geometry, with a focus target per choice. Moving the page between
  * layouts detaches the buttons, and the one with keyboard focus need not be selected. */
 @Composable
@@ -241,13 +244,19 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
     var focused by remember { mutableStateOf<SchemeOption?>(null) }
     val shown = LocalShownSetting.current
     val keyboard = remember(shown) { SchemeKeyboard() }
-    // Capture before detach. Once this row's jump has finished, a later reflow
-    // can follow its retained focus. Other destinations require fresh input.
-    val restore = if (shown?.initial == tag && shown.pendingTag == null) focused else keyboard.claimed
+    val session = LocalSettingsSession.current
+    // The session can accept a new jump before its request reaches this row.
+    fun destination() = session?.shown ?: shown
+    fun isCurrent() = destination() === shown
+    // Capture before detach. A jump to this row keeps the actual focus throughout
+    // the jump. Other destinations require a fresh claim in the current navigation.
+    val beforeDetach = focused
+    val claimed = keyboard.claimed
+    fun retained() = beforeDetach?.takeIf { destination()?.initial == tag || (isCurrent() && claimed === it) }
     val window = LocalSettingsWindowSize.current ?: settingsWindowSize()
     val density = LocalDensity.current
     LaunchedEffect(keyboard, window, density, VeloTheme.uiSize) {
-        restore?.focus?.requestFocus()
+        if (focused == null) retained()?.focus?.requestFocus()
     }
 
     val space = VeloTheme.space
@@ -278,14 +287,21 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
                 VeloTheme.sizes.segmentHeight.roundToPx(), inset.roundToPx(), space.s8.roundToPx(),
                 space.s4.roundToPx(), MinTouch.roundToPx())
         }
-        // The same focus node can move below the viewport without another focus event.
-        // Follow measured layout changes, never the scroll offset or the selected value.
-        LaunchedEffect(keyboard, keyboard.revealRequest, constraints.maxWidth, row == null,
-            density, VeloTheme.uiSize, page?.state?.viewportSize) {
-            val target = restore ?: return@LaunchedEffect
+        // Changing destinations cancels the old work but does not itself request
+        // a scroll. Only a measured reflow or a new key can do that.
+        val layout = remember(constraints.maxWidth, row == null, density, VeloTheme.uiSize, page?.state?.viewportSize) {
+            SchemeLayout(keyboard)
+        }
+        LaunchedEffect(keyboard, keyboard.revealRequest, layout) {
+            val target = retained() ?: return@LaunchedEffect
+            if (layout.owner !== keyboard && keyboard.revealRequest == 0) return@LaunchedEffect
             if (input.inputMode != InputMode.Keyboard) return@LaunchedEffect
-            snapshotFlow { focused !== target || active() }.first { it }
-            if (focused === target && input.inputMode == InputMode.Keyboard) target.reveal.bringIntoView()
+            // The row owns its jump. A scroll at an intermediate width can outlast that layout.
+            fun ownsFocus() = isCurrent() && focused === target
+            snapshotFlow {
+                !ownsFocus() || (active() && shown?.pendingTag != tag && page?.state?.isScrollInProgress != true)
+            }.first { it }
+            if (ownsFocus() && input.inputMode == InputMode.Keyboard) target.reveal.bringIntoView()
         }
         val shape = if (row == null) rounded(VeloTheme.radii.small) else Capsule
         @Composable
@@ -306,7 +322,7 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
                         keyboard.claim(null)
                     }
                 }
-                .onPreviewKeyEvent { keyboard.key(it, target, active()) { onPick(choice) } }
+                .onPreviewKeyEvent { keyboard.key(it, target, isCurrent() && active()) { onPick(choice) } }
                 .choiceFocus(shape)
                 .selectable(picked, interactionSource = target.interactions, indication = null, role = Role.RadioButton) { onPick(choice) }
                 .semantics { contentDescription = choice.name }, contentAlignment = Alignment.Center) {
