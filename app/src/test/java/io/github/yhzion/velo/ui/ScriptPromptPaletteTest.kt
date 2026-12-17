@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui
 
+import android.graphics.PointF
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -7,6 +8,7 @@ import android.view.View
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InsertGesture
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -482,7 +484,7 @@ class ScriptPromptPaletteTest {
         compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("39")), answers.single()) }
     }
 
-    private fun flingFromChoice(dialog: Boolean, multiple: Boolean) {
+    private fun flingFromChoice(dialog: Boolean, multiple: Boolean, secondRow: Int? = null) {
         val items = List(40) { ScriptPrompt.Item("$it", "Row $it") }
         show(filtered.copy(value = "", items = items, multiple = multiple), dialog = dialog)
         tapField()
@@ -492,21 +494,40 @@ class ScriptPromptPaletteTest {
         clock.autoAdvance = false
         try {
             touch.press(start)
+            val secondIndex = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+            var second: Offset? = null
             // Give the velocity tracker distinct event times even when Robolectric's uptime stands still.
             for (step in 1..8) {
                 clock.advanceTimeByFrame()
-                touch.send(MotionEvent.ACTION_MOVE, start - Offset(0f, 40f * step), elapsedMs = 16L * step)
+                val at = start - Offset(0f, 40f * step)
+                if (step == 7 && secondRow != null) {
+                    // The list already owns the drag. Keep the second finger still for the last two moves.
+                    val first = at + Offset(0f, 40f)
+                    val row = bounds("Row $secondRow")
+                    second = row.center + Offset(80f, 0f)
+                    assertTrue(first in bounds("Row 4"))
+                    assertTrue(second in row)
+                    touch.send(MotionEvent.ACTION_POINTER_DOWN or secondIndex, first, second, elapsedMs = 104L)
+                }
+                touch.send(MotionEvent.ACTION_MOVE, at, second, elapsedMs = 16L * step)
             }
             clock.advanceTimeByFrame()
             assertTrue(bounds("Row 4").center.y < start.y)
+            if (second != null) {
+                touch.send(MotionEvent.ACTION_POINTER_UP or secondIndex, start - Offset(0f, 320f), second, elapsedMs = 136L)
+            }
             touch.send(MotionEvent.ACTION_UP, start - Offset(0f, 320f), elapsedMs = 144L)
             // Let the last drag frame settle before measuring motion due to the fling alone.
             clock.advanceTimeByFrame()
             val released = bounds("Row 4").top
             clock.advanceTimeBy(64)
             val later = bounds("Row 4").top
+            assertTrue(answers.isEmpty())
+            if (multiple) {
+                compose.onNodeWithText("Row 4").assertIsOff()
+                if (secondRow != null) compose.onNodeWithText("Row $secondRow").assertIsOff()
+            }
             assertTrue("Row stopped after UP ($released -> $later)", later < released - 1f)
-            if (multiple) compose.onNodeWithText("Row 4").assertIsOff()
         } finally {
             clock.autoAdvance = true
         }
@@ -518,6 +539,14 @@ class ScriptPromptPaletteTest {
 
     @Test @Config(qualifiers = "w393dp-h894dp-420dpi")
     fun overlayCheckboxKeepsScrollingAfterRelease() = flingFromChoice(dialog = false, multiple = true)
+
+    @Test @Config(qualifiers = "w393dp-h894dp-420dpi")
+    fun aSecondFingerOnTheDraggedChoiceDoesNotStopTheFling() =
+        flingFromChoice(dialog = true, multiple = false, secondRow = 4)
+
+    @Test @Config(qualifiers = "w393dp-h894dp-420dpi")
+    fun aSecondFingerOnAnotherCheckboxDoesNotToggleOrStopTheFling() =
+        flingFromChoice(dialog = false, multiple = true, secondRow = 5)
 
     @Test fun aFocusedCheckboxStillTakesHardwareEnter() {
         show(filtered.copy(multiple = true))
@@ -621,6 +650,139 @@ class ScriptPromptPaletteTest {
         compose.onNodeWithText("Plantain").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
         compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("later")), answers.single()) }
+    }
+
+    @Test fun replacingAnEmptyBatchLeavesTheVisibleChoiceReadyForGo() {
+        show(filtered, dialog = true)
+        tapField()
+        lateinit var old: InputConnection
+        ime {
+            old = this
+            assertTrue(beginBatchEdit())
+            go()
+        }
+        lateinit var fresh: InputConnection
+        ime {
+            fresh = this
+            old.endBatchEdit()
+            old.performEditorAction(EditorInfo.IME_ACTION_GO)
+        }
+        compose.onNodeWithText("Banana").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            fresh.go()
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers) }
+    }
+
+    @Test fun replacingASelectionOnlyBatchKeepsTheLastCommittedSelection() {
+        show(filtered)
+        tapField()
+        lateinit var old: InputConnection
+        ime {
+            old = this
+            assertTrue(beginBatchEdit())
+            replace("BAN", "family")
+            endBatchEdit()
+        }
+        compose.onNodeWithText("Plantain").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(old.setSelection(1, 4))
+            assertTrue(old.beginBatchEdit())
+            assertTrue(old.setSelection(0, 6))
+        }
+        lateinit var fresh: InputConnection
+        ime {
+            fresh = this
+            old.setSelection(0, 6)
+            old.commitText("APP", 1)
+            old.endBatchEdit()
+            old.performEditorAction(EditorInfo.IME_ACTION_GO)
+        }
+        compose.onNodeWithText("family").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertEquals("ami", fresh.getSelectedText(0)?.toString())
+            fresh.go()
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("later"))), answers) }
+    }
+
+    @Test fun onlyTheCurrentConnectionCanInsertHandwritingFallbackText() {
+        show(filtered)
+        tapField()
+        lateinit var old: InputConnection
+        ime { old = this }
+        // An insertion outside the field asks Compose to commit the IME's fallback text.
+        val gesture = InsertGesture.Builder().setInsertionPoint(PointF(-100f, -100f))
+            .setTextToInsert("APP").setFallbackText("APP").build()
+        lateinit var fresh: InputConnection
+        ime {
+            fresh = this
+            assertTrue(setSelection(0, 3))
+        }
+        var result = InputConnection.HANDWRITING_GESTURE_RESULT_UNKNOWN
+        compose.runOnIdle { old.performHandwritingGesture(gesture, Runnable::run) { result = it } }
+        compose.onNodeWithText("BAN").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertEquals("BAN", fresh.getSelectedText(0)?.toString())
+            assertEquals(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED, result)
+            assertTrue(fresh.beginBatchEdit())
+            fresh.performHandwritingGesture(gesture, Runnable::run) { result = it }
+            assertEquals(InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK, result)
+            fresh.go()
+            assertTrue(answers.isEmpty())
+            fresh.endBatchEdit()
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("raw"))), answers) }
+    }
+
+    @Test fun anEmptyRestartCannotClearAnAbandonedComposingEdit() {
+        show(filtered)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            assertTrue(beginBatchEdit())
+            assertTrue(setComposingText("x", 1))
+            assertTrue(endBatchEdit())
+        }
+        ime { assertTrue(beginBatchEdit()) }
+        lateinit var fresh: InputConnection
+        ime {
+            fresh = this
+            go()
+        }
+        compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            fresh.replace("BAN", "family")
+            fresh.go()
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("later"))), answers) }
+    }
+
+    @Test fun abandoningAttributedEditsOrDeletionsBlocksSubmission() {
+        show(filtered)
+        tapField()
+        // Exercise the wrapper directly. Compose's outer connection can lower newer calls to commitText.
+        compose.runOnIdle {
+            fun abandon(edit: InputConnection.() -> Boolean) {
+                val editor = PromptEditor()
+                val old = editor.connect(object : BaseInputConnection(view, true) {
+                    override fun beginBatchEdit() = true
+                })
+                assertTrue(old.beginBatchEdit())
+                assertTrue(old.edit())
+                editor.connect(BaseInputConnection(view, true))
+                assertFalse(editor.ready)
+            }
+            abandon { commitText("x", 1, null) }
+            abandon { setComposingText("x", 1, null) }
+            abandon { replaceText(0, 0, "x", 1, null) }
+            abandon { deleteSurroundingText(1, 0) }
+            abandon { deleteSurroundingTextInCodePoints(0, 1) }
+        }
     }
 
     @Test fun hardwareEnterCannotSubmitAnOutstandingEdit() {

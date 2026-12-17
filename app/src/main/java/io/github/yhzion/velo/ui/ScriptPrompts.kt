@@ -1,8 +1,14 @@
 package io.github.yhzion.velo.ui
 
+import android.os.Build
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.HandwritingGesture
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.SelectGesture
+import android.view.inputmethod.SelectRangeGesture
+import android.view.inputmethod.TextAttribute
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -44,6 +50,8 @@ import io.github.yhzion.velo.ui.theme.PaletteRow
 import io.github.yhzion.velo.ui.theme.PaletteSurface
 import io.github.yhzion.velo.ui.theme.SelectMenuItem
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import java.util.concurrent.Executor
+import java.util.function.IntConsumer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -200,9 +208,57 @@ internal class PromptEditor {
 
     private inner class Connection(target: InputConnection) : InputConnectionWrapper(target, false) {
         private var depth = 0
+        private var pendingText = false
         private var pendingGo = false
         private var supported = true
         val ready: Boolean get() = supported && depth == 0
+
+        // Compose also batches selection and composing ranges. Losing just those commands
+        // leaves the visible query authoritative. Track accepted text edits until the outer end.
+        private inline fun edit(changesText: Boolean = true, send: () -> Boolean): Boolean {
+            if (current !== this || !send()) return false
+            if (depth > 0 && changesText) pendingText = true
+            return true
+        }
+
+        override fun commitText(text: CharSequence, newCursorPosition: Int) =
+            edit { super.commitText(text, newCursorPosition) }
+        override fun setComposingText(text: CharSequence, newCursorPosition: Int) =
+            edit { super.setComposingText(text, newCursorPosition) }
+        override fun deleteSurroundingText(before: Int, after: Int) =
+            edit(before != 0 || after != 0) { super.deleteSurroundingText(before, after) }
+        override fun deleteSurroundingTextInCodePoints(before: Int, after: Int) =
+            edit(before != 0 || after != 0) { super.deleteSurroundingTextInCodePoints(before, after) }
+
+        // InputConnectionWrapper forwards these directly to the target, bypassing the methods above.
+        @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        override fun commitText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
+            edit { super.commitText(text, newCursorPosition, textAttribute) }
+        @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        override fun setComposingText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
+            edit { super.setComposingText(text, newCursorPosition, textAttribute) }
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        override fun replaceText(start: Int, end: Int, text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
+            edit { super.replaceText(start, end, text, newCursorPosition, textAttribute) }
+
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        override fun performHandwritingGesture(gesture: HandwritingGesture, executor: Executor?, consumer: IntConsumer?) {
+            fun report(result: Int) {
+                if (consumer == null) return
+                if (executor == null) consumer.accept(result) else executor.execute { consumer.accept(result) }
+            }
+            // RecordingInputConnection accepts handwriting even after closeConnection().
+            if (current !== this) return report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED)
+            if (depth == 0) return super.performHandwritingGesture(gesture, executor, consumer)
+            // Observe Compose's synchronous result before dispatching it on the IME's executor.
+            super.performHandwritingGesture(gesture, Runnable::run) { result ->
+                val selection = gesture is SelectGesture || gesture is SelectRangeGesture
+                if (result == InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK ||
+                    (result == InputConnection.HANDWRITING_GESTURE_RESULT_SUCCESS && !selection)
+                ) pendingText = true
+                report(result)
+            }
+        }
 
         override fun beginBatchEdit(): Boolean {
             if (current !== this || !supported) return false
@@ -221,6 +277,7 @@ internal class PromptEditor {
             depth--
             // Android returns true while inside a batch and false on the last end.
             if (nested != (depth > 0)) supported = false
+            if (ready) pendingText = false
             if (depth == 0 && pendingGo) {
                 pendingGo = false
                 if (current === this && supported) super.performEditorAction(EditorInfo.IME_ACTION_GO)
@@ -244,7 +301,7 @@ internal class PromptEditor {
             if (current !== this) return
             // A restart can deliver Go to a new connection after dropping the old one's edits.
             // Wait for an observable edit. Explicit choices on screen remain available.
-            if (depth > 0) interrupted = true
+            if (pendingText) interrupted = true
             current = null
             pendingGo = false
             // BaseInputConnection may itself finish a batch as part of close.
@@ -293,35 +350,38 @@ private data object PromptRowTouch : ModifierNodeElement<PromptRowTouchNode>() {
 }
 
 private class PromptRowTouchNode : Modifier.Node(), PointerInputModifierNode, CompositionLocalConsumerModifierNode {
-    private var pointer: PointerId? = null
+    private var tap: PointerId? = null
+    private var drag: PointerId? = null
     private var down = Offset.Zero
-    private var dragClaimed = false
 
-    override fun onCancelPointerInput() { pointer = null }
+    override fun onCancelPointerInput() {
+        tap = null
+        drag = null
+    }
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         // A consumed move cancels clickable. LazyColumn still needs the UP to start its fling.
         if (pass == PointerEventPass.Final) {
-            val change = pointerEvent.changes.singleOrNull() ?: return
-            if (change.id == pointer && change.previousPressed && change.pressed &&
-                change.isConsumed && change.positionChangedIgnoreConsumed()
-            ) {
-                dragClaimed = true
+            for (change in pointerEvent.changes) {
+                if (change.previousPressed && change.pressed && change.isConsumed && change.positionChangedIgnoreConsumed()) {
+                    drag = change.id
+                }
             }
             return
         }
         if (pass != PointerEventPass.Initial) return
-        // Compose splits changes by hit path. A second finger may be on a different row.
+        // A second finger (even on another hit path) invalidates the tap, not the ongoing drag.
         val single = pointerEvent.changes.size == 1 && pointerEvent.motionEvent?.pointerCount == 1
-        if (!single) pointer = null
+        if (!single) tap = null
         for (change in pointerEvent.changes) {
             if (single && change.changedToDown()) {
-                pointer = change.id
-                dragClaimed = false
+                tap = change.id
+                drag = null
                 down = requireLayoutCoordinates().localToWindow(change.position)
             } else if (change.changedToUp()) {
-                if (pointer != change.id || (!dragClaimed && !validRelease(change.position, bounds))) change.consume()
-                pointer = null
+                if (drag == change.id) drag = null
+                else if (tap != change.id || !validRelease(change.position, bounds)) change.consume()
+                tap = null
             }
         }
     }
