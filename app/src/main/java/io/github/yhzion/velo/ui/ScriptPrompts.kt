@@ -13,6 +13,7 @@ import android.view.inputmethod.SelectGesture
 import android.view.inputmethod.SelectRangeGesture
 import android.view.inputmethod.TextAttribute
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.toRect
@@ -200,8 +202,14 @@ internal fun ScriptPromptHost(app: AppController) {
  * at the outermost endBatchEdit. Keep keys and the commands following them in order at
  * that boundary. A batched Go uses the final text. A later edit cancels a waiting Go.
  */
-internal class PromptEditor(private val view: View? = null) {
-    private class Submission(var awaitingEnter: Boolean, var inBatch: Boolean = false)
+internal class PromptEditor(private val view: View? = null, private val state: TextFieldState = TextFieldState()) {
+    // A batch publishes its text at the outer end. Remember the source even if
+    // the Enter callback arrives first, so a later editing key can still cancel it.
+    private class Submission(var awaitingEnter: Boolean) {
+        var fromEnter = awaitingEnter
+        var text: String? = null
+        val inBatch: Boolean get() = text == null
+    }
     private class Delete(val owner: Connection)
     private class Edit(val send: () -> Boolean, val cancel: (() -> Unit)? = null, val isKey: Boolean = false)
 
@@ -223,7 +231,12 @@ internal class PromptEditor(private val view: View? = null) {
         }
     }
 
-    // Do not replay keys into the next focused control when this field loses focus.
+    // Finish accepted keys while dispatch still targets this field. Once focus has
+    // moved, even a key-only batch must never replay into the next control.
+    fun leavingField() {
+        current?.finishKeys()
+    }
+
     fun lostFocus() {
         current?.let {
             it.cancelEdits()
@@ -233,8 +246,11 @@ internal class PromptEditor(private val view: View? = null) {
 
     // Order hardware edits with the IME batch. Leave focus traversal, dismissal
     // and the field's Enter readiness check available while the batch is open.
-    fun deferHardwareKey(event: KeyEvent): Boolean {
+    fun previewKey(event: KeyEvent): Boolean {
         val connection = current ?: return false
+        // Undo and redo bypass InputTransformation. Check before the next key
+        // (including the one that might restore the previous text).
+        connection.cancelStaleGo()
         if (!connection.inBatch || event.isEnter || event.isSystem ||
             event.keyCode == KeyEvent.KEYCODE_TAB || event.keyCode == KeyEvent.KEYCODE_ESCAPE) return false
         return connection.deferKey(event)
@@ -270,8 +286,6 @@ internal class PromptEditor(private val view: View? = null) {
         return finishComposingText() && deleteSurroundingText(cursor - start, end - cursor)
     }
 
-    private val KeyEvent.isEnter: Boolean get() = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
-
     private inner class Connection(private val target: InputConnection) : InputConnectionWrapper(target, false) {
         private var depth = 0
         private var pendingText = false
@@ -283,6 +297,11 @@ internal class PromptEditor(private val view: View? = null) {
         // Compose publishes batched commands at the outer end. Keep keys and subsequent
         // commands together until the field has that selection.
         private val tail = ArrayDeque<Edit>()
+
+        fun cancelStaleGo() {
+            val text = pendingGo?.text ?: return
+            if (!state.text.contentEquals(text)) pendingGo = null
+        }
 
         fun onTextChanged() {
             // Only changes published by the outer end belong to a batched Go.
@@ -423,7 +442,16 @@ internal class PromptEditor(private val view: View? = null) {
                 private val character = event.unicodeChar
                 override fun getUnicodeChar() = character
             }
-            tail.add(Edit({ dispatch(host, key) }, isKey = true))
+            // The batch can contain both Enter and an undo. Compare around a key
+            // queued *after* that Enter, never one that produced its intended text.
+            // A subsequent explicit Go still requests the batch's final text.
+            val prior = pendingGo
+            tail.add(Edit({
+                val before = if (prior?.fromEnter == true && pendingGo === prior) state.text.toString() else null
+                val sent = dispatch(host, key)
+                if (before != null && pendingGo === prior && !state.text.contentEquals(before)) pendingGo = null
+                sent
+            }, isKey = true))
             return true
         }
 
@@ -487,7 +515,7 @@ internal class PromptEditor(private val view: View? = null) {
                         break
                     }
                 }
-                pendingGo?.inBatch = false
+                pendingGo?.let { if (it.inBatch) it.text = state.text.toString() }
                 deliverGo()
             }
             return nested == true
@@ -507,6 +535,7 @@ internal class PromptEditor(private val view: View? = null) {
 
         fun requestGo(enter: Boolean = false): Boolean {
             if (!supported) return false
+            cancelStaleGo()
             // A new connection's synchronous Go cannot inherit a retired key or
             // queue itself for a future edit. A fresh Enter has its own key delivery.
             val deletion = lastDelete
@@ -522,7 +551,8 @@ internal class PromptEditor(private val view: View? = null) {
                 }
                 if (!posted) return false
             }
-            go.inBatch = depth > 0
+            go.fromEnter = enter
+            go.text = if (inBatch) null else state.text.toString()
             pendingGo = go
             return deliverGo()
         }
@@ -530,6 +560,7 @@ internal class PromptEditor(private val view: View? = null) {
         // The outer end, Enter and the last deletion can arrive in any order. Each
         // releases only its own condition. Consume the request even on a filter miss.
         private fun deliverGo(): Boolean {
+            cancelStaleGo()
             val go = pendingGo ?: return true
             if (go.inBatch || go.awaitingEnter || lastDelete != null || !ready) return true
             pendingGo = null
@@ -537,16 +568,20 @@ internal class PromptEditor(private val view: View? = null) {
             return target.performEditorAction(EditorInfo.IME_ACTION_GO)
         }
 
-        override fun closeConnection() {
-            if (current !== this) return
+        fun finishKeys() {
             pendingGo = null
             // An editing key belongs to the field even if the IME restarts before
             // endBatchEdit. Finish key-only batches against their own selection.
             // Never flush an abandoned text edit or replay keys against newer text.
-            if (pendingText) interrupted = true
-            else if (tail.any { it.isKey }) {
+            if (!pendingText && tail.any { it.isKey }) {
                 while (current === this && supported && depth > 0) endBatchEdit()
             }
+        }
+
+        override fun closeConnection() {
+            if (current !== this) return
+            finishKeys()
+            if (pendingText) interrupted = true
             current = null
             cancelEdits()
             // BaseInputConnection may itself finish a batch as part of close.
@@ -564,6 +599,8 @@ internal class PromptEditor(private val view: View? = null) {
     }
 }
 
+private val KeyEvent.isEnter: Boolean get() = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+
 @Composable
 private fun PromptWindow(
     state: TextFieldState, onGo: () -> Unit, onDismissRequest: () -> Unit,
@@ -572,7 +609,7 @@ private fun PromptWindow(
     // Install inside the window: OverlayLayerBox composes its entries outside the caller's locals.
     OverlayHost(onDismissRequest, scrimTag = "palette-scrim") {
         val view = LocalView.current
-        val editor = remember(view, state) { PromptEditor(view) }
+        val editor = remember(view, state) { PromptEditor(view, state) }
         val changes = remember(editor) {
             InputTransformation {
                 if (editor.checkingGesture) revertAllChanges()
@@ -590,8 +627,11 @@ private fun PromptWindow(
                 focus = false, keyFocus = keyFocus, content = content,
             ) { field, icon ->
                 VeloTextField(
-                    state, changes, field.onFocusChanged { if (!it.isFocused) editor.lostFocus() }
-                        .onPreviewKeyEvent { editor.deferHardwareKey(it.nativeKeyEvent) },
+                    state, changes,
+                    // Observe exit from the field before focus changes. Keep its focus gate on the field itself.
+                    Modifier.focusProperties { onExit = { editor.leavingField() } }.focusGroup()
+                        .then(field).onFocusChanged { if (!it.isFocused) editor.lostFocus() }
+                        .onPreviewKeyEvent { editor.previewKey(it.nativeKeyEvent) },
                     placeholder, icon, tagPrefix = "palette",
                 ) { performDefaultAction ->
                     editor.keyboardAction(performDefaultAction, onGo)
@@ -723,10 +763,15 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
                 val other = filter.other
                 // This index belongs to the original question, so even repeated IDs keep distinct
                 // identities through filtering. A new question gets a new palette (including reused calls).
-                items(matches, key = { "option:${it.index}:${it.value.id}" }) { (_, item) ->
+                items(matches, key = { "option:${it.index}:${it.value.id}" }) { (index, item) ->
                     val note = listOfNotNull(item.subtitle, item.detail).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { null }
                     SelectMenuItem(
-                        item.title, selected = prompt.multiple && item.id in chosen, note = note, modifier = gate, checkbox = prompt.multiple,
+                        item.title, selected = prompt.multiple && item.id in chosen, note = note, checkbox = prompt.multiple,
+                        // Tab can focus a row just before the field's last key filters it out.
+                        // Block a stale Enter, but keep explicit taps on the still-visible row.
+                        modifier = gate.onPreviewKeyEvent { key ->
+                            key.nativeKeyEvent.isEnter && filter.matches.none { it.index == index }
+                        },
                         onClick = {
                             if (!prompt.multiple) onAnswer(PromptAnswer.Ids(listOf(item.id)))
                             else if (!chosen.remove(item.id)) chosen.add(item.id)

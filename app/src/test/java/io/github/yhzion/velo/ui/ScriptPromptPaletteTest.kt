@@ -870,6 +870,344 @@ class ScriptPromptPaletteTest {
         }
     }
 
+    private enum class TabOrder { LateEnd, Refocus, EndFirst, NoBatch, NoTab }
+
+    // Queue each DOWN, UP and batch boundary separately, as they arrive at AndroidComposeView.
+    private fun typeAndTab(order: TabOrder) {
+        show(filtered.copy(value = ""))
+        tapField()
+        lateinit var old: InputConnection
+        ime { old = this; assertTrue(commitText("BAn", 1)) }
+        fieldAt("BAn", 3)
+        compose.onNodeWithText("Banana").assertIsDisplayed()
+        compose.onNodeWithText("Plantain").assertIsDisplayed()
+        val batch = order != TabOrder.NoBatch
+        val move = order != TabOrder.NoTab
+        compose.runOnIdle {
+            if (batch) assertTrue(view.post { assertTrue(old.beginBatchEdit()) })
+            old.postLayoutKey(KeyEvent.KEYCODE_N, hardware = true)
+            if (order == TabOrder.EndFirst) assertTrue(view.post { assertFalse(old.endBatchEdit()) })
+            if (move) old.postLayoutKey(KeyEvent.KEYCODE_TAB, hardware = true)
+            if (batch && order != TabOrder.EndFirst) assertTrue(view.post { assertFalse(old.endBatchEdit()) })
+        }
+        fieldAt("BAnn", 4)
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        if (move) {
+            compose.onNode(hasSetTextAction()).assertIsNotFocused()
+            compose.runOnIdle {
+                assertFalse(old.commitText("a", 1))
+                assertFalse(old.performEditorAction(EditorInfo.IME_ACTION_GO))
+            }
+        }
+        when {
+            order == TabOrder.Refocus -> {
+                // Separate the two taps beyond the double-tap interval.
+                compose.mainClock.advanceTimeBy(400)
+                tapField()
+                ime { go() }
+            }
+            move -> compose.runOnIdle { old.postLayoutKey(KeyEvent.KEYCODE_ENTER, hardware = true) }
+            else -> compose.runOnIdle { old.go() }
+        }
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun tabBeforeBatchEndKeepsTheHardwareLetter() = typeAndTab(TabOrder.LateEnd)
+    @Test fun aNewConnectionAfterTabSeesTheMiss() = typeAndTab(TabOrder.Refocus)
+    @Test fun tabAfterBatchEndKeepsTheHardwareLetter() = typeAndTab(TabOrder.EndFirst)
+    @Test fun tabOutsideABatchKeepsTheHardwareLetter() = typeAndTab(TabOrder.NoBatch)
+    @Test fun withoutTabTheSameConnectionSeesTheMiss() = typeAndTab(TabOrder.NoTab)
+
+    @Test fun createAfterTabUsesTheHardwareLetterBeforeTheLateEnd() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            postLayoutKey(KeyEvent.KEYCODE_Z, hardware = true)
+            postLayoutKey(KeyEvent.KEYCODE_TAB, hardware = true)
+            assertTrue(view.post { assertFalse(endBatchEdit()) })
+        }
+        fieldAt("mainz", 5)
+        compose.onNodeWithText("Create").assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mainz")), answers) }
+    }
+
+    @Test fun tabKeepsBothLettersAtTheBatchSelectionButCancelsItsEnterAndGo() {
+        show(branchInput, dialog = true)
+        tapField()
+        lateinit var old: InputConnection
+        ime {
+            old = this
+            assertTrue(beginBatchEdit())
+            assertTrue(beginBatchEdit())
+            assertTrue(setSelection(1, 3))
+            postLayoutKey(KeyEvent.KEYCODE_Z, hardware = true)
+            postLayoutKey(KeyEvent.KEYCODE_N, hardware = true)
+            postKey(KeyEvent.KEYCODE_ENTER)
+            assertTrue(editorView().post { go() })
+            postLayoutKey(KeyEvent.KEYCODE_TAB, hardware = true)
+        }
+        fieldAt("mznn", 3)
+        compose.onNodeWithText("Create").assertIsFocused()
+        compose.runOnIdle {
+            assertFalse(old.endBatchEdit())
+            assertFalse(old.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)))
+            assertTrue(answers.isEmpty())
+        }
+        compose.onNodeWithText("Create").performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mznn")), answers) }
+    }
+
+    @Test fun tabAndEnterBeforeTheNextFrameCannotPickThePreviousRow() {
+        show(filtered.copy(value = "BAn"))
+        tapField()
+        ime {
+            assertTrue(setSelection(3, 3))
+            assertTrue(beginBatchEdit())
+            postLayoutKey(KeyEvent.KEYCODE_N, hardware = true)
+            postLayoutKey(KeyEvent.KEYCODE_TAB, hardware = true)
+            postLayoutKey(KeyEvent.KEYCODE_ENTER, hardware = true)
+        }
+        fieldAt("BAnn", 4)
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun anExplicitClickBeforeTheNextFrameStillChoosesTheDisplayedRow() {
+        show(filtered)
+        tapField()
+        val click = compose.onNodeWithText("Banana").assertIsDisplayed()
+            .fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        ime {
+            replace("BAN", "APP")
+            assertTrue(click())
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers) }
+    }
+
+    @Test fun aFocusRequestAlsoFinishesKeysBeforeLeavingTheField() {
+        show(branchInput)
+        tapField()
+        val focus = compose.onNodeWithText("Create").fetchSemanticsNode().config[SemanticsActions.RequestFocus].action!!
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            postLayoutKey(KeyEvent.KEYCODE_Z, hardware = true)
+            assertTrue(view.post { assertTrue(focus()) })
+        }
+        compose.onNodeWithText("Create").assertIsFocused()
+        fieldAt("mainz", 5)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    private fun InputConnection.postUndo(redo: Boolean = false, hardware: Boolean = false, chord: Boolean = false) {
+        val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        fun modifier(action: Int, meta: Int) {
+            val now = SystemClock.uptimeMillis()
+            assertTrue(view.post {
+                assertTrue(sendKeyEvent(KeyEvent(now, now, action, KeyEvent.KEYCODE_CTRL_LEFT, 0, meta,
+                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0)))
+            })
+        }
+        if (chord) modifier(KeyEvent.ACTION_DOWN, ctrl)
+        // A shortcut has no printable character on Android's virtual keyboard.
+        postLayoutKey(KeyEvent.KEYCODE_Z, hardware, if (redo) ctrl or KeyEvent.META_SHIFT_ON else ctrl, unicode = 0)
+        if (chord) modifier(KeyEvent.ACTION_UP, 0)
+    }
+
+    private enum class MissAction { Enter, Chord, HardwareUndo, Spaced, EnterOnly, UndoOnly, Go }
+
+    private fun undoMiss(action: MissAction, seed: String = "") {
+        show(filtered.copy(value = seed))
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(setSelection(seed.length, seed.length))
+            postLayoutKey(KeyEvent.KEYCODE_Z, hardware = true)
+        }
+        fieldAt(seed + "z", seed.length + 1)
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        if (action == MissAction.Spaced) {
+            compose.runOnIdle { connection.postKey(KeyEvent.KEYCODE_ENTER) }
+            compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        }
+        compose.runOnIdle {
+            when (action) {
+                MissAction.Go -> assertTrue(view.post { connection.go() })
+                MissAction.Spaced, MissAction.UndoOnly -> Unit
+                else -> connection.postKey(KeyEvent.KEYCODE_ENTER)
+            }
+            if (action != MissAction.EnterOnly) {
+                connection.postUndo(hardware = action == MissAction.HardwareUndo, chord = action == MissAction.Chord)
+            }
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        if (action == MissAction.EnterOnly) {
+            compose.onNodeWithText("No matching item").assertIsDisplayed()
+            return
+        }
+        fieldAt(seed, seed.length)
+        compose.onNodeWithText(if (seed.isEmpty()) "Apple" else "Banana").assertIsDisplayed()
+        compose.runOnIdle { connection.go() }
+        val expected = if (seed.isEmpty()) "raw" else "visible"
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf(expected))), answers) }
+    }
+
+    @Test fun enterOnAMissCannotPickAfterUndo() = undoMiss(MissAction.Enter)
+    @Test fun enterOnAMissCannotPickAfterAnUndoChord() = undoMiss(MissAction.Chord)
+    @Test fun undoToTwoVisibleOptionsNeedsANewGo() = undoMiss(MissAction.HardwareUndo, "BAN")
+    @Test fun undoAfterAnIdleEnterNeedsANewGo() = undoMiss(MissAction.Spaced)
+    @Test fun enterAloneLeavesTheMissOpen() = undoMiss(MissAction.EnterOnly)
+    @Test fun undoAloneDoesNotPick() = undoMiss(MissAction.UndoOnly)
+    @Test fun goOnAMissCannotPickAfterUndo() = undoMiss(MissAction.Go)
+
+    private fun enterAndUndoInOneBatch(enterFirst: Boolean) {
+        show(filtered)
+        tapField()
+        lateinit var connection: InputConnection
+        ime { connection = this; assertTrue(setSelection(3, 3)); postLayoutKey(KeyEvent.KEYCODE_Z, hardware = true) }
+        fieldAt("BANz", 4)
+        compose.runOnIdle {
+            assertTrue(connection.beginBatchEdit())
+            if (enterFirst) connection.postKey(KeyEvent.KEYCODE_ENTER)
+            connection.postUndo()
+            if (!enterFirst) connection.postKey(KeyEvent.KEYCODE_ENTER)
+        }
+        // The Enter callback can return to the window before the outer end.
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertFalse(connection.endBatchEdit())
+        }
+        fieldAt("BAN", 3)
+        compose.runOnIdle {
+            if (enterFirst) {
+                assertTrue(answers.isEmpty())
+                connection.go()
+            }
+            assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers)
+        }
+    }
+
+    @Test fun batchedEnterBeforeUndoCannotPick() = enterAndUndoInOneBatch(enterFirst = true)
+    @Test fun batchedEnterAfterUndoCanPick() = enterAndUndoInOneBatch(enterFirst = false)
+
+    @Test fun aLaterBatchRedoCannotAnswerEitherEnterFromAMiss() {
+        show(filtered.copy(value = "z"))
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(setSelection(0, 1))
+            postLayoutKey(KeyEvent.KEYCODE_A, hardware = true)
+        }
+        fieldAt("a", 1)
+        compose.runOnIdle { connection.postUndo() }
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        compose.runOnIdle {
+            connection.postKey(KeyEvent.KEYCODE_ENTER)
+            connection.postKey(KeyEvent.KEYCODE_NUMPAD_ENTER)
+            assertTrue(view.post { assertTrue(connection.beginBatchEdit()) })
+            connection.postUndo(redo = true)
+            assertTrue(view.post { assertFalse(connection.endBatchEdit()) })
+        }
+        fieldAt("a", 1)
+        compose.onNodeWithText("Apple").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            connection.postKey(KeyEvent.KEYCODE_ENTER)
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("raw"))), answers) }
+    }
+
+    @Test fun redoCannotReviveEnterEvenWhenItRestoresTheSameMatchingFilter() {
+        show(filtered.copy(value = ""))
+        tapField()
+        lateinit var connection: InputConnection
+        ime { connection = this; postLayoutKey(KeyEvent.KEYCODE_A, hardware = true) }
+        fieldAt("a", 1)
+        compose.runOnIdle {
+            connection.postKey(KeyEvent.KEYCODE_ENTER)
+            connection.postUndo()
+            assertTrue(view.post { assertEquals("", connection.getTextBeforeCursor(8, 0).toString()) })
+            connection.postUndo(redo = true)
+        }
+        fieldAt("a", 1)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            connection.postKey(KeyEvent.KEYCODE_ENTER)
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("raw"))), answers) }
+    }
+
+    @Test fun enterAfterUndoUsesTheNewFilterOnTheSameConnection() {
+        show(filtered)
+        tapField()
+        lateinit var connection: InputConnection
+        ime { connection = this; assertTrue(setSelection(3, 3)); postLayoutKey(KeyEvent.KEYCODE_Z, hardware = true) }
+        fieldAt("BANz", 4)
+        compose.runOnIdle {
+            connection.postKey(KeyEvent.KEYCODE_ENTER)
+            connection.postUndo()
+            assertTrue(view.post { assertEquals("BAN", connection.getTextBeforeCursor(8, 0).toString()) })
+            connection.postKey(KeyEvent.KEYCODE_ENTER)
+        }
+        fieldAt("BAN", 3)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers) }
+    }
+
+    @Test fun selectionAndAnEmptyBatchKeepAValidEnter() {
+        show(filtered)
+        tapField()
+        ime {
+            sendImeKey(KeyEvent.KEYCODE_ENTER)
+            assertTrue(beginBatchEdit())
+            assertFalse(endBatchEdit())
+            assertTrue(beginBatchEdit())
+            assertTrue(setSelection(0, 3))
+            assertFalse(endBatchEdit())
+            assertTrue(answers.isEmpty())
+        }
+        val field = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config
+        assertEquals(TextRange(0, 3), field[SemanticsProperties.TextSelectionRange])
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers) }
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aPeerCanEndTheQuestionAfterUndoBeforeTheNewEnterReturns() {
+        withPromptHost { app, conn ->
+            tapField()
+            lateinit var connection: InputConnection
+            ime { connection = this; assertTrue(setSelection(3, 3)); postLayoutKey(KeyEvent.KEYCODE_Z, hardware = true) }
+            fieldAt("BANz", 4)
+            compose.runOnIdle {
+                connection.postUndo()
+                connection.postKey(KeyEvent.KEYCODE_ENTER)
+                assertTrue(view.post {
+                    assertEquals("BAN", connection.getTextBeforeCursor(8, 0).toString())
+                    conn.receivePrompt(conn, ScriptPrompt("42", ended = true))
+                    assertNull(app.scriptPrompt)
+                    conn.receivePrompt(conn, filtered.copy(value = "family"))
+                })
+            }
+            compose.onNodeWithText("Plantain").assertIsDisplayed()
+            compose.onNode(hasSetTextAction()).assertIsNotFocused()
+            compose.runOnIdle {
+                assertTrue(ShadowVeloCore.commands.none { "promptAnswered" in it || "promptDeclined" in it })
+                assertFalse(connection.performEditorAction(EditorInfo.IME_ACTION_GO))
+            }
+            tapField()
+            ime { sendImeKey(KeyEvent.KEYCODE_ENTER) }
+            compose.runOnIdle {
+                assertEquals(listOf("""{"op":"promptAnswered","call":"42","answer":{"ids":["later"]}}"""),
+                    ShadowVeloCore.commands.filter { "promptAnswered" in it })
+            }
+        }
+    }
+
     @Test fun aPostedLetterReplacesTheWholeFilterAfterCtrlA() {
         show(filtered)
         tapField()
