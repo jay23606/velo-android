@@ -55,6 +55,7 @@ import io.github.yhzion.velo.ui.theme.PaletteRow
 import io.github.yhzion.velo.ui.theme.PaletteSurface
 import io.github.yhzion.velo.ui.theme.SelectMenuItem
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import java.text.BreakIterator
 import java.util.concurrent.Executor
 import java.util.function.IntConsumer
 import kotlinx.serialization.Serializable
@@ -196,17 +197,20 @@ internal fun ScriptPromptHost(app: AppController) {
  * Never infer completion from a frame, a timeout or a change of text (a commit can leave it unchanged).
  */
 internal class PromptEditor(private val view: View? = null) {
+    private class Delete(val owner: Connection, var go: Boolean = false)
+    private class Edit(val send: () -> Boolean, val cancel: (() -> Unit)? = null)
+
     private var current: Connection? = null
-    private var deleting: Connection? = null
+    private var lastDelete: Delete? = null
     private var interrupted = false
 
     // Hardware Enter reaches the field's keyboard action without calling performEditorAction.
-    val ready: Boolean get() = !interrupted && deleting == null && current?.ready != false
+    val ready: Boolean get() = !interrupted && lastDelete == null && current?.ready != false
 
     fun textChanged() {
-        // A new edit supersedes any outstanding deletion from a retired connection.
-        if (deleting !== current) deleting = null
+        lastDelete = null
         interrupted = false
+        current?.onTextChanged()
     }
 
     fun connect(target: InputConnection): InputConnection {
@@ -214,41 +218,81 @@ internal class PromptEditor(private val view: View? = null) {
         return Connection(target).also { current = it }
     }
 
-    private inner class Connection(target: InputConnection) : InputConnectionWrapper(target, false) {
+    // A key must delete the selection, or one character on the appropriate side of the
+    // caret. deleteSurroundingText alone skips selections and counts UTF-16 units.
+    private fun InputConnection.delete(forward: Boolean): Boolean {
+        if (!getSelectedText(0).isNullOrEmpty()) return finishComposingText() && commitText("", 1)
+        val before = getTextBeforeCursor(Int.MAX_VALUE, 0)?.toString() ?: return false
+        val after = getTextAfterCursor(Int.MAX_VALUE, 0)?.toString() ?: return false
+        val cursor = before.length
+        if ((forward && after.isEmpty()) || (!forward && before.isEmpty())) return true
+        val chars = BreakIterator.getCharacterInstance()
+        chars.setText(before + after)
+        val boundary = chars.isBoundary(cursor)
+        val start = if (forward && boundary) cursor else chars.preceding(cursor)
+        val end = if (!forward && boundary) cursor else chars.following(cursor)
+        return finishComposingText() && deleteSurroundingText(cursor - start, end - cursor)
+    }
+
+    private inner class Connection(private val target: InputConnection) : InputConnectionWrapper(target, false) {
         private var depth = 0
         private var pendingText = false
         private var pendingGo = false
-        private var pendingDeletes = 0
         private var supported = true
         val ready: Boolean get() = supported && depth == 0
 
-        // Compose also batches selection and composing ranges. Losing just those commands
-        // leaves the visible query authoritative. Track accepted text edits until the outer end.
-        private inline fun edit(changesText: Boolean = true, send: () -> Boolean): Boolean {
-            if (current !== this || !send()) return false
+        // Compose's cursor and selection include all applied commands, but not the inside
+        // of an open batch. From its first key deletion, keep the rest of that batch in
+        // order. At the outer end Compose applies the prefix before we read its cursor.
+        private val tail = ArrayDeque<Edit>()
+
+        fun onTextChanged() {
+            // Compose cannot publish a batch edit until the outer end. A text change
+            // before then (e.g. accessibility SetText) supersedes the key and its Go.
+            if (depth > 0 && tail.isNotEmpty()) {
+                pendingGo = false
+                cancelEdits()
+            }
+        }
+
+        private fun edit(changesText: Boolean = true, send: () -> Boolean): Boolean {
+            if (current !== this) return false
+            if (tail.isNotEmpty()) tail.add(Edit(send)) else if (!send()) return false
             if (depth > 0 && changesText) pendingText = true
             return true
         }
 
+        // Compose snapshots text at the call site. Do the same for mutable IME buffers.
+        private inline fun editText(text: CharSequence, crossinline send: (CharSequence) -> Boolean): Boolean {
+            val value = if (tail.isEmpty()) text else text.toString()
+            return edit { send(value) }
+        }
+
+        override fun setSelection(start: Int, end: Int) = edit(false) { target.setSelection(start, end) }
+        override fun setComposingRegion(start: Int, end: Int) = edit(false) { target.setComposingRegion(start, end) }
+        override fun finishComposingText() = edit(false) { target.finishComposingText() }
         override fun commitText(text: CharSequence, newCursorPosition: Int) =
-            edit { super.commitText(text, newCursorPosition) }
+            editText(text) { target.commitText(it, newCursorPosition) }
         override fun setComposingText(text: CharSequence, newCursorPosition: Int) =
-            edit { super.setComposingText(text, newCursorPosition) }
+            editText(text) { target.setComposingText(it, newCursorPosition) }
         override fun deleteSurroundingText(before: Int, after: Int) =
-            edit(before != 0 || after != 0) { super.deleteSurroundingText(before, after) }
+            edit(before != 0 || after != 0) { target.deleteSurroundingText(before, after) }
         override fun deleteSurroundingTextInCodePoints(before: Int, after: Int) =
-            edit(before != 0 || after != 0) { super.deleteSurroundingTextInCodePoints(before, after) }
+            edit(before != 0 || after != 0) { target.deleteSurroundingTextInCodePoints(before, after) }
 
         // InputConnectionWrapper forwards these directly to the target, bypassing the methods above.
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        override fun setComposingRegion(start: Int, end: Int, textAttribute: TextAttribute?) =
+            edit(false) { target.setComposingRegion(start, end, textAttribute) }
+        @RequiresApi(Build.VERSION_CODES.TIRAMISU)
         override fun commitText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
-            edit { super.commitText(text, newCursorPosition, textAttribute) }
+            editText(text) { target.commitText(it, newCursorPosition, textAttribute) }
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
         override fun setComposingText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
-            edit { super.setComposingText(text, newCursorPosition, textAttribute) }
+            editText(text) { target.setComposingText(it, newCursorPosition, textAttribute) }
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         override fun replaceText(start: Int, end: Int, text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
-            edit { super.replaceText(start, end, text, newCursorPosition, textAttribute) }
+            editText(text) { target.replaceText(start, end, it, newCursorPosition, textAttribute) }
 
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         override fun performHandwritingGesture(gesture: HandwritingGesture, executor: Executor?, consumer: IntConsumer?) {
@@ -259,6 +303,16 @@ internal class PromptEditor(private val view: View? = null) {
             // RecordingInputConnection accepts handwriting even after closeConnection().
             if (current !== this) return report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED)
             if (depth == 0) return super.performHandwritingGesture(gesture, executor, consumer)
+            if (tail.isNotEmpty()) {
+                // A gesture can insert fallback text. Keep it after the key, or cancel
+                // the request if the IME abandons this batch.
+                pendingText = true
+                tail.add(Edit({
+                    target.performHandwritingGesture(gesture, executor, consumer)
+                    true
+                }, { report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED) }))
+                return
+            }
             // Observe Compose's synchronous result before dispatching it on the IME's executor.
             super.performHandwritingGesture(gesture, Runnable::run) { result ->
                 val selection = gesture is SelectGesture || gesture is SelectRangeGesture
@@ -273,44 +327,57 @@ internal class PromptEditor(private val view: View? = null) {
         override fun previewHandwritingGesture(gesture: PreviewableHandwritingGesture, cancellationSignal: CancellationSignal?) =
             current === this && super.previewHandwritingGesture(gesture, cancellationSignal)
 
-        // Compose forwards IME keys to the window queue, where the originating connection
-        // is lost. Keep Enter on this connection. A delete belongs to the field, so a restart
-        // can still finish it unless another edit has already replaced its text.
+        // Plain DEL belongs to the same editor as commitText. Posting it through the
+        // window would delete from a later selection, possibly even the next commit.
         override fun sendKeyEvent(event: KeyEvent): Boolean {
             if (current !== this) return false
-            val delete = when (event.keyCode) {
-                KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> true
-                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> false
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> {
+                    val host = view ?: return false
+                    if (event.action != KeyEvent.ACTION_DOWN) {
+                        if (!event.hasNoModifiers()) host.dispatchKeyEvent(event)
+                        return true
+                    }
+                    val key = KeyEvent(event)
+                    if (depth == 0) return deleteKey(host, key)
+                    tail.add(Edit({ deleteKey(host, key) }))
+                    return true
+                }
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> Unit
                 else -> return super.sendKeyEvent(event)
             }
             val host = view ?: return false
             val key = KeyEvent(event)
-            if (!delete || key.action != KeyEvent.ACTION_DOWN) {
-                return host.post {
-                    if (current !== this) return@post
-                    // IME Enter can arrive before the outer end. Share its one pending Go.
-                    if (depth > 0 && key.action == KeyEvent.ACTION_DOWN && key.hasNoModifiers()) {
-                        performEditorAction(EditorInfo.IME_ACTION_GO)
-                    } else host.dispatchKeyEvent(key)
-                }
+            return host.post {
+                if (current !== this) return@post
+                // IME Enter can arrive before the outer end. Share its one pending Go.
+                if (depth > 0 && key.action == KeyEvent.ACTION_DOWN && key.hasNoModifiers()) {
+                    performEditorAction(EditorInfo.IME_ACTION_GO)
+                } else host.dispatchKeyEvent(key)
             }
+        }
+
+        private fun deleteKey(host: View, key: KeyEvent): Boolean {
+            if (key.hasNoModifiers()) {
+                if (!target.delete(key.keyCode == KeyEvent.KEYCODE_FORWARD_DEL)) return false
+            } else host.dispatchKeyEvent(key) // Leave keyboard shortcuts to Compose.
+
+            // Preserve the key's cancellation window for Go only. A restart cannot
+            // inherit it, and a newer edit cancels it. No posted callback edits text.
+            val keyDelete = Delete(this)
+            lastDelete = keyDelete
             val posted = host.post {
-                if (deleting !== this) return@post
-                // If the field has gone away, treat the lost key like a dropped text edit.
-                when {
-                    current == null -> interrupted = true
-                    current === this || !interrupted -> host.dispatchKeyEvent(key)
-                }
-                if (--pendingDeletes == 0) {
-                    deleting = null
-                    finishGo()
-                }
+                if (lastDelete !== keyDelete) return@post
+                lastDelete = null
+                if (current == null) interrupted = true
+                if (current === this && keyDelete.go && ready) performEditorAction(EditorInfo.IME_ACTION_GO)
             }
-            if (posted) {
-                deleting = this
-                pendingDeletes++
-            }
-            return posted
+            if (!posted) lastDelete = null
+            return true
+        }
+
+        private fun cancelEdits() {
+            while (tail.isNotEmpty()) tail.removeFirst().cancel?.invoke()
         }
 
         override fun beginBatchEdit(): Boolean {
@@ -326,30 +393,40 @@ internal class PromptEditor(private val view: View? = null) {
         override fun endBatchEdit(): Boolean {
             // An extra end would underflow Compose's counter and strand even the next ordinary edit.
             if (current !== this || depth == 0) return false
-            val nested = ifSupported { super.endBatchEdit() }
             depth--
+            val nested = ifSupported { super.endBatchEdit() }
             // Android returns true while inside a batch and false on the last end.
             if (nested != (depth > 0)) supported = false
-            if (ready) pendingText = false
-            finishGo()
-            return nested == true
-        }
-
-        private fun finishGo() {
-            if (depth == 0 && pendingDeletes == 0 && pendingGo) {
-                pendingGo = false
-                if (current === this && supported) super.performEditorAction(EditorInfo.IME_ACTION_GO)
+            if (ready) {
+                pendingText = false
+                while (tail.isNotEmpty()) {
+                    if (!tail.removeFirst().send()) {
+                        interrupted = true
+                        cancelEdits()
+                        break
+                    }
+                }
+                if (pendingGo) {
+                    pendingGo = false
+                    performEditorAction(EditorInfo.IME_ACTION_GO)
+                }
             }
+            return nested == true
         }
 
         override fun performEditorAction(actionCode: Int): Boolean {
             if (current !== this) return false
             if (actionCode == EditorInfo.IME_ACTION_GO) {
                 if (!supported) return false
-                // A new connection cannot queue a submission against an older one's edit.
-                if (deleting != null && deleting !== this) return true
-                if (depth > 0 || pendingDeletes > 0) {
+                // Never queue a stale Go on a fresh connection for some future edit.
+                val key = lastDelete
+                if ((interrupted || (key != null && key.owner !== this)) && !pendingText && tail.isEmpty()) return true
+                if (depth > 0) {
                     pendingGo = true
+                    return true
+                }
+                if (key != null) {
+                    key.go = true
                     return true
                 }
             }
@@ -358,11 +435,16 @@ internal class PromptEditor(private val view: View? = null) {
 
         override fun closeConnection() {
             if (current !== this) return
-            // A restart can deliver Go to a new connection after dropping the old one's edits.
-            // Wait for an observable edit. Explicit choices on screen remain available.
-            if (pendingText) interrupted = true
-            current = null
             pendingGo = false
+            // A delete key belongs to the field even if the IME restarts before
+            // endBatchEdit. Finish key-only batches against their own selection.
+            // Never flush an abandoned text edit or replay keys against newer text.
+            if (pendingText) interrupted = true
+            else if (tail.isNotEmpty()) {
+                while (current === this && supported && depth > 0) endBatchEdit()
+            }
+            current = null
+            cancelEdits()
             // BaseInputConnection may itself finish a batch as part of close.
             ifSupported { super.closeConnection() }
         }

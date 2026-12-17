@@ -789,9 +789,12 @@ can use the visible filter. If the restart loses an accepted text edit, keyboard
 waits for an observable text change. The person can still tap a visible choice.
 
 Hardware Enter during an open batch is ignored. Enter sent through `sendKeyEvent` belongs
-to its IME connection. Closing or replacing it cancels undelivered Enter. Go on the same
-connection waits for an accepted delete key. A new connection's Go cannot overtake that
-delete or replay automatically when it finishes. A new text edit supersedes the old delete.
+to its IME connection. Closing or replacing it cancels undelivered Enter. Plain Backspace
+and Forward Delete use the field's selection or the adjacent grapheme. In a batch, the
+first such key and the edits following it run in order after Compose applies the earlier
+edits at the outer end. A restart finishes a batch of delete keys against its own selection
+and discards an unfinished text replacement. A new connection's immediate Go cannot
+inherit the previous key. A later edit cannot be erased by a posted delete.
 On Android 14 and later, an inactive connection cannot start a handwriting preview.
 
 A second finger cancels the tap and cannot start a click on another row. Once the list

@@ -60,6 +60,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.AppController
 import io.github.yhzion.velo.FakeKeySoundCore
@@ -766,6 +768,253 @@ class ScriptPromptPaletteTest {
             assertTrue(sendKeyEvent(key))
         }
     }
+
+    private fun fieldAt(text: String, cursor: Int) {
+        val state = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config
+        assertEquals(text, state[SemanticsProperties.EditableText].text)
+        assertEquals(TextRange(cursor), state[SemanticsProperties.TextSelectionRange])
+    }
+
+    private fun deleteThenType(dialog: Boolean, posted: Boolean = false, selected: Boolean = false, batch: Boolean = false) {
+        show(filtered, dialog = dialog)
+        tapField()
+        lateinit var connection: InputConnection
+        ime { connection = this; assertTrue(setSelection(if (selected) 0 else 3, 3)) }
+        compose.runOnIdle {
+            // Already queued IME messages need not wait for the window to dispatch a synthetic key.
+            fun deliver(action: InputConnection.() -> Unit) {
+                if (posted) assertTrue(editorView().post { connection.action() }) else connection.action()
+            }
+            if (batch) assertTrue(connection.beginBatchEdit())
+            deliver { sendImeKey(KeyEvent.KEYCODE_DEL) }
+            deliver { assertTrue(commitText("z", 1)) }
+            deliver { go() }
+            if (batch) assertFalse(connection.endBatchEdit())
+        }
+        val expected = if (selected) "z" else "BAz"
+        fieldAt(expected, expected.length)
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertEquals(expected, connection.getTextBeforeCursor(10, 0).toString())
+        }
+    }
+
+    @Test fun separateImeMessagesKeepTheLetterFollowingDeleteInADialog() = deleteThenType(true, posted = true)
+    @Test fun separateImeMessagesKeepTheLetterFollowingDeleteInAnOverlay() = deleteThenType(false, posted = true)
+    @Test fun immediateGoUsesTheLetterFollowingDelete() = deleteThenType(true)
+    @Test fun deletingASelectionCannotDeleteTheNextLetter() = deleteThenType(false, selected = true)
+    @Test fun batchedDeleteAndCommitLeaveTheMissOpen() = deleteThenType(true, batch = true)
+
+    private fun twoDeletes(dialog: Boolean, batch: Boolean, split: Boolean, close: Boolean) {
+        show(branchInput, dialog = dialog)
+        tapField()
+        lateinit var first: InputConnection
+        ime { first = this; assertTrue(setSelection(4, 4)) }
+        lateinit var next: InputConnection
+        compose.runOnIdle {
+            if (batch) assertTrue(first.beginBatchEdit())
+            first.sendImeKey(KeyEvent.KEYCODE_DEL)
+            if (!split) first.sendImeKey(KeyEvent.KEYCODE_DEL)
+            if (close) first.closeConnection()
+            next = checkNotNull(editorView().onCreateInputConnection(EditorInfo()))
+            if (split) {
+                next.sendImeKey(KeyEvent.KEYCODE_DEL)
+                next.go()
+            }
+        }
+        fieldAt("ma", 2)
+        compose.runOnIdle {
+            if (!split) {
+                assertTrue(answers.isEmpty())
+                next.go()
+            }
+            assertEquals(listOf(PromptAnswer.Text("ma")), answers)
+        }
+    }
+
+    @Test fun bothDeletesSurviveReplacementInADialog() = twoDeletes(true, batch = false, split = false, close = false)
+    @Test fun bothDeletesSurviveCloseInAnOverlay() = twoDeletes(false, batch = true, split = false, close = true)
+    @Test fun goIncludesDeletesOnBothConnections() = twoDeletes(false, batch = false, split = true, close = false)
+    @Test fun goIncludesTheDeleteTransferredFromAnOpenBatch() = twoDeletes(true, batch = true, split = true, close = true)
+
+    @Test fun aDeleteInsideNestedEditsUsesTheSelectionAtThatPoint() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            replace("main", "abcde")
+            assertTrue(beginBatchEdit())
+            assertTrue(setSelection(4, 1))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            assertTrue(endBatchEdit())
+            assertTrue(setComposingText("바", 1))
+            assertTrue(commitText("밤", 1))
+            go()
+            assertTrue(answers.isEmpty())
+            assertFalse(endBatchEdit())
+        }
+        fieldAt("a밤e", 2)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("a밤e")), answers) }
+    }
+
+    @Test fun deletingDuringCompositionFinishesItBeforeTheNextCommit() {
+        show(branchInput, dialog = true)
+        tapField()
+        ime {
+            assertTrue(setSelection(2, 2))
+            assertTrue(setComposingText("한글", 1))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            assertTrue(commitText("국", 1))
+            go()
+        }
+        fieldAt("ma한국in", 4)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("ma한국in")), answers) }
+    }
+
+    @Test fun repeatedDeleteRemovesWholeGraphemesAndStopsAtTheStart() {
+        val prefix = "e\u0301👩‍💻"
+        show(branchInput.copy(value = prefix + "end"))
+        tapField()
+        lateinit var c: InputConnection
+        ime {
+            c = this
+            assertTrue(setSelection(prefix.length, prefix.length))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+        }
+        fieldAt("e\u0301end", 2)
+        compose.runOnIdle {
+            c.sendImeKey(KeyEvent.KEYCODE_DEL)
+            c.sendImeKey(KeyEvent.KEYCODE_DEL)
+            assertTrue(c.commitText("z", 1))
+        }
+        fieldAt("zend", 1)
+    }
+
+    @Test fun forwardDeleteUsesTheNewCursorAndStopsAtTheEnd() {
+        show(branchInput.copy(value = "x😀"))
+        tapField()
+        ime {
+            assertTrue(setSelection(1, 1))
+            sendImeKey(KeyEvent.KEYCODE_FORWARD_DEL)
+            sendImeKey(KeyEvent.KEYCODE_FORWARD_DEL)
+            assertTrue(commitText("!", 1))
+            go()
+        }
+        fieldAt("x!", 2)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("x!")), answers) }
+    }
+
+    @Test fun abandoningACommitAfterDeleteCannotReplayEitherEditOrGo() {
+        show(filtered)
+        tapField()
+        ime {
+            assertTrue(setSelection(3, 3))
+            assertTrue(beginBatchEdit())
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            assertTrue(commitText("z", 1))
+            go()
+            closeConnection()
+        }
+        ime { go() }
+        fieldAt("BAN", 3)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun anImmediateRestartCannotSubmitThePreviousKeysGo() {
+        show(branchInput)
+        tapField()
+        lateinit var next: InputConnection
+        ime {
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            go()
+            next = checkNotNull(editorView().onCreateInputConnection(EditorInfo()))
+            next.go()
+        }
+        fieldAt("mai", 3)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            next.go()
+            assertEquals(listOf(PromptAnswer.Text("mai")), answers)
+        }
+    }
+
+    @Test fun aNewBatchCanReplaceTextAndDeleteFromItsOwnCommit() {
+        show(branchInput, dialog = true)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            val next = checkNotNull(editorView().onCreateInputConnection(EditorInfo()))
+            assertTrue(next.beginBatchEdit())
+            next.replace("main", "family")
+            next.sendImeKey(KeyEvent.KEYCODE_DEL)
+            next.go()
+            assertFalse(next.endBatchEdit())
+        }
+        fieldAt("famil", 5)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("famil")), answers) }
+    }
+
+    @Test fun anAbandonedEditCannotQueueGoBeforeAFutureReplacement() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            replace("main", "lost")
+            closeConnection()
+            val next = checkNotNull(editorView().onCreateInputConnection(EditorInfo()))
+            assertTrue(next.beginBatchEdit())
+            next.go()
+            next.replace("main", "family")
+            assertFalse(next.endBatchEdit())
+        }
+        fieldAt("family", 6)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun anAccessibilityReplacementSupersedesAnOpenDeleteAndGo() {
+        show(branchInput)
+        tapField()
+        val setText = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            go()
+            assertTrue(setText(AnnotatedString("family")))
+            assertFalse(endBatchEdit())
+        }
+        fieldAt("family", 6)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    private fun handwritingAfterDelete(abort: Boolean) {
+        show(filtered, dialog = true)
+        tapField()
+        val gesture = InsertGesture.Builder().setInsertionPoint(PointF(-100f, -100f))
+            .setTextToInsert("z").setFallbackText("z").build()
+        val results = mutableListOf<Int>()
+        ime {
+            assertTrue(setSelection(3, 3))
+            assertTrue(beginBatchEdit())
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+            go()
+            if (abort) closeConnection() else assertFalse(endBatchEdit())
+        }
+        fieldAt(if (abort) "BAN" else "BAz", 3)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            val status = if (abort) InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED else InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK
+            assertEquals(listOf(status), results)
+        }
+    }
+
+    @Test fun handwritingFallbackFollowsDeleteInTheSameBatch() = handwritingAfterDelete(abort = false)
+    @Test fun closingTheBatchCancelsTheUndeliveredGesture() = handwritingAfterDelete(abort = true)
 
     // Keep selection, key acceptance and delivery distinct. A restart can happen in the
     // same UI callback as sendKeyEvent, before the window sees either DOWN or UP.
