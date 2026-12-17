@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 
@@ -50,7 +49,7 @@ import androidx.compose.ui.unit.dp
 internal fun Modifier.choiceFocus(shape: Shape): Modifier {
     var focused by remember { mutableStateOf(false) }
     return onFocusChanged { focused = it.isFocused }
-        .then(if (focused) Modifier.border(2.dp, VeloTheme.surface.accent, shape) else Modifier)
+        .then(if (focused) Modifier.border(VeloTheme.sizes.focusRing, VeloTheme.surface.focus, shape) else Modifier)
 }
 
 /** All distances are device pixels. A null result calls for a list of whole choices. */
@@ -99,9 +98,9 @@ fun <T> VeloSegmented(
     val s = VeloTheme.sizes
     val space = VeloTheme.space
     val density = LocalDensity.current
-    val style = VeloTheme.type.control.copy(fontWeight = FontWeight.Medium)
+    val style = VeloTheme.type.segmentLabel
     val measurer = rememberTextMeasurer()
-    val height = VeloTheme.medium(40.dp)
+    val height = s.segmentHeight
     val names = options.map(label)
     val marks = options.map(marked)
     val measured = names.map { measurer.measure(it, style, softWrap = false, maxLines = 1).size }
@@ -124,7 +123,7 @@ fun <T> VeloSegmented(
             val text = names[i]
             val shape = if (row != null) Capsule else rounded(VeloTheme.radii.small)
             val tag = optionTag?.let { Modifier.testTag(it(option)) } ?: Modifier
-            val color = if (current) c.onGlass else VeloTheme.colors.textOnRaised
+            val color = if (current) c.onGlass else c.textOnRaised
             // Listen on the full touch target. Draw the ripple only on the smaller rounded face.
             val interactions = remember { MutableInteractionSource() }
             Box(

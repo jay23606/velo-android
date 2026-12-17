@@ -82,7 +82,7 @@ class ControlsEdgesTest {
         val group = pixels("group")
         val w = group.width
         val h = group.height
-        val fill = VeloTheme.colors.raised
+        val fill = VeloPalettes.dark.raised
         for ((x, y) in listOf(0 to h / 2, w - 1 to h / 2, w / 2 to 0, w / 2 to h - 1, 6 to h / 4, 6 to h * 3 / 4)) {
             assertEquals("no contrasting edge at $x, $y", fill, group[x, y])
         }
@@ -109,7 +109,7 @@ class ControlsEdgesTest {
         assertEquals(sheet.accent, on[3, on.height / 2])
         assertEquals(Color.White, on[on.width - 20, on.height / 2])
         assertEquals(sheet.glassSelected, off[off.width - 3, off.height / 2])
-        assertEquals(VeloTheme.colors.textOnRaised, off[20, off.height / 2])
+        assertEquals(VeloPalettes.dark.textOnRaised, off[20, off.height / 2])
     }
 
     @Test fun aSelectedCellHasACheckAndNoPermanentOutline() {

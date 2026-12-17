@@ -26,6 +26,7 @@ import io.github.yhzion.velo.core.TabInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -98,7 +99,7 @@ class CardNameTest {
         // The report not yet seen is the tile's dot; that it waits, the dot at the name's end.
         compose.drawn("card-tile-w-badge").assertExists()
         val dot = compose.drawn("card-name-w-attention").captureToImage().toPixelMap()
-        assertEquals(VeloTheme.colors.backdrop.warning.toArgb(), dot[dot.width / 2, dot.height / 2].toArgb())
+        assertEquals(VeloPalettes.dark.backdrop.warning.toArgb(), dot[dot.width / 2, dot.height / 2].toArgb())
         compose.drawn("card-name-b-working").assertExists()
         compose.drawn("card-name-b-attention").assertDoesNotExist()
     }
@@ -140,7 +141,7 @@ class CardNameTest {
         // Halfway through the inside-facing arc of the ring, in actual rounded pixels.
         val x = (cx - radius * 1.19f).toInt()
         val y = cy.toInt()
-        assertEquals(VeloTheme.colors.backdrop.surface.toArgb(), tile[x, y].toArgb())
+        assertEquals(VeloPalettes.dark.backdrop.surface.toArgb(), tile[x, y].toArgb())
     }
 
     @Test fun theCountOfFivePanesStaysInTheGridsRoomAndTheLayersBelowTheCard() {

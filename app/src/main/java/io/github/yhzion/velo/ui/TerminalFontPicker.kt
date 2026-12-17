@@ -295,7 +295,7 @@ internal fun TerminalFontSettings(host: SettingsHost, modifier: Modifier = Modif
 /** The chosen font's sample, on the terminal's black: a sample in the font, and what it is at which size. */
 @Composable
 private fun FontSample(font: TerminalFont, preview: Result<FontFamily>?, size: String) {
-    val c = VeloTheme.surface
+    val c = VeloPalettes.dark.sheet // The sample stays on terminal black.
     val shape = rounded(VeloTheme.radii.group)
     Column(
         Modifier.fillMaxWidth().testTag("font-sample").clip(shape).background(VeloTheme.colors.backdrop.surface)

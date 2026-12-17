@@ -75,6 +75,7 @@ import io.github.yhzion.velo.ui.theme.NativeKeyLiftBoost
 import io.github.yhzion.velo.ui.theme.ProvideHaptics
 import io.github.yhzion.velo.ui.theme.ShownTap
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 
 // The key bar on a surface of its own in the workspace (#809, Stage B1). The bar's faces are
@@ -156,6 +157,7 @@ internal class KeyBarSurfaceState {
     var upright by mutableStateOf(false)
     var grid by mutableStateOf<KeyGrid?>(null)
     var uiSize by mutableStateOf(UiSize.Medium)
+    var colors by mutableStateOf(VeloPalettes.dark)
     var hapticsOn by mutableStateOf(true)
     var taps by mutableStateOf(emptyMap<String, ShownTap>())
     var onTouch by mutableStateOf<(String, KeyTouch) -> Unit>({ _, _ -> })
@@ -244,6 +246,7 @@ internal fun KeyBarSurfaceHost(
     state.upright = upright
     state.grid = grid
     state.uiSize = uiSize
+    state.colors = VeloTheme.colors
     state.hapticsOn = hapticsOn
     state.taps = taps
     state.onTouch = onTouch
@@ -372,6 +375,21 @@ private fun Context.findActivity(): android.app.Activity? {
     return null
 }
 
+/** A separate ComposeView has no parent theme. Pass the resolved palette with the scale. */
+@Composable
+internal fun KeyBarSurfaceTheme(state: KeyBarSurfaceState, content: @Composable () -> Unit) {
+    // The hosted window's own density stays at the scale it started at: the activity handles a
+    // density change in place (configChanges carries density) and nothing hands configuration to
+    // a SurfaceControlViewHost. What the bar draws with is the caller's density, handed through
+    // [KeyBarSurfaceState.density] and provided here, around the theme — otherwise a density
+    // change while the app is open would leave the caps at the old scale while every cover drew
+    // the in-window bar at the new one, the slot's height changing under them (#809, round 3's
+    // P2-A). A caller that hands none keeps the hosted composition's own.
+    CompositionLocalProvider(*hostedCompositionLocals(state)) {
+        VeloTheme(size = state.uiSize, colors = state.colors, content = content)
+    }
+}
+
 /**
  * The hosted composition: the app's own theme, haptics, boost and macros ([LocalMacroKeys], as
  * the app's root provides them — a macro cap draws and measures its legend from its name, never
@@ -381,42 +399,31 @@ private fun Context.findActivity(): android.app.Activity? {
  */
 @Composable
 internal fun KeyBarSurfaceContent(state: KeyBarSurfaceState) {
-    // The hosted window's own density stays at the scale it started at: the activity handles a
-    // density change in place (configChanges carries density) and nothing hands configuration to
-    // a SurfaceControlViewHost. What the bar draws with is the caller's density, handed through
-    // [KeyBarSurfaceState.density] and provided here, around the theme — otherwise a density
-    // change while the app is open would leave the caps at the old scale while every cover drew
-    // the in-window bar at the new one, the slot's height changing under them (#809, round 3's
-    // P2-A). A caller that hands none keeps the hosted composition's own. The other configuration
-    // the bar reads crosses the state already — uiSize, upright, the grid — and the palette is
-    // fixed dark, so no uiMode reaches the drawing.
-    CompositionLocalProvider(*hostedCompositionLocals(state)) {
-        VeloTheme(size = state.uiSize) {
-            ProvideHaptics(state.hapticsOn) {
-                // wrapContentHeight: the hosted view's own measure hands the bar its frame as fixed
-                // constraints; the bar wraps its content and the wrap tells the slot what to stand at.
-                // Unbounded: the slot stands at the height the bar last reported, so a bar that grows
-                // from it — the two-row grid after a rotation, a larger UI size, the density above —
-                // must still measure its own height inside that window; bounded, its report is clipped
-                // to the old height and the slot could shrink but never grow, the bar drawn clipped
-                // while it overflowed the slot (#809). A larger font is not this path: fontScale is
-                // not in configChanges, so a font change recreates the activity and the size starts
-                // over.
-                Box(Modifier.fillMaxSize().wrapContentHeight(align = Alignment.Top, unbounded = true)) {
-                    // No armed set here (#837): the caps take the latch from [state.latched], read where
-                    // each composes and draws, so a tap on a modifier recomposes the one cap and never this
-                    // bar — its keys' measure and the shadow's layout with it — into the lift's frame.
-                    KeyBar(state.keys, emptySet(), Modifier.fillMaxWidth().onSizeChanged { size ->
-                        state.onBarSize(size)
-                    },
-                        enabled = state.enabled, locked = state.locked,
-                        radius = state.radius, upright = state.upright, grid = state.grid,
-                        onTwoRows = { state.onTwoRows(it) }, onShown = { state.onShown(it) },
-                        onTouch = { key, touch -> state.onTouch(key, touch) },
-                        places = state.places, taps = state.taps, cellRects = state.cells,
-                        latched = state.latched) { key, repeated ->
-                        state.onKey(key, repeated)
-                    }
+    KeyBarSurfaceTheme(state) {
+        ProvideHaptics(state.hapticsOn) {
+            // wrapContentHeight: the hosted view's own measure hands the bar its frame as fixed
+            // constraints; the bar wraps its content and the wrap tells the slot what to stand at.
+            // Unbounded: the slot stands at the height the bar last reported, so a bar that grows
+            // from it — the two-row grid after a rotation, a larger UI size, the density above —
+            // must still measure its own height inside that window; bounded, its report is clipped
+            // to the old height and the slot could shrink but never grow, the bar drawn clipped
+            // while it overflowed the slot (#809). A larger font is not this path: fontScale is
+            // not in configChanges, so a font change recreates the activity and the size starts
+            // over.
+            Box(Modifier.fillMaxSize().wrapContentHeight(align = Alignment.Top, unbounded = true)) {
+                // No armed set here (#837): the caps take the latch from [state.latched], read where
+                // each composes and draws, so a tap on a modifier recomposes the one cap and never this
+                // bar — its keys' measure and the shadow's layout with it — into the lift's frame.
+                KeyBar(state.keys, emptySet(), Modifier.fillMaxWidth().onSizeChanged { size ->
+                    state.onBarSize(size)
+                },
+                    enabled = state.enabled, locked = state.locked,
+                    radius = state.radius, upright = state.upright, grid = state.grid,
+                    onTwoRows = { state.onTwoRows(it) }, onShown = { state.onShown(it) },
+                    onTouch = { key, touch -> state.onTouch(key, touch) },
+                    places = state.places, taps = state.taps, cellRects = state.cells,
+                    latched = state.latched) { key, repeated ->
+                    state.onKey(key, repeated)
                 }
             }
         }

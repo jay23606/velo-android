@@ -49,6 +49,7 @@ import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.fidelity.Speech
 import io.github.yhzion.velo.ui.theme.SettingsPanelSurface
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import org.junit.Assert.*
 import org.junit.Assert.assertEquals
@@ -269,11 +270,11 @@ class LicenseSearchTest {
         compose.waitForIdle()
         val first = compose.onAllNodesWithTag("license-detail-text", useUnmergedTree = true)[0]
         val pixels = first.captureToImage().toPixelMap()
-        val fill = VeloTheme.colors.raised
+        val fill = VeloPalettes.dark.raised
         val middle = pixels.height / 2
         assertEquals(fill, pixels[0, middle])
         assertEquals(fill, pixels[pixels.width - 1, middle])
         assertEquals(fill, pixels[pixels.width / 2, 0])
-        assertEquals(VeloTheme.colors.sheet.surface, pixels[0, 0])
+        assertEquals(VeloPalettes.dark.sheet.surface, pixels[0, 0])
     }
 }

@@ -71,6 +71,7 @@ import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
 import io.github.yhzion.velo.ui.theme.VeloSlider
 import io.github.yhzion.velo.ui.theme.VeloTextField
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.rounded
 import io.github.yhzion.velo.ui.theme.shownSetting
@@ -129,7 +130,7 @@ internal fun PaneHighlightSettings(settings: Settings) {
 @Composable
 private fun HighlightPreview(colour: Color) {
     val palette = VeloTheme.colors
-    val line = VeloTheme.surface.divider
+    val line = palette.sidebar.divider
     val space = VeloTheme.space
     val paneRadius = VeloTheme.space.s8
     Row(
@@ -250,7 +251,9 @@ private fun Swatch(fill: Color?, ring: Brush?, selected: Boolean, empty: Boolean
             }
         }
         val mark = if (selected) Icons.Default.Check else if (empty) Icons.Default.Add else null
-        val markTint = if (fill != null && fill.luminance() > 0.3f) c.onAccent else c.text
+        // The check sits on an arbitrary user colour. Keep the same light/dark inks in both modes.
+        val swatch = VeloPalettes.dark.sheet
+        val markTint = if (fill != null && fill.luminance() > 0.3f) swatch.onAccent else swatch.text
         if (mark != null) Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.sizes.iconRow else VeloTheme.sizes.iconInline), tint = if (empty) c.text else markTint)
     }
 }

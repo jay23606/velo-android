@@ -18,7 +18,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import io.github.yhzion.velo.ui.theme.Capsule
@@ -39,7 +38,7 @@ internal fun settingsListWidth(width: Dp, height: Dp): Dp? {
     val sizes = VeloTheme.sizes
     val space = VeloTheme.space
     val measure = rememberTextMeasurer()
-    val style = VeloTheme.type.body.copy(fontWeight = FontWeight.SemiBold)
+    val style = VeloTheme.type.selectedNavigation
     return with(LocalDensity.current) {
         // Padding, icons and gaps each round on their own in Row. Sum those pixels before
         // converting back to dp, or a fractional density can wrap the last character.
@@ -48,13 +47,13 @@ internal fun settingsListWidth(width: Dp, height: Dp): Dp? {
             val word = measure.measure(it.title, style, softWrap = false).size.width
             if (it == SettingsCategory.About) word + sizes.dot.roundToPx() + gap else word
         }
-        val margins = space.s8.roundToPx() * 2
+        val margins = space.navigationInset.roundToPx() * 2
         val required = title + margins + gap * 4 + space.s20.roundToPx() + space.s16.roundToPx()
         val list = maxOf(sizes.sheetList, required.toDp())
-        val sheet = minOf(width.roundToPx() - margins, sizes.sheetWidth.roundToPx())
+        val sheet = minOf(width.roundToPx() - space.s8.roundToPx() * 2, sizes.sheetWidth.roundToPx())
         // The divider is part of the column's width. Round their sum only once, as the sheet does.
-        val detail = sheet - (list + sizes.edge).roundToPx() - space.s24.roundToPx() * 2 - space.s16.roundToPx() * 2
-        val minimum = maxOf(title + sizes.switchWidth.roundToPx() + space.s14.roundToPx(),
+        val detail = sheet - (list + sizes.edge).roundToPx() - space.detailInset.roundToPx() * 2 - space.s16.roundToPx() * 2
+        val minimum = maxOf(title + sizes.switchWidth.roundToPx() + space.labelControlGap.roundToPx(),
             MinTouch.roundToPx() * 4 + space.s8.roundToPx() * 3)
         list.takeIf { detail >= minimum }
     }
@@ -70,19 +69,19 @@ internal class SettingsNavState(val width: Dp, val selected: SettingsCategory?, 
  */
 @Composable
 internal fun CategoryList(nav: SettingsNavState, chevrons: Boolean, modifier: Modifier) {
-    val c = if (chevrons) VeloTheme.surface else VeloTheme.colors.sidebar
+    val c = VeloTheme.surface
     val sizes = VeloTheme.sizes
     val type = VeloTheme.type
     val space = VeloTheme.space
     val shape = rounded(VeloTheme.radii.small)
     Column(
-        modifier.testTag("settings-nav").then(if (chevrons) Modifier else Modifier.padding(space.s8)),
+        modifier.testTag("settings-nav").then(if (chevrons) Modifier else Modifier.padding(space.navigationInset)),
         verticalArrangement = Arrangement.spacedBy(space.s4),
     ) {
         for (category in SettingsCategory.entries) {
             val id = category.id
             val selected = !chevrons && category == nav.selected
-            val ink = if (selected || chevrons) c.text else VeloTheme.colors.textOnRaised
+            val ink = if (selected || chevrons) c.text else c.textOnRaised
             Row(
                 Modifier.testTag("settings-nav-$id").fillMaxWidth()
                     .heightIn(min = (if (chevrons) sizes.row else sizes.tabRow).coerceAtLeast(MinTouch))
@@ -94,8 +93,7 @@ internal fun CategoryList(nav: SettingsNavState, chevrons: Boolean, modifier: Mo
             ) {
                 CategoryIcon(painterResource(category.icon), Modifier.testTag("settings-nav-$id-icon"), ink)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s2)) {
-                    Text(category.title, Modifier.fillMaxWidth().testTag("settings-nav-$id-label"), style = type.body,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = ink)
+                    Text(category.title, Modifier.fillMaxWidth().testTag("settings-nav-$id-label"), style = if (selected) type.selectedNavigation else type.body, color = ink)
                     if (chevrons) Text(if (category == SettingsCategory.About) nav.about else category.summary,
                         Modifier.fillMaxWidth().testTag("settings-nav-$id-summary"), style = type.caption, color = c.secondary)
                 }

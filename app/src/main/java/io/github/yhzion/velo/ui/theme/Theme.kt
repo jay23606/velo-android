@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -16,9 +17,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import io.github.yhzion.velo.AppAppearance
+import io.github.yhzion.velo.LocalAppAppearance
 
+/** The same resolved choice supplies the Android window and its Compose root. */
+internal val AppAppearance.palette: VeloColors
+    get() = if (isDark) VeloPalettes.dark else VeloPalettes.light
+
+private val LocalColors = staticCompositionLocalOf { VeloPalettes.dark }
 private val LocalSurface = staticCompositionLocalOf { VeloPalettes.dark.chrome }
 private val LocalRadii = staticCompositionLocalOf { VeloRadii() }
 private val LocalSizes = staticCompositionLocalOf { VeloSizes() }
@@ -30,8 +39,8 @@ private val LocalPaneHighlight = compositionLocalOf<Color?> { null }
 
 /** The tokens, as the screens read them. */
 object VeloTheme {
-    /** The app palette is dark regardless of the device's appearance. */
-    val colors: VeloColors get() = VeloPalettes.dark
+    /** The complete palette of this root. A nested [VeloSurface] changes only the local group. */
+    val colors: VeloColors @Composable @ReadOnlyComposable get() = LocalColors.current
 
     /** The colours of the surface this part of the screen sits on ([VeloSurface]); chrome unless set. */
     val surface: SurfaceColors @Composable @ReadOnlyComposable get() = LocalSurface.current
@@ -55,13 +64,17 @@ object VeloTheme {
 }
 
 /**
- * Provides the dark tokens at the chosen [size]. Content starts on chrome.
+ * Provides [colors] at the chosen [size]. The application supplies its resolved appearance.
+ * A detached composition can pass its caller's palette explicitly. Unconfigured roots start dark.
  * Material components inside pick them up through a colour scheme, a typography and
  * shapes made from the tokens. [paneHighlight], when set, replaces the palette's colour of
  * the focused pane's edge ([VeloTheme.paneFocus], [VeloTheme.selectedCardEdge]).
  */
 @Composable
-fun VeloTheme(size: UiSize = UiSize.Large, paneHighlight: Color? = null, content: @Composable () -> Unit) {
+fun VeloTheme(
+    size: UiSize = UiSize.Large, paneHighlight: Color? = null,
+    colors: VeloColors = LocalAppAppearance.current.palette, content: @Composable () -> Unit,
+) {
     val sizes = remember(size) { veloSizes(size) }
     val density = LocalDensity.current
     val type = remember(size, density) { veloType(size).onPixels(density) }
@@ -69,14 +82,14 @@ fun VeloTheme(size: UiSize = UiSize.Large, paneHighlight: Color? = null, content
     val space = remember(size) { veloSpace(size) }
     CompositionLocalProvider(
         LocalSizes provides sizes, LocalType provides type, LocalRadii provides radii, LocalPaneHighlight provides paneHighlight,
-        LocalSpace provides space, LocalUiSize provides size,
+        LocalSpace provides space, LocalUiSize provides size, LocalColors provides colors,
     ) {
-        VeloSurface(VeloTheme.colors.chrome, content)
+        VeloSurface(colors.chrome, content)
     }
 }
 
 /**
- * [content] sits on the surface whose colours are [colors]: one of the five groups of
+ * [content] sits on the surface whose colours are [colors]: one of the groups of
  * [VeloTheme.colors]. Components read their colours from it ([VeloTheme.surface]), and so do
  * Material components.
  */
@@ -99,6 +112,9 @@ fun VeloSurface(colors: SurfaceColors, content: @Composable () -> Unit) {
     }
 }
 
+/** Contrast follows the actual surface, including a dark sidebar in a light app. */
+internal val SurfaceColors.isLight: Boolean get() = surface.luminance() > text.luminance()
+
 /** A rounded rectangle of a radius token. */
 fun rounded(radius: Dp): Shape = RoundedCornerShape(radius)
 
@@ -112,7 +128,9 @@ val Capsule: Shape = RoundedCornerShape(percent = 50)
  * while the backdrop's glass is a mid grey that only carries a glyph.
  */
 fun materialColors(s: SurfaceColors, scrim: Color): ColorScheme {
-    return darkColorScheme().copy(
+    // Material defaults belong to the backing. The workspace sidebar and backdrop stay dark in Light.
+    val base = if (s.isLight) lightColorScheme() else darkColorScheme()
+    return base.copy(
         primary = s.accent, onPrimary = s.onAccent,
         primaryContainer = s.glassSelected, onPrimaryContainer = s.onGlass,
         inversePrimary = s.accent,

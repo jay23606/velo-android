@@ -62,6 +62,7 @@ import io.github.yhzion.velo.ui.theme.CloseButton
 import io.github.yhzion.velo.ui.theme.GlassIconButton
 import io.github.yhzion.velo.ui.theme.OverlayHost
 import io.github.yhzion.velo.ui.theme.SettingsPanelSurface
+import io.github.yhzion.velo.ui.theme.VeloSurface
 import io.github.yhzion.velo.ui.theme.VeloSwitch
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -424,14 +425,17 @@ private fun SettingsLayout(
                 SheetHeader(onClose)
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     scrollStates.SaveableStateProvider("categories") {
-                        Box(
-                            Modifier.testTag("settings-nav-column").width(nav.width + sizes.edge).fillMaxHeight()
-                                .background(VeloTheme.colors.sidebar.surface).drawEndLine(VeloTheme.surface.divider),
-                        ) {
-                            Column(Modifier.width(nav.width).verticalScroll(rememberScrollState())) {
-                                Box(Modifier.padding(start = space.s8, end = space.s8, top = space.s8)) { searchField() }
-                                if (results != null) Box(Modifier.padding(space.s8)) { results() }
-                                else CategoryList(nav, chevrons = false, Modifier.fillMaxWidth())
+                        VeloSurface(VeloTheme.colors.settingsNav) {
+                            val c = VeloTheme.surface
+                            Box(
+                                Modifier.testTag("settings-nav-column").width(nav.width + sizes.edge).fillMaxHeight()
+                                    .background(c.surface).drawEndLine(c.divider),
+                            ) {
+                                Column(Modifier.width(nav.width).verticalScroll(rememberScrollState())) {
+                                    Box(Modifier.padding(start = space.navigationInset, end = space.navigationInset, top = space.navigationInset)) { searchField() }
+                                    if (results != null) Box(Modifier.padding(space.navigationInset)) { results() }
+                                    else CategoryList(nav, chevrons = false, Modifier.fillMaxWidth())
+                                }
                             }
                         }
                     }
@@ -485,7 +489,7 @@ private class OpenPage(
 @Composable
 private fun SettingsDetail(host: SettingsHost, session: SettingsSession, scrollStates: SaveableStateHolder, expanded: Boolean, page: OpenPage) {
     val space = VeloTheme.space
-    val modifier = if (expanded) Modifier.fillMaxSize().padding(horizontal = space.s24)
+    val modifier = if (expanded) Modifier.fillMaxSize().padding(horizontal = space.detailInset)
     else Modifier.testTag("settings-detail").padding(start = space.s16, end = space.s16, top = space.s4)
     val top: @Composable () -> Unit = { if (expanded) PageTitle(page.title, page.above, page.back) }
     scrollStates.SaveableStateProvider(page.key) {

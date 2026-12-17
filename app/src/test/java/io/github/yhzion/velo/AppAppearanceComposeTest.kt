@@ -2,6 +2,8 @@ package io.github.yhzion.velo
 
 import android.content.Context
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
@@ -24,6 +26,8 @@ import io.github.yhzion.velo.ui.SettingsShellFrame
 import io.github.yhzion.velo.ui.UnfoldedWidth
 import io.github.yhzion.velo.ui.rememberSettingsSession
 import io.github.yhzion.velo.ui.settingRoute
+import io.github.yhzion.velo.ui.theme.VeloColors
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The production application and Settings panel in a Compose test activity. No palette or selector required. */
+/** The production application and Settings panel in a Compose test activity. Changes use the app API. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = VeloApplication::class, qualifiers = "w900dp-h894dp-notnight-420dpi")
@@ -76,6 +80,49 @@ class AppAppearanceComposeTest {
         compose.waitForIdle()
         assertSame(original, session)
         assertEquals(AppAppearance(scheme, scheme == Dark), observed)
+    }
+
+    private fun assertPaint(tag: String, fill: Color, ink: Color, secondary: Color? = null) {
+        val pixels = compose.onNodeWithTag(tag, useUnmergedTree = true).captureToImage().toPixelMap()
+        for (color in listOfNotNull(fill, ink, secondary)) assertTrue("$tag missing $color", (0 until pixels.height).any { y ->
+            (0 until pixels.width).any { x -> pixels[x, y] == color }
+        })
+    }
+
+    @Test fun navigationSearchHeaderAndDetailSwitchTogether() {
+        show(SettingsRoute(SettingsCategory.Workspace))
+        fun panel(colors: VeloColors) {
+            val nav = colors.settingsNav
+            val sheet = colors.sheet
+            assertPaint("settings-sheet-title", sheet.surface, sheet.text)
+            assertPaint("settings-search", nav.glass, nav.placeholder)
+            assertPaint("settings-nav-workspace", nav.selected, nav.text)
+            assertPaint("settings-nav-terminal", nav.surface, nav.textOnRaised)
+            assertPaint("settings-page-title", sheet.surface, sheet.text)
+            assertPaint("appearance-interface-header", sheet.surface, sheet.textOnRaised)
+            assertPaint("appearance-interface-group", sheet.raised, sheet.glassSelected, sheet.onGlass)
+        }
+        panel(VeloPalettes.dark)
+        change(Light, UnfoldedWidth)
+        panel(VeloPalettes.light)
+        compose.runOnIdle { session.query = "크기" }
+        val nav = VeloPalettes.light.settingsNav
+        assertPaint("settings-search-hit-size", nav.surface, nav.text, nav.secondary)
+        compose.runOnIdle { session.query = "zzzz-no-setting" }
+        assertPaint("settings-search-empty", nav.surface, nav.secondary)
+        compose.runOnIdle { session.query = "" }
+        change(Dark, UnfoldedWidth)
+        panel(VeloPalettes.dark)
+    }
+
+    @Test fun singleColumnSearchStaysOnTheSheet() {
+        width = FoldedWidth
+        show(SettingsRoute())
+        change(Auto, FoldedWidth)
+        val sheet = VeloPalettes.light.sheet
+        assertPaint("settings-page-title", sheet.surface, sheet.text)
+        assertPaint("settings-search", sheet.glass, sheet.placeholder)
+        assertPaint("settings-nav-workspace", sheet.surface, sheet.text, sheet.secondary)
     }
 
     @Test fun aLiveChangeAndFoldKeepTheEditorDraftAndKeyboardFocus() {

@@ -29,13 +29,13 @@ import androidx.compose.ui.unit.sp
 /**
  * A raised card. On a sheet it follows the same silhouette as groups of settings.
  * A start screen step keeps its divider and card radius. A paragraph in it is
- * [VeloColors.textOnRaised]. [padding] and [spacing] are the board's 18 and 14 unless given.
+ * [SurfaceColors.textOnRaised]. [padding] and [spacing] are the board's 18 and 14 unless given.
  */
 @Composable
 fun RaisedCard(modifier: Modifier = Modifier, padding: Dp? = null, spacing: Dp? = null, content: @Composable ColumnScope.() -> Unit) {
     val shape = rounded(VeloTheme.radii.card)
     val card = if (VeloTheme.surface === VeloTheme.colors.sheet) Modifier.groupSurface()
-        else Modifier.clip(shape).background(VeloTheme.colors.raised).border(VeloTheme.sizes.edge, VeloTheme.surface.divider, shape)
+        else Modifier.clip(shape).background(VeloTheme.surface.raised).border(VeloTheme.sizes.edge, VeloTheme.surface.divider, shape)
     Column(
         modifier.fillMaxWidth().then(card).padding(padding ?: VeloTheme.space.s18),
         verticalArrangement = Arrangement.spacedBy(spacing ?: VeloTheme.space.s14),
@@ -63,6 +63,6 @@ fun WarningNote(text: String, modifier: Modifier = Modifier) {
 
 /** An unboxed line icon. The selected row supplies its foreground. */
 @Composable
-fun CategoryIcon(icon: Painter, modifier: Modifier = Modifier, tint: Color = VeloTheme.colors.textOnRaised) {
+fun CategoryIcon(icon: Painter, modifier: Modifier = Modifier, tint: Color = VeloTheme.surface.textOnRaised) {
     Icon(icon, null, modifier.size(VeloTheme.space.s20), tint = tint)
 }

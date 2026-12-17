@@ -153,7 +153,7 @@ private fun corner(size: Float) = (size * 0.27f).roundToInt().toFloat()
 
 @Composable
 internal fun ClassicLayer(icon: ClassicIcon, size: Dp, layer: TileLayer, mono: Boolean, modifier: Modifier) {
-    val colors = VeloTheme.colors.sheet
+    val colors = VeloPalettes.dark.sheet
     val unit = VeloTheme.sizes.unit.value
     val radius = (corner(size.value / unit) * unit * layer.scale).dp
     val fill = if (mono) SolidColor(Color(0xFF353535)) else icon.fill ?: SolidColor(colors.glass)
@@ -179,14 +179,19 @@ internal fun ClassicIcon.foreground(glyphID: String, mono: Boolean, config: TabT
 
 @Composable
 internal fun ClassicFace(icon: ClassicIcon, glyphID: String, size: Dp, mono: Boolean, config: TabTileConfiguration, tag: String?) {
-    ClassicPlate(icon, size, mono, config.darkSurface)
+    // Classic artwork and its default light ink were drawn together on a dark plate.
+    // Only an explicit shell tint follows the surrounding surface.
+    val themed = !mono && config.shellIconTheme != ShellIconTheme.Default && isShell(glyphID)
+    val plate = if (themed && config.shellColors?.isLight == true) VeloTheme.colors.sheet else VeloPalettes.dark.sheet
+    ClassicPlate(icon, size, mono, config.darkSurface, plate)
     val ink = if (!icon.tintable && !mono) Color.Unspecified else icon.foreground(glyphID, mono, config)
     ClassicMark(icon, size, ink, tag, useGradient = !mono)
 }
 
 @Composable
-internal fun ClassicPlate(icon: ClassicIcon, size: Dp, mono: Boolean, dark: Boolean) {
-    val colors = VeloTheme.colors.sheet
+internal fun ClassicPlate(
+    icon: ClassicIcon, size: Dp, mono: Boolean, dark: Boolean, colors: SurfaceColors = VeloPalettes.dark.sheet,
+) {
     val unit = VeloTheme.sizes.unit.value
     val radius = (corner(size.value / unit) * unit).dp
     val fill = if (mono) SolidColor(if (dark) Color(0xFF353535) else Color(0xFFDEDEDE)) else icon.fill ?: SolidColor(colors.glass)

@@ -134,8 +134,7 @@ private fun FieldFrame(
     val description = fieldDescription(label, placeholder)
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    // The chrome accent marks the field that has the keys on every surface (Controls and Overlays boards: #7FA6F5).
-    val focusColor = VeloTheme.colors.chrome.accent
+    val focusColor = c.fieldFocus
     val ring = when {
         error != null -> c.danger
         focused -> focusColor
@@ -156,18 +155,18 @@ private fun FieldFrame(
                 .padding(start = VeloTheme.space.s18, end = if (trailing != null) VeloTheme.space.s6 - trailingOutset else VeloTheme.space.s18),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    Icon(icon, null, Modifier.size(VeloTheme.space.s20), tint = c.secondary)
+                    Icon(icon, null, Modifier.size(VeloTheme.space.s20), tint = c.placeholder)
                     Spacer(Modifier.width(iconGap))
                 }
                 Box(Modifier.weight(1f).then(if (bare) Modifier else Modifier.part("input")).then(inputModifier), contentAlignment = Alignment.CenterStart) {
                     // Without a label the placeholder is the input's name, which the input already says.
                     if (empty) {
                         val hint = if (!labelNamesField(label)) Modifier.clearAndSetSemantics {} else Modifier
-                        if (compactHint == null) Text(placeholder, hint, style = textStyle, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (compactHint == null) Text(placeholder, hint, style = textStyle, color = c.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         else BoxWithConstraints(hint) {
                             val width = rememberTextMeasurer().measure(placeholder, textStyle, softWrap = false).size.width
                             Text(if (width <= constraints.maxWidth) placeholder else compactHint,
-                                style = textStyle, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                style = textStyle, color = c.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     field()
@@ -190,7 +189,7 @@ private fun FieldFrame(
 
 /** The least height of a [SearchField]: the Sidebar board's filter is 52 high, and a touch target at least. */
 internal val searchFieldHeight: Dp
-    @Composable @ReadOnlyComposable get() = VeloTheme.medium(52.dp).coerceAtLeast(MinTouch)
+    @Composable @ReadOnlyComposable get() = VeloTheme.sizes.searchFieldHeight
 
 /**
  * The search field of a list, as on the Duo: a glass capsule with a magnifier and "Search".

@@ -3,15 +3,14 @@ package io.github.yhzion.velo
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.ApplicationInfo
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.*
@@ -67,7 +66,9 @@ import io.github.yhzion.velo.ui.theme.NativeKeyLiftBoost
 import io.github.yhzion.velo.ui.theme.ProvideHaptics
 import io.github.yhzion.velo.ui.icon.LocalShellIconTheme
 import io.github.yhzion.velo.ui.icon.LocalTabIconColorMode
+import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.palette
 import io.github.yhzion.velo.updates.AutoUpdateCheck
 import io.github.yhzion.velo.updates.UpdateInstallation
 import io.github.yhzion.velo.updates.updateInstallation
@@ -108,9 +109,9 @@ class MainActivity : ComponentActivity() {
         // A system font size change makes the activity again while the cores keep running, and the
         // controller read its first scale from the application: this activity's scale is the one.
         app.displayChanged(resources)
-        val chrome = VeloTheme.colors.chrome.surface.toArgb()
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // Keep both bars transparent. The app, including its API 30 overrides, owns
+        // icon contrast, so no configuration listener should reapply a device style.
+        WindowCompat.enableEdgeToEdge(window)
         input = TerminalInputView(this)
         val received = launchTarget(intent)
         // A `rex://settings/…` link is no launch the notice shows: Settings opens at its page, below, once.
@@ -124,8 +125,8 @@ class MainActivity : ComponentActivity() {
             deepLink = received != null || intent?.hasExtra(SshQuestionNotices.EXTRA_TARGET) == true)
         SplashSeen.inProcess = true
 
-        // The area behind edge-to-edge content stays dark, including during IME resize.
-        val root = FrameLayout(this).apply { setBackgroundColor(chrome) }
+        val root = FrameLayout(this)
+        applyWindowColors(root, velo.appearance.palette)
         // Ask at capture time: switching remote, tab or overview replaces the attached pane views.
         // Compose adds a view to its owner when it is made, so a pane docked by a split comes after
         // a floating one; the stable sort puts the floating panes last, as they are on the screen.
@@ -145,6 +146,7 @@ class MainActivity : ComponentActivity() {
                     LocalShellIconTheme provides app.settings.shellIconTheme,
                 ) {
                     VeloTheme(size = app.settings.uiSize, paneHighlight = app.settings.paneHighlight.override?.let(::opaque)) {
+                        WindowColors(root, VeloTheme.colors)
                         // The Haptic feedback setting, for the library's own haptics too (#309).
                         ProvideHaptics(app.settings.haptics) {
                             key(notificationLaunches.generation) {
@@ -279,6 +281,22 @@ class MainActivity : ComponentActivity() {
         // A remote the user disconnected was asked for (#630): the offer to connect it, over whatever screen is up.
         app.connectOffer?.let { remote ->
             ConnectRemoteDialog(remote, connect = { app.connectRemote(remote.id, makeActive = true) }, onDismiss = app::dismissConnectOffer)
+        }
+    }
+
+    @Composable
+    private fun WindowColors(root: FrameLayout, colors: VeloColors) {
+        SideEffect { applyWindowColors(root, colors) }
+    }
+
+    private fun applyWindowColors(root: FrameLayout, colors: VeloColors) {
+        // Also cover the area exposed between frames during IME resize.
+        val fill = colors.chrome.surface.toArgb()
+        window.setBackgroundDrawable(ColorDrawable(fill))
+        root.setBackgroundColor(fill)
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            isAppearanceLightStatusBars = !colors.dark
+            isAppearanceLightNavigationBars = !colors.dark
         }
     }
 

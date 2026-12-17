@@ -144,6 +144,7 @@ internal fun OverlayHost(
     Dialog(onDismissRequest, DialogProperties(dismissOnBackPress = closesOnBack, dismissOnClickOutside = closesOnTapOutside,
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
+        val light = !VeloTheme.colors.dark
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -153,9 +154,13 @@ internal fun OverlayHost(
             if (keepImeTarget) window.addFlags(FLAG_ALT_FOCUSABLE_IM)
             val bars = WindowInsetsCompat.Type.systemBars()
             val shown = activity?.window?.decorView?.let { ViewCompat.getRootWindowInsets(it) }?.isVisible(bars) ?: true
-            if (!shown) WindowCompat.getInsetsController(window, view).run {
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(bars)
+            WindowCompat.getInsetsController(window, view).run {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+                if (!shown) {
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    hide(bars)
+                }
             }
         }
         OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, dims, content)

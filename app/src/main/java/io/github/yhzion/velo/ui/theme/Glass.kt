@@ -70,7 +70,7 @@ fun Modifier.glass(shape: Shape = Capsule, selected: Boolean = false): Modifier 
 fun Modifier.glassControl(shape: Shape = Capsule, ring: Color? = null): Modifier {
     val c = VeloTheme.surface
     val rim = ring ?: if (c === VeloTheme.colors.overlay) c.glassSelected else c.glassEdge
-    val width = if (ring != null) VeloTheme.sizes.edge * 2 else VeloTheme.sizes.edge
+    val width = if (ring != null) VeloTheme.sizes.focusRing else VeloTheme.sizes.edge
     return clip(shape).background(c.glass).border(width, rim, shape)
 }
 

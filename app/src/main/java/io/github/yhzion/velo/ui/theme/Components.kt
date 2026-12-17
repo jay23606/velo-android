@@ -735,9 +735,10 @@ fun StateChip(text: String, status: Status, modifier: Modifier = Modifier) {
 /** The green of a chip's words (Controls board); the other states' words are their colour lightened as much. */
 private val OkChipText = Color(0xFF7EE29A)
 
-private fun stateChipText(status: Status, tint: Color, c: SurfaceColors): Color = when (status) {
-    Status.Ok -> OkChipText
-    Status.Off -> c.secondary
+private fun stateChipText(status: Status, tint: Color, c: SurfaceColors): Color = when {
+    c.isLight -> c.text
+    status == Status.Ok -> OkChipText
+    status == Status.Off -> c.secondary
     else -> lerp(tint, Color.White, 0.4f)
 }
 
@@ -757,7 +758,7 @@ fun TagBadge(text: String, modifier: Modifier = Modifier) {
         text, modifier.clip(rounded(VeloTheme.radii.badge)).background(VeloTheme.surface.glass)
             .padding(horizontal = VeloTheme.medium(9.dp), vertical = VeloTheme.space.s4),
         style = type.caption.copy(fontSize = type.eyebrow.fontSize, lineHeight = type.eyebrow.lineHeight),
-        color = VeloTheme.colors.textOnRaised,
+        color = VeloTheme.surface.textOnRaised,
     )
 }
 

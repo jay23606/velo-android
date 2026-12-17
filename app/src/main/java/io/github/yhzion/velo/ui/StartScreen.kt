@@ -621,7 +621,7 @@ private fun StartIntro(current: Int, namedByTheHeading: Boolean, wide: Boolean, 
                 }
             }
             Text("Your computer's terminals, on this phone.", Modifier.fillMaxWidth().testTag("start-tagline"),
-                style = paragraph(17f, 1.4f), color = VeloTheme.colors.textOnRaised)
+                style = paragraph(17f, 1.4f), color = VeloTheme.surface.textOnRaised)
         }
         StartStepList(current, namedByTheHeading)
     }
@@ -655,7 +655,7 @@ private fun StartStepList(current: Int, namedByTheHeading: Boolean) {
                         weight = if (marker == StepMarker.Now) FontWeight.SemiBold else FontWeight.Normal,
                         color = when (marker) {
                             StepMarker.Now -> c.text
-                            StepMarker.Done -> VeloTheme.colors.textOnRaised
+                            StepMarker.Done -> VeloTheme.surface.textOnRaised
                             StepMarker.Next -> c.secondary
                         })
                     LineText(hint, 13f, c.secondary, Modifier.fillMaxWidth().testTag("start-step-$number-subtitle"))
@@ -724,7 +724,7 @@ private fun StartAction(model: StartCardModel, current: Int, modifier: Modifier)
                         style = paragraph(16f), color = c.dangerText)
                 }
                 VeloButton("Turn on", model.turnOnLogs, Modifier.fillMaxWidth().testTag("tailscale-send-logs-button"), kind = ButtonKind.Primary)
-                Text(SendLogsTurnOnNote, Modifier.fillMaxWidth().testTag("tailscale-send-logs-note"), style = paragraph(15f), color = VeloTheme.colors.textOnRaised)
+                Text(SendLogsTurnOnNote, Modifier.fillMaxWidth().testTag("tailscale-send-logs-note"), style = paragraph(15f), color = VeloTheme.surface.textOnRaised)
             }
             // Tailnet Lock keeps this node off the tailnet: show the sign command in place of sign-in (#889).
             is StartStep.LockedOut -> StartCard(Modifier.testTag("tailscale-locked-out-card")) {
@@ -799,7 +799,7 @@ private fun CantConnectLine(reason: String) {
 @Composable
 private fun CantConnectReason(reason: String) {
     SelectionContainer {
-        Text(reason, Modifier.fillMaxWidth().testTag("start-cant-connect-reason"), style = paragraph(15f), color = VeloTheme.colors.textOnRaised)
+        Text(reason, Modifier.fillMaxWidth().testTag("start-cant-connect-reason"), style = paragraph(15f), color = VeloTheme.surface.textOnRaised)
     }
 }
 
@@ -812,11 +812,11 @@ private fun LoginCard(model: StartCardModel) {
     StartCard(Modifier.testTag("login-card")) {
         CardHeading("Log in to Tailscale", titleTag = "login-title") { TailscaleLogo() }
         Text("Velo finds the computers on your tailnet that run Rex. You log in once, in your browser.",
-            Modifier.fillMaxWidth().testTag("login-body"), style = paragraph(16f), color = VeloTheme.colors.textOnRaised)
+            Modifier.fillMaxWidth().testTag("login-body"), style = paragraph(16f), color = VeloTheme.surface.textOnRaised)
         startStepCantConnect(model.step, model.cantConnect)?.let { CantConnectLine(it) }
         ControlLoginAction(model.controlUrl, model.controlLocked, "Log in to Tailscale", model.logIn, externalIcon = true)
         model.unopened?.let {
-            SelectionContainer { Text("Open in a browser: $it", style = paragraph(15f), color = VeloTheme.colors.textOnRaised) }
+            SelectionContainer { Text("Open in a browser: $it", style = paragraph(15f), color = VeloTheme.surface.textOnRaised) }
         }
     }
 }
@@ -832,7 +832,7 @@ private fun WaitingCard(model: StartCardModel) {
             Spinner(VeloTheme.medium(28.dp), VeloTheme.surface.accent, Modifier.testTag("login-wait-spinner"))
         }
         Text("Finish logging in in the browser, then come back to Velo. This screen moves on by itself.",
-            Modifier.fillMaxWidth().testTag("login-wait-body"), style = paragraph(16f), color = VeloTheme.colors.textOnRaised)
+            Modifier.fillMaxWidth().testTag("login-wait-body"), style = paragraph(16f), color = VeloTheme.surface.textOnRaised)
         startStepCantConnect(model.step, model.cantConnect)?.let { CantConnectLine(it) }
         VeloButton("Open the login page again", model.reopenLoginPage, Modifier.fillMaxWidth().testTag("login-reopen-button"))
         VeloButton("Cancel", model.cancelWait, Modifier.fillMaxWidth().testTag("login-wait-cancel"))
@@ -863,7 +863,7 @@ private fun ConnectedAs(line: String) {
     Row(Modifier.fillMaxWidth().testTag("tailnet-connected").clearAndSetSemantics { contentDescription = line }.padding(horizontal = VeloTheme.space.s4),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(8.dp))) {
         StatusMark(Status.Ok, line)
-        LineText(line, 14f, VeloTheme.colors.textOnRaised, Modifier.weight(1f))
+        LineText(line, 14f, VeloTheme.surface.textOnRaised, Modifier.weight(1f))
     }
 }
 
@@ -1022,12 +1022,12 @@ private fun NoComputerCard(model: StartCardModel) {
         PickerTitle()
         Text(FoundNote.NothingFound.text!!, Modifier.fillMaxWidth().testTag("no-computer-message").semantics { liveRegion = LiveRegionMode.Polite },
             style = paragraph(16f), color = c.text)
-        Text(NothingFoundSteps[0], Modifier.fillMaxWidth().testTag("no-computer-hint"), style = paragraph(15f), color = VeloTheme.colors.textOnRaised)
-        Text(tailnetServerHint(model.controlUrl), Modifier.fillMaxWidth().testTag("tailnet-https-hint"), style = paragraph(15f), color = VeloTheme.colors.textOnRaised)
+        Text(NothingFoundSteps[0], Modifier.fillMaxWidth().testTag("no-computer-hint"), style = paragraph(15f), color = VeloTheme.surface.textOnRaised)
+        Text(tailnetServerHint(model.controlUrl), Modifier.fillMaxWidth().testTag("tailnet-https-hint"), style = paragraph(15f), color = VeloTheme.surface.textOnRaised)
         VeloButton("Get Rex for Mac", { browserUnavailable = !model.getRex() }, Modifier.fillMaxWidth().testTag("get-rex-button"),
             kind = ButtonKind.Primary, icon = painterResource(R.drawable.ic_open_external), iconAtEnd = true)
         if (browserUnavailable) SelectionContainer {
-            Text("Open in a browser: $RexInstallationUrl", style = paragraph(15f), color = VeloTheme.colors.textOnRaised)
+            Text("Open in a browser: $RexInstallationUrl", style = paragraph(15f), color = VeloTheme.surface.textOnRaised)
         }
         Text(NothingFoundSteps[1], Modifier.fillMaxWidth().testTag("share-hint"), style = paragraph(14f), color = c.secondary)
         // The young node's automatic sweeps disable this button about four times in the first half minute (#743):
@@ -1051,7 +1051,7 @@ private fun OpeningCard(name: String, progress: Float, cancel: () -> Unit) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(bar).background(c.accent))
         }
         Text("Sessions and tabs as on the computer. Your tabs appear here as soon as they load.",
-            Modifier.fillMaxWidth().testTag("connecting-body"), style = paragraph(16f), color = VeloTheme.colors.textOnRaised)
+            Modifier.fillMaxWidth().testTag("connecting-body"), style = paragraph(16f), color = VeloTheme.surface.textOnRaised)
         VeloButton("Cancel", cancel, Modifier.fillMaxWidth().testTag("connecting-cancel"))
     }
 }
@@ -1074,7 +1074,7 @@ private fun StartFooter(onAddByQr: () -> Unit, onSettings: () -> Unit, settingsB
         Row(Modifier.testTag("start-settings-link").heightIn(min = VeloTheme.sizes.control).clip(Capsule)
             .clickable(role = Role.Button, onClick = onSettings).semantics { if (settingsBadge) stateDescription = "Update available" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(8.dp))) {
-            Text("Settings", style = oneLine(16f), color = VeloTheme.colors.textOnRaised)
+            Text("Settings", style = oneLine(16f), color = VeloTheme.surface.textOnRaised)
             if (settingsBadge) AttentionBadge(c.accent, Modifier.testTag("start-settings-update-dot").size(VeloTheme.sizes.dot))
         }
     }

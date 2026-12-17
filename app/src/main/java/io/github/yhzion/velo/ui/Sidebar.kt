@@ -1103,7 +1103,7 @@ private fun SessionHeader(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.bd),
     ) {
         Text(rememberTitleText(label), Modifier.weight(1f).testTag("session-name-$label").saidBy(label), style = VeloTheme.type.header.naturalLines(),
-            color = VeloTheme.colors.textOnRaised, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            color = VeloTheme.surface.textOnRaised, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // The chevron says what a tap on the header does; the header takes the tap.
         if (folds) Box(button.testTag("session-collapse-$label"), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.ExpandMore, null, Modifier.size(VeloTheme.sizes.iconSmall).rotate(if (group.collapsed) -90f else 0f),

@@ -92,21 +92,14 @@ import kotlinx.coroutines.delay
 // rows, a switch, a slider, a segmented control, a menu button and a key that is chosen or not.
 // Each reads the colours of the surface it is on; a number in a comment is the board's, at Medium.
 
-/** The knob of a switch that is on and of a slider: white (Controls board). */
+/** The knob of a switch that is on: white (Controls board). */
 private val Knob = Color.White
 
 /** The shade under a knob, so that it stands off a light track (Controls board: 0 1px 2px black at 40 %). */
 private val KnobShade = Color(0x40000000)
 
-/** How far a group's rows keep from its end: 12, so a control's rim lines up with the chevrons (Controls board). */
-private val GroupEnd = 12.dp
-
-/** How far a group's rows keep from its start, and where its dividers start: 16 (Controls board). */
-private val GroupStart = 16.dp
-
 /** The surface between a slider's knob and the ring of its keyboard focus, and that ring's line (#917). */
 private val SliderFocusGap = 2.dp
-private val SliderFocusRing = 2.dp
 
 /** The end padding of the group a row is in. */
 private val LocalGroupEnd = staticCompositionLocalOf { 0.dp }
@@ -157,9 +150,9 @@ fun GroupHeader(text: String, modifier: Modifier = Modifier, first: Boolean = fa
 internal fun GroupHeader(text: String, modifier: Modifier, top: Dp, bottom: Dp) {
     Text(
         text,
-        modifier.fillMaxWidth().padding(start = VeloTheme.space.s16, end = VeloTheme.space.s12, top = top, bottom = bottom)
-            .lineBoxOrTaller(VeloTheme.type.caption).semantics { heading() },
-        style = VeloTheme.type.caption, fontWeight = FontWeight.Medium, color = VeloTheme.colors.textOnRaised,
+        modifier.fillMaxWidth().padding(start = VeloTheme.space.groupStart, end = VeloTheme.space.groupEnd, top = top, bottom = bottom)
+            .lineBoxOrTaller(VeloTheme.type.groupHeading).semantics { heading() },
+        style = VeloTheme.type.groupHeading, color = VeloTheme.surface.textOnRaised,
     )
 }
 
@@ -169,14 +162,14 @@ internal fun Modifier.groupSurface(first: Boolean = true, last: Boolean = true):
     val radius = VeloTheme.radii.group
     val top = if (first) radius else 0.dp
     val bottom = if (last) radius else 0.dp
-    return clip(RoundedCornerShape(top, top, bottom, bottom)).background(VeloTheme.colors.raised)
+    return clip(RoundedCornerShape(top, top, bottom, bottom)).background(VeloTheme.surface.raised)
 }
 
 /** Headings and space separate settings groups. The inset divider separates the rows inside them. */
 @Composable
 fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val start = VeloTheme.medium(GroupStart)
-    val end = VeloTheme.medium(GroupEnd)
+    val start = VeloTheme.space.groupStart
+    val end = VeloTheme.space.groupEnd
     CompositionLocalProvider(LocalGroupEnd provides end, LocalGroupStart provides start) {
         Column(modifier.fillMaxWidth().groupSurface().padding(start = start, end = end), content = content)
     }
@@ -316,7 +309,7 @@ fun SettingRow(
         modifier.groupBleed().shownSetting(tag).then(tagged(tag, "row")).fillMaxWidth()
             .heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch)).groupInset()
             .padding(vertical = if (caption == null) space.s6 else space.s4),
-        gap = if (caption == null) space.s14 else space.s8, labelFills = labelFills,
+        gap = if (caption == null) space.labelControlGap else space.s8, labelFills = labelFills,
         fit = if (caption == null) LabelFit.SingleLine else LabelFit.WithCaption,
         label = {
             Text(label, tagged(tag, "label").saidElsewhere(label, saidByControl), style = VeloTheme.type.body,
@@ -357,7 +350,7 @@ fun SwitchRow(
             .choiceFocus(rounded(VeloTheme.radii.small))
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange).groupInset()
             .padding(vertical = VeloTheme.medium(padding)).padding(end = VeloTheme.space.s4),
-        gap = VeloTheme.space.s14, fit = LabelFit.WholeWords, labelFills = false,
+        gap = VeloTheme.space.labelControlGap, fit = LabelFit.WholeWords, labelFills = false,
         label = {
             Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.medium(3.dp))) {
                 Text(label, tagged(tag, "label"), style = type.body, color = if (enabled) c.text else c.disabled)
@@ -445,7 +438,7 @@ fun ActionRow(
 fun VeloSwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = VeloTheme.surface
     val s = VeloTheme.sizes
-    val offKnob = VeloTheme.colors.textOnRaised
+    val offKnob = c.textOnRaised
     val on by animateFloatAsState(if (checked) 1f else 0f, tween(SwitchMillis), label = "Switch")
     Box(
         modifier.size(s.switchWidth, s.switchHeight).drawBehind {
@@ -578,10 +571,14 @@ fun VeloSlider(
                 }
                 val centre = Offset(start + travel * fraction, y)
                 drawCircle(KnobShade, knob / 2, centre.copy(y = y + density))
-                drawCircle(Knob, knob / 2, centre)
+                drawCircle(c.sliderKnob, knob / 2, centre)
+                if (c.sliderKnobEdge != c.sliderKnob) {
+                    val edge = s.edge.toPx()
+                    drawCircle(c.sliderKnobEdge, knob / 2 - edge / 2, centre, style = Stroke(edge))
+                }
                 if (knobColor != null) drawCircle(knobColor, knob / 2 - s.switchInset.toPx() * 2, centre)
                 // The ring stands off the knob on the surface between them, so it is read against the surface and not against the knob's white.
-                if (focused) drawCircle(c.accent, radius = knob / 2 + (SliderFocusGap + SliderFocusRing / 2).toPx(), center = centre, style = Stroke(SliderFocusRing.toPx()))
+                if (focused) drawCircle(c.focus, radius = knob / 2 + (SliderFocusGap + s.focusRing / 2).toPx(), center = centre, style = Stroke(s.focusRing.toPx()))
             },
     )
 }

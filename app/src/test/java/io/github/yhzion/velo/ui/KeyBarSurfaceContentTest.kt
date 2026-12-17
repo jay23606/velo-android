@@ -26,7 +26,9 @@ import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.KeyCapColors
 import io.github.yhzion.velo.ui.theme.KeyLiftBoost
 import io.github.yhzion.velo.ui.theme.KeyTouch
+import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
+import io.github.yhzion.velo.ui.theme.VeloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -67,6 +69,35 @@ class KeyBarSurfaceContentTest {
         }
         compose.waitForIdle()
         return state
+    }
+
+    @Test fun theHostedRootUsesTheCallersPaletteEvenUnderAnOppositeAmbient() {
+        val state = KeyBarSurfaceState()
+        lateinit var read: VeloColors
+        compose.setContent {
+            VeloTheme(colors = VeloPalettes.light) {
+                KeyBarSurfaceTheme(state) {
+                    read = VeloTheme.colors
+                    assertEquals(read.chrome, VeloTheme.surface)
+                    assertEquals(state.uiSize, VeloTheme.uiSize)
+                }
+            }
+        }
+        compose.runOnIdle { assertEquals(VeloPalettes.dark, read); state.colors = VeloPalettes.light }
+        compose.runOnIdle { assertEquals(VeloPalettes.light, read); state.colors = VeloPalettes.dark }
+        compose.runOnIdle { assertEquals(VeloPalettes.dark, read) }
+    }
+
+    @Test fun aPaletteChangeKeepsTheLatchedCapAndSendsOnce() {
+        val state = show("Esc", "Ctrl")
+        val sent = mutableListOf<String>()
+        state.onKey = { key, _ -> sent += key }
+        state.latched = { it == "Ctrl" }
+        assertFaceTop("Ctrl", KeyCapColors.latched.faceTop, 9f)
+        compose.runOnIdle { state.colors = VeloPalettes.light }
+        assertFaceTop("Ctrl", KeyCapColors.latched.faceTop, 9f)
+        compose.onNodeWithTag(keyTestTag("Esc"), useUnmergedTree = true).performClick()
+        compose.runOnIdle { assertEquals(listOf("Esc"), sent) }
     }
 
     @Test
