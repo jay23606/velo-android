@@ -126,6 +126,17 @@ class TokensContrastTest {
         }
     }
 
+    @Test fun eachConfiguredCardKeepsItsOwnBodyAndSupportingTextReadable() {
+        // An override may change just one card. The sheet aliases above cannot catch it.
+        for ((name, colors) in production) for (group in groups(colors).filter { it.rows }) {
+            val c = group.c
+            for ((role, ink) in listOf("text" to c.text, "textOnRaised" to c.textOnRaised)) {
+                val ratio = contrast(ink, c.raised)
+                assertTrue("$name ${group.name} $role on raised is $ratio", ratio >= 4.5)
+            }
+        }
+    }
+
     @Test fun aCardStandsOutOfTheSheetByItsEdge() {
         // The card's fill is a step above the sheet; its border, the divider, is what draws its shape.
         for ((appearance, colors) in appearances) {

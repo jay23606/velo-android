@@ -102,12 +102,12 @@ class VeloSpace(
     val s24: Dp = medium(24f),
 ) {
     // The same insets drive measurement and drawing. Resolve from the already scaled steps.
-    val groupStart: Dp get() = s16
-    val groupEnd: Dp get() = s12
-    val captionGap: Dp get() = s2
-    val labelControlGap: Dp get() = s14
-    val navigationInset: Dp get() = s8
-    val detailInset: Dp get() = s24
+    val groupStart: Dp get() = groupStartStep
+    val groupEnd: Dp get() = groupEndStep
+    val captionGap: Dp get() = captionGapStep
+    val labelControlGap: Dp get() = labelControlGapStep
+    val navigationInset: Dp get() = navigationInsetStep
+    val detailInset: Dp get() = detailInsetStep
 }
 
 @Immutable
@@ -225,11 +225,11 @@ class VeloSizes(
     /** The line of that ring. derived: the mockup the owner chose (v4), 3.4 on a ring of 38, kept in proportion. */
     val gaugeStroke: Dp = 4.3.dp,
 ) {
-    /** Keyboard focus uses twice the fixed border width at every Size. */
-    val focusRing: Dp get() = edge * 2
+    /** Keyboard focus uses a multiple of the fixed border width at every Size. */
+    val focusRing: Dp get() = edge * focusRingUnits
     /** Preferred track only. Measured labels can raise it and touch bounds keep [MinTouch]. */
-    val segmentHeight: Dp get() = unit * 40
-    val searchFieldHeight: Dp get() = maxOf(MinTouch, unit * 52)
+    val segmentHeight: Dp get() = unit * segmentHeightUnits
+    val searchFieldHeight: Dp get() = maxOf(MinTouch, unit * searchFieldHeightUnits)
 }
 
 /**
@@ -275,9 +275,9 @@ class VeloType(
     val eyebrow: TextStyle = TextStyle(fontSize = mediumSp(12f), lineHeight = robotoLine(12f), lineHeightStyle = BrowserLines, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em),
 ) {
     // Use the resolved styles so these roles keep font scaling, tracking and pixel-snapped lines.
-    val groupHeading: TextStyle = caption.copy(fontWeight = FontWeight.Medium)
-    val selectedNavigation: TextStyle = body.copy(fontWeight = FontWeight.SemiBold)
-    val segmentLabel: TextStyle = control.copy(fontWeight = FontWeight.Medium)
+    val groupHeading: TextStyle = caption.copy(fontWeight = groupHeadingWeight)
+    val selectedNavigation: TextStyle = body.copy(fontWeight = selectedNavigationWeight)
+    val segmentLabel: TextStyle = control.copy(fontWeight = segmentLabelWeight)
 }
 
 /**
