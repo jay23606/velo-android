@@ -793,10 +793,14 @@ and Go share one request on the connection that received them. The outer batch e
 key callbacks can arrive in either order. Submission waits for both, even if another
 empty batch opens first. Closing the connection cancels its request.
 
-For printable IME keys the connection reads the keyboard layout on key down, combines
-dead accents and finishes any composition before inserting the character. Backspace
-and Forward Delete use the selection or the adjacent grapheme. In a batch, editing keys
-and subsequent commands run in order once Compose has applied the earlier commands.
+Each question has one Compose `TextFieldState`. The filter and the answer read its
+text directly. IME keys go to the focused field synchronously, so Compose handles
+selection, shortcuts and dead accents in the same order as hardware keys. During an
+IME batch, keys and subsequent commands wait for the earlier commands to take effect.
+Focus traversal remains available. A Cut requested through the IME runs on the
+current selection, before another connection can replace it.
+
+IME Backspace and Forward Delete still remove the selection or the adjacent grapheme.
 For example, typing N then Backspace in `BAz` leaves `BAz`. Enter finds no match.
 A restart finishes key-only edits at their own selection and discards a batch with an
 unfinished text replacement. A fresh Go cannot inherit an outstanding deletion.

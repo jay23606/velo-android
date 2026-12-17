@@ -85,7 +85,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowViewRootImpl
 
 /**
  * A question a Rex action asks the person (#657), in the command palette: a pick shows its items and answers with the
@@ -135,6 +137,12 @@ class ScriptPromptPaletteTest {
 
     /** The person taps the palette's field: the question was touched, and the field takes the keys. */
     private fun tapField() {
+        // Robolectric attaches dialogs without sending the window focus event that starts a state-based input session.
+        if (inDialog) {
+            val decor = compose.runOnIdle { ShadowDialog.getLatestDialog().window!!.decorView }
+            compose.runOnIdle { Shadow.extract<ShadowViewRootImpl>(decor.parent).callWindowFocusChanged(true) }
+            compose.runOnIdle { assertTrue(decor.hasWindowFocus()) }
+        }
         compose.onNode(hasSetTextAction()).performClick()
     }
 
@@ -784,6 +792,204 @@ class ScriptPromptPaletteTest {
                     KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE, InputDevice.SOURCE_KEYBOARD)))
             })
         }
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aPostedLeftAndLetterCannotSubmitThePreviousMatch() {
+        withPromptHost { app, _ ->
+            tapField()
+            lateinit var connection: InputConnection
+            ime { connection = this; replace("BAN", "BAn") }
+            fieldAt("BAn", 3)
+            compose.onNodeWithText("Banana").assertIsDisplayed()
+            compose.runOnIdle {
+                connection.postKey(KeyEvent.KEYCODE_DPAD_LEFT)
+                connection.postKey(KeyEvent.KEYCODE_N)
+            }
+            // Appending would spell the same word but leave the cursor one position too far right.
+            fieldAt("BAnn", 3)
+            compose.runOnIdle { connection.go() }
+            fieldAt("BAnn", 3)
+            compose.onNodeWithText("No matching item").assertIsDisplayed()
+            compose.runOnIdle {
+                assertEquals("42", app.scriptPrompt?.prompt?.call)
+                assertTrue(ShadowVeloCore.commands.none { "promptAnswered" in it || "promptDeclined" in it })
+            }
+        }
+    }
+
+    private fun leftThenLetter(batch: Boolean, dialog: Boolean = false) {
+        show(branchInput, dialog = dialog)
+        tapField()
+        lateinit var connection: InputConnection
+        ime { connection = this; assertTrue(setSelection(4, 4)) }
+        compose.runOnIdle {
+            if (batch) assertTrue(connection.beginBatchEdit())
+            connection.postKey(KeyEvent.KEYCODE_DPAD_LEFT)
+            connection.postKey(KeyEvent.KEYCODE_N)
+            if (batch) {
+                connection.postKey(KeyEvent.KEYCODE_ENTER)
+                assertTrue(editorView().post { assertFalse(connection.endBatchEdit()) })
+            }
+        }
+        fieldAt("mainn", 4)
+        if (!batch) compose.runOnIdle { assertTrue(answers.isEmpty()); connection.go() }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mainn")), answers) }
+    }
+
+    @Test fun goUsesTheLetterAtTheMovedCursor() = leftThenLetter(batch = false)
+    @Test fun batchedEnterUsesTheLetterAtTheMovedCursor() = leftThenLetter(batch = true)
+    @Test fun aDialogBatchAlsoTypesAtTheMovedCursor() = leftThenLetter(batch = true, dialog = true)
+
+    @Test fun aCommitImmediatelyAfterLeftUsesTheMovedCursor() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_DPAD_LEFT)
+            assertTrue(commitText("!", 1))
+            go()
+        }
+        fieldAt("mai!n", 4)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mai!n")), answers) }
+    }
+
+    // Robolectric's default layout treats Ctrl+A and Alt+E as ordinary letters.
+    private fun InputConnection.postLayoutKey(code: Int, hardware: Boolean, meta: Int = 0, unicode: Int? = null) {
+        val now = SystemClock.uptimeMillis()
+        val device = if (hardware) 1 else KeyCharacterMap.VIRTUAL_KEYBOARD
+        val flags = if (hardware) 0 else KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertTrue(editorView().post {
+                val key = object : KeyEvent(now, now + action, action, code, 0, meta, device, 0, flags, InputDevice.SOURCE_KEYBOARD) {
+                    override fun getUnicodeChar() = unicode ?: super.getUnicodeChar()
+                    override fun getUnicodeChar(metaState: Int) = unicode ?: super.getUnicodeChar(metaState)
+                }
+                if (hardware) editorView().dispatchKeyEvent(key) else assertTrue(sendKeyEvent(key))
+            })
+        }
+    }
+
+    @Test fun aPostedLetterReplacesTheWholeFilterAfterCtrlA() {
+        show(filtered)
+        tapField()
+        lateinit var connection: InputConnection
+        ime { connection = this; assertTrue(setSelection(3, 3)) }
+        compose.runOnIdle {
+            val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+            val now = SystemClock.uptimeMillis()
+            fun postCtrl(action: Int) {
+                assertTrue(editorView().post {
+                    assertTrue(connection.sendKeyEvent(KeyEvent(now, now + action, action, KeyEvent.KEYCODE_CTRL_LEFT, 0,
+                        if (action == KeyEvent.ACTION_DOWN) ctrl else 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                        KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE, InputDevice.SOURCE_KEYBOARD)))
+                })
+            }
+            postCtrl(KeyEvent.ACTION_DOWN)
+            connection.postLayoutKey(KeyEvent.KEYCODE_A, hardware = false, meta = ctrl, unicode = 0)
+            postCtrl(KeyEvent.ACTION_UP)
+            connection.postKey(KeyEvent.KEYCODE_Z)
+        }
+        fieldAt("z", 1)
+        compose.runOnIdle { connection.go() }
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    private fun mixedAccent(hardwareFirst: Boolean) {
+        show(branchInput)
+        tapField()
+        lateinit var connection: InputConnection
+        ime { connection = this; assertTrue(setSelection(4, 4)) }
+        compose.runOnIdle {
+            connection.postLayoutKey(KeyEvent.KEYCODE_E, hardwareFirst, KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON,
+                KeyCharacterMap.COMBINING_ACCENT or 0x00b4)
+        }
+        fieldAt("main", 4)
+        compose.runOnIdle { connection.postLayoutKey(KeyEvent.KEYCODE_E, !hardwareFirst) }
+        fieldAt("mainé", 5)
+        compose.runOnIdle { connection.postLayoutKey(KeyEvent.KEYCODE_A, hardwareFirst) }
+        fieldAt("mainéa", 6)
+        compose.runOnIdle { connection.go() }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mainéa")), answers) }
+    }
+
+    @Test fun anImeAccentCombinesWithTheNextHardwareLetterOnly() = mixedAccent(hardwareFirst = false)
+    @Test fun aHardwareAccentCombinesWithTheNextImeLetterOnly() = mixedAccent(hardwareFirst = true)
+
+    @Test fun aHardwareLetterInsideAnImeBatchFollowsTheImeAccent() {
+        show(branchInput, dialog = true)
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(beginBatchEdit())
+            assertTrue(setSelection(1, 3))
+            postLayoutKey(KeyEvent.KEYCODE_E, hardware = false, meta = KeyEvent.META_ALT_ON,
+                unicode = KeyCharacterMap.COMBINING_ACCENT or 0x00b4)
+            postLayoutKey(KeyEvent.KEYCODE_E, hardware = true)
+        }
+        compose.runOnIdle {
+            assertTrue(connection.commitText("!", 1))
+            connection.go()
+            assertTrue(answers.isEmpty())
+            assertFalse(connection.endBatchEdit())
+        }
+        fieldAt("mé!n", 3)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mé!n")), answers) }
+    }
+
+    private fun editAfterEnter(meta: Int) {
+        show(filtered)
+        tapField()
+        lateinit var connection: InputConnection
+        ime { connection = this; replace("BAN", "BAz") }
+        fieldAt("BAz", 3)
+        compose.runOnIdle {
+            connection.postLayoutKey(KeyEvent.KEYCODE_ENTER, hardware = false, meta = meta)
+            assertTrue(editorView().post { assertTrue(connection.deleteSurroundingText(1, 0)) })
+        }
+        fieldAt("BA", 2)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            connection.go()
+            assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers)
+        }
+    }
+
+    @Test fun aLaterEditCannotTurnShiftEnterIntoAMatch() = editAfterEnter(KeyEvent.META_SHIFT_ON)
+    @Test fun aLaterEditCannotTurnFunctionEnterIntoAMatch() = editAfterEnter(KeyEvent.META_FUNCTION_ON)
+
+    @Test fun aContextMenuCutCannotReachTheNextConnectionsSelection() {
+        show(branchInput)
+        tapField()
+        lateinit var fresh: InputConnection
+        ime {
+            assertTrue(setSelection(1, 3))
+            performContextMenuAction(android.R.id.cut)
+            fresh = checkNotNull(editorView().onCreateInputConnection(EditorInfo()))
+            fresh.replace("main", "fresh")
+            assertTrue(fresh.setSelection(0, 5))
+            assertFalse(performContextMenuAction(android.R.id.cut))
+        }
+        compose.runOnIdle {
+            assertEquals("fresh", fresh.getSelectedText(0)?.toString())
+            fresh.go()
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("fresh")), answers) }
+    }
+
+    @Test fun anImeActionOtherThanGoCannotSubmitTheFilter() {
+        show(filtered)
+        tapField()
+        ime {
+            performEditorAction(EditorInfo.IME_ACTION_SEARCH)
+            performEditorAction(EditorInfo.IME_ACTION_SEND)
+            performEditorAction(EditorInfo.IME_ACTION_DONE)
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        ime { go() }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers) }
     }
 
     @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])

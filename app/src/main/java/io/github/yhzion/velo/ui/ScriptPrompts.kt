@@ -2,7 +2,6 @@ package io.github.yhzion.velo.ui
 
 import android.os.Build
 import android.os.CancellationSignal
-import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -18,6 +17,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,13 +26,13 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -48,13 +49,15 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import io.github.yhzion.velo.AppController
 import io.github.yhzion.velo.ui.theme.OverlayHost
+import io.github.yhzion.velo.ui.theme.PaletteFrame
 import io.github.yhzion.velo.ui.theme.PaletteRow
-import io.github.yhzion.velo.ui.theme.PaletteSurface
 import io.github.yhzion.velo.ui.theme.SelectMenuItem
+import io.github.yhzion.velo.ui.theme.VeloTextField
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import java.text.BreakIterator
 import java.util.concurrent.Executor
@@ -193,19 +196,49 @@ internal fun ScriptPromptHost(app: AppController) {
 }
 
 /**
- * The current connection owns edits and one submission. Compose applies its commands at the
- * outermost endBatchEdit. A key that needs the resulting selection and all edits after it run
- * there, in call order. Only submission is cancellable on the window queue, never a text edit.
- * A Go inside a batch uses that batch's final text. A later edit supersedes a waiting Go.
+ * IME commands and physical keys edit one [TextFieldState]. Compose applies IME batches
+ * at the outermost endBatchEdit. Keep keys and the commands following them in order at
+ * that boundary. A batched Go uses the final text. A later edit cancels a waiting Go.
  */
 internal class PromptEditor(private val view: View? = null) {
     private class Submission(var awaitingEnter: Boolean, var inBatch: Boolean = false)
     private class Delete(val owner: Connection)
-    private class Edit(val send: () -> Boolean, val cancel: (() -> Unit)? = null)
+    private class Edit(val send: () -> Boolean, val cancel: (() -> Unit)? = null, val isKey: Boolean = false)
 
     private var current: Connection? = null
     private var lastDelete: Delete? = null
     private var interrupted = false
+
+    var checkingGesture = false
+        private set
+    private var defaultAction = false
+    private var imeEnter: Connection? = null
+
+    fun keyboardAction(performDefaultAction: () -> Unit, onGo: () -> Unit) {
+        val enter = imeEnter
+        when {
+            defaultAction -> performDefaultAction()
+            enter != null -> if (enter === current) enter.requestGo(enter = true)
+            ready -> onGo()
+        }
+    }
+
+    // Do not replay keys into the next focused control when this field loses focus.
+    fun lostFocus() {
+        current?.let {
+            it.cancelEdits()
+            it.closeConnection()
+        }
+    }
+
+    // Order hardware edits with the IME batch. Leave focus traversal, dismissal
+    // and the field's Enter readiness check available while the batch is open.
+    fun deferHardwareKey(event: KeyEvent): Boolean {
+        val connection = current ?: return false
+        if (!connection.inBatch || event.isEnter || event.isSystem ||
+            event.keyCode == KeyEvent.KEYCODE_TAB || event.keyCode == KeyEvent.KEYCODE_ESCAPE) return false
+        return connection.deferKey(event)
+    }
 
     // Hardware Enter reaches the field's keyboard action without calling performEditorAction.
     val ready: Boolean get() = !interrupted && lastDelete == null && current?.ready != false
@@ -237,17 +270,18 @@ internal class PromptEditor(private val view: View? = null) {
         return finishComposingText() && deleteSurroundingText(cursor - start, end - cursor)
     }
 
+    private val KeyEvent.isEnter: Boolean get() = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+
     private inner class Connection(private val target: InputConnection) : InputConnectionWrapper(target, false) {
         private var depth = 0
         private var pendingText = false
         private var pendingGo: Submission? = null
-        private var accent = 0
         private var supported = true
-        val ready: Boolean get() = supported && depth == 0
+        val inBatch: Boolean get() = depth > 0
+        val ready: Boolean get() = supported && !inBatch
 
-        // Compose's cursor and selection include all applied commands, but not the inside
-        // of an open batch. The first raw editing key starts the part we must apply
-        // ourselves, after Compose has applied the prefix and published its cursor.
+        // Compose publishes batched commands at the outer end. Keep keys and subsequent
+        // commands together until the field has that selection.
         private val tail = ArrayDeque<Edit>()
 
         fun onTextChanged() {
@@ -303,7 +337,7 @@ internal class PromptEditor(private val view: View? = null) {
                 if (consumer == null) return
                 if (executor == null) consumer.accept(result) else executor.execute { consumer.accept(result) }
             }
-            // RecordingInputConnection accepts handwriting even after closeConnection().
+            // The state-based input connection can still edit the field after close.
             if (current !== this) return report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED)
             if (depth == 0) return super.performHandwritingGesture(gesture, executor, consumer)
             if (tail.isNotEmpty()) {
@@ -316,73 +350,96 @@ internal class PromptEditor(private val view: View? = null) {
                 }, { report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED) }))
                 return
             }
-            // Observe Compose's synchronous result before dispatching it on the IME's executor.
-            super.performHandwritingGesture(gesture, Runnable::run) { result ->
-                val selection = gesture is SelectGesture || gesture is SelectRangeGesture
-                if (result == InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK ||
-                    (result == InputConnection.HANDWRITING_GESTURE_RESULT_SUCCESS && !selection)
-                ) pendingText = true
-                report(result)
+            // The state-based field applies handwriting outside its IME batch. Let Compose
+            // classify the gesture now, but use the field's InputTransformation to prevent
+            // the tentative change from leaking if the connection is replaced.
+            var result = InputConnection.HANDWRITING_GESTURE_RESULT_UNKNOWN
+            checkingGesture = true
+            try {
+                super.performHandwritingGesture(gesture, Runnable::run) { result = it }
+            } finally {
+                checkingGesture = false
             }
+            when (result) {
+                InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK -> commitText(gesture.fallbackText.orEmpty(), 1)
+                InputConnection.HANDWRITING_GESTURE_RESULT_SUCCESS -> {
+                    if (gesture !is SelectGesture && gesture !is SelectRangeGesture) pendingText = true
+                    tail.add(Edit({
+                        target.performHandwritingGesture(gesture, null, null)
+                        true
+                    }))
+                }
+            }
+            report(result)
         }
 
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         override fun previewHandwritingGesture(gesture: PreviewableHandwritingGesture, cancellationSignal: CancellationSignal?) =
             current === this && super.previewHandwritingGesture(gesture, cancellationSignal)
 
-        // Convert only IME editing keys. Physical keys still go through the focused
-        // Compose control. Navigation and shortcuts keep their original key events.
-        override fun sendKeyEvent(event: KeyEvent): Boolean {
+        override fun performContextMenuAction(id: Int): Boolean {
             if (current !== this) return false
-            val down = event.action == KeyEvent.ACTION_DOWN
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> {
-                    val host = view ?: return false
-                    if (!down) {
-                        if (!event.hasNoModifiers()) host.dispatchKeyEvent(event)
-                        return true
-                    }
-                    val key = KeyEvent(event)
-                    return editKey {
-                        if (key.hasNoModifiers()) {
-                            if (!target.delete(key.keyCode == KeyEvent.KEYCODE_FORWARD_DEL)) return@editKey false
-                        } else host.dispatchKeyEvent(key)
-                        holdGoAfterDelete(host)
-                        true
-                    }
+            // StatelessInputConnection posts these same three keys asynchronously.
+            // A posted Cut can otherwise delete a replacement connection's selection.
+            val code = when (id) {
+                android.R.id.cut -> KeyEvent.KEYCODE_CUT
+                android.R.id.copy -> KeyEvent.KEYCODE_COPY
+                android.R.id.paste -> KeyEvent.KEYCODE_PASTE
+                android.R.id.selectAll -> {
+                    // Compose reads the field length at the time of the call.
+                    if (!inBatch) return super.performContextMenuAction(id)
+                    tail.add(Edit({ target.performContextMenuAction(id); true }))
+                    return false // As in Compose, select-all returns false even when applied.
                 }
-                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                    if (event.hasNoModifiers()) return !down || requestGo(enter = true)
-                    val host = view ?: return false
-                    val key = KeyEvent(event)
-                    return host.post { if (current === this) host.dispatchKeyEvent(key) }
-                }
+                else -> return super.performContextMenuAction(id)
             }
-            if (!down && event.action != KeyEvent.ACTION_UP) return super.sendKeyEvent(event)
-            // As in Compose's TextFieldKeyInput, use the keyboard layout (including
-            // Shift and AltGr), combine dead accents and finish preedit before typing.
-            val unicode = event.unicodeChar
-            if (Character.isISOControl(unicode)) return super.sendKeyEvent(event)
-            // Some layouts report printable characters for shortcuts. Give the focused
-            // control the original chord before the next letter, without translating it.
-            if (event.isCtrlPressed || event.isMetaPressed) {
-                return view?.dispatchKeyEvent(event) == true || super.sendKeyEvent(event)
-            }
-            if (!down) return true
-            if (isDeadKeyUnicode(unicode)) {
-                accent = unicode and KeyCharacterMap.COMBINING_ACCENT_MASK
-                return true
-            }
-            if (!Character.isValidCodePoint(unicode) || unicode in 0xd800..0xdfff) return false
-            val combined = if (accent == 0) 0 else KeyEvent.getDeadChar(accent, unicode)
-            accent = 0
-            val text = String(Character.toChars(if (combined == 0) unicode else combined))
-            return editKey { target.finishComposingText() && target.commitText(text, 1) }
+            sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            return false // Keep Compose's result for context menu commands.
         }
 
-        private fun editKey(send: () -> Boolean): Boolean {
-            if (depth == 0) return send()
-            tail.add(Edit(send))
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (current !== this) return false
+            val host = view ?: return false
+            // Let the field decide whether this key invokes its action. If it
+            // does, the request belongs to this connection, even with modifiers.
+            if (event.isEnter) {
+                imeEnter = this
+                try {
+                    host.dispatchKeyEvent(event)
+                } finally {
+                    imeEnter = null
+                }
+                return true
+            }
+            return if (inBatch) deferKey(event) else dispatch(host, event)
+        }
+
+        // Android may recycle the event before endBatchEdit. Keep the layout result as
+        // well as the key and modifiers. Compose owns shortcuts and dead-key state.
+        fun deferKey(event: KeyEvent): Boolean {
+            val host = view ?: return false
+            val key = object : KeyEvent(event) {
+                private val character = event.unicodeChar
+                override fun getUnicodeChar() = character
+            }
+            tail.add(Edit({ dispatch(host, key) }, isKey = true))
+            return true
+        }
+
+        private fun dispatch(host: View, key: KeyEvent): Boolean {
+            if (current !== this) return false
+            val delete = key.keyCode == KeyEvent.KEYCODE_DEL || key.keyCode == KeyEvent.KEYCODE_FORWARD_DEL
+            if (delete && key.hasNoModifiers()) {
+                // Compose Backspace can split a joined emoji or a decomposed character.
+                if (key.action != KeyEvent.ACTION_DOWN) return true
+                if (!target.delete(key.keyCode == KeyEvent.KEYCODE_FORWARD_DEL)) return false
+            } else {
+                // InputConnection.sendKeyEvent would post to the window, letting the
+                // next edit overtake this key. Use the focused field right here instead.
+                host.dispatchKeyEvent(key)
+            }
+            if (delete && key.action == KeyEvent.ACTION_DOWN) holdGoAfterDelete(host)
             return true
         }
 
@@ -400,7 +457,7 @@ internal class PromptEditor(private val view: View? = null) {
             if (!posted) lastDelete = null
         }
 
-        private fun cancelEdits() {
+        fun cancelEdits() {
             while (tail.isNotEmpty()) tail.removeFirst().cancel?.invoke()
         }
 
@@ -438,10 +495,17 @@ internal class PromptEditor(private val view: View? = null) {
 
         override fun performEditorAction(actionCode: Int): Boolean {
             if (current !== this) return false
-            return if (actionCode == EditorInfo.IME_ACTION_GO) requestGo() else super.performEditorAction(actionCode)
+            if (actionCode == EditorInfo.IME_ACTION_GO) return requestGo()
+            // KeyboardActionHandler receives every action, without an action code.
+            defaultAction = true
+            return try {
+                super.performEditorAction(actionCode)
+            } finally {
+                defaultAction = false
+            }
         }
 
-        private fun requestGo(enter: Boolean = false): Boolean {
+        fun requestGo(enter: Boolean = false): Boolean {
             if (!supported) return false
             // A new connection's synchronous Go cannot inherit a retired key or
             // queue itself for a future edit. A fresh Enter has its own key delivery.
@@ -480,7 +544,7 @@ internal class PromptEditor(private val view: View? = null) {
             // endBatchEdit. Finish key-only batches against their own selection.
             // Never flush an abandoned text edit or replay keys against newer text.
             if (pendingText) interrupted = true
-            else if (tail.isNotEmpty()) {
+            else if (tail.any { it.isKey }) {
                 while (current === this && supported && depth > 0) endBatchEdit()
             }
             current = null
@@ -502,24 +566,37 @@ internal class PromptEditor(private val view: View? = null) {
 
 @Composable
 private fun PromptWindow(
-    query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit, onDismissRequest: () -> Unit,
+    state: TextFieldState, onGo: () -> Unit, onDismissRequest: () -> Unit,
     modifier: Modifier, placeholder: String, keyFocus: () -> Boolean, content: LazyListScope.() -> Unit,
 ) {
     // Install inside the window: OverlayLayerBox composes its entries outside the caller's locals.
     OverlayHost(onDismissRequest, scrimTag = "palette-scrim") {
         val view = LocalView.current
-        val editor = remember(view) { PromptEditor(view) }
+        val editor = remember(view, state) { PromptEditor(view) }
+        val changes = remember(editor) {
+            InputTransformation {
+                if (editor.checkingGesture) revertAllChanges()
+                else if (!originalText.contentEquals(asCharSequence())) editor.textChanged()
+            }
+        }
         val interceptor = remember(editor) {
             PlatformTextInputInterceptor { request, session ->
                 session.startInputMethod { info -> editor.connect(request.createInputConnection(info)) }
             }
         }
         InterceptPlatformTextInput(interceptor) {
-            PaletteSurface(
-                query, { editor.textChanged(); onQueryChange(it) }, onGo = { if (editor.ready) onGo() },
-                modifier = modifier.align(Alignment.TopCenter).padding(VeloTheme.sizes.overlayMargin),
-                placeholder = placeholder, keyFocus = keyFocus, content = content,
-            )
+            PaletteFrame(
+                modifier.align(Alignment.TopCenter).padding(VeloTheme.sizes.overlayMargin),
+                focus = false, keyFocus = keyFocus, content = content,
+            ) { field, icon ->
+                VeloTextField(
+                    state, changes, field.onFocusChanged { if (!it.isFocused) editor.lostFocus() }
+                        .onPreviewKeyEvent { editor.deferHardwareKey(it.nativeKeyEvent) },
+                    placeholder, icon, tagPrefix = "palette",
+                ) { performDefaultAction ->
+                    editor.keyboardAction(performDefaultAction, onGo)
+                }
+            }
         }
     }
 }
@@ -611,14 +688,14 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
     val keys = rememberUninvitedKeys()
     val gate = Modifier.keyFocusAfterTouch(keys.canFocus).then(PromptRowTouch)
     // The same field edits an input's initial text or a pick's initial filter.
-    var query by remember { mutableStateOf(prompt.value.orEmpty()) }
+    val state = remember { TextFieldState(prompt.value.orEmpty(), TextRange.Zero) }
     val chosen = remember { mutableStateListOf<String>().apply { addAll(prompt.items.filter { it.selected }.map { it.id }) } }
     val confirm = prompt.confirm?.ifBlank { null } ?: "Done"
     // An IME can commit text and send Go before the next composition. Read the same filter at both sites.
-    val filter by remember(prompt) { derivedStateOf { PickFilter(prompt, query) } }
+    val filter by remember(prompt) { derivedStateOf { PickFilter(prompt, state.text.toString()) } }
     val onGo: () -> Unit = {
         when {
-            prompt.input -> onAnswer(PromptAnswer.Text(query))
+            prompt.input -> onAnswer(PromptAnswer.Text(state.text.toString()))
             // A multiple pick answers in the question's order: the core keeps that order too.
             prompt.multiple -> onAnswer(PromptAnswer.Ids(prompt.items.map { it.id }.filter { it in chosen }))
             else -> filter.firstAnswer()?.let(onAnswer)
@@ -626,7 +703,7 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
     }
 
     PromptWindow(
-        query, { query = it }, onGo = onGo, onDismissRequest = { onAnswer(PromptAnswer.Cancelled) }, modifier = keys.touch,
+        state, onGo = onGo, onDismissRequest = { onAnswer(PromptAnswer.Cancelled) }, modifier = keys.touch,
         // The question's title is the palette's first line, so the field does not repeat it.
         placeholder = prompt.placeholder?.ifBlank { null } ?: if (prompt.input) "" else "Filter",
         keyFocus = keys.canFocus,

@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -97,6 +101,20 @@ fun VeloTextField(
         value, onValueChange, semantic, singleLine = true, textStyle = style, cursorBrush = brush,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, visualTransformation = visualTransformation,
         interactionSource = interaction, decorationBox = decoration,
+    )
+}
+
+/** The palette's state-based editor uses the same field, decoration and focus ring. */
+@Composable
+internal fun VeloTextField(
+    state: TextFieldState, changes: InputTransformation, modifier: Modifier, placeholder: String,
+    icon: Painter, tagPrefix: String, onKeyboardAction: KeyboardActionHandler,
+) = FieldFrame(state.text.isEmpty(), modifier, placeholder, null, null, icon, null, null, false, tagPrefix,
+    VeloTheme.sizes.field, VeloTheme.space.s8, Modifier) { style, brush, interaction, semantic, decoration ->
+    BasicTextField(
+        state, semantic, lineLimits = TextFieldLineLimits.SingleLine, textStyle = style, cursorBrush = brush,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), onKeyboardAction = onKeyboardAction,
+        inputTransformation = changes, interactionSource = interaction, decorator = { decoration(it) },
     )
 }
 
