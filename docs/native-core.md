@@ -788,13 +788,18 @@ After an empty batch or one that changed only selection or composing ranges, a f
 can use the visible filter. If the restart loses an accepted text edit, keyboard submission
 waits for an observable text change. The person can still tap a visible choice.
 
-Hardware Enter during an open batch is ignored. Enter sent through `sendKeyEvent` belongs
-to its IME connection. Closing or replacing it cancels undelivered Enter. Plain Backspace
-and Forward Delete use the field's selection or the adjacent grapheme. In a batch, the
-first such key and the edits following it run in order after Compose applies the earlier
-edits at the outer end. A restart finishes a batch of delete keys against its own selection
-and discards an unfinished text replacement. A new connection's immediate Go cannot
-inherit the previous key. A later edit cannot be erased by a posted delete.
+Hardware Enter during an open batch is ignored. IME Enter (including the numeric keypad)
+and Go share one request on the connection that received them. The outer batch end and
+key callbacks can arrive in either order. Submission waits for both, even if another
+empty batch opens first. Closing the connection cancels its request.
+
+For printable IME keys the connection reads the keyboard layout on key down, combines
+dead accents and finishes any composition before inserting the character. Backspace
+and Forward Delete use the selection or the adjacent grapheme. In a batch, editing keys
+and subsequent commands run in order once Compose has applied the earlier commands.
+For example, typing N then Backspace in `BAz` leaves `BAz`. Enter finds no match.
+A restart finishes key-only edits at their own selection and discards a batch with an
+unfinished text replacement. A fresh Go cannot inherit an outstanding deletion.
 On Android 14 and later, an inactive connection cannot start a handwriting preview.
 
 A second finger cancels the tap and cannot start a click on another row. Once the list

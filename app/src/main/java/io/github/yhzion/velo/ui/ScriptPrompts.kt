@@ -2,6 +2,7 @@ package io.github.yhzion.velo.ui
 
 import android.os.Build
 import android.os.CancellationSignal
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -192,12 +193,14 @@ internal fun ScriptPromptHost(app: AppController) {
 }
 
 /**
- * Compose's string field applies a batch synchronously at the outermost endBatchEdit, but delivers
- * editor actions immediately. Keep one Go on that connection until its edits have reached the field.
- * Never infer completion from a frame, a timeout or a change of text (a commit can leave it unchanged).
+ * The current connection owns edits and one submission. Compose applies its commands at the
+ * outermost endBatchEdit. A key that needs the resulting selection and all edits after it run
+ * there, in call order. Only submission is cancellable on the window queue, never a text edit.
+ * A Go inside a batch uses that batch's final text. A later edit supersedes a waiting Go.
  */
 internal class PromptEditor(private val view: View? = null) {
-    private class Delete(val owner: Connection, var go: Boolean = false)
+    private class Submission(var awaitingEnter: Boolean, var inBatch: Boolean = false)
+    private class Delete(val owner: Connection)
     private class Edit(val send: () -> Boolean, val cancel: (() -> Unit)? = null)
 
     private var current: Connection? = null
@@ -237,22 +240,22 @@ internal class PromptEditor(private val view: View? = null) {
     private inner class Connection(private val target: InputConnection) : InputConnectionWrapper(target, false) {
         private var depth = 0
         private var pendingText = false
-        private var pendingGo = false
+        private var pendingGo: Submission? = null
+        private var accent = 0
         private var supported = true
         val ready: Boolean get() = supported && depth == 0
 
         // Compose's cursor and selection include all applied commands, but not the inside
-        // of an open batch. From its first key deletion, keep the rest of that batch in
-        // order. At the outer end Compose applies the prefix before we read its cursor.
+        // of an open batch. The first raw editing key starts the part we must apply
+        // ourselves, after Compose has applied the prefix and published its cursor.
         private val tail = ArrayDeque<Edit>()
 
         fun onTextChanged() {
-            // Compose cannot publish a batch edit until the outer end. A text change
-            // before then (e.g. accessibility SetText) supersedes the key and its Go.
-            if (depth > 0 && tail.isNotEmpty()) {
-                pendingGo = false
-                cancelEdits()
-            }
+            // Only changes published by the outer end belong to a batched Go.
+            // An earlier change (e.g. accessibility SetText) supersedes queued keys.
+            // A later change must never turn an unanswered Go into a new match.
+            if (depth > 0 || pendingGo?.inBatch != true) pendingGo = null
+            if (depth > 0) cancelEdits()
         }
 
         private fun edit(changesText: Boolean = true, send: () -> Boolean): Boolean {
@@ -327,53 +330,74 @@ internal class PromptEditor(private val view: View? = null) {
         override fun previewHandwritingGesture(gesture: PreviewableHandwritingGesture, cancellationSignal: CancellationSignal?) =
             current === this && super.previewHandwritingGesture(gesture, cancellationSignal)
 
-        // Plain DEL belongs to the same editor as commitText. Posting it through the
-        // window would delete from a later selection, possibly even the next commit.
+        // Convert only IME editing keys. Physical keys still go through the focused
+        // Compose control. Navigation and shortcuts keep their original key events.
         override fun sendKeyEvent(event: KeyEvent): Boolean {
             if (current !== this) return false
+            val down = event.action == KeyEvent.ACTION_DOWN
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> {
                     val host = view ?: return false
-                    if (event.action != KeyEvent.ACTION_DOWN) {
+                    if (!down) {
                         if (!event.hasNoModifiers()) host.dispatchKeyEvent(event)
                         return true
                     }
                     val key = KeyEvent(event)
-                    if (depth == 0) return deleteKey(host, key)
-                    tail.add(Edit({ deleteKey(host, key) }))
-                    return true
+                    return editKey {
+                        if (key.hasNoModifiers()) {
+                            if (!target.delete(key.keyCode == KeyEvent.KEYCODE_FORWARD_DEL)) return@editKey false
+                        } else host.dispatchKeyEvent(key)
+                        holdGoAfterDelete(host)
+                        true
+                    }
                 }
-                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> Unit
-                else -> return super.sendKeyEvent(event)
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (event.hasNoModifiers()) return !down || requestGo(enter = true)
+                    val host = view ?: return false
+                    val key = KeyEvent(event)
+                    return host.post { if (current === this) host.dispatchKeyEvent(key) }
+                }
             }
-            val host = view ?: return false
-            val key = KeyEvent(event)
-            return host.post {
-                if (current !== this) return@post
-                // IME Enter can arrive before the outer end. Share its one pending Go.
-                if (depth > 0 && key.action == KeyEvent.ACTION_DOWN && key.hasNoModifiers()) {
-                    performEditorAction(EditorInfo.IME_ACTION_GO)
-                } else host.dispatchKeyEvent(key)
+            if (!down && event.action != KeyEvent.ACTION_UP) return super.sendKeyEvent(event)
+            // As in Compose's TextFieldKeyInput, use the keyboard layout (including
+            // Shift and AltGr), combine dead accents and finish preedit before typing.
+            val unicode = event.unicodeChar
+            if (Character.isISOControl(unicode)) return super.sendKeyEvent(event)
+            // Some layouts report printable characters for shortcuts. Give the focused
+            // control the original chord before the next letter, without translating it.
+            if (event.isCtrlPressed || event.isMetaPressed) {
+                return view?.dispatchKeyEvent(event) == true || super.sendKeyEvent(event)
             }
+            if (!down) return true
+            if (isDeadKeyUnicode(unicode)) {
+                accent = unicode and KeyCharacterMap.COMBINING_ACCENT_MASK
+                return true
+            }
+            if (!Character.isValidCodePoint(unicode) || unicode in 0xd800..0xdfff) return false
+            val combined = if (accent == 0) 0 else KeyEvent.getDeadChar(accent, unicode)
+            accent = 0
+            val text = String(Character.toChars(if (combined == 0) unicode else combined))
+            return editKey { target.finishComposingText() && target.commitText(text, 1) }
         }
 
-        private fun deleteKey(host: View, key: KeyEvent): Boolean {
-            if (key.hasNoModifiers()) {
-                if (!target.delete(key.keyCode == KeyEvent.KEYCODE_FORWARD_DEL)) return false
-            } else host.dispatchKeyEvent(key) // Leave keyboard shortcuts to Compose.
+        private fun editKey(send: () -> Boolean): Boolean {
+            if (depth == 0) return send()
+            tail.add(Edit(send))
+            return true
+        }
 
-            // Preserve the key's cancellation window for Go only. A restart cannot
-            // inherit it, and a newer edit cancels it. No posted callback edits text.
-            val keyDelete = Delete(this)
-            lastDelete = keyDelete
+        // Keep the original cancellation boundary for a Go following DEL. Only the
+        // latest deletion can release it. The key itself has already edited the field.
+        private fun holdGoAfterDelete(host: View) {
+            val key = Delete(this)
+            lastDelete = key
             val posted = host.post {
-                if (lastDelete !== keyDelete) return@post
+                if (lastDelete !== key) return@post
                 lastDelete = null
                 if (current == null) interrupted = true
-                if (current === this && keyDelete.go && ready) performEditorAction(EditorInfo.IME_ACTION_GO)
+                current?.deliverGo()
             }
             if (!posted) lastDelete = null
-            return true
         }
 
         private fun cancelEdits() {
@@ -406,37 +430,53 @@ internal class PromptEditor(private val view: View? = null) {
                         break
                     }
                 }
-                if (pendingGo) {
-                    pendingGo = false
-                    performEditorAction(EditorInfo.IME_ACTION_GO)
-                }
+                pendingGo?.inBatch = false
+                deliverGo()
             }
             return nested == true
         }
 
         override fun performEditorAction(actionCode: Int): Boolean {
             if (current !== this) return false
-            if (actionCode == EditorInfo.IME_ACTION_GO) {
-                if (!supported) return false
-                // Never queue a stale Go on a fresh connection for some future edit.
-                val key = lastDelete
-                if ((interrupted || (key != null && key.owner !== this)) && !pendingText && tail.isEmpty()) return true
-                if (depth > 0) {
-                    pendingGo = true
-                    return true
+            return if (actionCode == EditorInfo.IME_ACTION_GO) requestGo() else super.performEditorAction(actionCode)
+        }
+
+        private fun requestGo(enter: Boolean = false): Boolean {
+            if (!supported) return false
+            // A new connection's synchronous Go cannot inherit a retired key or
+            // queue itself for a future edit. A fresh Enter has its own key delivery.
+            val deletion = lastDelete
+            val retiredDelete = deletion != null && deletion.owner !== this
+            if ((interrupted || (retiredDelete && !enter)) && !pendingText && tail.isEmpty()) return true
+            val go = if (enter) Submission(awaitingEnter = true) else pendingGo ?: Submission(awaitingEnter = false)
+            if (enter) {
+                val host = view ?: return false
+                val posted = host.post {
+                    if (current !== this || pendingGo !== go) return@post
+                    go.awaitingEnter = false
+                    deliverGo()
                 }
-                if (key != null) {
-                    key.go = true
-                    return true
-                }
+                if (!posted) return false
             }
-            return super.performEditorAction(actionCode)
+            go.inBatch = depth > 0
+            pendingGo = go
+            return deliverGo()
+        }
+
+        // The outer end, Enter and the last deletion can arrive in any order. Each
+        // releases only its own condition. Consume the request even on a filter miss.
+        private fun deliverGo(): Boolean {
+            val go = pendingGo ?: return true
+            if (go.inBatch || go.awaitingEnter || lastDelete != null || !ready) return true
+            pendingGo = null
+            if (interrupted) return true
+            return target.performEditorAction(EditorInfo.IME_ACTION_GO)
         }
 
         override fun closeConnection() {
             if (current !== this) return
-            pendingGo = false
-            // A delete key belongs to the field even if the IME restarts before
+            pendingGo = null
+            // An editing key belongs to the field even if the IME restarts before
             // endBatchEdit. Finish key-only batches against their own selection.
             // Never flush an abandoned text edit or replay keys against newer text.
             if (pendingText) interrupted = true

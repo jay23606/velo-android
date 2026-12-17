@@ -775,6 +775,301 @@ class ScriptPromptPaletteTest {
         assertEquals(TextRange(cursor), state[SemanticsProperties.TextSelectionRange])
     }
 
+    // The IME can enqueue each DOWN and UP before Android dispatches the first key.
+    private fun InputConnection.postKey(code: Int) {
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertTrue(editorView().post {
+                assertTrue(sendKeyEvent(KeyEvent(now, now + action, action, code, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                    KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE, InputDevice.SOURCE_KEYBOARD)))
+            })
+        }
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun anImeLetterAndBackspaceCannotTurnAMissIntoAnAnswer() {
+        withPromptHost { app, _ ->
+            tapField()
+            lateinit var connection: InputConnection
+            ime { connection = this; replace("BAN", "BAz") }
+            fieldAt("BAz", 3)
+            compose.onNodeWithText("No matching item").assertIsDisplayed()
+            compose.runOnIdle {
+                connection.postKey(KeyEvent.KEYCODE_N)
+                connection.postKey(KeyEvent.KEYCODE_DEL)
+                connection.postKey(KeyEvent.KEYCODE_ENTER)
+            }
+            fieldAt("BAz", 3)
+            compose.onNodeWithText("No matching item").assertIsDisplayed()
+            compose.runOnIdle {
+                assertEquals("42", app.scriptPrompt?.prompt?.call)
+                assertTrue(ShadowVeloCore.commands.none { "promptAnswered" in it || "promptDeclined" in it })
+            }
+        }
+    }
+
+    @Test fun deletingAnImeLetterRestoresTheOriginalInputBeforeGo() {
+        show(branchInput)
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_Z)
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+        }
+        fieldAt("main", 4)
+        compose.runOnIdle { connection.go() }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("main")), answers) }
+    }
+
+    private fun deleteAndEnterInBatch(dialog: Boolean, enter: Int) {
+        show(branchInput, dialog = dialog)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            postKey(KeyEvent.KEYCODE_DEL)
+            postKey(enter)
+            assertTrue(editorView().post { assertFalse(endBatchEdit()) })
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mai")), answers) }
+    }
+
+    @Test fun dialogBatchDeliversTheFirstEnter() = deleteAndEnterInBatch(true, KeyEvent.KEYCODE_ENTER)
+    @Test fun overlayBatchDeliversTheFirstNumpadEnter() = deleteAndEnterInBatch(false, KeyEvent.KEYCODE_NUMPAD_ENTER)
+
+    @Test fun anEmptyBatchCannotLoseGoWhileTheKeyReturnsToTheWindow() {
+        show(branchInput)
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            go()
+            assertTrue(beginBatchEdit())
+        }
+        fieldAt("mai", 3)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertFalse(connection.endBatchEdit())
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mai")), answers) }
+    }
+
+    @Test fun nestedEditsIncludeRawKeysAndTheFinalCommitBeforeSubmittingOnce() {
+        show(branchInput, dialog = true)
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(beginBatchEdit())
+            replace("main", "가")
+            assertTrue(beginBatchEdit())
+            sendImeKey(KeyEvent.KEYCODE_N)
+            assertTrue(commitText("x", 1))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            sendImeKey(KeyEvent.KEYCODE_ENTER)
+            go()
+            assertTrue(endBatchEdit())
+        }
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertTrue(connection.commitText("!", 1))
+            assertFalse(connection.endBatchEdit())
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("가n!")), answers) }
+    }
+
+    @Test fun aRawKeyFinishesPreeditAndPreservesTheNextComposingRange() {
+        show(branchInput)
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(setSelection(1, 3))
+            assertTrue(setComposingText("반", 1))
+        }
+        fieldAt("m반n", 2)
+        compose.runOnIdle {
+            connection.sendImeKey(KeyEvent.KEYCODE_X)
+            assertTrue(connection.setComposingText("ㅇ", 1))
+            assertTrue(connection.setComposingText("완", 1))
+            assertTrue(connection.finishComposingText())
+            connection.sendImeKey(KeyEvent.KEYCODE_ENTER)
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("m반x완n")), answers) }
+    }
+
+    @Test fun createReadsTheRawKeyAndCommitBeforeTheNextFrame() {
+        show(branchInput)
+        tapField()
+        val create = compose.onNodeWithText("Create").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        ime {
+            assertTrue(setSelection(4, 0))
+            sendImeKey(KeyEvent.KEYCODE_Z)
+            assertTrue(commitText("!", 1))
+            assertTrue(create())
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("z!")), answers) }
+    }
+
+    @Test fun rawTextInvalidatesThePreviousUseButton() {
+        show(filtered.copy(value = "kiwi", allowOther = true))
+        tapField()
+        val old = compose.onNodeWithText("Use “kiwi”").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        ime {
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_S)
+            old()
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Use “kiwis”").performClick()
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("kiwis")), answers) }
+    }
+
+    @Test fun replacingAnUnfinishedCommitDiscardsItsRawKeysAndEnter() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            sendImeKey(KeyEvent.KEYCODE_N)
+            assertTrue(commitText("x", 1))
+            sendImeKey(KeyEvent.KEYCODE_ENTER)
+            checkNotNull(editorView().onCreateInputConnection(EditorInfo())).go()
+        }
+        fieldAt("main", 4)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun rawGraphemesUseTheLayoutAndAreDeletedOncePerDown() {
+        show(branchInput)
+        tapField()
+        ime {
+            // A keyboard layout can produce an accent or a supplementary code point.
+            fun mapped(unicode: Int, meta: Int = 0) {
+                assertTrue(sendKeyEvent(object : KeyEvent(1L, 1L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A, 0, meta) {
+                    override fun getUnicodeChar() = unicode
+                }))
+            }
+            assertTrue(setSelection(0, 4))
+            mapped(KeyCharacterMap.COMBINING_ACCENT or 0x00b4)
+            mapped('e'.code)
+            mapped('A'.code, KeyEvent.META_SHIFT_ON)
+            mapped(0x1f600)
+            mapped(0x1f601)
+            assertEquals("éA😀😁", getTextBeforeCursor(20, 0).toString())
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            go()
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("éA")), answers) }
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aPeerCanFinishBeforeTheBatchedEnterArrives() {
+        withPromptHost { app, conn ->
+            tapField()
+            ime {
+                assertTrue(setSelection(3, 3))
+                assertTrue(beginBatchEdit())
+                sendImeKey(KeyEvent.KEYCODE_DEL)
+                sendImeKey(KeyEvent.KEYCODE_ENTER)
+                assertFalse(endBatchEdit())
+                conn.receivePrompt(conn, ScriptPrompt("42", ended = true))
+                assertNull(app.scriptPrompt)
+            }
+            compose.runOnIdle { assertTrue(ShadowVeloCore.commands.none { "promptAnswered" in it }) }
+        }
+    }
+
+    @Test fun aBatchedLayoutCharacterUsesTheCodePointAtKeyDown() {
+        show(branchInput, dialog = true)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            assertTrue(setSelection(0, 4))
+            assertTrue(sendKeyEvent(object : KeyEvent(1L, 1L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A, 0, KeyEvent.META_ALT_RIGHT_ON) {
+                override fun getUnicodeChar() = 0x1f600
+            }))
+            assertTrue(commitText("!", 1))
+            assertFalse(endBatchEdit())
+        }
+        fieldAt("😀!", 3)
+    }
+
+    @Test fun aPreviousKeyCannotDeliverGoBeforeTheLastKeyIsRetired() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            assertTrue(editorView().post { closeConnection() })
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            go()
+        }
+        fieldAt("ma", 2)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun aRetiredModifiedEnterCannotReachTheReplacement() {
+        show(branchInput)
+        tapField()
+        ime {
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                assertTrue(sendKeyEvent(KeyEvent(1L, 1L, action, KeyEvent.KEYCODE_ENTER, 0, KeyEvent.META_FUNCTION_ON,
+                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD, InputDevice.SOURCE_KEYBOARD)))
+            }
+            checkNotNull(editorView().onCreateInputConnection(EditorInfo()))
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun anAcceptedCommitAfterBackspaceCanSubmitBeforeClosing() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            assertTrue(commitText("z", 1))
+            go()
+            closeConnection()
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("maiz")), answers) }
+    }
+
+    @Test fun aKeyOnlyBatchFinishesAtItsOwnSelectionOnReplacement() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            assertTrue(setSelection(1, 3))
+            sendImeKey(KeyEvent.KEYCODE_N)
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            sendImeKey(KeyEvent.KEYCODE_ENTER)
+            checkNotNull(editorView().onCreateInputConnection(EditorInfo())).go()
+        }
+        fieldAt("mn", 1)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun aShiftedLetterUsesTheKeyMapAndDoesNotRepeatOnUp() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(0, 4))
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                assertTrue(sendKeyEvent(KeyEvent(1L, 1L, action, KeyEvent.KEYCODE_Z, 0, KeyEvent.META_SHIFT_ON,
+                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD, InputDevice.SOURCE_KEYBOARD)))
+            }
+            assertTrue(commitText("!", 1))
+            go()
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("Z!")), answers) }
+    }
+
     private fun deleteThenType(dialog: Boolean, posted: Boolean = false, selected: Boolean = false, batch: Boolean = false) {
         show(filtered, dialog = dialog)
         tapField()
