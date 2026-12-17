@@ -1,9 +1,12 @@
 package io.github.yhzion.velo
 
+import android.app.Dialog
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.view.KeyEvent
 import android.view.ViewGroup
@@ -16,12 +19,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -35,9 +42,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -240,7 +249,8 @@ class MainWindowAppearanceTest {
     )
 
     private fun withSchemeKeyboard(
-        size: UiSize, fontScale: Float = 1f, check: (ActivityController<MainActivity>, Window) -> Unit,
+        size: UiSize, fontScale: Float = 1f, tabToDark: Boolean = false, link: String = "interface/appearance/color-scheme",
+        check: (ActivityController<MainActivity>, Window) -> Unit,
     ) {
         val originalScale = RuntimeEnvironment.getFontScale()
         if (originalScale != fontScale) RuntimeEnvironment.setFontScale(fontScale)
@@ -248,12 +258,22 @@ class MainWindowAppearanceTest {
         SplashSeen.inProcess = true
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            activity.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/interface/appearance/color-scheme")))
+            activity.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/$link")))
             compose.onNodeWithTag("screen-settings").assertExists()
             val sheet = latest()
             InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
             compose.runOnIdle { sheet.decorView.requestFocusFromTouch() }
-            schemeChoice("Light").performScrollTo().requestFocus().assertIsFocused().assertIsSelected()
+            if (tabToDark) {
+                sheet.windowFocus(true)
+                val dialog = ShadowDialog.getLatestDialog()
+                val dark = schemeChoice("Dark")
+                var tabs = 0
+                while (!dark.fetchSemanticsNode().config[SemanticsProperties.Focused] && tabs++ < 22) {
+                    dialog.send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)
+                    dialog.send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)
+                }
+                dark.assertIsFocused().assertIsNotSelected().assertIsDisplayed()
+            } else schemeChoice("Light").performScrollTo().requestFocus().assertIsFocused().assertIsSelected()
             check(activity, sheet)
         } finally {
             activity.pause().stop().destroy()
@@ -461,6 +481,236 @@ class MainWindowAppearanceTest {
         assertEquals(away, dark.fetchSemanticsNode().positionInRoot)
         sheet.insets(right = 126)
         sheet.checkDarkVisible()
+        pickDarkWithEnter()
+    }
+
+    private val schemePage get() = compose.onNode(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+            hasAnyDescendant(hasTestTag("appearance-color-scheme-options")), useUnmergedTree = true,
+    )
+
+    private fun schemeScroll() = schemePage.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    private fun Dialog.send(action: Int, code: Int = KeyEvent.KEYCODE_ENTER, repeat: Int = 0) {
+        compose.runOnIdle { dispatchKeyEvent(KeyEvent(0L, 0L, action, code, repeat)) }
+        compose.waitForIdle()
+    }
+
+    private fun checkScheme(expected: AppColorScheme) {
+        assertEquals(expected, host.settings.appColorScheme)
+        assertEquals(expected, app.appearance.scheme)
+        assertEquals(expected.name.lowercase(), app.getSharedPreferences("velo", Context.MODE_PRIVATE).getString("appColorScheme", null))
+    }
+
+    // Dispatch through the dialog. A test click or performScrollTo would itself reveal the button.
+    private fun Dialog.checkHiddenKey(code: Int) {
+        val dark = schemeChoice("Dark").assertIsFocused().assertIsNotSelected()
+        val away = schemeScroll()
+        compose.mainClock.advanceTimeBy(4000)
+        assertEquals(away, schemeScroll(), 1f)
+        assertTrue(dark.fetchSemanticsNode().boundsInWindow.isEmpty)
+        checkScheme(AppColorScheme.Light)
+        send(KeyEvent.ACTION_DOWN, code)
+        checkScheme(AppColorScheme.Light)
+        send(KeyEvent.ACTION_DOWN, code, repeat = 1)
+        send(KeyEvent.ACTION_UP, code)
+        checkScheme(AppColorScheme.Light)
+        val shown = dark.assertIsDisplayed().assertIsFocused().fetchSemanticsNode()
+        assertEquals(shown.size.height.toFloat(), shown.boundsInWindow.height, 1f)
+        send(KeyEvent.ACTION_DOWN, code)
+        checkScheme(AppColorScheme.Light)
+        send(KeyEvent.ACTION_UP, code)
+        dark.assertIsSelected().assertIsFocused()
+        checkScheme(AppColorScheme.Dark)
+    }
+
+    private fun ActivityController<MainActivity>.jumpToInterface() {
+        newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/interface")))
+    }
+
+    private fun checkInterfaceTop() {
+        assertEquals(0f, schemeScroll(), 1f)
+        compose.onNodeWithTag("appearance-interface-header", true).assertIsDisplayed()
+        checkScheme(AppColorScheme.Light)
+    }
+
+    private fun jumpWhileAway(pause: Boolean) = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true) { activity, sheet ->
+        val id = schemeChoice("Dark").fetchSemanticsNode().id
+        sheet.windowFocus(false)
+        if (pause) activity.pause()
+        sheet.insets(left = 126)
+        activity.jumpToInterface()
+        if (pause) activity.resume()
+        checkInterfaceTop()
+        assertFalse(sheet.decorView.hasWindowFocus())
+        sheet.windowFocus(true)
+        compose.mainClock.advanceTimeBy(4000)
+        assertSame(sheet, latest())
+        assertEquals(id, schemeChoice("Dark").fetchSemanticsNode().id)
+        checkInterfaceTop()
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeJumpWhilePausedSupersedesReflow() = jumpWhileAway(pause = true)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeJumpWhileInactiveSupersedesReflow() = jumpWhileAway(pause = false)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeJumpBehindMenuSupersedesReflow() = withSchemeKeyboard(UiSize.Large, 2f) { activity, sheet ->
+        sheet.windowFocus(true)
+        val dialog = ShadowDialog.getLatestDialog()
+        dialog.send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)
+        dialog.send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT)
+        schemeChoice("Dark").assertIsFocused().assertIsDisplayed()
+        compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().performClick()
+        val menu = compose.runOnIdle { ShadowDialog.getLatestDialog() as ComponentDialog }
+        assertNotSame(sheet, menu.window)
+        sheet.windowFocus(false)
+        menu.window!!.windowFocus(true)
+        sheet.insets(right = 126)
+        assertTrue(schemeChoice("Dark").assertIsFocused().fetchSemanticsNode().boundsInWindow.isEmpty)
+        activity.jumpToInterface()
+        compose.onNodeWithTag("workspace-undo-close-off-option").assertExists()
+        assertTrue(schemeScroll() > 0f)
+        compose.runOnIdle { menu.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("workspace-undo-close-off-option").assertDoesNotExist()
+        assertFalse(menu.isShowing)
+        checkInterfaceTop()
+        sheet.windowFocus(true)
+        compose.mainClock.advanceTimeBy(4000)
+        checkInterfaceTop()
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeJumpThenEnter() = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true) { activity, _ ->
+        activity.jumpToInterface()
+        checkInterfaceTop()
+        ShadowDialog.getLatestDialog().checkHiddenKey(KeyEvent.KEYCODE_ENTER)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeReturnThenJumpThenEnter() = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true) { activity, sheet ->
+        sheet.windowFocus(false)
+        activity.pause()
+        sheet.insets(left = 126)
+        activity.resume()
+        sheet.windowFocus(true)
+        sheet.checkDarkVisible()
+        activity.jumpToInterface()
+        checkInterfaceTop()
+        ShadowDialog.getLatestDialog().checkHiddenKey(KeyEvent.KEYCODE_ENTER)
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun wheelThenKey(size: UiSize, code: Int, leave: Boolean = false) =
+        withSchemeKeyboard(size, if (size == UiSize.Large) 2f else 1f, tabToDark = true, link = "interface") { _, sheet ->
+            schemePage.performMouseInput { moveTo(center); scroll(10f) }
+            if (leave) {
+                sheet.windowFocus(false)
+                sheet.windowFocus(true)
+            }
+            ShadowDialog.getLatestDialog().checkHiddenKey(code)
+        }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeWheelThenEnter() = wheelThenKey(UiSize.Large, KeyEvent.KEYCODE_ENTER)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeWheelThenSpace() = wheelThenKey(UiSize.Large, KeyEvent.KEYCODE_SPACE)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeWheelThenCenter() = wheelThenKey(UiSize.Large, KeyEvent.KEYCODE_DPAD_CENTER)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeWheelThenReturnThenEnter() = wheelThenKey(UiSize.Large, KeyEvent.KEYCODE_ENTER, leave = true)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w393dp-h360dp-land-notnight-420dpi")
+    fun schemeWheelAtMediumSize() = wheelThenKey(UiSize.Medium, KeyEvent.KEYCODE_ENTER)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w360dp-h320dp-land-notnight-420dpi")
+    fun schemeWheelAtSmallSize() = wheelThenKey(UiSize.Small, KeyEvent.KEYCODE_ENTER)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w360dp-h320dp-land-notnight-320dpi")
+    fun schemeWheelThenNumpadEnter() = wheelThenKey(UiSize.Small, KeyEvent.KEYCODE_NUMPAD_ENTER)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeAccessibilityScrollThenEnter() = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true, link = "interface") { _, _ ->
+        schemePage.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1700f) }
+        ShadowDialog.getLatestDialog().checkHiddenKey(KeyEvent.KEYCODE_ENTER)
+        schemeChoice("Light").performSemanticsAction(SemanticsActions.OnClick)
+        checkScheme(AppColorScheme.Light)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-320dpi")
+    fun schemeDragThenSpace() = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true) { _, _ ->
+        schemePage.performTouchInput { swipeUp() }
+        ShadowDialog.getLatestDialog().checkHiddenKey(KeyEvent.KEYCODE_SPACE)
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeScrollWhilePressedCancelsAndReleasesIndication() = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true) { _, sheet ->
+        val dialog = ShadowDialog.getLatestDialog()
+        fun pressed() = compose.runOnIdle {
+            (sheet.decorView as ViewGroup).descendants.any {
+                it.background is RippleDrawable && android.R.attr.state_pressed in it.background.state
+            }
+        }
+        dialog.send(KeyEvent.ACTION_DOWN)
+        assertTrue(pressed())
+        schemePage.performMouseInput { moveTo(center); scroll(10f) }
+        assertTrue(schemeChoice("Dark").fetchSemanticsNode().boundsInWindow.isEmpty)
+        dialog.send(KeyEvent.ACTION_UP)
+        checkScheme(AppColorScheme.Light)
+        assertFalse(pressed())
+        dialog.checkHiddenKey(KeyEvent.KEYCODE_ENTER)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-320dpi")
+    fun schemePressCannotCrossWindows() = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true) { _, sheet ->
+        val dialog = ShadowDialog.getLatestDialog()
+        dialog.send(KeyEvent.ACTION_DOWN)
+        sheet.windowFocus(false)
+        sheet.insets(right = 96)
+        sheet.windowFocus(true)
+        schemeChoice("Dark").assertIsFocused().assertIsDisplayed()
+        dialog.send(KeyEvent.ACTION_UP)
+        checkScheme(AppColorScheme.Light)
+        schemeChoice("Dark").performTouchInput { click() }
+        checkScheme(AppColorScheme.Dark)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemePressCannotCrossAnotherJumpToTheSameRow() = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true) { activity, _ ->
+        val dialog = ShadowDialog.getLatestDialog()
+        dialog.send(KeyEvent.ACTION_DOWN)
+        activity.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/interface/appearance/color-scheme")))
+        schemeChoice("Dark").assertIsFocused().assertIsDisplayed()
+        dialog.send(KeyEvent.ACTION_UP)
+        checkScheme(AppColorScheme.Light)
+        schemeChoice("Dark").performKeyInput { pressKey(Key.DirectionLeft) }
+        schemeChoice("Light").assertIsFocused().performKeyInput { pressKey(Key.DirectionRight) }
+        pickDarkWithEnter()
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-320dpi")
+    fun schemeReturnWithoutJumpRevealsAfterBothInsets() = withSchemeKeyboard(UiSize.Large, 2f, tabToDark = true) { _, sheet ->
+        val dark = schemeChoice("Dark")
+        for (left in listOf(true, false)) {
+            sheet.insets()
+            compose.onNodeWithTag("appearance-interface-header", true).performScrollTo()
+            dark.performScrollTo()
+            val before = schemeScroll()
+            sheet.windowFocus(false)
+            sheet.insets(left = if (left) 96 else 0, right = if (left) 0 else 96)
+            assertTrue(dark.assertIsFocused().fetchSemanticsNode().boundsInWindow.isEmpty)
+            assertEquals(before, schemeScroll(), 1f)
+            sheet.windowFocus(true)
+            val shown = dark.assertIsDisplayed().fetchSemanticsNode()
+            assertEquals(shown.size.height.toFloat(), shown.boundsInWindow.height, 1f)
+            checkScheme(AppColorScheme.Light)
+        }
         pickDarkWithEnter()
     }
 

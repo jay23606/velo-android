@@ -5,6 +5,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,8 +29,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,8 +43,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -51,6 +64,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.center
+import androidx.compose.ui.unit.toOffset
 import io.github.yhzion.velo.AppColorScheme
 import io.github.yhzion.velo.LocalAppAppearance
 import io.github.yhzion.velo.Settings
@@ -62,6 +77,7 @@ import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
 import io.github.yhzion.velo.ui.theme.LocalOverlayCount
+import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.NavigationRow
 import io.github.yhzion.velo.ui.theme.SettingMenuRow
@@ -146,20 +162,88 @@ private fun InterfaceColorScheme(settings: Settings) {
     }
 }
 
+/** The nodes survive a page jump. Their right to scroll the page and finish a key press does not. */
+private class SchemeOption {
+    val focus = FocusRequester()
+    val reveal = BringIntoViewRequester()
+    val interactions = MutableInteractionSource()
+    var layout: LayoutCoordinates? = null
+
+    // Read the clipped bounds at dispatch, including scrolls that never caused recomposition.
+    // Compare both rectangles in the same pass. After a fold localToWindow can
+    // still reflect the previous placement. A sliver without the label is not enough.
+    fun visibleCenter(): Offset? {
+        val box = layout?.takeIf { it.isAttached } ?: return null
+        val center = box.boundsInWindow(clipBounds = false).center
+        return box.size.center.toOffset().takeIf { center in box.boundsInWindow() }
+    }
+}
+
+private class SchemeKeyboard {
+    var target by mutableStateOf<SchemeOption?>(null)
+        private set
+    var revealRequest by mutableIntStateOf(0)
+        private set
+    private val presses = mutableMapOf<Key, PressInteraction.Press>()
+
+    fun focus(option: SchemeOption?) {
+        if (target === option) return
+        cancel()
+        target = option
+    }
+
+    fun cancel() {
+        for (press in presses.values) target?.interactions?.tryEmit(PressInteraction.Cancel(press))
+        presses.clear()
+    }
+
+    // Handle both halves of an activation here. Swallowing just the release would
+    // leave selectable pressed. Pointer and accessibility clicks still go to selectable.
+    fun key(event: KeyEvent, option: SchemeOption, active: Boolean, pick: () -> Unit): Boolean {
+        val key = event.key
+        if (key != Key.Enter && key != Key.NumPadEnter && key != Key.Spacebar && key != Key.DirectionCenter) return false
+        if (!active) {
+            cancel()
+            return true
+        }
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+            focus(option)
+            if (key in presses) return true
+            val center = option.visibleCenter()
+            if (center == null) {
+                // This press only asks to see the choice. Its release cannot select it.
+                revealRequest++
+                return true
+            }
+            val press = PressInteraction.Press(center)
+            presses[key] = press
+            option.interactions.tryEmit(press)
+        } else if (event.type == KeyEventType.KeyUp && target === option) {
+            val press = presses.remove(key) ?: return true
+            if (option.visibleCenter() != null && !event.nativeKeyEvent.isCanceled) {
+                option.interactions.tryEmit(PressInteraction.Release(press))
+                pick()
+            } else option.interactions.tryEmit(PressInteraction.Cancel(press))
+        }
+        return true
+    }
+}
+
 /** Use the shared segment geometry, with a focus target per choice. Moving the page between
  * layouts detaches the buttons, and the one with keyboard focus need not be selected. */
 @Composable
 private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppColorScheme) -> Unit) {
     val choices = AppColorScheme.entries
-    val targets = remember { choices.associateWith { FocusRequester() } }
-    val reveals = remember { targets.values.associateWith { BringIntoViewRequester() } }
-    var focused by remember { mutableStateOf<FocusRequester?>(null) }
+    val targets = remember { choices.associateWith { SchemeOption() } }
+    // SettingsSession.go creates a fresh ShownSetting even for a repeat link to the page top.
+    // Keep the nodes but retire pending work until focus or a new key claims a choice.
+    val keyboard = remember(LocalShownSetting.current) { SchemeKeyboard() }
     // Capture before the old target receives its detach event.
-    val restore = focused
+    val restore = keyboard.target
     val window = LocalSettingsWindowSize.current ?: settingsWindowSize()
     val density = LocalDensity.current
-    LaunchedEffect(window, density, VeloTheme.uiSize) {
-        restore?.requestFocus()
+    LaunchedEffect(keyboard, window, density, VeloTheme.uiSize) {
+        restore?.focus?.requestFocus()
     }
 
     val space = VeloTheme.space
@@ -178,6 +262,10 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
     LaunchedEffect(owner) {
         snapshotFlow { owner.isWindowFocused }.drop(1).collect { lostWindowFocus = !it }
     }
+    fun active() = !lostWindowFocus && (overlays?.open ?: 0) == 0
+    DisposableEffect(keyboard, active()) {
+        onDispose { keyboard.cancel() }
+    }
     BoxWithConstraints(Modifier.testTag("$tag-options").selectableGroup()) {
         val row = with(density) {
             val check = space.s16.roundToPx()
@@ -188,11 +276,12 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
         }
         // The same focus node can move below the viewport without another focus event.
         // Follow measured layout changes, never the scroll offset or the selected value.
-        LaunchedEffect(constraints.maxWidth, row == null, density, VeloTheme.uiSize, page?.state?.viewportSize) {
-            val target = focused ?: return@LaunchedEffect
+        LaunchedEffect(keyboard, keyboard.revealRequest, constraints.maxWidth, row == null,
+            density, VeloTheme.uiSize, page?.state?.viewportSize) {
+            val target = keyboard.target ?: return@LaunchedEffect
             if (input.inputMode != InputMode.Keyboard) return@LaunchedEffect
-            snapshotFlow { focused !== target || (!lostWindowFocus && (overlays?.open ?: 0) == 0) }.first { it }
-            if (focused === target && input.inputMode == InputMode.Keyboard) reveals.getValue(target).bringIntoView()
+            snapshotFlow { keyboard.target !== target || active() }.first { it }
+            if (keyboard.target === target && input.inputMode == InputMode.Keyboard) target.reveal.bringIntoView()
         }
         val shape = if (row == null) rounded(VeloTheme.radii.small) else Capsule
         @Composable
@@ -202,17 +291,18 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
             val ink = if (picked) colors.onGlass else VeloTheme.colors.textOnRaised
             val face = if (row == null) Modifier.heightIn(min = MinTouch) else Modifier.height(with(density) { row.cell.toDp() })
             // Only the ripple and the face are rounded. The whole touch target takes a tap.
-            val interactions = remember { MutableInteractionSource() }
-            Box(bounds.bringIntoViewRequester(reveals.getValue(target)).focusRequester(target)
+            Box(bounds.bringIntoViewRequester(target.reveal).focusRequester(target.focus)
+                .onGloballyPositioned { target.layout = it }
                 .onFocusChanged {
-                    if (it.isFocused) focused = target else if (focused === target) focused = null
+                    if (it.isFocused) keyboard.focus(target) else if (keyboard.target === target) keyboard.focus(null)
                 }
+                .onPreviewKeyEvent { keyboard.key(it, target, active()) { onPick(choice) } }
                 .choiceFocus(shape)
-                .selectable(picked, interactionSource = interactions, indication = null, role = Role.RadioButton) { onPick(choice) }
+                .selectable(picked, interactionSource = target.interactions, indication = null, role = Role.RadioButton) { onPick(choice) }
                 .semantics { contentDescription = choice.name }, contentAlignment = Alignment.Center) {
                 Row(Modifier.fillMaxWidth().then(face).testTag("$tag-${choice.name.lowercase()}")
                     .clip(shape).background(if (picked) colors.glassSelected else Color.Transparent)
-                    .indication(interactions, LocalIndication.current)
+                    .indication(target.interactions, LocalIndication.current)
                     .then(if (row == null) Modifier.padding(horizontal = space.s12, vertical = space.s8) else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(space.s4, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically) {
