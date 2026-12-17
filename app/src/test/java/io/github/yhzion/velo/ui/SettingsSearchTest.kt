@@ -65,6 +65,34 @@ class SettingsSearchTest {
         assertEquals(listOf("Key bar"), find("Keyboard›KeybarLong-press", emptyList()).map { it.title })
     }
 
+    @Test fun colorSchemeAndItsChoicesFindTheInterfaceRowInBothLanguages() {
+        val route = SettingsRoute(SettingsCategory.Workspace, setting = "appearance-color-scheme")
+        for (query in listOf("Color scheme", "Interface › Appearance › Color scheme", "Appearance Color scheme",
+            "색상 모드", "색상모드", "외관 색상 모드", "인터페이스 색상모드", "앱 색상", "Auto", "Light", "Dark", "light mode", "dark mode", "system default",
+            "자동", "라이트", "다크", "밝은 모드", "어두운 모드", "시스템 설정", "인터페이스 › 외관 › 색상 모드")) {
+            val hit = first(query)
+            assertEquals(query, route, hit.route)
+            assertEquals("Color scheme", hit.title)
+            assertEquals("Interface › Appearance", hit.place)
+        }
+        assertEquals(settingRoute("appearance-size"), first("Interface › Appearance › Size").route)
+        assertEquals(SettingsLevel.Highlight, first("Highlight color").route.level)
+        assertEquals("Light", first("Light", listOf(ssh.copy(label = "Light"))).title)
+    }
+
+    @Test fun aPendingColorSchemeJumpRestoresOnInterfaceWithTheOriginalSearch() {
+        val session = SettingsSession(SettingsRoute(), 7).apply {
+            query = "색상 모드"
+            go(first(query).route)
+        }
+        val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
+        val restored = SettingsSession.Saver.restore(saved)!!
+        assertEquals(SettingsCategory.Workspace, restored.category)
+        assertNull(restored.level)
+        assertEquals("색상 모드", restored.query)
+        assertEquals("appearance-color-scheme", restored.shown.pendingTag)
+    }
+
     @Test fun programIconOptionsHaveSearchableEnglishAndKoreanTitles() {
         for (query in listOf("Show colored icons", "컬러 아이콘 표시", "monochrome", "흑백")) {
             assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-icon-color"), first(query).route)
@@ -83,7 +111,8 @@ class SettingsSearchTest {
         assertTrue(hits.any { it.route.setting == "appearance-icon-color" })
         assertTrue(hits.any { it.route.setting == "appearance-shell-theme" })
         // A partial match still follows the catalog's order.
-        assertEquals("Show colored icons", first("Appearance color").title)
+        assertEquals(listOf("Color scheme", "Show colored icons", "Shell icon color"),
+            find("Appearance color", emptyList()).take(3).map { it.title })
         settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
         assertEquals(settingRoute("appearance-highlight-picker"), first(query).route)
     }
@@ -109,7 +138,7 @@ class SettingsSearchTest {
                 }
             }
         }
-        assertEquals("Show colored icons", first("color  Appearance").title)
+        assertEquals("Color scheme", first("color  Appearance").title)
         assertEquals("Shell icon color", first("강조  외관").title)
     }
 
@@ -724,7 +753,7 @@ class SettingsSearchTest {
         assertEquals(first("Macros"), first("키보드 › 매크로"))
         assertEquals(first("Alert types"), first("알림 › 알림 종류"))
         assertEquals(first("Font"), first("Appearance › Terminal font"))
-        assertEquals("Show colored icons", first("Appearance › color").title)
+        assertEquals("Color scheme", first("Appearance › color").title)
         assertEquals("Shell icon color", first("Appearance › 강조").title)
         assertTrue(find("Keyboard › 매크로 zebra", emptyList()).isEmpty())
         assertTrue(find("Notifications › Macros", emptyList()).isEmpty())
@@ -764,7 +793,7 @@ class SettingsSearchTest {
         assertTrue(find("Remotes › Terminalfont", emptyList()).isEmpty())
         assertTrue(find("Appearance › Terminalfont zebra", emptyList()).isEmpty())
         assertTrue(find("Appearance Terminalfont", emptyList()).isEmpty())
-        assertEquals("Show colored icons", first("Appearance color").title)
+        assertEquals("Color scheme", first("Appearance color").title)
     }
 
     @Test fun anOldPagePathCanAlsoNameASavedRemoteAndItsSettings() {

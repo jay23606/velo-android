@@ -69,7 +69,7 @@ private const val AboutWords = "About, 정보"
  */
 internal class SettingEntry(
     val title: String, val ko: String, val category: SettingsCategory, val level: SettingsLevel? = null,
-    val tag: String? = null, val words: String = "", val subtitle: String? = null,
+    val tag: String? = null, words: String = "", val subtitle: String? = null,
     val needs: (Settings, TailnetState) -> Prerequisite? = { _, _ -> null }, val perRemote: PerRemote? = null,
     val notes: List<String> = emptyList(),
     section: String? = null, subsection: String? = null, val sectionWords: String? = null,
@@ -80,7 +80,10 @@ internal class SettingEntry(
         About -> AboutWords
         else -> null
     },
+    choices: List<String> = emptyList(),
 ) {
+    // A complete choice ("Light") should beat a substring of another title ("Highlight color").
+    val words = if (choices.isEmpty()) words else words + ", " + choices.joinToString(", ")
     // A section is a heading, never an extra Back step. Skip a page's own name on its result.
     private val heading = section ?: when (level) {
         SettingsLevel.Device -> "This device"
@@ -97,9 +100,9 @@ internal class SettingEntry(
     // A breadcrumb query still names the page itself, even when the result shows only its parent.
     val path = if (level?.title == title) "$place › $title" else place
 
-    // Only a title and its own headings qualify. A keyword, hint or child's
+    // Only a title or named choice and its own headings qualify. A keyword, hint or child's
     // location can still match, but cannot stand in for the destination.
-    private val names = listOfNotNull(title, ko, level?.title?.takeIf { tag == null }).map { it.compact() }
+    private val names = (listOfNotNull(title, ko, level?.title?.takeIf { tag == null }) + choices).map { it.compact() }
     private val locations = buildSet {
         for (aliases in listOfNotNull(formerCategory, sectionWords)) {
             for (alias in aliases.split(", ")) add(alias.compact())
@@ -182,6 +185,9 @@ private val proxyFields = listOf(PROXY_HOST, PROXY_PORT, PROXY_USERNAME)
 /** Every setting the search finds, in the order of the pages. */
 internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Size", "크기", Workspace, tag = "appearance-size", formerCategory = AppearanceWords, sectionWords = "display", words = "interface size, ui size, scale, 화면 크기, 인터페이스", section = "Appearance"),
+    SettingEntry("Color scheme", "색상 모드", Workspace, tag = "appearance-color-scheme", section = "Appearance",
+        sectionWords = "인터페이스, 외관", choices = listOf("Auto", "Light", "Dark", "자동", "라이트", "다크"),
+        words = "app color, colour scheme, light mode, dark mode, system default, 앱 색상, 색상 구성표, 밝은 모드, 어두운 모드, 시스템 설정, 기기 설정"),
     SettingEntry("Rail position", "레일 위치", Workspace, tag = "workspace-rail-position", subtitle = RailCaption,
         sectionWords = "layout, 도구 막대", words = "rail, sidebar, left, right, dynamic, 레일, 사이드바, 왼쪽, 오른쪽", section = "Toolbar"),
     SettingEntry("Switch action", "전환 동작", Workspace, tag = "workspace-rail-switch-action", subtitle = SwitchCaption, sectionWords = "layout, 도구 막대", words = "rail, shake, double tap, hold, long press, 길게 누르기, 사이드바 버튼, 레일, 흔들기",

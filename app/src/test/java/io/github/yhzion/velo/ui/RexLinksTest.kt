@@ -98,6 +98,14 @@ class RexLinksTest {
         assertEquals(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.Device), rexSettingsRoute(settings("tailscale")))
     }
 
+    @Test fun colorSchemeOpensAnInterfaceRowWithoutAddingAnAppearancePage() {
+        val row = SettingsRoute(SettingsCategory.Workspace, setting = "appearance-color-scheme")
+        assertEquals(row, openSettings("interface/appearance/color-scheme"))
+        assertEquals(row, openSettings("interface/color-scheme"))
+        assertEquals(row.copy(setting = null), openSettings("interface/appearance"))
+        assertEquals(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font), openSettings("terminal/typography/color-scheme"))
+    }
+
     @Test fun existingSettingsUrlsReachTheSameControlsWhenCategoriesChange() {
         val font = SettingsRoute(SettingsLevel.Font.category, SettingsLevel.Font)
         assertEquals(font, openSettings("terminal/typography"))

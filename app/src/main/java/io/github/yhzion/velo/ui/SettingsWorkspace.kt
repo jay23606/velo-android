@@ -1,23 +1,73 @@
 package io.github.yhzion.velo.ui
 
+import android.widget.Toast
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import io.github.yhzion.velo.AppColorScheme
+import io.github.yhzion.velo.LocalAppAppearance
 import io.github.yhzion.velo.Settings
+import io.github.yhzion.velo.VeloApplication
 import io.github.yhzion.velo.ui.icon.ShellIconTheme
 import io.github.yhzion.velo.ui.icon.TabIconColorMode
-import io.github.yhzion.velo.ui.theme.NavigationRow
+import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
+import io.github.yhzion.velo.ui.theme.MinTouch
+import io.github.yhzion.velo.ui.theme.NavigationRow
 import io.github.yhzion.velo.ui.theme.SettingMenuRow
 import io.github.yhzion.velo.ui.theme.SettingRow
 import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.VeloSegmented
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.choiceFocus
+import io.github.yhzion.velo.ui.theme.rounded
+import io.github.yhzion.velo.ui.theme.saidBy
+import io.github.yhzion.velo.ui.theme.segmentRow
 
 internal const val OverviewCaption = "Arrange tab previews."
 internal const val RailCaption = "Dynamic can switch sides."
@@ -40,30 +90,124 @@ internal const val UNDO_CLOSE_SETTING = "undoCloseSecs"
 @Composable
 internal fun InterfaceSettings(host: SettingsHost, session: SettingsSession) {
     val s = host.settings
-    Column(Modifier.fillMaxWidth().testTag("workspace-content").padding(bottom = VeloTheme.space.s24)) {
-        GroupHeader("Appearance", Modifier.testTag("appearance-interface-header"), first = true)
-        GroupCard(Modifier.testTag("appearance-interface-group")) { InterfaceSize(s) }
-        GroupHeader("Toolbar", Modifier.testTag("workspace-layout-header"))
+    val space = VeloTheme.space
+    // Make room for the extra row in the gaps around headings. Keep every control at full size.
+    Column(Modifier.fillMaxWidth().testTag("workspace-content").padding(bottom = space.s24)) {
+        GroupHeader("Appearance", Modifier.testTag("appearance-interface-header"), top = space.s8, bottom = space.s4)
+        GroupCard(Modifier.testTag("appearance-interface-group")) {
+            InterfaceSize(s)
+            GroupDivider()
+            InterfaceColorScheme(s)
+        }
+        GroupHeader("Toolbar", Modifier.testTag("workspace-layout-header"), top = space.s16, bottom = space.s4)
         GroupCard(Modifier.testTag("workspace-layout-group")) {
             RailPositionSetting(s, host.railRules, host.shakeSensor)
             GroupDivider()
             NavigationRow(SettingsLevel.CustomizeTabs.title, { session.openLevel(SettingsLevel.CustomizeTabs) },
                 tag = "workspace-customize-tabs")
         }
-        GroupHeader("Panes", Modifier.testTag("workspace-panes-header"))
+        GroupHeader("Panes", Modifier.testTag("workspace-panes-header"), top = space.s16, bottom = space.s4)
         GroupCard(Modifier.testTag("workspace-panes-group")) {
             PaneAppearance(host, session)
             GroupDivider()
             NavigationRow(SettingsLevel.CustomizePanes.title, { session.openLevel(SettingsLevel.CustomizePanes) },
                 tag = "workspace-customize-panes")
         }
-        GroupHeader("Undo Close", Modifier.testTag("workspace-undo-header"))
+        GroupHeader("Undo Close", Modifier.testTag("workspace-undo-header"), top = space.s16, bottom = space.s4)
         GroupCard(Modifier.testTag("workspace-undo-group")) {
             SettingMenuRow("Undo Close lasts", "workspace-undo-close", UndoCloseLasts.entries, s.undoCloseLasts, { it.label },
                 optionTag = { "workspace-undo-close-${it.saved}-option" }) { lasts ->
                 s.saveUndoCloseLasts(lasts)
                 // Every remote's core hears it: the next close anywhere is held for that time.
                 host.pushSetting(UNDO_CLOSE_SETTING, lasts.secs)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InterfaceColorScheme(settings: Settings) {
+    val context = LocalContext.current
+    val tag = "appearance-color-scheme"
+    SettingRow("Color scheme", tag = tag) {
+        SchemeOptions(tag, LocalAppAppearance.current.scheme) { choice ->
+            val app = context.applicationContext as? VeloApplication
+            if (app?.selectAppColorScheme(settings, choice) != true) {
+                Toast.makeText(context, "Couldn’t save color scheme", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+
+/** Use the shared segment geometry, with a focus target per choice. Moving the page between
+ * layouts detaches the buttons, and the one with keyboard focus need not be selected. */
+@Composable
+private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppColorScheme) -> Unit) {
+    val choices = AppColorScheme.entries
+    val targets = remember { choices.associateWith { FocusRequester() } }
+    var focused by remember { mutableStateOf<FocusRequester?>(null) }
+    // Capture before the old target receives its detach event.
+    val restore = focused
+    val config = LocalConfiguration.current
+    val density = LocalDensity.current
+    LaunchedEffect(config.screenWidthDp, config.screenHeightDp, density, VeloTheme.uiSize) {
+        restore?.requestFocus()
+    }
+
+    val space = VeloTheme.space
+    val colors = VeloTheme.surface
+    val inset = VeloTheme.sizes.cellInset
+    val style = VeloTheme.type.control.copy(fontWeight = FontWeight.Medium)
+    val measurer = rememberTextMeasurer()
+    val labels = choices.map { measurer.measure(it.name, style, softWrap = false).size }
+    BoxWithConstraints(Modifier.testTag("$tag-options").selectableGroup()) {
+        val row = with(density) {
+            val check = space.s16.roundToPx()
+            segmentRow(labels.map { it.width + check + space.s4.roundToPx() },
+                maxOf(check, labels.maxOf { it.height }), constraints.maxWidth, false,
+                VeloTheme.medium(40.dp).roundToPx(), inset.roundToPx(), space.s8.roundToPx(),
+                space.s4.roundToPx(), MinTouch.roundToPx())
+        }
+        val shape = if (row == null) rounded(VeloTheme.radii.small) else Capsule
+        @Composable
+        fun option(choice: AppColorScheme, bounds: Modifier) {
+            val target = targets.getValue(choice)
+            val picked = choice == selected
+            val ink = if (picked) colors.onGlass else VeloTheme.colors.textOnRaised
+            val face = if (row == null) Modifier.heightIn(min = MinTouch) else Modifier.height(with(density) { row.cell.toDp() })
+            // Only the ripple and the face are rounded. The whole touch target takes a tap.
+            val interactions = remember { MutableInteractionSource() }
+            Box(bounds.focusRequester(target)
+                .onFocusChanged {
+                    if (it.isFocused) focused = target else if (focused === target) focused = null
+                }
+                .choiceFocus(shape)
+                .selectable(picked, interactionSource = interactions, indication = null, role = Role.RadioButton) { onPick(choice) }
+                .semantics { contentDescription = choice.name }, contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth().then(face).testTag("$tag-${choice.name.lowercase()}")
+                    .clip(shape).background(if (picked) colors.glassSelected else Color.Transparent)
+                    .indication(interactions, LocalIndication.current)
+                    .then(if (row == null) Modifier.padding(horizontal = space.s12, vertical = space.s8) else Modifier),
+                    horizontalArrangement = Arrangement.spacedBy(space.s4, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (picked && row != null) Icon(Icons.Default.Check, null, Modifier.size(space.s16), tint = ink)
+                    Text(choice.name, Modifier.then(if (row == null) Modifier.weight(1f) else Modifier).saidBy(choice.name),
+                        style = style, color = ink)
+                    if (row == null) {
+                        if (picked) Icon(Icons.Default.Check, null, Modifier.size(space.s16), tint = ink)
+                        else Spacer(Modifier.size(space.s16))
+                    }
+                }
+            }
+        }
+        if (row == null) Column { for (choice in choices) option(choice, Modifier.fillMaxWidth()) }
+        else Box(contentAlignment = Alignment.Center) {
+            Spacer(Modifier.matchParentSize().wrapContentHeight().height(with(density) { row.track.toDp() })
+                .background(colors.glass, Capsule))
+            Row(Modifier.padding(horizontal = inset)) {
+                for ((i, choice) in choices.withIndex()) {
+                    option(choice, with(density) { Modifier.width(row.widths[i].toDp()).height(row.touch.toDp()) })
+                }
             }
         }
     }
