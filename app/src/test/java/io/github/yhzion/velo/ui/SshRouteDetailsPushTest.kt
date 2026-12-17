@@ -130,7 +130,10 @@ class SshRouteDetailsPushTest {
         // While Details stays open, the same hop's failure becomes KeyChanged: the row recomposes to the hop's key
         // (ConnectionEnds.errors is snapshot state, #887's review P3), and Forget forgets the hop's key.
         compose.runOnUiThread { ConnectionEnds.recordError(LAB, FailureReason.KeyChanged, hop) }
-        compose.waitForIdle()
+        // Compose can be idle while the panel reads the jump host's key on Dispatchers.IO.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("bastion.example:22 · ED25519", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("bastion.example:22 · ED25519", substring = true).assertExists()
         compose.onNodeWithContentDescription(SshDetail.HostKey.forgetDescription).performScrollTo().performClick()
         // It asks first, and names the host whose key it would forget: the jump host's, not the remote's own.
