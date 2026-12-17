@@ -781,12 +781,23 @@ is independent of whether that command is enabled.
 | A preview closes before the latest clear arrives | The minimized row loses both resume fields. Older answers cannot reinstate eligibility. | `test_core.zig` replays both response orders, a later grant, restoration and link loss. |
 | A read expires on an active link | The row loses its label. The next valid read can restore it. | Synthetic writer time for shown and minimized panes, plus replacement blocks applied to the open picker in `ResumeLineUiTest`. |
 
-The prompt intercepts only its own field's input connection. Compose delivers pending edits
+The prompt intercepts only its own field's input connection. Compose applies batched edits
 before returning from the outermost `endBatchEdit`. An extra end is ignored. An unsupported
-or inconsistent batch signal blocks Go on that connection. If a restart interrupts an open
-batch, keyboard submission waits for an observable text change. The person can still tap
-a visible choice. Hardware Enter during an open batch is ignored. These checks use the
-pinned Compose build and synthetic input, without a physical keyboard or vendor IME.
+or inconsistent batch signal blocks Go on that connection. A restart cancels the old Go.
+After an empty batch or one that changed only selection or composing ranges, a fresh Go
+can use the visible filter. If the restart loses an accepted text edit, keyboard submission
+waits for an observable text change. The person can still tap a visible choice.
+
+Hardware Enter during an open batch is ignored. Enter sent through `sendKeyEvent` belongs
+to its IME connection. Closing or replacing it cancels undelivered Enter. Go on the same
+connection waits for an accepted delete key. A new connection's Go cannot overtake that
+delete or replay automatically when it finishes. A new text edit supersedes the old delete.
+On Android 14 and later, an inactive connection cannot start a handwriting preview.
+
+A second finger cancels the tap and cannot start a click on another row. Once the list
+consumes movement, the row leaves the releases to the list, including when the original
+finger lifts first and the other lifts without another move. These checks use the pinned
+Compose build and synthetic input in Robolectric, without a physical keyboard or vendor IME.
 
 [Rex zoom](https://www.superlogical.com/rex/docs/reference/api#sessionzoom_block) targets the
 block's layer. A tiled zoom can stay behind a floating layer. A floating zoom requires focus.

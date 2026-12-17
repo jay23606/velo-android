@@ -1,10 +1,14 @@
 package io.github.yhzion.velo.ui
 
 import android.os.Build
+import android.os.CancellationSignal
+import android.view.KeyEvent
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.HandwritingGesture
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.PreviewableHandwritingGesture
 import android.view.inputmethod.SelectGesture
 import android.view.inputmethod.SelectRangeGesture
 import android.view.inputmethod.TextAttribute
@@ -40,6 +44,7 @@ import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.unit.IntSize
@@ -190,14 +195,17 @@ internal fun ScriptPromptHost(app: AppController) {
  * editor actions immediately. Keep one Go on that connection until its edits have reached the field.
  * Never infer completion from a frame, a timeout or a change of text (a commit can leave it unchanged).
  */
-internal class PromptEditor {
+internal class PromptEditor(private val view: View? = null) {
     private var current: Connection? = null
+    private var deleting: Connection? = null
     private var interrupted = false
 
     // Hardware Enter reaches the field's keyboard action without calling performEditorAction.
-    val ready: Boolean get() = !interrupted && current?.ready != false
+    val ready: Boolean get() = !interrupted && deleting == null && current?.ready != false
 
     fun textChanged() {
+        // A new edit supersedes any outstanding deletion from a retired connection.
+        if (deleting !== current) deleting = null
         interrupted = false
     }
 
@@ -210,6 +218,7 @@ internal class PromptEditor {
         private var depth = 0
         private var pendingText = false
         private var pendingGo = false
+        private var pendingDeletes = 0
         private var supported = true
         val ready: Boolean get() = supported && depth == 0
 
@@ -260,6 +269,50 @@ internal class PromptEditor {
             }
         }
 
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        override fun previewHandwritingGesture(gesture: PreviewableHandwritingGesture, cancellationSignal: CancellationSignal?) =
+            current === this && super.previewHandwritingGesture(gesture, cancellationSignal)
+
+        // Compose forwards IME keys to the window queue, where the originating connection
+        // is lost. Keep Enter on this connection. A delete belongs to the field, so a restart
+        // can still finish it unless another edit has already replaced its text.
+        override fun sendKeyEvent(event: KeyEvent): Boolean {
+            if (current !== this) return false
+            val delete = when (event.keyCode) {
+                KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> true
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> false
+                else -> return super.sendKeyEvent(event)
+            }
+            val host = view ?: return false
+            val key = KeyEvent(event)
+            if (!delete || key.action != KeyEvent.ACTION_DOWN) {
+                return host.post {
+                    if (current !== this) return@post
+                    // IME Enter can arrive before the outer end. Share its one pending Go.
+                    if (depth > 0 && key.action == KeyEvent.ACTION_DOWN && key.hasNoModifiers()) {
+                        performEditorAction(EditorInfo.IME_ACTION_GO)
+                    } else host.dispatchKeyEvent(key)
+                }
+            }
+            val posted = host.post {
+                if (deleting !== this) return@post
+                // If the field has gone away, treat the lost key like a dropped text edit.
+                when {
+                    current == null -> interrupted = true
+                    current === this || !interrupted -> host.dispatchKeyEvent(key)
+                }
+                if (--pendingDeletes == 0) {
+                    deleting = null
+                    finishGo()
+                }
+            }
+            if (posted) {
+                deleting = this
+                pendingDeletes++
+            }
+            return posted
+        }
+
         override fun beginBatchEdit(): Boolean {
             if (current !== this || !supported) return false
             if (ifSupported { super.beginBatchEdit() } != true) {
@@ -278,18 +331,24 @@ internal class PromptEditor {
             // Android returns true while inside a batch and false on the last end.
             if (nested != (depth > 0)) supported = false
             if (ready) pendingText = false
-            if (depth == 0 && pendingGo) {
+            finishGo()
+            return nested == true
+        }
+
+        private fun finishGo() {
+            if (depth == 0 && pendingDeletes == 0 && pendingGo) {
                 pendingGo = false
                 if (current === this && supported) super.performEditorAction(EditorInfo.IME_ACTION_GO)
             }
-            return nested == true
         }
 
         override fun performEditorAction(actionCode: Int): Boolean {
             if (current !== this) return false
             if (actionCode == EditorInfo.IME_ACTION_GO) {
                 if (!supported) return false
-                if (depth > 0) {
+                // A new connection cannot queue a submission against an older one's edit.
+                if (deleting != null && deleting !== this) return true
+                if (depth > 0 || pendingDeletes > 0) {
                     pendingGo = true
                     return true
                 }
@@ -326,8 +385,9 @@ private fun PromptWindow(
 ) {
     // Install inside the window: OverlayLayerBox composes its entries outside the caller's locals.
     OverlayHost(onDismissRequest, scrimTag = "palette-scrim") {
-        val editor = remember { PromptEditor() }
-        val interceptor = remember {
+        val view = LocalView.current
+        val editor = remember(view) { PromptEditor(view) }
+        val interceptor = remember(editor) {
             PlatformTextInputInterceptor { request, session ->
                 session.startInputMethod { info -> editor.connect(request.createInputConnection(info)) }
             }
@@ -343,45 +403,47 @@ private fun PromptWindow(
 }
 
 // A keyed row keeps its DOWN when filtering moves it. With no MOVE, clickable can accept
-// the UP without checking its position. Veto only the release, before clickable's Main pass.
+// the UP without checking its position. Check the press before clickable's Main pass.
 private data object PromptRowTouch : ModifierNodeElement<PromptRowTouchNode>() {
     override fun create() = PromptRowTouchNode()
     override fun update(node: PromptRowTouchNode) = Unit
 }
 
 private class PromptRowTouchNode : Modifier.Node(), PointerInputModifierNode, CompositionLocalConsumerModifierNode {
-    private var tap: PointerId? = null
-    private var drag: PointerId? = null
+    private var press: PointerId? = null
+    private var multiTouch = false
     private var down = Offset.Zero
 
     override fun onCancelPointerInput() {
-        tap = null
-        drag = null
+        press = null
     }
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
-        // A consumed move cancels clickable. LazyColumn still needs the UP to start its fling.
+        // A consumed move cancels clickable. Leave every later UP to LazyColumn, even if
+        // the finger that started the drag lifts first and its successor never moves again.
         if (pass == PointerEventPass.Final) {
-            for (change in pointerEvent.changes) {
-                if (change.previousPressed && change.pressed && change.isConsumed && change.positionChangedIgnoreConsumed()) {
-                    drag = change.id
-                }
+            if (pointerEvent.changes.any { it.previousPressed && it.pressed && it.isConsumed && it.positionChangedIgnoreConsumed() }) {
+                press = null
             }
             return
         }
         if (pass != PointerEventPass.Initial) return
-        // A second finger (even on another hit path) invalidates the tap, not the ongoing drag.
+        // A second finger invalidates the original press, even on another hit path.
+        // Block its own DOWN so it cannot start a fresh click on that other row.
         val single = pointerEvent.changes.size == 1 && pointerEvent.motionEvent?.pointerCount == 1
-        if (!single) tap = null
+        if (!single) multiTouch = true
         for (change in pointerEvent.changes) {
-            if (single && change.changedToDown()) {
-                tap = change.id
-                drag = null
+            if (change.changedToDown()) {
+                if (!single) {
+                    change.consume()
+                    continue
+                }
+                press = change.id
+                multiTouch = false
                 down = requireLayoutCoordinates().localToWindow(change.position)
-            } else if (change.changedToUp()) {
-                if (drag == change.id) drag = null
-                else if (tap != change.id || !validRelease(change.position, bounds)) change.consume()
-                tap = null
+            } else if (change.changedToUp() && change.id == press) {
+                if (multiTouch || !validRelease(change.position, bounds)) change.consume()
+                press = null
             }
         }
     }
