@@ -78,7 +78,8 @@ internal const val PROXY_SIGNIN_NOTE = "If the proxy asks for a password, Velo a
 /** What the proxy's host field says under itself while the proxy's host and port are both blank: why the rows wait, which no error says. */
 internal const val PROXY_MISSING_NOTE = "Enter the proxy's host and port."
 
-/** The proxy's fields, by their labels; the search finds Proxy by them too. */
+/** Field labels shared with the search in a saved remote's details. */
+internal const val JUMP_HOST = "Jump host"
 internal const val PROXY_HOST = "Proxy host"
 internal const val PROXY_PORT = "Proxy port"
 internal const val PROXY_USERNAME = "Proxy username"
@@ -168,7 +169,7 @@ internal fun SshRouteRows(
                 RowIconButton(Icons.Default.Close, "Remove ${row.name}", { remove(index) })
             }
         }
-        VeloTextField(draft.typed, { onChange(draft.copy(typed = it)) }, Modifier.fillMaxWidth(), label = "Jump host", placeholder = "user@host", mono = true,
+        VeloTextField(draft.typed, { onChange(draft.copy(typed = it)) }, Modifier.fillMaxWidth(), label = JUMP_HOST, placeholder = "user@host", mono = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), error = problem?.jump, tagPrefix = "$tagPrefix-jump-host")
         VeloButton("Add jump host", { onChange(draft.withTypedHopAdded()) }, enabled = draft.typed.isNotBlank() && problem?.jump == null,
             tag = "$tagPrefix-jump-add")

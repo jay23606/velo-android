@@ -27,10 +27,10 @@ import io.github.yhzion.velo.core.SshRouteDraft
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.SettingsCategory.About
-import io.github.yhzion.velo.ui.SettingsCategory.Appearance
 import io.github.yhzion.velo.ui.SettingsCategory.Keyboard
 import io.github.yhzion.velo.ui.SettingsCategory.Notifications
 import io.github.yhzion.velo.ui.SettingsCategory.Remotes
+import io.github.yhzion.velo.ui.SettingsCategory.Terminal
 import io.github.yhzion.velo.ui.SettingsCategory.Workspace
 import io.github.yhzion.velo.ui.SettingsLevel.AlertTypes
 import io.github.yhzion.velo.ui.SettingsLevel.Cursor
@@ -135,33 +135,33 @@ class SettingsSearchReachTest {
 
     /** Where each setting's find goes, by its name, while nothing it waits for holds it back. */
     private fun expected(): Map<String, SettingsRoute> = linkedMapOf(
-        "Size" to route(Appearance, setting = "appearance-size"),
-        "Pane style" to route(Appearance, setting = "appearance-pane-style"),
-        "Highlight color" to route(Appearance, Highlight),
-        "Show colored icons" to route(Appearance, setting = "appearance-icon-color"),
-        "Shell icon color" to route(Appearance, setting = "appearance-shell-theme"),
-        "Custom color" to route(Appearance, Highlight, "appearance-highlight-picker"),
-        "Font" to route(Appearance, Font),
-        "Import font…" to route(Appearance, Font, "font-import-button"),
-        "Text style" to route(Appearance, Font, "font-slot"),
-        "Font size" to route(Appearance, setting = "appearance-font-size"),
-        "Line height" to route(Appearance, setting = "appearance-line-height"),
-        TEXT_CONTRAST to route(Appearance, setting = "appearance-text-contrast"),
-        BOLD_BRIGHT to route(Appearance, setting = "appearance-bold-bright"),
-        "Cursor" to route(Appearance, Cursor, "appearance-cursor-style"),
-        "Cursor style" to route(Appearance, Cursor, "appearance-cursor-style"),
-        "Force style" to route(Appearance, Cursor, "appearance-force-cursor-style"),
-        "Thickness" to route(Appearance, Cursor, "appearance-cursor-thickness"),
-        "Rounded corners" to route(Appearance, Cursor, "appearance-cursor-rounded"),
-        "Smooth movement" to route(Appearance, Cursor, "appearance-cursor-smooth"),
-        "Overview" to route(Workspace, setting = "workspace-overview"),
+        "Size" to route(Workspace, setting = "appearance-size"),
+        "Pane style" to route(Workspace, setting = "appearance-pane-style"),
+        "Highlight color" to route(Workspace, Highlight),
+        "Show colored icons" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-icon-color"),
+        "Shell icon color" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-shell-theme"),
+        "Custom color" to route(Workspace, Highlight, "appearance-highlight-picker"),
+        "Font" to route(Terminal, Font),
+        "Import font…" to route(Terminal, Font, "font-import-button"),
+        "Text style" to route(Terminal, Font, "font-slot"),
+        "Font size" to route(Terminal, setting = "appearance-font-size"),
+        "Line height" to route(Terminal, setting = "appearance-line-height"),
+        TEXT_CONTRAST to route(Terminal, setting = "appearance-text-contrast"),
+        BOLD_BRIGHT to route(Terminal, setting = "appearance-bold-bright"),
+        "Cursor" to route(Terminal, Cursor, "appearance-cursor-style"),
+        "Cursor style" to route(Terminal, Cursor, "appearance-cursor-style"),
+        "Force style" to route(Terminal, Cursor, "appearance-force-cursor-style"),
+        "Thickness" to route(Terminal, Cursor, "appearance-cursor-thickness"),
+        "Rounded corners" to route(Terminal, Cursor, "appearance-cursor-rounded"),
+        "Smooth movement" to route(Terminal, Cursor, "appearance-cursor-smooth"),
+        "Overview" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "workspace-overview"),
         "Rail position" to route(Workspace, setting = "workspace-rail-position"),
         "Switch action" to route(Workspace, setting = "workspace-rail-switch-action"),
-        "Minimized windows" to route(Workspace, setting = "workspace-minimized"),
-        "Session on last tab closed" to route(Workspace, setting = "workspace-last-tab"),
+        "Minimized windows" to route(Workspace, SettingsLevel.CustomizePanes, setting = "workspace-minimized"),
+        "Session on last tab closed" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "workspace-last-tab"),
         "Undo Close lasts" to route(Workspace, setting = "workspace-undo-close"),
-        "Balance splits after opening or closing" to route(Workspace, setting = "workspace-auto-balance"),
-        "Keep screen on while using Velo" to route(Workspace, setting = "workspace-keep-screen-on"),
+        "Balance splits after opening or closing" to route(Workspace, SettingsLevel.CustomizePanes, setting = "workspace-auto-balance"),
+        "Keep screen on while using Velo" to route(About, setting = "workspace-keep-screen-on"),
         "Key bar" to route(Keyboard, KeyBar, "keyboard-layout"),
         "Layout" to route(Keyboard, KeyBar, "keyboard-layout"),
         "Joystick" to route(Keyboard, KeyBar, "keyboard-joystick-delay"),
@@ -200,7 +200,7 @@ class SettingsSearchReachTest {
         KeyPageAction.Import.label to route(Remotes, SshKey, "ssh-import-key"),
         KeyPageAction.Replace.label to route(Remotes, SshKey, "ssh-replace-key"),
         AddRemoteCommand to route(Remotes, setting = "remotes-add-remote-row"),
-        REMOTE_PROGRAM_COPY to route(Remotes, setting = "remotes-program-copy"),
+        REMOTE_PROGRAM_COPY to route(Terminal, setting = "remotes-program-copy"),
         REMOTE_OPEN_LINKS to route(Remotes, RemoteDetails, "remote-details-open-links"),
         TAB_STARTS_TITLE to route(Remotes, RemoteDetails, "remote-details-tab-starts"),
         "Proxy" to route(Remotes, RemoteDetails, "remote-details-advanced"),
@@ -260,6 +260,11 @@ class SettingsSearchReachTest {
             shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
         }
         val expected = expected()
+        assertEquals(93, expected.size)
+        assertEquals(listOf("Customize tabs", "Customize panes"), SettingsNavigationEntries.map { it.title })
+        assertEquals(listOf(13, 14, 20, 20, 17, 9), SettingsCategory.entries.map { category ->
+            SettingsCatalog.count { it.category == category }
+        })
         assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.keys.sorted())
         val wrong = mutableListOf<String>()
         for ((title, there) in expected) {
@@ -280,7 +285,7 @@ class SettingsSearchReachTest {
         }
         val waiting = mapOf(
             "Switch action" to route(Workspace, setting = "workspace-rail-position"),
-            "Custom color" to route(Appearance, Highlight, "appearance-highlight-custom"),
+            "Custom color" to route(Workspace, Highlight, "appearance-highlight-custom"),
             SplitAgainLabel to route(Keyboard, KeyBar, "keyboard-layout"),
             "Double tap" to route(Keyboard, TapGestures, "keyboard-tap-gestures"),
             "Triple tap" to route(Keyboard, TapGestures, "keyboard-tap-gestures"),
@@ -327,14 +332,14 @@ class SettingsSearchReachTest {
     /**
      * Rows whose words name a page rather than one of its rows, by their tag, and that page: a row that opens a page
      * under its category (it is drawn on the category, its words go to the page it opens), and a page's own line. The
-     * page's find may still name a row of that page (Cursor's opens at Cursor style). The rows that open Cursor, the key
-     * bar, Macros, Key feel & sounds, Tap gestures and Alert types are drawn once their leaves give those pages their
-     * own rows, under the tags here.
+     * page's find may still name a row of that page (Cursor's opens at Cursor style).
      */
     private val goesToPage = mapOf(
-        "appearance-highlight" to route(Appearance, Highlight),
-        "appearance-font" to route(Appearance, Font),
-        "appearance-cursor" to route(Appearance, Cursor),
+        "workspace-customize-tabs" to route(Workspace, SettingsLevel.CustomizeTabs),
+        "workspace-customize-panes" to route(Workspace, SettingsLevel.CustomizePanes),
+        "appearance-highlight" to route(Workspace, Highlight),
+        "appearance-font" to route(Terminal, Font),
+        "appearance-cursor" to route(Terminal, Cursor),
         "keyboard-key-bar-nav" to route(Keyboard, KeyBar),
         "keyboard-macros-nav" to route(Keyboard, Macros),
         "keyboard-key-feel-nav" to route(Keyboard, KeyFeel),
@@ -403,11 +408,21 @@ class SettingsSearchReachTest {
             val reached = hit.route.setting
             val owner = ownedBy[row] ?: row
             val right = when {
-                key in switches || row in ownedBy || isSettingRow(row) -> reached == owner && page in on
-                row in goesToPage -> page == goesToPage.getValue(row)
+                key in switches || row in ownedBy || isSettingRow(row) -> reached == owner && on == setOf(page)
+                row in goesToPage -> {
+                    val destination = goesToPage.getValue(row)
+                    val parent = SettingsRoute(destination.category)
+                    val expectedPages = when (row) {
+                        // The editor's readout shares the navigation label, not the control.
+                        "appearance-highlight" -> setOf(parent, destination)
+                        "ssh-install" -> setOf(destination)
+                        else -> setOf(parent)
+                    }
+                    page == destination && on == expectedPages
+                }
                 else -> return@mapNotNull "$row: \"$line\" is placed nowhere (first find: ${hit.route})"
             }
-            if (right) null else "$row: \"$line\" goes to ${hit.route} (${hit.title})"
+            if (right) null else "$row: \"$line\" on $on goes to ${hit.route} (${hit.title})"
         }
         assertEquals("untagged switches", emptyList<String>(), untagged)
         // The walk read rows of each kind: a switch, a feel's line, an editor hint, a page's hint, a label, an action row.

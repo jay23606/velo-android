@@ -314,14 +314,14 @@ private fun SettingsScene(
 internal val SettingsScenes: Map<String, @Composable () -> Unit> = linkedMapOf(
     "settings-home" to { SettingsScene(SettingsRoute()) },
     "settings-search" to { SettingsScene(SettingsRoute(), query = "cursor") },
-    "settings-appearance" to { SettingsScene(SettingsRoute(SettingsCategory.Appearance)) },
+    "settings-interface" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace)) },
+    "settings-customize-tabs" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizeTabs)) },
+    "settings-customize-panes" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizePanes)) },
     "settings-highlight" to {
-        SettingsScene(SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Highlight)) {
+        SettingsScene(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight)) {
             settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
         }
     },
-    "settings-cursor" to { SettingsScene(SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Cursor)) },
-    "settings-workspace" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace)) },
     // The rail's boards (#297, #298): the rail on the right, Dynamic with its Switch action, its menu open, and the
     // menu on a device without a motion sensor, where Shake is listed but dimmed with the reason under it.
     "settings-rail-right" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace)) { settings.saveRailPosition(RailPosition.Right) } },
@@ -342,8 +342,10 @@ internal val SettingsScenes: Map<String, @Composable () -> Unit> = linkedMapOf(
             shakeSensor = 0
         }
     },
+    "settings-terminal" to { SettingsScene(SettingsRoute(SettingsCategory.Terminal)) },
+    "settings-cursor" to { SettingsScene(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Cursor)) },
     "settings-font" to {
-        SettingsScene(SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Font)) {
+        SettingsScene(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font)) {
             fonts = SampleFonts
             fontStore = TerminalFonts(context)
         }
@@ -413,7 +415,7 @@ internal val SettingsScenes: Map<String, @Composable () -> Unit> = linkedMapOf(
         }
     },
     "settings-about" to { SettingsScene(SettingsRoute(SettingsCategory.About)) },
-    // The board keeps About's dot on the Updates page, which marks the release it shows as seen: a later
+    // The board keeps General's dot on the Updates page, which marks the release it shows as seen: a later
     // check found a newer build than the page shows, so the dot stays.
     "settings-updates" to {
         SettingsScene(SettingsRoute(SettingsCategory.About, SettingsLevel.Updates)) {

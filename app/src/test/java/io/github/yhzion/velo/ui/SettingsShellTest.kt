@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -42,6 +44,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import io.github.yhzion.velo.TerminalFont
 import io.github.yhzion.velo.core.Remote
@@ -132,7 +135,7 @@ class SettingsShellTest {
         Rect(it.left.value, it.top.value, it.right.value, it.bottom.value)
     }
     private fun pageScroll() = compose.onNode(
-        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasTestTag(if (session.level == SettingsLevel.Highlight) "appearance-highlight-swatches" else "appearance-content")),
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasTestTag(if (session.level == SettingsLevel.Highlight) "appearance-highlight-swatches" else "workspace-content")),
     )
     private fun scrolled() = pageScroll().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
@@ -145,7 +148,7 @@ class SettingsShellTest {
         width = UnfoldedWidth
         compose.waitForIdle()
         compose.onNodeWithTag("settings-sheet").assertExists()
-        compose.onNodeWithTag("settings-back").assertTextContains("Remotes")
+        compose.onNodeWithTag("settings-back").assertTextContains("Remote Hosts")
         compose.onNodeWithTag("probe").assertTextEquals("taps 3")
         compose.searchInput().performTextInput("proxy")
         compose.waitForIdle()
@@ -179,7 +182,7 @@ class SettingsShellTest {
         width = 600
         compose.waitForIdle()
         compose.onNodeWithTag("settings-sheet").assertDoesNotExist()
-        title().assertTextEquals("About")
+        title().assertTextEquals("General")
         compose.onNodeWithTag("about-licenses-row").performScrollTo().performClick()
         title().assertTextEquals("Open source licenses")
         width = 320
@@ -223,23 +226,50 @@ class SettingsShellTest {
     @Test fun foldingKeepsWhereThePageIsScrolledAndThePageItShowed() {
         // A short window forces a real scroll even when every menu is collapsed.
         show(UnfoldedWidth, SettingsRoute(), scale = 2f, height = 620)
-        pageScroll().performScrollToNode(hasTestTag("appearance-cursor-row"))
+        pageScroll().performScrollToNode(hasTestTag("workspace-undo-close-row"))
         compose.waitForIdle()
         val unfolded = scrolled()
         assertTrue(unfolded > 0f)
 
         width = FoldedWidth
         compose.waitForIdle()
-        // Unfolded, Appearance was shown though none was chosen: folded, it goes on being shown, where it was.
-        title().assertTextEquals("Appearance")
+        // Unfolded, Interface was shown though none was chosen: folded, it goes on being shown, where it was.
+        title().assertTextEquals("Interface")
         assertEquals(unfolded, scrolled(), 1f)
         width = UnfoldedWidth
         compose.waitForIdle()
         assertEquals(unfolded, scrolled(), 1f)
     }
 
+    @Test fun restoringOnTheCoverKeepsTheUnchosenInterfaceButNotAfterBackToHome() {
+        val restoration = StateRestorationTester(compose)
+        // Read the new width only in the new composition. The old session never sees a live fold.
+        var launchWidth = UnfoldedWidth
+        restoration.setContent {
+            val context = LocalContext.current
+            val fake = remember { FakeSettingsHost(context) }
+            session = rememberSettingsSession()
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                SettingsShellFrame(fake, fake, remember { launchWidth }, session, height = 620)
+            }
+        }
+        title().assertTextEquals("Interface")
+        pageScroll().performScrollToNode(hasTestTag("workspace-undo-close-row"))
+        val before = scrolled()
+        assertTrue(before > 0f)
+        launchWidth = FoldedWidth
+        restoration.emulateSavedInstanceStateRestore()
+        title().assertTextEquals("Interface")
+        assertEquals(before, scrolled(), 1f)
+        compose.onNodeWithTag("settings-back").performClick()
+        title().assertTextEquals("Settings")
+        restoration.emulateSavedInstanceStateRestore()
+        title().assertTextEquals("Settings")
+        assertNull(session.category)
+    }
+
     @Test fun aLinkThatComesWhileTheSettingsAreOpenGoesToItsPageAndTheSameLinkAgainToo() {
-        show(UnfoldedWidth, SettingsRoute(SettingsCategory.Appearance))
+        show(UnfoldedWidth, SettingsRoute(SettingsCategory.Workspace))
         start = rexSettingsRoute(RexLink.Settings(listOf("keyboard", "key-bar")))
         generation = 1
         compose.waitForIdle()
@@ -253,24 +283,37 @@ class SettingsShellTest {
         title().assertTextEquals("Key bar")
     }
 
+    @Test fun backFromAnOfflineCreditReturnsThroughItsCollectionAndTheListToGeneral() {
+        show(FoldedWidth, SettingsRoute(SettingsCategory.About, SettingsLevel.License, license = "artwork:neovim"))
+        compose.onNodeWithTag("license-detail-text", useUnmergedTree = true).assertExists()
+        width = UnfoldedWidth
+        for (name in listOf("Program and Tailscale logos", "Open source licenses", "General")) {
+            compose.onNodeWithTag("settings-back").performClick()
+            title().assertTextEquals(name)
+        }
+        compose.onNodeWithTag("settings-nav-about").assertIsSelected()
+    }
+
     @Test fun aLicenseNoLongerListedFallsBackToTheListUnderItsOwnName() {
         show(FoldedWidth, SettingsRoute(SettingsCategory.About, SettingsLevel.License, license = "gone"))
         title().assertTextEquals("Open source licenses")
         compose.onNodeWithTag("settings-back").performClick()
         compose.waitForIdle()
-        title().assertTextEquals("About")
+        title().assertTextEquals("General")
     }
 
     @Test fun aSavedRemoteThatIsGoneFallsBackToTheRemotes() {
         show(FoldedWidth, SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, remoteId = "nobody"))
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
         compose.onNodeWithTag("probe").assertDoesNotExist()
     }
 
     @Test fun theFoldedCategoriesAreSixRowsUnderTheSearch() {
         show(FoldedWidth, SettingsRoute())
         val ids = SettingsCategory.entries.map { it.id }
-        assertEquals(listOf("appearance", "workspace", "keyboard", "notifications", "remotes", "about"), ids)
+        assertEquals(listOf("workspace", "terminal", "keyboard", "notifications", "remotes", "about"), ids)
+        assertEquals(listOf("Interface", "Terminal", "Keyboard", "Notifications", "Remote Hosts", "General"),
+            SettingsCategory.entries.map { it.title })
         val cards = ids.map { bounds("settings-nav-$it") }
         assertTrue(bounds("settings-search").bottom <= cards.first().top)
         for ((upper, lower) in cards.zipWithNext()) assertEquals(4f, lower.top - upper.bottom, 0.5f)
@@ -278,7 +321,7 @@ class SettingsShellTest {
             assertTrue(bounds("settings-nav-$id").height >= 48f)
             compose.onNodeWithTag("settings-nav-$id-chevron", useUnmergedTree = true).assertExists()
         }
-        compose.onNodeWithTag("settings-nav-workspace-summary", useUnmergedTree = true).assertTextEquals("Overview, rail, closing tabs, screen on")
+        compose.onNodeWithTag("settings-nav-workspace-summary", useUnmergedTree = true).assertTextEquals("Size, toolbar, tabs, panes, Undo Close")
     }
 
     @Test fun theUnfoldedSidebarKeepsItsWidthOneLineRowsTheSearchOnTopAndTheBreadcrumb() {
@@ -288,13 +331,14 @@ class SettingsShellTest {
         val rows = SettingsCategory.entries.map { bounds("settings-nav-${it.id}") }
         val heights = rows.map { it.height }
         assertTrue("one line each: $heights", heights.max() - heights.min() < 0.5f)
-        compose.onNodeWithTag("settings-nav-appearance-summary", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("settings-nav-workspace-summary", useUnmergedTree = true).assertDoesNotExist()
         val search = bounds("settings-search")
         assertTrue(search.left >= column.left && search.right <= column.right && search.bottom <= rows.first().top)
 
+        compose.onNodeWithTag("settings-nav-terminal").performClick()
         compose.onNodeWithTag("appearance-font-row").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("settings-back").assertTextContains("Appearance")
+        compose.onNodeWithTag("settings-back").assertTextContains("Terminal")
         assertTrue(bounds("settings-back").bottom <= bounds("settings-page-title").top)
     }
 
@@ -354,23 +398,27 @@ class SettingsShellTest {
 
     @Test fun eachSearchResultGoesToItsPageAndShowsItsRow() {
         show(FoldedWidth, SettingsRoute())
-        jump("undo", "Workspace", "workspace-undo-close-row")
+        jump("undo", "Interface", "workspace-undo-close-row")
         jump("joystick", "Key bar", "keyboard-joystick-delay-row")
-        jump("clipboard", "Remotes", "remotes-program-copy-row")
+        jump("clipboard", "Terminal", "remotes-program-copy-row")
+        jump("클립보드", "Terminal", "remotes-program-copy-row")
+        jump("키 소리", "Key feel & sounds", "keyboard-key-sounds-row")
+        jump("마지막 탭 닫기", "Customize tabs", "workspace-last-tab-row")
+        jump("capsule", "Customize panes", "workspace-minimized-row")
         jump("cursor", "Cursor", "appearance-cursor-style-row")
         jump("proxy", "Lab", "remote-details-advanced-row")
         jump("send logs", "Tailscale", "tailscale-send-logs-row")
         // Before the node logs in, the control server is a field under Advanced: that row stands for it.
         jump("headscale", "Tailscale", "tailscale-advanced-row", setting = CONTROL_SERVER)
         // The same setting found again is shown again.
-        jump("undo", "Workspace", "workspace-undo-close-row")
+        jump("undo", "Interface", "workspace-undo-close-row")
     }
 
     @Test fun aRemotesSettingWithNoSshRemoteGoesToAddRemoteBelowALongList() {
         show(FoldedWidth, SettingsRoute(SettingsCategory.Remotes), remotes = (1..30).map { Remote("w$it", "Web $it", "https://web$it.example") })
         // The list is long enough that Add Remote is below what the page shows from its top.
         compose.onNodeWithTag("remotes-add-remote-row", useUnmergedTree = true).assertIsNotDisplayed()
-        jump("proxy", "Remotes", "remotes-add-remote-row", setting = "remotes-add-remote-row")
+        jump("proxy", "Remote Hosts", "remotes-add-remote-row", setting = "remotes-add-remote-row")
     }
 
     @Test fun aCopyCommandFoundMarksItsOwnRowAndAboutOpenedAtItsTopMarksNone() {
@@ -383,7 +431,7 @@ class SettingsShellTest {
         compose.searchInput().performTextInput("copy debug")
         compose.waitForIdle()
         compose.onNodeWithTag("settings-search-hit-copy-debug-info").performClick()
-        title().assertTextEquals("About")
+        title().assertTextEquals("General")
         // While the mark is full: the debug row has it, the version row not.
         assertNotEquals(plain, backdrop("about-copy-debug"))
         assertEquals(plain, backdrop("about-copy-version"))
@@ -420,6 +468,57 @@ class SettingsShellTest {
         compose.mainClock.autoAdvance = true
     }
 
+    @Test fun restoringDuringTheHighlightKeepsTheManualScrollInsteadOfRepeatingTheJump() =
+        restoreManualScroll(interrupt = false)
+
+    @Test fun draggingBackDuringTheJumpStopsItBeingRestored() = restoreManualScroll(interrupt = true)
+
+    private fun restoreManualScroll(interrupt: Boolean) {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            val context = LocalContext.current
+            val host = remember { FakeSettingsHost(context) }
+            session = rememberSettingsSession()
+            SettingsShellFrame(host, host, FoldedWidth, session, height = 420)
+        }
+        compose.searchInput().performTextInput("클립보드")
+        val hit = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("settings-search-results")))[0]
+        hit.assertIsDisplayed()
+        compose.mainClock.autoAdvance = !interrupt
+        hit.performClick()
+        val tag = "remotes-program-copy"
+        val row = compose.onNodeWithTag("$tag-row", true)
+        val scroll = scrollOf("$tag-row")
+        if (interrupt) {
+            // Stop on the first frame that has moved. Until the drag, this jump still needs restoring.
+            fun offset() = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            for (frame in 1..12) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.waitForIdle()
+                if (compose.onAllNodes(hasTestTag("$tag-row")).fetchSemanticsNodes().isNotEmpty() && offset() > 0f) break
+            }
+            assertTrue("jump has started", offset() > 0f)
+            row.assertIsNotDisplayed()
+            val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
+            assertEquals(tag, SettingsSession.Saver.restore(saved)!!.shown.tag)
+            scroll.performTouchInput { swipeDown() }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals(0f, offset(), 1f)
+        } else {
+            compose.mainClock.advanceTimeBy(500)
+            row.assertIsDisplayed()
+            scroll.performScrollToNode(hasTestTag("appearance-terminal-header"))
+            assertEquals(tag, session.shown.tag)
+        }
+        row.assertIsNotDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        assertNull(session.shown.tag)
+        compose.mainClock.advanceTimeBy(3_500)
+        row.assertIsNotDisplayed()
+        compose.onNodeWithTag("appearance-terminal-header", true).assertIsDisplayed()
+    }
+
     @Test fun aPageFoundBySearchOpensAtItsTopWhileMovingByHandKeepsWhereItWas() {
         show(UnfoldedWidth, SettingsRoute(), scale = 2f)
         compose.searchInput().performTextInput("highlight")
@@ -449,7 +548,7 @@ class SettingsShellTest {
     }
 
     @Test fun theFontPageFoundBySearchOpensAtTheTopOfItsList() {
-        show(UnfoldedWidth, SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Font))
+        show(UnfoldedWidth, SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font))
         val list = compose.onNodeWithTag("font-picker-content")
         fun scrolledList() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         repeat(3) { list.performTouchInput { swipeUp() } }
@@ -464,7 +563,7 @@ class SettingsShellTest {
 
     @Test fun textStyleFoundWhileTheFontListIsScrolledPastItsMenuBringsTheMenuBackAndMarksIt() {
         // Enough fonts that the list scrolls its first item, which holds the menu, out of what it composes.
-        show(UnfoldedWidth, SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Font),
+        show(UnfoldedWidth, SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font),
             fontList = TerminalFont.bundled + (1..40).map { TerminalFont("test-mono-$it", "Test Mono $it", true) })
         val list = compose.onNodeWithTag("font-picker-content")
         repeat(8) { list.performTouchInput { swipeUp() } }
@@ -496,27 +595,34 @@ class SettingsShellTest {
         assertEquals("made once, never disposed", 1 to 0, made to gone)
     }
 
-    @Test fun aLinkWaitsWhileADialogIsOpenAndLeavesWhatIsWrittenInIt() {
-        show(FoldedWidth, SettingsRoute(SettingsCategory.Remotes))
+    @Test fun aLinkWaitsWhileADialogIsOpenAndLeavesWhatIsWrittenInIt() = linkOverDraft(FoldedWidth)
+
+    @Test fun aLinkBesideTheCategoriesAlsoWaitsForTheDraft() = linkOverDraft(UnfoldedWidth)
+
+    private fun linkOverDraft(at: Int) {
+        show(at, SettingsRoute(SettingsCategory.Remotes))
         compose.onNodeWithTag("remotes-add-remote-row").performScrollTo().performClick()
         field("add-remote-label").performTextInput("Studio")
         field("add-remote-address").performTextInput("https://studio.example")
 
-        start = rexSettingsRoute(RexLink.Settings(listOf("keyboard", "key-bar")))
+        start = settingsStart("interface/closing-last-tab", null, 1)
         generation = 1
         compose.waitForIdle()
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
         field("add-remote-label").assert(hasText("Studio"))
         field("add-remote-address").assert(hasText("https://studio.example"))
 
         // What was written is not dropped by Cancel alone: it asks first, and the link still waits for that question too.
         compose.onNodeWithTag("add-remote-cancel").performClick()
         compose.waitForIdle()
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
         compose.onNodeWithTag("add-remote-discard-confirm").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("add-remote-dialog").assertDoesNotExist()
-        title().assertTextEquals("Key bar")
+        title().assertTextEquals("Customize tabs")
+        compose.onNodeWithTag("workspace-last-tab-row", true).assertIsDisplayed()
+        compose.onNodeWithTag("settings-back").performClick()
+        title().assertTextEquals("Interface")
     }
 
     @Test fun aLinkThatWaitedForADialogGoesOnceWhatWasWrittenIsAdded() {
@@ -526,7 +632,7 @@ class SettingsShellTest {
         start = rexSettingsRoute(RexLink.Settings(listOf("keyboard", "key-bar")))
         generation = 1
         compose.waitForIdle()
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
 
         compose.onNodeWithTag("add-remote-confirm").performClick()
         compose.waitForIdle()

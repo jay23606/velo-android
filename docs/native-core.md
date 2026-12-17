@@ -974,8 +974,9 @@ Behaviour:
   sendText → terminal write; setting `fontSize` (sp) → `setFontSizePx` on all panes; setting
   `textContrast` (true or false) → `setTextContrast` on all panes (#653: text too close to its
   background in contrast is drawn in a color that reads, the rule of `term/Contrast.zig`). The
-  Android appearance preference is local to the UI; the core receives no setting or server
-  request when it changes.
+  [Terminal › Typography](settings-design.md#typography) and [Terminal › Colors](settings-design.md#colors)
+  controls affect terminal rendering. The server supplies the pane palette. The app stays dark
+  and Interface › Appearance › Size scales the Android controls independently.
 - Clear and Reset Terminal (#647; see "Clear or reset a terminal"): both ask the server by block ID.
 - Stashing panes. A stashed pane is a block of a minimized floating layer: hidden, still
   running. Each request is checked against the held view of the selected session right
@@ -1127,8 +1128,9 @@ Behaviour:
 - Undo a close (#631). For `close`, `closeLastPane`, `closeWindow` and `closeSession`, and each close that
   `closeOtherTabs` and `closeOtherPanes` send, the core uses
   `protocol.CloseHold.negotiated` to request a hold when supported: the seconds of the setting
-  `undoCloseSecs` (#793), a minute until the person picks another time in Appearance and 0 for Off, which
-  asks for no hold and offers no undo. At revision 33 or later the time goes in `undoable_for_secs`
+  `undoCloseSecs` (#793). [Interface › Undo Close › Undo Close lasts](settings-design.md#undo-close)
+  saves `undoCloseLasts` on the phone. The default is one minute. Off sends 0,
+  which asks for no hold and offers no undo. At revision 33 or later the time goes in `undoable_for_secs`
   (0 to 600); below it the only field is `undoable`, whose hold is always 60 s, so a longer time is asked
   for as that field and a shorter one is still kept by the core for the time chosen. The server keeps the
   programs running outside the view. `client.undo_close` on the same control connection restores the original IDs.
@@ -2615,7 +2617,7 @@ output of a moment is told in the same order: the vibration first, the sound aft
 
 ### `input/TypingFeel.zig` (Input)
 
-What the Typing group of Settings › Keyboard shows and answers with (#402): which controls are dimmed, what is said of a phone or an audio output that keeps the key sounds silent, what the line under the Try your key feel bar says, and whether a change of setting is answered with a tap of the bar's Tab key. Pure, std only, no state; it reads `KeyStroke.tap_ms`; its `ringer_silent` 0 and `ringer_vibrate` 1 are Android's, and its tests read `KeyGate.ringer_normal`. The note and the gate judge by the same facts (the ringer mode as the gate reads it, and whether the stream was judged too slow), so the group never says the keys sound while the gate keeps them silent. Its tests are in the file (`zig build test -Dtest-filter=TypingFeel`).
+For [Keyboard › Software keyboard › Key feel & sounds](settings-design.md#key-feel--sounds) (#402), the core decides which controls are dimmed, what is said of a phone or an audio output that keeps the key sounds silent, what the line under the Try your key feel bar says, and whether a change of setting is answered with a tap of the bar's Tab key. Pure, std only, no state; it reads `KeyStroke.tap_ms`; its `ringer_silent` 0 and `ringer_vibrate` 1 are Android's, and its tests read `KeyGate.ringer_normal`. The note and the gate judge by the same facts (the ringer mode as the gate reads it, and whether the stream was judged too slow), so the group never says the keys sound while the gate keeps them silent. Its tests are in the file (`zig build test -Dtest-filter=TypingFeel`).
 
 - `group(haptics, key_sounds, ringer_mode, output_slow) Group`: `volume_dimmed` = Key sounds off; `feel_dimmed` = both senses off; `note` and `hint`. The Try your key feel bar is never dimmed.
 - `Note` (`enum(u8)`: `none` 0, `vibrate` 1, `muted` 2, `paused` 3), said under Key sounds only while it is on. A vibrating or silent phone comes first (`AudioManager.RINGER_MODE_VIBRATE` 1, `SILENT` 0); a mode not read yet or unknown says nothing of the phone, and then a slow output is `paused`.
@@ -2747,7 +2749,7 @@ edge: Float, max: Float, first: Float, last: Float): Float`,
 The app reaches them through `ui.ReorderRules` (`ui.NativeReorderRules` in `ui/Reorder.kt`, via
 `LocalReorderRules`, with `RowPlace`, `RowSpan`, `RowDrag`, `KeepInView`, and `ui/SessionOrder.kt` /
 `ui/RemoteOrder.kt` translating indices to session or remote IDs); a JVM test passes its own
-(`FakeReorderRules`). The key bar editors in Settings › Keyboard and the page they sit on ask the
+(`FakeReorderRules`). The editors under [Keyboard › Bar & shortcuts › Key bar](settings-design.md#key-bar) and their page ask the
 same `scrollArmed` and `autoScroll` (#392), so that a held key scrolls the page, and the bar it was
 lifted from, the way a held row scrolls the sidebar. `RowDrag` and `KeyDrag` keep `Lift.armed`,
 which the first `scrollArmed` turns on once the finger is a touch slop from `Lift.pressed` (where
@@ -2991,10 +2993,12 @@ A program that copies with OSC 52 (tmux, Neovim, Codex, Claude Code) makes the s
 above about 48 KB. `Core.handleBlockEvent` takes it for a pane of the selected session; the
 rules for reading a copy are `PaneEvents.ClipboardRead`.
 
-- Off (the default) nothing happens. On (setting `programCopy`, Settings → Remotes → Remote
-  Control): only a pane that is shown (not a preview, not minimized, not hidden) and is the
-  focused pane of the active tab counts. Copies from any other pane, tab or session change
-  nothing, not even a read in progress.
+- [Terminal › Permissions › Programs may copy to this phone](settings-design.md#permissions)
+  saves `programCopy` for all connections. It defaults to off. When enabled, only the
+  visible, focused pane of the active tab can write the phone's clipboard. Previews, minimized
+  panes and hidden panes are excluded. Copies from any other pane, tab or session leave even
+  a read in progress untouched. The separate Links and questions from Rex switch in each
+  [saved host's details](settings-design.md#saved) applies per host.
 - With `text`, the text goes to the app as a pane report of its own, `{"copy":…}`.
 - Without it, the core reads the copy with `com.superlogical.terminal.clipboard_read`
   (`{session_id, block_id, args: {id, offset}}`), from offset 0, each next offset the UTF-8

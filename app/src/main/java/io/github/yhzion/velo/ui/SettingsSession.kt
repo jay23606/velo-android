@@ -59,9 +59,6 @@ internal class SettingsSession(start: SettingsRoute, generation: Int) {
     var generation = generation
         internal set
 
-    /** Whether the settings last drew the unfolded layout, where a category is always shown. */
-    internal var wasExpanded = false
-
     /**
      * The scope of the open settings: work started in it lasts while they are open, whatever page is shown, and stops
      * when they close.
@@ -149,17 +146,38 @@ internal class SettingsSession(start: SettingsRoute, generation: Int) {
 
     companion object {
         val Saver = listSaver<SettingsSession, Any?>(
-            save = { listOf(it.category?.name, it.level?.name, it.license, it.remoteId, it.query, it.generation) },
+            save = { session ->
+                val saved = listOf(
+                    session.category?.name, session.level?.name, session.license, session.remoteId, session.query, session.generation,
+                )
+                // The highlight can outlast the jump. Restore only a scroll still owed to the page.
+                session.shown.pendingTag?.let { saved + it } ?: saved
+            },
             restore = { saved ->
-                SettingsSession(
-                    SettingsRoute(
-                        category = (saved[0] as String?)?.let(SettingsCategory::valueOf),
-                        level = (saved[1] as String?)?.let(SettingsLevel::valueOf),
-                        license = saved[2] as String?,
-                        remoteId = saved[3] as String?,
-                    ),
-                    saved[5] as Int,
-                ).apply { query = saved[4] as String }
+                // These are the original enum names, independent of the labels in the sidebar.
+                // A surviving level knows its current parent, even if the saved category is gone.
+                val category = when (val name = saved.getOrNull(0)) {
+                    "Appearance" -> SettingsCategory.Workspace
+                    else -> SettingsCategory.entries.find { it.name == name }
+                }
+                val level = SettingsLevel.entries.find { it.name == saved.getOrNull(1) }
+                val license = (saved.getOrNull(2) as? String)?.takeIf { level == SettingsLevel.License && it.isNotBlank() }
+                val remote = (saved.getOrNull(3) as? String)?.takeIf { level == SettingsLevel.RemoteDetails && it.isNotBlank() }
+                val page = when (level) {
+                    SettingsLevel.License -> if (license != null) level else SettingsLevel.Licenses
+                    SettingsLevel.RemoteDetails -> level.takeIf { remote != null }
+                    else -> level
+                }
+                val parent = level?.category ?: category
+                // A pending tag may mark a row only on the page we actually restored. Never
+                // infer another page or a missing remote from an old or mismatched tag.
+                val pending = (saved.getOrNull(6) as? String)?.let(::settingTag)?.takeIf { tag ->
+                    isSettingOnPage(tag, parent, page)
+                }
+                val route = SettingsRoute(parent, page, license, setting = pending, remoteId = remote)
+                SettingsSession(route, saved.getOrNull(5) as? Int ?: 0).apply {
+                    query = saved.getOrNull(4) as? String ?: ""
+                }
             },
         )
     }

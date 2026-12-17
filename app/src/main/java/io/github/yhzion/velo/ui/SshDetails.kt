@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +37,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +64,7 @@ import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.OverlayHost
 import io.github.yhzion.velo.ui.theme.PopoverSurface
 import io.github.yhzion.velo.ui.theme.SettingLine
+import io.github.yhzion.velo.ui.theme.ShownSetting
 import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloDialog
@@ -465,6 +470,20 @@ internal fun RemoteDetailsPanel(app: AppController, remote: Remote, onDismiss: (
     if (LocalSettingsSession.current != null) RemoteDetailsPage(app, remote) else RemoteDetailsPopover(app, remote, onDismiss)
 }
 
+/** Host key and Automation both wait for this read, even when an earlier one left rows or an error on screen. */
+private class SshDetailsRead(val keyHost: String) {
+    var loaded by mutableStateOf(false)
+}
+
+private fun isAutomationSetting(tag: String?) = tag == "remote-details-open-links" || tag == "remote-details-tab-starts"
+
+@Composable
+private fun rememberSshDetailsRead(app: AppController, remote: Remote): SshDetailsRead {
+    // A changed key can be a jump host's (#887). When the pool starts the socket also gains its Forget (#292).
+    val keyHost = ConnectionEnds.changedKeyHost(remote.url) ?: remote.url
+    return remember(remote.id, remote.url, app.sshPoolReady, keyHost) { SshDetailsRead(keyHost) }
+}
+
 /**
  * A saved remote's page in the settings, in three groups: [DIAGNOSTICS] (the server, and how the connection last ended),
  * [SECURITY_ROUTE] for an ssh login (its jump hosts, proxy and what the phone remembers) and [AUTOMATION] (links and
@@ -474,12 +493,10 @@ internal fun RemoteDetailsPanel(app: AppController, remote: Remote, onDismiss: (
 private fun RemoteDetailsPage(app: AppController, remote: Remote) {
     val c = VeloTheme.surface
     val ssh = isSshLocator(remote.url)
-    var securityReady by remember(remote.id, remote.url) { mutableStateOf(!ssh) }
+    val security = if (ssh) rememberSshDetailsRead(app, remote) else null
     val request = LocalShownSetting.current
-    val automation = when (request?.tag) {
-        "remote-details-open-links", "remote-details-tab-starts" -> request
-        else -> null
-    }
+    val automation = request?.takeIf { isAutomationSetting(it.tag) }
+    if (automation != null) LocalPageScroll.current?.CancelOnScrollEffect(automation)
     // A late read must not take the page back from someone already scrolling or editing it.
     val follow = if (automation == null) Modifier else Modifier.pointerInput(automation) {
         awaitPointerEventScope {
@@ -503,27 +520,47 @@ private fun RemoteDetailsPage(app: AppController, remote: Remote) {
             ServerDetail("Last connection ended", ended)
             node?.let { ServerDetail("Built-in node at that time", listOf(it)) }
         }
-        if (ssh) {
+        if (security != null) {
             GroupHeader(SECURITY_ROUTE, Modifier.testTag("remote-details-security-header"))
             GroupCard(Modifier.testTag("remote-details-security-group")) {
                 SshRouteSetting(app, remote)
-                SshDetails(app, remote) { securityReady = true }
+                SshDetails(app, remote, security)
             }
         }
         GroupHeader(AUTOMATION, Modifier.testTag("remote-details-automation-header"))
-        // Diagnostics and later SSH reads can move this group even after its first placement. Its position
-        // in the page changes when rows arrive above it, but not when the page itself scrolls.
-        val anchor = if (automation == null) Modifier else Modifier.onGloballyPositioned {
-            automation.pageOffset = it.positionInParent().y.toInt()
-        }
+        val anchor = if (automation == null) Modifier else automationAnchor(automation)
         GroupCard(anchor.testTag("remote-details-automation-group")) {
-            val jump = if (securityReady) request else null
+            // Only a pending jump waits for this read. An existing mark keeps its original deadline.
+            val jump = if (security == null || security.loaded || request?.pendingTag == null) request else null
             CompositionLocalProvider(LocalShownSetting provides jump) {
                 OpenLinksRow(app, remote, divided = false)
                 TabStartsEditor(app.store, remote)
             }
         }
     }
+}
+
+/**
+ * Keep Automation at its original distance from the viewport top while the mark lasts.
+ * A temporary clamp when the error disappears must not become the new anchor.
+ */
+@Composable
+private fun automationAnchor(request: ShownSetting): Modifier {
+    val scroll = LocalPageScroll.current?.state
+    if (scroll != null && request.pendingTag == null) {
+        // The anchor only applies to this placement. A newly attached group has
+        // no previous position to maintain, even if the highlight is still live.
+        DisposableEffect(request) { onDispose { request.shown() } }
+        LaunchedEffect(request, scroll) {
+            val top = request.pageOffset - scroll.value
+            snapshotFlow { request.pageOffset }.collect { next ->
+                if (request.tag != null && !scroll.isScrollInProgress && next - top != scroll.value) {
+                    scroll.scrollTo(next - top)
+                }
+            }
+        }
+    }
+    return Modifier.onGloballyPositioned { request.pageOffset = it.positionInParent().y.toInt() }
 }
 
 /** The details as the sidebar's menu opens them: a popover over the workspace, closed by Done, Back or a tap beside it. */
@@ -666,16 +703,14 @@ private fun ServerDetail(label: String, value: List<String>, said: String? = nul
  * focus never reached it ([focusRowAfterMove]).
  */
 @Composable
-private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit = {}) {
+private fun SshDetails(app: AppController, remote: Remote, attempt: SshDetailsRead = rememberSshDetailsRead(app, remote)) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val c = VeloTheme.surface
     // Of this remote: a panel given another remote starts from nothing, not from the last one's rows.
     var read by remember(remote.id, remote.url) { mutableStateOf<KeptRead?>(null) }
-    val kept = read?.kept
-
-    /** The host whose key the **Host key** row shows and forgets: a jump host's while the remote's last reported failure was its changed key (#887), else the remote's own. */
-    val keyHost = ConnectionEnds.changedKeyHost(remote.url) ?: remote.url
+    val keyHost = attempt.keyHost
+    val kept = currentKeptRead(keyHost, read)?.kept
 
     /** What the phone keeps now, read off the main thread; null when it cannot be read (the rows stay as they were). The host key is [host]'s; the rest the remote's own. */
     val keptOf = LocalSshKeptReader.current ?: app::sshKept
@@ -690,7 +725,6 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
             null
         }
     }
-    var loaded by remember(remote.id, remote.url) { mutableStateOf(false) }
     // The host the row shows now, for a read that ends later: it is kept only if it is of that host.
     val currentKeyHost by rememberUpdatedState(keyHost)
     // The rows as the last read of the current host gives them; a read of another host leaves them as they are.
@@ -699,13 +733,18 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
         read = current
         return true
     }
-    // Read again once the pool runs (#292): the panel may open before it does, and until then
-    // the server socket has no Forget ([SshKept.poolRuns]).
-    val poolReady = app.sshPoolReady
-    LaunchedEffect(remote.id, remote.url, poolReady, keyHost) {
-        show(readKept(keyHost))
-        loaded = true
-        onLoaded()
+    val loaded = attempt.loaded
+    // Only a refresh of a usable row can yield a new Host key jump to manual scrolling.
+    // A first read or a new jump host still owes the caller its own result.
+    val request = LocalShownSetting.current
+    if (!loaded && kept != null && request != null && request.pendingTag == SshDetail.HostKey.tag) {
+        LocalPageScroll.current?.CancelOnScrollEffect(request)
+    }
+    LaunchedEffect(attempt) {
+        // Keep the rows in place during the read so Automation below them does not jump.
+        // On failure only a previous read of this same host can still supply its rows.
+        if (!show(readKept(keyHost)) && read?.host != currentKeyHost) read = null
+        attempt.loaded = true
     }
     var forgetting by remember(remote.id, remote.url) { mutableStateOf(false) }
     // The host key's Forget, waiting for its question's answer ([hostKeyForgetQuestion]): of the remote and the host it was asked about.
@@ -766,17 +805,32 @@ private fun SshDetails(app: AppController, remote: Remote, onLoaded: () -> Unit 
     val rows = kept?.let { k ->
         sshDetailRows(k.hostPort, k.hostKey, k.remembered, k.password, System.currentTimeMillis() / 1000, time = { dateAndTime(context, it) }, socketForgettable = k.poolRuns)
     }
-    sshDetailsUnread(loaded, kept)?.let { Text(it, style = VeloTheme.type.body, color = c.text) }
-    for (row in rows.orEmpty()) {
-        GroupDivider()
-        // The host key's Forget waits until the row is of the host it would forget: after the changed key moves to or from a jump host, the rows are read again first.
-        val forgettable = !forgetting && (row.detail != SshDetail.HostKey || askAboutHostKey(remote, keyHost, read) != null)
-        DetailRow(row, rowFocus.getValue(row.detail), takesFocus = focusRow == row.detail,
-            onFocus = { has ->
-                if (has) focused[0] = row.detail else if (focused[0] == row.detail) focused[0] = null
-                if (!has && focusRow == row.detail) focusRow = null
-            }, forgetEnabled = forgettable) {
-            if (row.detail == SshDetail.HostKey) asking = askAboutHostKey(remote, keyHost, read) else forget(row.detail, keyHost)
+    sshDetailsUnread(loaded, kept)?.let {
+        Text(it, Modifier.shownSetting(SshDetail.HostKey.tag), style = VeloTheme.type.body, color = c.text)
+    }
+    @Composable
+    fun Rows() {
+        for (row in rows.orEmpty()) {
+            GroupDivider()
+            // The host key's Forget waits until the row is of the host it would forget: after the changed key moves to or from a jump host, the rows are read again first.
+            val forgettable = !forgetting && (row.detail != SshDetail.HostKey || askAboutHostKey(remote, keyHost, read) != null)
+            DetailRow(row, rowFocus.getValue(row.detail), takesFocus = focusRow == row.detail,
+                onFocus = { has ->
+                    if (has) focused[0] = row.detail else if (focused[0] == row.detail) focused[0] = null
+                    if (!has && focusRow == row.detail) focusRow = null
+                }, forgetEnabled = forgettable) {
+                if (row.detail == SshDetail.HostKey) asking = askAboutHostKey(remote, keyHost, read) else forget(row.detail, keyHost)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalShownSetting provides request.takeIf { loaded || it?.pendingTag == null }) {
+        if (LocalSettingsSession.current == null) Rows() else {
+            // Across a change of host reserve only the space above Automation. The old
+            // address, fingerprint and Forget action must disappear with the old host.
+            var height by remember(remote.id, remote.url) { mutableIntStateOf(0) }
+            val space = if (!loaded && kept == null) height else 0
+            Column(Modifier.heightIn(min = with(LocalDensity.current) { space.toDp() })
+                .onSizeChanged { if (loaded) height = it.height }) { Rows() }
         }
     }
     question?.let { ask ->

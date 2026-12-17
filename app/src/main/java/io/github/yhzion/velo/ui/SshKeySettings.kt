@@ -22,6 +22,7 @@ import io.github.yhzion.velo.ui.theme.RaisedCard
 import io.github.yhzion.velo.ui.theme.MenuItem
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.ButtonKind
+import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.shownSetting
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,7 +63,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -260,7 +261,9 @@ internal fun keyActionText(action: KeyAction, key: SshKey): String? = when (acti
 internal fun keysNote(count: Int): String? = if (count > MAX_OFFERED_KEYS) "Velo offers the first $MAX_OFFERED_KEYS keys to a host." else null
 
 /** A button of the SSH key page itself: Import adds a key after the ones kept; Replace makes a new phone key. */
-internal enum class KeyPageAction(val label: String) { Import("Import key…"), Replace("Replace key…") }
+internal enum class KeyPageAction(val label: String, val tag: String) {
+    Import("Import key…", "ssh-import-key"), Replace("Replace key…", "ssh-replace-key"),
+}
 
 /** What replacing the phone key costs, said under Replace and in its question. */
 internal const val REPLACE_KEY_NOTE = "Hosts that know only the current key ask for a password again."
@@ -405,13 +408,19 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
     val form = session?.slot(KeyFormSlot) { KeyForm() } ?: remember { KeyForm() }
     val feedback = rememberCopyFeedback()
     val c = VeloTheme.surface
-    // Each change of the keys reads them again.
-    val list by produceState<KeyList>(KeyList.Loading, form.reads) {
-        value = withContext(io) { readKeys(secrets::keys) }
+    // Keep existing rows and their menus during a refresh. The resume observer and the
+    // search must agree about which read finished, even between two composition frames.
+    val attempt = form.reads
+    var list by remember(secrets) { mutableStateOf<KeyList>(KeyList.Loading) }
+    var completed by remember(secrets, form) { mutableIntStateOf(-1) }
+    val loaded = completed == attempt
+    LaunchedEffect(secrets, form, attempt) {
+        list = withContext(io) { readKeys(secrets::keys) }
+        completed = attempt
     }
     // Back on screen: keys the Keystore could not open are tried again.
-    LifecycleResumeEffect(Unit) {
-        if (list == KeyList.Unavailable) form.reads++
+    LifecycleResumeEffect(secrets, form) {
+        if (completed == form.reads && list == KeyList.Unavailable) form.reads++
         onPauseOrDispose {}
     }
     var busy by form::busy
@@ -538,21 +547,35 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
         }
     }
 
-    val shown = list
-    val rows = (shown as? KeyList.Ready)?.keys?.let(::keyRows).orEmpty()
-    val pageActions = keyPageActions(shown)
+    // Only yield a delayed jump if the previous list already offered its action.
+    // The first read offers neither, and a failed read offered Replace but no Import.
+    val request = LocalShownSetting.current
+    if (!loaded && request != null && keyPageActions(list).any { it.tag == request.pendingTag }) {
+        LocalPageScroll.current?.CancelOnScrollEffect(request)
+    }
+    // Keep the last result in place, including the failure message and Replace. A fresh
+    // selection still waits for this read, whose result can put the action much farther down.
+    val showTarget = loaded || request?.pendingTag == null
+    val importTag = KeyPageAction.Import.tag.takeIf { showTarget }
+    val replaceTag = KeyPageAction.Replace.tag.takeIf { showTarget }
+    val rows = (list as? KeyList.Ready)?.keys?.let(::keyRows).orEmpty()
+    val pageActions = keyPageActions(list)
     val space = VeloTheme.space
     Column(Modifier.fillMaxWidth().testTag("ssh-content").padding(bottom = space.s24)) {
         GroupHeader(PHONE_KEY_HEADER, Modifier.testTag("ssh-phone-key-header"), first = true)
         val phone = rows.firstOrNull { it.key.phone }
         if (phone != null) PhoneKeyCard(phone, feedback.note(phone.key.id), ::act)
         // One node while the keys load and after they could not be read: it says so by a change.
-        else LiveText(if (shown == KeyList.Unavailable) KEYS_UNAVAILABLE else "", c.secondary)
+        else {
+            val unavailable = list == KeyList.Unavailable
+            LiveText(if (unavailable) KEYS_UNAVAILABLE else "", c.secondary,
+                Modifier.shownSetting(if (unavailable) importTag else null))
+        }
         // While the passphrase question is open it says so itself, over the page.
         if (busy && locked == null) KeyBusyLine()
         Text(AUTHORIZED_KEYS_TEXT, Modifier.fillMaxWidth().testTag("ssh-install-hint").padding(start = VeloTheme.space.s6, end = VeloTheme.space.s6, top = VeloTheme.space.s10),
             style = VeloTheme.type.caption.paragraph(1.5.em), color = c.secondary)
-        if (shown is KeyList.Ready) {
+        if (list is KeyList.Ready) {
             GroupHeader(IMPORTED_KEYS_HEADER, Modifier.testTag("ssh-imported-header"))
             GroupCard(Modifier.testTag("ssh-imported-group")) {
                 rows.forEachIndexed { index, row ->
@@ -565,13 +588,16 @@ internal fun SshKeySettings(secrets: SshSecrets, io: CoroutineContext = Dispatch
                 }
                 keysNote(rows.size)?.let { Text(it, Modifier.padding(vertical = space.s12), style = VeloTheme.type.caption, color = c.secondary) }
                 // Import and Remove say why they failed on the Import row, which a screen reader is told about.
-                if (KeyPageAction.Import in pageActions) ImportKeyRow(enabled = !busy, problemUnder(KeyPageGroup.ImportedKeys, problem, shown)) { act(KeyPageAction.Import) }
+                if (KeyPageAction.Import in pageActions) {
+                    val failure = problemUnder(KeyPageGroup.ImportedKeys, problem, list)
+                    ImportKeyRow(enabled = !busy, failure, importTag) { act(KeyPageAction.Import) }
+                }
             }
         }
-        if (KeyPageAction.Replace in pageActions) Column(Modifier.padding(top = space.s24).shownSetting("ssh-replace-key"), verticalArrangement = Arrangement.spacedBy(space.s8)) {
-            VeloButton(KeyPageAction.Replace.label, { act(KeyPageAction.Replace) }, Modifier.fillMaxWidth(), enabled = !busy, tag = "ssh-replace-key-button")
+        if (KeyPageAction.Replace in pageActions) Column(Modifier.padding(top = space.s24).shownSetting(replaceTag), verticalArrangement = Arrangement.spacedBy(space.s8)) {
+            VeloButton(KeyPageAction.Replace.label, { act(KeyPageAction.Replace) }, Modifier.fillMaxWidth(), enabled = loaded && !busy, tag = "ssh-replace-key-button")
             // Under Replace: what it costs, or its failure and every failure while the keys are not listed.
-            val failure = problemUnder(KeyPageGroup.PhoneKey, problem, shown)
+            val failure = problemUnder(KeyPageGroup.PhoneKey, problem, list)
             LiveText(failure.ifEmpty { keyPageQuestion(KeyPageAction.Replace)?.text.orEmpty() }, if (failure.isEmpty()) c.secondary else c.danger,
                 Modifier.testTag("ssh-replace-key-caption").padding(horizontal = space.s8), centered = true)
         }
@@ -714,12 +740,12 @@ private fun ImportedKeyRow(row: KeyRow, place: String, busy: Boolean, copied: St
  * [LiveText] is; with nothing to say the row is as the board draws it.
  */
 @Composable
-private fun ImportKeyRow(enabled: Boolean, problem: String, onClick: () -> Unit) {
+private fun ImportKeyRow(enabled: Boolean, problem: String, tag: String?, onClick: () -> Unit) {
     val c = VeloTheme.surface
     val ink = if (enabled) c.accent else c.disabled
     val label = KeyPageAction.Import.label
     Row(
-        Modifier.groupBleed().shownSetting("ssh-import-key").testTag("ssh-import-key-button").fillMaxWidth().heightIn(min = VeloTheme.medium(56.dp))
+        Modifier.groupBleed().shownSetting(tag).testTag("ssh-import-key-button").fillMaxWidth().heightIn(min = VeloTheme.medium(56.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 liveRegion = LiveRegionMode.Polite

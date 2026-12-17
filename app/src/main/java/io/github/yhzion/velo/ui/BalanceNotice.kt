@@ -10,9 +10,9 @@ import io.github.yhzion.velo.HostConnection
  * What the notice of auto-balance says (#859): Balance splits after opening or closing evened out a split that came
  * with a ratio of its own, and how to keep such a ratio from now on. The ratio that was evened out does not come
  * back when the setting is turned off, so the words do not offer to keep it. The setting is named as its switch in
- * Settings → Appearance begins.
+ * Settings → Interface → Panes → Customize panes begins.
  */
-internal const val BalanceNoticeText = "Evened out a split's own ratio. To keep such ratios, turn off Balance splits in Settings › Appearance."
+internal const val BalanceNoticeText = "Split balanced. To keep ratios, turn off Balance splits in Settings › Interface › Customize panes."
 
 /** One showing of the balance notice ([HeardNotices]): the core's count of it. */
 private data class BalanceNoticeKey(val count: Long)

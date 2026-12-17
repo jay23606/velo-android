@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Settings › Appearance › Cursor style and Force style (#652): Block and off until the person changes them, kept,
+ * Settings › Terminal › Cursor style and Force style (#652): Block and off until the person changes them, kept,
  * and each change is handed to [SettingsHost.pushSetting] as one `cursor` setting with the shape and Force style.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -66,7 +66,7 @@ class CursorStyleSettingTest {
             CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
                 VeloTheme(UiSize.Medium) {
                     OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Cursor))
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Cursor))
                     }
                 }
             }
@@ -144,7 +144,7 @@ class CursorStyleSettingTest {
             CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
                 VeloTheme(UiSize.Medium) {
                     OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Cursor))
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Cursor))
                     }
                 }
             }

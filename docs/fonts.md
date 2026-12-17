@@ -7,7 +7,7 @@ Tab and session titles in the sidebar (tab rows, Activity rows and session heade
 To use another Nerd Font, import your own font once on each device:
 
 1. Obtain a Nerd Font Mono from its publisher. Extract the download and save the Regular `.ttf` file on your device (for example, `JetBrainsMonoNerdFontMono-Regular.ttf` in Downloads).
-2. In Velo, open **Settings → Appearance → Font**, then tap **Import font…**.
+2. In Velo, open **Settings → Terminal → Typography → Font**, then tap **Import font…**.
 3. In the Android file picker, open **Downloads** (or the folder where you saved the file) and tap the font file, not the ZIP. Velo copies and selects the font. To switch back to it later, open **Font** and select the imported row.
 
 The picker takes one TTF, OTF, or TTC file at a time. Leave the text style on **Normal** to select the base family. **Automatic** uses that family's usual bold or italic design, including the existing fallback when the family lacks one.

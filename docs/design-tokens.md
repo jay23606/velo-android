@@ -112,7 +112,7 @@ cube among them. The same test holds the other way: red,
 green and blue behind an overlay must give fills 15 % of a channel apart or more, so that the
 blur can be seen. The focus border, `paneFocus`, composited over the terminal's default background
 (black, the renderer's clear colour before a palette arrives), reaches 3 against that background and
-against the backdrop's surface. Appearance → Active pane can replace the colour of `paneFocus`
+against the backdrop's surface. [Interface › Panes › Highlight color](settings-design.md#panes) changes the colour of `paneFocus`
 but not its strength (`VeloTheme.paneFocus`, `ui/PaneHighlight.kt`); every preset there reaches 3
 on black at that strength (`PaneHighlightTest`), and a custom colour below it gets a note, not a
 refusal. The overview's selected edge follows the same choice (`VeloTheme.selectedCardEdge`).
@@ -442,10 +442,10 @@ as near the boards' as whole pixels allow.
 ### The Size setting (`UiSize`)
 
 The tokens are kept at the **Large** size, the size read from the Duo; a value the redesign
-gives at Medium is kept as the Large value that Medium scales to it. Settings > Appearance >
-Size also offers **Medium** (the default) and **Small**, which scale them by a factor
-(`veloSizes`, `veloType`, `veloRadii`, `veloSpace` in `ui/theme/Metrics.kt`). The terminal's text keeps its own
-Font size setting and is not scaled.
+gives at Medium is kept as the Large value that Medium scales to it. [Settings › Interface › Appearance › Size](settings-design.md#interface)
+also offers **Medium** (the default) and **Small**, which scale them by a factor
+(`veloSizes`, `veloType`, `veloRadii`, `veloSpace` in `ui/theme/Metrics.kt`). [Terminal › Typography › Font size](settings-design.md#typography)
+controls terminal text independently.
 
 | size | factor | body text | settings row |
 |---|---|---|---|
@@ -843,7 +843,7 @@ As the redesign's Controls board draws them, at Medium. A switch's knob is white
 | Menu button | `MenuButton` and `SettingMenuRow` | Value with a down chevron and a 48dp minimum target. `small` uses 14sp text at Medium beside a switch. The checked list of choices scrolls. |
 | Close button | `CloseButton(onClick, modifier, contentDescription = "Close")` | the 48 glass disc of a sheet's header, with a light line along its top |
 
-On [About](settings-design.md#about), Updates pairs a `body` download line in `text` (percentage, MB so far for an unknown length, then verification) with a text `VeloButton` **Cancel**, at least 48dp high. An installed build ahead of its channel gets an explicit no-downgrade note. **Search licenses** and the nested **Search Go modules** use `SearchField`. The selectable license text uses the sheet's `groupEdge` (`#61656E`), `group` radius and `edge` width for its outer frame, not the quieter row `divider`.
+[General › App version › Updates](settings-design.md#updates) pairs a `body` download line in `text` (percentage, MB so far for an unknown length, then verification) with a text `VeloButton` **Cancel**, at least 48dp high. An installed build ahead of its channel gets an explicit no-downgrade note. Under General › About › Open source licenses, **Search licenses** and the nested **Search Go modules** use `SearchField`. The selectable license text uses the sheet's `groupEdge` (`#61656E`), `group` radius and `edge` width for its outer frame, not the quieter row `divider`.
 
 ### Cards (`ui/theme/Cards.kt`)
 
@@ -888,7 +888,7 @@ New programs (including btop) use the card rules below.
 |---|---|
 | Reserved space | `tileBox(size)` includes the face and three steps above it. `byFace` aligns a caption by the face alone. Adding a pane keeps the row's text in place. |
 | Card | `cardGeometry` uses a 1.30 aspect ratio for the inner area and a 1 dp inset on each side. For width `w`, the short side is `(w − 2) / 1.30 + 2`. The radius is the rounded product of the short side and the configured ratio, bounded to half the shortest side. |
-| Surface | `tileConfiguration(place)` selects the appearance for the surface, the placement overrides and the two [Appearance menus](settings-design.md#program-icons). The backing, shading, highlight, shadow and rim are layered under the mark. A fitted plain backing keeps its specified colour. |
+| Surface | `tileConfiguration(place)` selects the appearance for the surface, the placement overrides and the two menus under [Interface › Toolbar › Customize tabs › Tab icons](settings-design.md#program-icons). The backing, shading, highlight, shadow and rim are layered under the mark. A fitted plain backing keeps its specified colour. |
 | Mark | `IconPlacement.kt` fits the full viewport and preserves its aspect ratio. It interpolates between caption and sidebar sizes. The visible geometry must satisfy the source's dp and pixel limits and the drawing must clear its detail threshold. A permitted single-ink edition or a neutral initial keeps the whole tile neutral in monochrome mode. |
 | Stack | `tileBackLayers` draws up to three centered backs. Each step is `max(2.5, size × 0.115)` dp. Each back loses 12 percentage points of width and opacity per step. `tileBehind` uses pane order through four panes, then groups by ID and ranks by frequency with layout order breaking ties. |
 | Count and state | From five panes the count uses the upper left of the stack, above the mark. The upper-right dot indicates an unread result, waiting or a failure. A working progress report can replace the mark with a pie. The count, ring, dot and pie follow the colour mode. |

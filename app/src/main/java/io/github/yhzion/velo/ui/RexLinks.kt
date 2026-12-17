@@ -109,22 +109,22 @@ private fun slug(name: String) = name.lowercase().replace("-", "").replace("_", 
 
 /** An area of Rex's Settings by its name in a link, and the page of Velo's Settings that holds the same things. */
 private val areas: Map<String, SettingsRoute> = mapOf(
-    "terminal" to SettingsRoute(SettingsCategory.Appearance),
-    "interface" to SettingsRoute(SettingsCategory.Appearance),
+    "terminal" to SettingsRoute(SettingsCategory.Terminal),
+    "interface" to SettingsRoute(SettingsCategory.Workspace),
     "workspace" to SettingsRoute(SettingsCategory.Workspace),
     "keyboard" to SettingsRoute(SettingsCategory.Keyboard),
     "notifications" to SettingsRoute(SettingsCategory.Notifications),
     "remotehosts" to SettingsRoute(SettingsCategory.Remotes),
-    // Rex for iOS's Tailscale is this phone's own node, which Velo keeps under Remotes.
+    // Rex for iOS's Tailscale is this phone's own node, which Velo keeps under Remote Hosts.
     "tailscale" to SettingsRoute(SettingsCategory.Remotes, SettingsLevel.Device),
 )
 
 /** A page under a category by the name a link gives it, where Velo has the page. */
 private val pages: Map<String, SettingsRoute> = mapOf(
     "cursor" to settingRoute("appearance-cursor-style"),
-    "terminalfont" to SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Font),
-    "typography" to SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Font),
-    "highlightcolor" to SettingsRoute(SettingsCategory.Appearance, SettingsLevel.Highlight),
+    "terminalfont" to SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font),
+    "typography" to SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font),
+    "highlightcolor" to SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight),
     "keybar" to SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyBar),
     "macros" to SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.Macros),
     "keyfeel" to SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyFeel),

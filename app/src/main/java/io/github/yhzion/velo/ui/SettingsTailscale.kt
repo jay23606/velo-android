@@ -78,6 +78,7 @@ import io.github.yhzion.velo.ControlUrlError
 import io.github.yhzion.velo.controlHost
 import io.github.yhzion.velo.controlOrigin
 import io.github.yhzion.velo.ui.theme.ButtonKind
+import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.shownSetting
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
@@ -338,7 +339,9 @@ internal fun DeviceSettings(host: SettingsHost) {
     var choosingIcon by remember { mutableStateOf(false) }
     val name = s.tailnetName.ifEmpty { (state as? TailnetState.Running)?.name.orEmpty() }
     val controlHost = remember(s.tailnetControlUrl) { controlHost(s.tailnetControlUrl) }
-    // The row the control server is found at, as the node's state changes under an ask that is still waiting for it.
+    // Only a change of role can move an active Control server mark. Yield to a real page scroll.
+    val request = LocalShownSetting.current
+    if (request?.tag == CONTROL_SERVER) LocalPageScroll.current?.CancelOnScrollEffect(request)
     val controlAt = controlServerRow(s, state)
     fun standsForControl(row: ControlServerRow) = CONTROL_SERVER.takeIf { controlAt == row }
     Column(Modifier.fillMaxWidth().testTag("tailscale-content").padding(top = space.s8, bottom = space.s24)) {
@@ -415,7 +418,8 @@ internal fun DeviceSettings(host: SettingsHost) {
         }
         if (s.tailnetControlLocked) Column(Modifier.padding(top = space.s24), verticalArrangement = Arrangement.spacedBy(space.s8)) {
             VeloButton("Log out", { asking = TailnetAction.LogOut to name },
-                Modifier.shownSetting("tailscale-log-out").shownSetting(standsForControl(ControlServerRow.LogOut)).fillMaxWidth(),
+                Modifier.shownSetting("tailscale-log-out")
+                    .shownSetting(standsForControl(ControlServerRow.LogOut), "tailscale-log-out").fillMaxWidth(),
                 kind = ButtonKind.Destructive, tag = "tailscale-log-out-button")
             Text(tailnetQuestion(TailnetAction.LogOut, name).text, Modifier.fillMaxWidth().testTag("tailscale-log-out-caption").padding(horizontal = space.s8),
                 style = VeloTheme.type.caption.paragraph(1.45.em), color = c.secondary, textAlign = TextAlign.Center)
@@ -453,7 +457,7 @@ internal fun ControlLoginAction(
     val origin = remember(draft) { controlOrigin(draft) }
     if (!locked) {
         NavigationRow("Advanced", { expanded = !expanded }, tag = "tailscale-advanced",
-            modifier = Modifier.shownSetting(marks).semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+            modifier = Modifier.shownSetting(marks, "tailscale-advanced").semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
             icon = if (expanded) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight)
         if (expanded) VeloTextField(draft, { draft = it }, Modifier.fillMaxWidth(), label = "Control server", placeholder = "Tailscale",
             help = ControlServerHelp,
@@ -534,7 +538,7 @@ internal fun sendLogsNote(nodeOn: Boolean, logsOn: Boolean): String = when {
 private fun CardSwitch(on: Boolean, onChange: (Boolean) -> Unit, label: String, caption: String, tag: String, marks: String? = null) {
     val c = VeloTheme.surface
     Row(
-        Modifier.shownSetting(tag).shownSetting(marks).fillMaxWidth().testTag("$tag-row").toggleable(on, role = Role.Switch, onValueChange = onChange),
+        Modifier.shownSetting(tag).shownSetting(marks, tag).fillMaxWidth().testTag("$tag-row").toggleable(on, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         // The words are as wide as the wider of them, as the board sets them.

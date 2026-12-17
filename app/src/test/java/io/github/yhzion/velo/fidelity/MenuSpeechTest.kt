@@ -174,7 +174,11 @@ class MenuSpeechTest(private val width: ScanWidth) {
      * the attach control; the overview and its grid their session strip's chips; and the zoomed tabs their minimap (#174,
      * #188), whose picker lists the pane under a floating one in a row of its own.
      */
-    private val InScene = listOf("settings-rail-right" to "workspace-minimized-menu",
+    private val InScene = listOf(
+        "settings-customize-panes" to "workspace-minimized-menu",
+        "settings-customize-tabs" to "appearance-icon-color-menu", "settings-customize-tabs" to "appearance-shell-theme-menu",
+        "settings-terminal" to "appearance-bold-bright-menu", "settings-interface" to "workspace-undo-close-menu",
+        "settings-rail-dynamic" to "workspace-rail-switch-action-menu",
         "workspace-sidebar" to "remote-menu-", "workspace-docked" to "remote-menu-") +
         listOf("keyboard-tap-menus" to "keyboard-double-tap-menu", "keyboard-tap-menus" to "keyboard-triple-tap-menu",
             "keyboard-key-bar" to "keyboard-joystick-delay-menu", "keyboard-key-bar" to "keyboard-joystick-vertical-menu",

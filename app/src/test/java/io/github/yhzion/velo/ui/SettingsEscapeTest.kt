@@ -77,7 +77,7 @@ class SettingsEscapeTest {
         // The window would close the whole sheet on Escape; the settings take the key first and step back once.
         escapeOnSheet()
         assertEquals(0, closes)
-        title().assertTextEquals("About")
+        title().assertTextEquals("General")
         escapeOnSheet()
         assertEquals(1, closes)
     }
@@ -94,7 +94,7 @@ class SettingsEscapeTest {
         title().assertTextEquals("Updates")
 
         escape()
-        title().assertTextEquals("About")
+        title().assertTextEquals("General")
         assertEquals(0, closes)
 
         escape()
@@ -104,7 +104,7 @@ class SettingsEscapeTest {
     @Test fun onTheFoldedScreenEscapeGoesToTheCategoryThenTheCategoriesThenClearsTheSearchThenCloses() {
         show(FoldedWidth, SettingsRoute(SettingsCategory.Remotes, SettingsLevel.SshKey))
         escape()
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
         escape()
         title().assertTextEquals("Settings")
         compose.searchInput().performTextInput("cursor")
@@ -129,7 +129,7 @@ class SettingsEscapeTest {
 
         root.performKeyPress(hardwareKey(NativeKeyEvent.ACTION_UP))
         compose.waitForIdle()
-        title().assertTextEquals("About")
+        title().assertTextEquals("General")
     }
 
     @Test fun movingTheFocusBackFromTheFirstRowNeverStopsOnTheSettingsThemselves() {
@@ -149,7 +149,7 @@ class SettingsEscapeTest {
         compose.onNodeWithTag("updates-auto-check-row").requestFocus()
         compose.waitForIdle()
         escape()
-        title().assertTextEquals("About")
+        title().assertTextEquals("General")
         // The row went with its page: the settings took the focus back, so the next Escape still reaches them.
         escape()
         title().assertTextEquals("Settings")
@@ -170,8 +170,12 @@ class SettingsEscapeTest {
         assertEquals(1, closes)
     }
 
-    @Test fun escapeInADialogOverTheSettingsClosesTheDialogAlone() {
-        show(FoldedWidth, SettingsRoute(SettingsCategory.Remotes, open = SettingsOpen(addingRemote = RemoteDraft("Lab", "lab.example"))), layered = false)
+    @Test fun escapeInADialogOverTheSettingsClosesTheDialogAlone() = escapeDialog(FoldedWidth)
+
+    @Test fun escapeInADialogOverBothColumnsClosesTheDialogAlone() = escapeDialog(UnfoldedWidth)
+
+    private fun escapeDialog(width: Int) {
+        show(width, SettingsRoute(SettingsCategory.Remotes, open = SettingsOpen(addingRemote = RemoteDraft("Lab", "lab.example"))), layered = false)
         compose.onAllNodes(isDialog()).assertCountEquals(1)
         // The dialog is a window of its own, as in the app: the key goes to it, and it closes itself.
         val dialog = ShadowDialog.getLatestDialog()
@@ -181,11 +185,16 @@ class SettingsEscapeTest {
         }
         compose.waitForIdle()
         compose.onAllNodes(isDialog()).assertCountEquals(0)
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
         assertEquals(0, closes)
 
         escape()
-        title().assertTextEquals("Settings")
+        if (width == FoldedWidth) {
+            title().assertTextEquals("Settings")
+            assertEquals(0, closes)
+            escape()
+        }
+        assertEquals(1, closes)
     }
 
     @Test fun escapeInAnAddRemoteDialogWithSomethingTypedAsksBeforeItDropsIt() {
@@ -208,7 +217,7 @@ class SettingsEscapeTest {
         escapeTheLatestDialog()
         compose.onAllNodes(isDialog()).assertCountEquals(1)
         compose.onNodeWithTag("add-remote-dialog", useUnmergedTree = true).assertExists()
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
         assertEquals(0, closes)
     }
 
@@ -218,7 +227,7 @@ class SettingsEscapeTest {
         // The key reaches the settings, as when the dialog took no focus: they leave it to the dialog.
         compose.onNodeWithTag("settings-back").requestFocus()
         escape()
-        title().assertTextEquals("Remotes")
+        title().assertTextEquals("Remote Hosts")
         compose.onNodeWithTag("add-remote-dialog", useUnmergedTree = true).assertExists()
         assertEquals(0, closes)
     }

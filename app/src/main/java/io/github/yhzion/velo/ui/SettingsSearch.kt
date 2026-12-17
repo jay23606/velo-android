@@ -18,15 +18,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import io.github.yhzion.velo.PaneAlertKind
 import io.github.yhzion.velo.Settings
+import io.github.yhzion.velo.TabStart
 import io.github.yhzion.velo.TailnetState
 import io.github.yhzion.velo.SendLogsExplanation
 import io.github.yhzion.velo.core.Remote
 import io.github.yhzion.velo.core.isSshLocator
 import io.github.yhzion.velo.ui.SettingsCategory.About
-import io.github.yhzion.velo.ui.SettingsCategory.Appearance
 import io.github.yhzion.velo.ui.SettingsCategory.Keyboard
 import io.github.yhzion.velo.ui.SettingsCategory.Notifications
 import io.github.yhzion.velo.ui.SettingsCategory.Remotes
+import io.github.yhzion.velo.ui.SettingsCategory.Terminal
 import io.github.yhzion.velo.ui.SettingsCategory.Workspace
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.SearchField
@@ -52,9 +53,15 @@ internal class Prerequisite(val hint: String, val tag: String, val category: Set
 /** Which saved remotes have a setting in their details: every remote, or the ssh ones. */
 internal enum class PerRemote { Any, Ssh }
 
+// Keep the old category names together when a control moves to a different page.
+private const val AppearanceWords = "Appearance, 외관"
+private const val WorkspaceWords = "Workspace, 작업 공간"
+private const val RemotesWords = "Remotes, 원격"
+private const val AboutWords = "About, 정보"
+
 /**
  * A setting as the search finds it: its [title] and [ko] name, the words it is looked for with ([words], English and
- * Korean), its [subtitle], the other fixed lines its page writes about it ([notes]: a caption, a hint, a warning), and
+ * Korean), [sectionWords] for the new headings, its [subtitle], other fixed lines on its page ([notes]), and
  * where it is: a [category], the page under it ([level]) and its row ([tag]; null for a page itself, opened at its
  * top). [needs] says what the row waits for with these settings while the node is in its state, null while it is on
  * its page; the search then names that and goes there. A setting [perRemote] is each saved remote's own: the search
@@ -65,7 +72,59 @@ internal class SettingEntry(
     val tag: String? = null, val words: String = "", val subtitle: String? = null,
     val needs: (Settings, TailnetState) -> Prerequisite? = { _, _ -> null }, val perRemote: PerRemote? = null,
     val notes: List<String> = emptyList(),
-)
+    section: String? = null, subsection: String? = null, val sectionWords: String? = null,
+    val formerCategory: String? = when (category) {
+        Workspace -> WorkspaceWords
+        Terminal -> "$AppearanceWords, 터미널"
+        Remotes -> RemotesWords
+        About -> AboutWords
+        else -> null
+    },
+) {
+    // A section is a heading, never an extra Back step. Skip a page's own name on its result.
+    private val heading = section ?: when (level) {
+        SettingsLevel.Device -> "This device"
+        SettingsLevel.SshKey -> "SSH"
+        SettingsLevel.Updates -> "App version"
+        SettingsLevel.Licenses -> "About"
+        else -> when (category) {
+            Remotes -> "Saved"
+            About -> "About"
+            else -> null
+        }
+    }
+    val place = listOfNotNull(category.title, heading, level?.title?.takeUnless { it.isEmpty() || it == title }, subsection).joinToString(" › ")
+    // A breadcrumb query still names the page itself, even when the result shows only its parent.
+    val path = if (level?.title == title) "$place › $title" else place
+
+    // Only a title and its own headings qualify. A keyword, hint or child's
+    // location can still match, but cannot stand in for the destination.
+    private val names = listOfNotNull(title, ko, level?.title?.takeIf { tag == null }).map { it.compact() }
+    private val locations = buildSet {
+        for (aliases in listOfNotNull(formerCategory, sectionWords)) {
+            for (alias in aliases.split(", ")) add(alias.compact())
+        }
+        val parts = place.compact().split('›')
+        for (start in parts.indices) for (end in start + 1..parts.size) {
+            val location = parts.subList(start, end).joinToString("›")
+            add(location)
+            add(location.replace("›", ""))
+        }
+    }
+
+    fun namesDestination(query: String): Boolean {
+        fun here(location: String) = location in locations || oldPagePaths[location]?.contains(this) == true
+        if ('›' in query) {
+            // Root rows without a breadcrumb cannot supply a separator.
+            return '›' in path && (query.substringAfterLast('›') in names && here(query.substringBeforeLast('›')) ||
+                query.substringBefore('›') in names && here(query.substringAfter('›')))
+        }
+        return names.any { name ->
+            query == name || query.startsWith(name) && here(query.removePrefix(name)) ||
+                query.endsWith(name) && here(query.removeSuffix(name))
+        }
+    }
+}
 
 /** [prerequisite], while [on] is false with the settings: the row waits for it. */
 private fun until(prerequisite: Prerequisite, on: (Settings) -> Boolean): (Settings, TailnetState) -> Prerequisite? =
@@ -75,7 +134,7 @@ private val railDynamic = Prerequisite("Shown when Rail position is Dynamic", "w
 private val tapsOn = Prerequisite("Shown when Use tap gestures is on", "keyboard-tap-gestures", Keyboard, SettingsLevel.TapGestures)
 private val soundsOn = Prerequisite("Shown when Play activity sounds is on", "notifications-sounds", Notifications)
 private val stayOn = Prerequisite("Shown when Stay connected in the background is on", "notifications-stay-connected", Notifications)
-private val customHighlight = Prerequisite("Shown when Custom is chosen", "appearance-highlight-custom", Appearance, SettingsLevel.Highlight)
+private val customHighlight = Prerequisite("Shown when Custom is chosen", "appearance-highlight-custom", Workspace, SettingsLevel.Highlight)
 private val loggedIn = Prerequisite("Shown after you log in to Tailscale", "tailscale-node", Remotes, SettingsLevel.Device)
 private val twoRowsEdited = Prerequisite("Shown after you move a key in Two rows", "keyboard-layout", Keyboard, SettingsLevel.KeyBar)
 
@@ -118,52 +177,53 @@ private fun alertKind(kind: PaneAlertKind, ko: String): List<SettingEntry> {
     )
 }
 
+private val proxyFields = listOf(PROXY_HOST, PROXY_PORT, PROXY_USERNAME)
+
 /** Every setting the search finds, in the order of the pages. */
 internal val SettingsCatalog: List<SettingEntry> = listOf(
-    SettingEntry("Size", "크기", Appearance, tag = "appearance-size", words = "interface size, ui size, scale, 화면 크기, 인터페이스"),
-    SettingEntry("Pane style", "패널 스타일", Appearance, tag = "appearance-pane-style", words = "padding, compact, comfortable, 패널, 페인, 여백"),
-    SettingEntry("Highlight color", "강조 색", Appearance, SettingsLevel.Highlight, words = "accent, active pane, colour, 활성 패널, 색상, 하이라이트"),
-    SettingEntry("Custom color", "사용자 지정 색", Appearance, SettingsLevel.Highlight, "appearance-highlight-picker",
-        words = "custom, highlight, color picker, saturation, brightness, 사용자 지정, 색상 선택",
-        notes = listOf("Hue", "Hex", HighlightLowContrastNote), needs = until(customHighlight) { it.paneHighlight.isCustom }),
-    SettingEntry("Font", "글꼴", Appearance, SettingsLevel.Font, words = "terminal font, typeface, 폰트, 서체, 터미널 글꼴"),
-    SettingEntry(ImportFont, "글꼴 가져오기", Appearance, SettingsLevel.Font, "font-import-button", words = "ttf, otf, ttc, 폰트 가져오기"),
-    SettingEntry("Text style", "글꼴 스타일", Appearance, SettingsLevel.Font, "font-slot",
-        words = "bold, italic, bold italic, font style, face, 굵게, 기울임, 스타일"),
-    SettingEntry("Font size", "글꼴 크기", Appearance, tag = "appearance-font-size", words = "text size, zoom, 글자 크기"),
-    SettingEntry("Line height", "줄 간격", Appearance, tag = "appearance-line-height", words = "line spacing, leading, 행간"),
-    SettingEntry(TEXT_CONTRAST, "텍스트 대비 개선", Appearance, tag = "appearance-text-contrast", subtitle = TEXT_CONTRAST_LINE,
-        words = "contrast, readability, 대비, 가독성"),
-    SettingEntry(BOLD_BRIGHT, "굵은 글씨에 밝은 색", Appearance, tag = "appearance-bold-bright", words = "bold, bright, theme, 굵게, 밝은 색"),
-    SettingEntry("Cursor", "커서", Appearance, SettingsLevel.Cursor, "appearance-cursor-style", words = "caret, 캐럿"),
-    SettingEntry("Cursor style", "커서 모양", Appearance, SettingsLevel.Cursor, "appearance-cursor-style",
-        words = "cursor, block, bar, underline, 블록, 막대, 밑줄"),
-    SettingEntry("Force style", "커서 모양 고정", Appearance, SettingsLevel.Cursor, "appearance-force-cursor-style",
-        subtitle = FORCE_STYLE_LINE, words = "cursor, 커서"),
-    SettingEntry("Thickness", "커서 두께", Appearance, SettingsLevel.Cursor, "appearance-cursor-thickness", words = "cursor width, 커서"),
-    SettingEntry("Rounded corners", "둥근 모서리", Appearance, SettingsLevel.Cursor, "appearance-cursor-rounded",
-        subtitle = CURSOR_ROUNDED_LINE, words = "cursor, round, 커서"),
-    SettingEntry("Smooth movement", "부드러운 이동", Appearance, SettingsLevel.Cursor, "appearance-cursor-smooth",
-        subtitle = CURSOR_SMOOTH_LINE, words = "cursor, animation, glide, reduce motion, 커서, 애니메이션"),
-
-    SettingEntry("Show colored icons", "컬러 아이콘 표시", Appearance, tag = "appearance-icon-color",
-        words = "program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백"),
-    SettingEntry("Shell icon color", "셸 아이콘 색상", Appearance, tag = "appearance-shell-theme",
-        words = "program icons, terminal, default artwork, text color, accent color, shell icon theme, 셸 아이콘 테마, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색"),
-
-    SettingEntry("Overview", "전체 보기", Workspace, tag = "workspace-overview", subtitle = OverviewCaption, words = "overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드"),
+    SettingEntry("Size", "크기", Workspace, tag = "appearance-size", formerCategory = AppearanceWords, sectionWords = "display", words = "interface size, ui size, scale, 화면 크기, 인터페이스", section = "Appearance"),
     SettingEntry("Rail position", "레일 위치", Workspace, tag = "workspace-rail-position", subtitle = RailCaption,
-        words = "rail, sidebar, left, right, dynamic, 레일, 사이드바, 왼쪽, 오른쪽"),
-    SettingEntry("Switch action", "전환 동작", Workspace, tag = "workspace-rail-switch-action", subtitle = SwitchCaption, words = "rail, shake, double tap, hold, long press, 길게 누르기, 사이드바 버튼, 레일, 흔들기",
-        needs = until(railDynamic) { it.railPosition == RailPosition.Dynamic }),
-    SettingEntry("Minimized windows", "최소화된 창", Workspace, tag = "workspace-minimized", words = "capsule, corner, minimize, 캡슐, 모서리, 위치, 최소화"),
-    SettingEntry("Session on last tab closed", "마지막 탭 닫기", Workspace, tag = "workspace-last-tab", subtitle = LastTabCaption, words = "close tab, session, closing last tab, 탭 닫기"),
+        sectionWords = "layout, 도구 막대", words = "rail, sidebar, left, right, dynamic, 레일, 사이드바, 왼쪽, 오른쪽", section = "Toolbar"),
+    SettingEntry("Switch action", "전환 동작", Workspace, tag = "workspace-rail-switch-action", subtitle = SwitchCaption, sectionWords = "layout, 도구 막대", words = "rail, shake, double tap, hold, long press, 길게 누르기, 사이드바 버튼, 레일, 흔들기",
+        needs = until(railDynamic) { it.railPosition == RailPosition.Dynamic }, section = "Toolbar"),
+    SettingEntry("Show colored icons", "컬러 아이콘 표시", Workspace, SettingsLevel.CustomizeTabs, tag = "appearance-icon-color",
+        formerCategory = AppearanceWords, sectionWords = "$WorkspaceWords, 탭 사용자화, 도구 막대", words = "program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백", section = "Toolbar", subsection = "Tab icons"),
+    SettingEntry("Shell icon color", "셸 아이콘 색상", Workspace, SettingsLevel.CustomizeTabs, tag = "appearance-shell-theme",
+        formerCategory = AppearanceWords, sectionWords = "$WorkspaceWords, 탭 사용자화, 도구 막대", words = "program icons, terminal, default artwork, text color, accent color, shell icon theme, 셸 아이콘 테마, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색", section = "Toolbar", subsection = "Tab icons"),
+    SettingEntry("Overview", "전체 보기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-overview", subtitle = OverviewCaption, sectionWords = "layout, 탭 사용자화, 도구 막대", words = "overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드", section = "Toolbar", subsection = "Tab behavior"),
+    SettingEntry("Session on last tab closed", "마지막 탭 닫기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-last-tab", subtitle = LastTabCaption, sectionWords = "tabs & splits, 탭 사용자화, 도구 막대", words = "close tab, session, closing last tab, 탭 닫기", section = "Toolbar", subsection = "Closing tabs"),
+    SettingEntry("Pane style", "패널 스타일", Workspace, tag = "appearance-pane-style", formerCategory = AppearanceWords, sectionWords = "display", words = "padding, compact, comfortable, 패널, 페인, 여백", section = "Panes"),
+    SettingEntry("Highlight color", "강조 색", Workspace, SettingsLevel.Highlight, formerCategory = AppearanceWords, sectionWords = "display, 패널", words = "accent, active pane, colour, 활성 패널, 색상, 하이라이트", section = "Panes"),
+    SettingEntry("Custom color", "사용자 지정 색", Workspace, SettingsLevel.Highlight, "appearance-highlight-picker",
+        formerCategory = AppearanceWords, sectionWords = "display, 패널", words = "custom, highlight, color picker, saturation, brightness, 사용자 지정, 색상 선택",
+        notes = listOf("Hue", "Hex", HighlightLowContrastNote), needs = until(customHighlight) { it.paneHighlight.isCustom }, section = "Panes"),
+    SettingEntry("Balance splits after opening or closing", "분할 균형 맞추기", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-auto-balance", subtitle = BalanceCaption,
+        sectionWords = "tabs & splits, 패널 사용자화, 분할 및 포커스", words = "split, balance, panes, 자동, 분할, 균형", section = "Panes", subsection = "Splits & focus"),
+    SettingEntry("Minimized windows", "최소화된 창", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-minimized", sectionWords = "layout, 패널 사용자화, 플로팅 창", words = "capsule, corner, minimize, 캡슐, 모서리, 위치, 최소화", section = "Panes", subsection = "Floating windows"),
     SettingEntry("Undo Close lasts", "닫기 되돌리기 시간", Workspace, tag = "workspace-undo-close",
-        words = "undo, restore, reopen, 되돌리기, 실행 취소, 복원"),
-    SettingEntry("Balance splits after opening or closing", "분할 균형 맞추기", Workspace, tag = "workspace-auto-balance", subtitle = BalanceCaption,
-        words = "split, balance, panes, 자동, 분할, 균형"),
-    SettingEntry("Keep screen on while using Velo", "화면 켜짐 유지", Workspace, tag = "workspace-keep-screen-on",
-        words = "screen on, sleep, timeout, display, 화면, 절전"),
+        sectionWords = "tabs & splits", words = "undo, restore, reopen, 되돌리기, 실행 취소, 복원", section = "Undo Close"),
+
+    SettingEntry("Font", "글꼴", Terminal, SettingsLevel.Font, words = "terminal font, typeface, 폰트, 서체, 터미널 글꼴", section = "Typography"),
+    SettingEntry(ImportFont, "글꼴 가져오기", Terminal, SettingsLevel.Font, "font-import-button", words = "ttf, otf, ttc, 폰트 가져오기", section = "Typography"),
+    SettingEntry("Text style", "글꼴 스타일", Terminal, SettingsLevel.Font, "font-slot",
+        words = "bold, italic, bold italic, font style, face, 굵게, 기울임, 스타일", section = "Typography"),
+    SettingEntry("Font size", "글꼴 크기", Terminal, tag = "appearance-font-size", words = "text size, zoom, 글자 크기", section = "Typography"),
+    SettingEntry("Line height", "줄 간격", Terminal, tag = "appearance-line-height", words = "line spacing, leading, 행간", section = "Typography"),
+    SettingEntry(TEXT_CONTRAST, "텍스트 대비 개선", Terminal, tag = "appearance-text-contrast", subtitle = TEXT_CONTRAST_LINE,
+        words = "contrast, readability, 대비, 가독성", section = "Colors"),
+    SettingEntry(BOLD_BRIGHT, "굵은 글씨에 밝은 색", Terminal, tag = "appearance-bold-bright", words = "bold, bright, theme, 굵게, 밝은 색", section = "Colors"),
+    SettingEntry("Cursor", "커서", Terminal, SettingsLevel.Cursor, "appearance-cursor-style", words = "caret, 캐럿"),
+    SettingEntry("Cursor style", "커서 모양", Terminal, SettingsLevel.Cursor, "appearance-cursor-style",
+        words = "cursor, block, bar, underline, 블록, 막대, 밑줄"),
+    SettingEntry("Force style", "커서 모양 고정", Terminal, SettingsLevel.Cursor, "appearance-force-cursor-style",
+        subtitle = FORCE_STYLE_LINE, words = "cursor, 커서"),
+    SettingEntry("Thickness", "커서 두께", Terminal, SettingsLevel.Cursor, "appearance-cursor-thickness", words = "cursor width, 커서"),
+    SettingEntry("Rounded corners", "둥근 모서리", Terminal, SettingsLevel.Cursor, "appearance-cursor-rounded",
+        subtitle = CURSOR_ROUNDED_LINE, words = "cursor, round, 커서"),
+    SettingEntry("Smooth movement", "부드러운 이동", Terminal, SettingsLevel.Cursor, "appearance-cursor-smooth",
+        subtitle = CURSOR_SMOOTH_LINE, words = "cursor, animation, glide, reduce motion, 커서, 애니메이션"),
+    SettingEntry(REMOTE_PROGRAM_COPY, "프로그램의 클립보드 복사 허용", Terminal, tag = "remotes-program-copy", subtitle = REMOTE_PROGRAM_COPY_LINE,
+        formerCategory = RemotesWords, sectionWords = "권한, 터미널", words = "clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE), section = "Permissions"),
 
     SettingEntry("Key bar", "키 바", Keyboard, SettingsLevel.KeyBar, "keyboard-layout", words = "keys, extra keys, toolbar, 키바, 단축키",
         notes = listOf(OneRowHint, TwoRowsStartHint, TwoRowsHint)),
@@ -235,20 +295,18 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Log out", "로그아웃", Remotes, SettingsLevel.Device, "tailscale-log-out",
         words = "sign out, log out of tailscale, every remote disconnects, 로그아웃, 로그 아웃",
         notes = listOf(tailnetQuestion(TailnetAction.LogOut, "").text), needs = until(loggedIn) { it.tailnetControlLocked }),
-    SettingEntry(KeyPageAction.Import.label, "키 가져오기", Remotes, SettingsLevel.SshKey, "ssh-import-key",
+    SettingEntry(KeyPageAction.Import.label, "키 가져오기", Remotes, SettingsLevel.SshKey, KeyPageAction.Import.tag,
         words = "import, private key, key file, 개인 키, 키 파일"),
-    SettingEntry(KeyPageAction.Replace.label, "키 교체", Remotes, SettingsLevel.SshKey, "ssh-replace-key", subtitle = REPLACE_KEY_NOTE,
+    SettingEntry(KeyPageAction.Replace.label, "키 교체", Remotes, SettingsLevel.SshKey, KeyPageAction.Replace.tag, subtitle = REPLACE_KEY_NOTE,
         words = "new key, regenerate, phone key, 새 키, 키 바꾸기"),
     SettingEntry(AddRemoteCommand, "원격 추가", Remotes, tag = "remotes-add-remote-row",
         words = "add host, server, pair, qr code, new remote, 서버 추가, 페어링"),
-    SettingEntry(REMOTE_PROGRAM_COPY, "프로그램의 클립보드 복사 허용", Remotes, tag = "remotes-program-copy", subtitle = REMOTE_PROGRAM_COPY_LINE,
-        words = "clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE)),
     SettingEntry(REMOTE_OPEN_LINKS, "Rex의 링크와 질문", Remotes, SettingsLevel.RemoteDetails, "remote-details-open-links",
         subtitle = REMOTE_OPEN_LINKS_LINE, words = "open links, rex open, remote control, 링크", perRemote = PerRemote.Any),
     SettingEntry(TAB_STARTS_TITLE, "새 탭 시작 명령", Remotes, SettingsLevel.RemoteDetails, "remote-details-tab-starts", words = "tab starts, startup command, 새 탭",
         perRemote = PerRemote.Any, notes = listOf(TAB_STARTS_NOTE)),
     SettingEntry("Proxy", "프록시", Remotes, SettingsLevel.RemoteDetails, "remote-details-advanced", words = "socks, socks5, http proxy",
-        perRemote = PerRemote.Ssh, notes = listOf(ROUTE_NOTE, PROXY_HOST, PROXY_PORT, PROXY_USERNAME, PROXY_MISSING_NOTE, PROXY_SIGNIN_NOTE)),
+        perRemote = PerRemote.Ssh, notes = listOf(ROUTE_NOTE) + proxyFields + listOf(PROXY_MISSING_NOTE, PROXY_SIGNIN_NOTE)),
     SettingEntry("Add jump host", "점프 호스트 추가", Remotes, SettingsLevel.RemoteDetails, "remote-details-advanced",
         words = "jump, bastion, hop, proxyjump, user@host, 경유 호스트", perRemote = PerRemote.Ssh, notes = listOf(ROUTE_NOTE)),
     SettingEntry("Jump hosts", "점프 호스트", Remotes, SettingsLevel.RemoteDetails, "remote-details-advanced",
@@ -256,6 +314,8 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Host key", "호스트 키", Remotes, SettingsLevel.RemoteDetails, "remote-details-host-key", words = "fingerprint, known hosts, forget, 지문",
         perRemote = PerRemote.Ssh, notes = listOf(HOST_KEY_FORGET_TEXT)),
 
+    SettingEntry("Keep screen on while using Velo", "화면 켜짐 유지", About, tag = "workspace-keep-screen-on",
+        formerCategory = WorkspaceWords, sectionWords = "phone, 이 기기", words = "screen on, sleep, timeout, display, 화면, 절전", section = "This device"),
     SettingEntry("Updates", "업데이트", About, SettingsLevel.Updates, words = "update, upgrade, new version, 새 버전"),
     SettingEntry("Check for updates automatically", "업데이트 자동 확인", About, SettingsLevel.Updates, "updates-auto-check",
         subtitle = AUTO_CHECK_LINE, words = "update, automatic, 자동"),
@@ -268,8 +328,278 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Copy debug info", "디버그 정보 복사", About, tag = "about-copy-debug", words = "logs, report, bug, 디버그, 로그"),
 )
 
+// These two hits open navigation pages. They add no stored setting or row to the existing catalog.
+internal val SettingsNavigationEntries = listOf(
+    SettingEntry(SettingsLevel.CustomizeTabs.title, "탭 사용자화", Workspace, SettingsLevel.CustomizeTabs,
+        section = "Toolbar", words = "탭 사용자 지정, 탭 설정"),
+    SettingEntry(SettingsLevel.CustomizePanes.title, "패널 사용자화", Workspace, SettingsLevel.CustomizePanes,
+        section = "Panes", words = "패널 사용자 지정, 페인 사용자화, 패널 설정"),
+)
+private val searchable = SettingsCatalog + SettingsNavigationEntries
+private const val DestinationScore = 1
+private const val PathScore = 4
+
+private val oldPageCategories = buildMap {
+    for (level in SettingsLevel.entries) {
+        val categories = when (level) {
+            SettingsLevel.Highlight, SettingsLevel.Font, SettingsLevel.Cursor -> AppearanceWords
+            SettingsLevel.KeyBar, SettingsLevel.Macros, SettingsLevel.KeyFeel, SettingsLevel.TapGestures -> "Keyboard, 키보드"
+            SettingsLevel.AlertTypes -> "Notifications, 알림"
+            SettingsLevel.Device, SettingsLevel.SshKey -> RemotesWords
+            SettingsLevel.Updates, SettingsLevel.Licenses -> AboutWords
+            else -> continue
+        }
+        put(level, categories.split(", "))
+    }
+}
+
+private val oldPlaces = oldPageCategories.mapValues { (level, names) -> "${names.first()} › ${level.title}" }
+private val oldCategories = oldPageCategories.values.flatten().map { it.lowercase() }.toSet()
+
+private fun String.compact() = lowercase().replace(" ", "")
+
+// A space-free query can continue from an old page title into its notes ("Keybar Joy").
+// Keep the original field order. New headings and aliases are searched separately so
+// a subtitle ending in "closed" followed by "General" cannot supply "edge".
+private val compactCatalog = SettingsCatalog.associateWith { entry ->
+    val place = oldPlaces[entry.level] ?: entry.formerCategory?.substringBefore(',') ?: entry.category.title
+    val fields = listOfNotNull(entry.title, entry.ko, entry.words, entry.subtitle, place) + entry.notes
+    fields.joinToString("") { it.compact() }
+}
+
+// A complete old breadcrumb names the page and its children in catalog order.
+// Match it as a unit: a word in another heading (e.g. Terminal in Font size)
+// does not make that setting a child of Terminal font.
+private val oldPagePaths = buildMap {
+    val byLevel = SettingsCatalog.groupBy { it.level }
+    for ((level, categories) in oldPageCategories) {
+        val entries = byLevel.getValue(level)
+        val page = entries.first()
+        val names = if (level == SettingsLevel.Font) listOf(level.title, "터미널 글꼴", page.title, page.ko)
+            else listOf(level.title, page.ko)
+        for (category in categories) for (name in names) {
+            put("$category›$name".compact(), entries)
+        }
+    }
+}
+
+// A location alone is still a search. Otherwise keep each host paired with
+// its own detail, even when no pair survives the protocol check.
+private class RemoteQuery(
+    val location: List<Remote> = emptyList(), val scopes: Map<Remote, HostMatch>? = null,
+)
+
+private val details = SettingsCatalog.filter { it.perRemote != null }
+private val detailTitles = buildMap {
+    for (entry in details) {
+        put(entry.title.compact(), entry)
+        put(entry.ko.compact(), entry)
+    }
+}
+
+// Only complete, searchable editor labels can also fix a host boundary.
+// Keep the field's own wording with either indexed name of its group.
+// Notes such as the proxy password explanation remain ordinary search text.
+private val detailControls = buildMap {
+    fun group(title: String, labels: List<String>) {
+        val entry = detailTitles.getValue(title.compact())
+        for (label in labels) {
+            val field = label.removePrefix("$title ")
+            put("$title $field".lowercase(), entry)
+            put("${entry.ko} $field".lowercase(), entry)
+        }
+    }
+    group("Proxy", proxyFields)
+    group(TAB_STARTS_TITLE, TabStart.Kind.entries.map(::tabStartKindLabel))
+    group(SshDetail.HostKey.label, listOf(FORGET))
+    put(JUMP_HOST.lowercase(), detailTitles.getValue("Jump hosts".compact()))
+}
+private val compactControls = detailControls.mapKeys { it.key.compact() }
+
+// A term can come from any field of the same row. The location and the
+// host are already accounted for, so neither can supply a missing word.
+private val detailFields = details.associateWith { entry ->
+    (listOfNotNull(entry.title, entry.ko, entry.words, entry.sectionWords, entry.subtitle) + entry.notes)
+        .map { it.compact() }
+}
+private val detailKeywords = details.map { entry ->
+    "${entry.title} ${entry.ko} ${entry.words}".lowercase().split(' ', ',').toSet()
+}
+
+private fun String.detailRows(): Set<SettingEntry> {
+    val phrase = compact()
+    val terms = lowercase().split(' ').filter { it.isNotEmpty() }
+    return details.filterTo(mutableSetOf()) { entry ->
+        val fields = detailFields.getValue(entry)
+        fields.any { phrase in it } || terms.all { term -> fields.any { term in it } }
+    }
+}
+
+// A self-contained field phrase or whole keywords ("Host key fingerprint")
+// can be a general search even with a saved host named after one of its words.
+private fun String.standaloneDetail(host: String): Boolean {
+    val phrase = compact()
+    if (details.any { it.namesDestination(phrase) }) return true
+    if (detailFields.values.any { fields -> fields.any { phrase in it } }) return true
+    val terms = lowercase().split(' ').filter { it.isNotEmpty() }
+    if (detailKeywords.any { it.containsAll(terms) }) return true
+
+    // "SSH Jump hosts" already describes Jump hosts. A label "Hosts"
+    // cannot take the last word of that title away from the general search.
+    val name = host.compact()
+    return detailTitles.any { (title, row) ->
+        title.length > name.length &&
+            (title.startsWith(name) && phrase.startsWith(title) || title.endsWith(name) && phrase.endsWith(title)) &&
+            row in detailRows()
+    }
+}
+
+private val remoteCategories = RemotesWords.split(", ") + Remotes.title
+private val compactCategories = remoteCategories.map { it.compact() }
+private val categoryPattern = remoteCategories.joinToString("|") { it.split(' ').joinToString(" *", transform = Regex::escape) }
+private val categoryStart = Regex("^(?:$categoryPattern)(?: *› *| +)", RegexOption.IGNORE_CASE)
+private val categoryEnd = Regex("(?: *› *| +)(?:$categoryPattern)$", RegexOption.IGNORE_CASE)
+private val detailBoundary = Regex(" *› *| +")
+// A heading can also stand alone ("Saved › Proxy") or follow the category.
+private val remoteHeadings = SettingsCatalog.filter { it.category == Remotes }
+    .flatMap { it.place.compact().split('›').drop(1) }.toSet()
+
+private fun String.afterCategory() = categoryStart.find(this)?.let { substring(it.range.last + 1) }
+private fun String.beforeCategory() = categoryEnd.find(this)?.let { substring(0, it.range.first) }
+
+private fun String.continuesWord(typed: String): Boolean {
+    val label = replace(detailBoundary, " ")
+    return label.startsWith(typed, ignoreCase = true) && label.getOrNull(typed.length)?.isLetterOrDigit() == true
+}
+
+private class HostMatch(
+    val name: String, val hosts: List<Remote>, val wholeName: Boolean, location: String, term: String,
+    val arrow: Boolean, val reversed: Boolean,
+) {
+    val wholeToken = '›' in name && name in location.split(' ')
+    val phrase = term.compact()
+    val title = detailTitles[phrase]
+    // A field can fix a whole host's boundary. Leave compact-only aliases
+    // to the usual longest-name and keyword ranking.
+    val exact = title ?: if (wholeName) compactControls[phrase] else null
+    val rows = term.detailRows().ifEmpty { setOfNotNull(exact) }
+    val startsWithTitle = detailTitles.keys.any(phrase::startsWith)
+}
+
+/**
+ * Resolve a host independently of protocol.
+ *
+ * 1. Browse a complete name or category › name without splitting it, even
+ *    when it contains a chevron or ends in a setting title. A category plus
+ *    a field alone stays a general search, with matching hosts still visible.
+ * 2. Keep an unbroken host token ("Remote›Lab") intact. Otherwise a
+ *    chevron separates whole segments before any split on spaces. Never
+ *    use another host for a missing or unsupported detail.
+ * 3. Preserve name prefixes while typing. Without chevrons, keep every
+ *    whole name + complete title or control before trying a longer name with
+ *    a partial field. Only then resolve fuzzy matches at each end.
+ */
+private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
+    val plain = '›' !in text
+    if (saved.isEmpty() || (' ' !in text && plain)) return null
+    // "Proxy port" searches all eligible hosts even if one is named "port".
+    // Keep word boundaries here: "Hostkey Forget" can name the host "Forget".
+    if (plain && text.lowercase().replace(detailBoundary, " ") in detailControls) return null
+    val labels = saved.groupBy(::remoteName)
+    val folded = saved.groupBy { remoteName(it).lowercase() }
+    val joined = saved.groupBy { remoteName(it).compact() }
+    fun lookup(name: String) = labels[name] ?: folded[name.lowercase()] ?: joined[name.compact()]
+
+    if (text.lowercase() in folded) return null
+    val start = categoryStart.find(text)?.range
+    val end = categoryEnd.find(text)?.range
+    val locations = listOfNotNull(start?.let { text.substring(it.last + 1) }, end?.let { text.substring(0, it.first) })
+    val searches = listOf(text) + locations
+    if (searches.any { it.compact() in detailTitles || it.compact() in compactCategories }) return null
+    for (location in locations) lookup(location)?.let { return RemoteQuery(it) }
+
+    // "Lab Prox" can still be "Lab Proxy East".
+    val prefixes = searches.filter { q ->
+        val prefix = q.compact()
+        joined.keys.any { it.startsWith(prefix) }
+    }
+    if (plain && prefixes.isNotEmpty()) return null
+
+    val matches = mutableListOf<HostMatch>()
+    var explicit = false
+    fun consider(location: String, term: String, arrow: Boolean, reversed: Boolean) {
+        if ('›' in term || term.isEmpty() || term.compact() in compactCategories) return
+        if (location.compact() in compactCategories) return
+        if (arrow && location.compact().substringAfterLast('›') !in remoteHeadings && term.compact() !in remoteHeadings) {
+            explicit = true
+        }
+        val names = listOfNotNull(location, location.afterCategory(), if (reversed) location.beforeCategory() else null)
+        for (name in names) {
+            val hosts = lookup(name) ?: continue
+            if (arrow) explicit = true
+            val match = HostMatch(name, hosts, name.lowercase() in folded, location, term, arrow, reversed)
+            if (match.rows.isNotEmpty()) matches += match
+            // A category can be part of the name ("원격 개발"). Stripping
+            // it at this same boundary doesn't identify a second host.
+            if (plain && name == location && match.wholeName) break
+        }
+    }
+    for (gap in detailBoundary.findAll(text)) {
+        // Neither "Remote" nor "Hosts" can consume half of the category.
+        if (start != null && gap.range.last < start.last || end != null && gap.range.first > end.first) continue
+        val left = text.substring(0, gap.range.first)
+        val right = text.substring(gap.range.last + 1)
+        val arrow = '›' in gap.value
+        consider(left, right, arrow, false)
+        consider(right, left, arrow, true)
+    }
+
+    // "lab host key" names Lab's Host key even with a host called Lab Host.
+    // lookup prefers exact spelling. Exclude aliases that only match without spaces.
+    // Two complete readings can name different rows on different hosts.
+    if (plain) {
+        val complete = matches.filter { it.exact != null && it.wholeName }
+        if (complete.isNotEmpty()) return RemoteQuery(scopes = buildMap {
+            for (match in complete) {
+                // "Lab Add jump host" still names Lab's entire Add jump host
+                // row. A field inside that title cannot move "Add" to the host.
+                if (match.title == null && complete.any {
+                    it.title != null && it.reversed == match.reversed && match.phrase in it.phrase
+                }) continue
+                for (host in match.hosts) put(host, match)
+            }
+        })
+    }
+
+    // Resolve each end independently. Keep the longest matching name
+    // before comparing field phrases and aliases across directions.
+    val boundary = compareBy<HostMatch> { !it.wholeName }
+        .thenByDescending { it.wholeToken }.thenByDescending { it.arrow }
+    val candidates = matches.groupBy { it.reversed }.values.map { direction ->
+        direction.minWith(boundary.thenByDescending { it.name.length })
+    }
+    val best = candidates.minWithOrNull(boundary.thenBy { it.name !in labels }
+        .thenBy { it.exact == null }.thenByDescending { it.startsWithTitle }.thenBy { it.reversed })
+
+    // After an explicit separator keep an unfinished word in "Lab › Nor…".
+    for (q in prefixes) {
+        val prefix = q.compact()
+        if (best?.arrow != true) return null
+        val typed = q.replace(detailBoundary, " ")
+        if (best.exact == null && labels.keys.any { it.compact().startsWith(prefix) && it.continuesWord(typed) }) return null
+    }
+    if (best == null) return if (explicit) RemoteQuery(scopes = emptyMap()) else null
+    if (!best.arrow && best.exact == null && searches.any { it.standaloneDetail(best.name) }) return null
+    return RemoteQuery(scopes = best.hosts.associateWith { best })
+}
+
 /** The setting whose row is [tag] (the page's own, not a saved remote's); null for a tag no setting has. */
 internal fun catalogEntry(tag: String): SettingEntry? = SettingsCatalog.firstOrNull { it.tag == tag && it.perRemote == null }
+
+/** The Custom swatch is a search destination without a catalog row of its own. */
+internal fun isSettingOnPage(tag: String, category: SettingsCategory?, level: SettingsLevel?): Boolean =
+    SettingsCatalog.any { it.tag == tag && it.category == category && it.level == level } ||
+        (tag == customHighlight.tag && category == customHighlight.category && level == customHighlight.level)
 
 /** The page and row of the setting [tag], as the catalog places it. */
 internal fun settingRoute(tag: String): SettingsRoute {
@@ -280,52 +610,122 @@ internal fun settingRoute(tag: String): SettingsRoute {
 /** A setting the search found: its [title], where it is ([place]), what it waits for ([hint]), and where picking it goes. */
 internal data class SettingsHit(val key: String, val title: String, val place: String, val hint: String?, val route: SettingsRoute)
 
+private fun SettingEntry.hit(settings: Settings, tailnet: TailnetState): SettingsHit {
+    val waits = needs(settings, tailnet)
+    return SettingsHit(keyOf(title), title, place, waits?.hint,
+        waits?.route ?: SettingsRoute(category, level, setting = tag))
+}
+
 /**
- * The settings [query] finds, the best first: a name, English or Korean, that is the words, then one that starts with
- * them, then one holding them, then the other words, the lines written about it and the place. Every word of the
+ * The settings [query] finds, the best first: an exact English or Korean name, a name qualified by its location,
+ * a prefix, then a substring, then other words, the lines written about it and the place. Every word of the
  * query must be found. A row hidden behind another setting, with these [settings] and the node in [tailnet]
  * ([SettingEntry.needs]), is found with that setting's hint, and goes to it. A saved remote's own settings are listed
  * for each remote in [saved], and none is chosen for the person when there is none.
  */
 internal fun searchSettings(query: String, settings: Settings, saved: List<Remote>, tailnet: TailnetState): List<SettingsHit> {
-    val words = query.trim().lowercase()
+    val text = query.trim()
+    val words = text.lowercase()
     if (words.isEmpty()) return emptyList()
-    val found = mutableListOf<Pair<Int, SettingsHit>>()
-    fun offer(title: String, ko: String, others: List<String?>, hit: () -> SettingsHit) {
-        score(words, title, ko, others.filterNotNull())?.let { found += it to hit() }
+    val path = '›' in words
+    val compact = if (path) words.replace(" ", "") else null
+    val page = compact?.let(oldPagePaths::get)
+    // A joined word can straddle the spaces in the former page title ("Terminalfon").
+    // Only add missing hits while typing. Keep ordinary keyword matches and their scores.
+    val partial = if (compact != null && page == null)
+        oldPagePaths.filterKeys { it.startsWith(compact) }.values.flatten().toSet() else emptySet()
+    // While typing an old breadcrumb keep its original page and child order.
+    val destination = if (partial.isEmpty()) compact ?: words.compact() else null
+    // Keep the separator as a required token even in a partial path.
+    val tokens = (if (path) words.replace("›", " › ") else words).split(' ').filter { it.isNotEmpty() }
+    // For old breadcrumbs, a saved name must supply the separator itself. Preserve
+    // the original word boundaries too: "Remotes›SSH" was a single search term.
+    val oldPath = compact?.substringBefore('›') in oldCategories
+    val remoteTokens = if (oldPath) words.split(' ').filter { it.isNotEmpty() } else tokens
+    // A second chevron can separate a host from a detail even under "원격".
+    val named = if (oldPath && words.count { it == '›' } == 1) null else remoteQuery(text, saved)
+    val scoped = named?.scopes
+    val hosts = when {
+        named == null -> saved
+        // An unsupported exact title rules out that host, including its
+        // incidental keyword hits. It never reopens the search on a sibling.
+        scoped != null -> scoped.keys.filter {
+            scoped.getValue(it).exact?.perRemote != PerRemote.Ssh || isSshLocator(it.url)
+        }
+        else -> {
+            // Keep longer matching locations while browsing. A shorter name
+            // cannot supply half the caption and a detail the other half.
+            val caption = remoteName(named.location.first()).compact()
+            saved.filter {
+                val name = remoteName(it).compact()
+                it in named.location || name != caption && caption in name
+            }
+        }
     }
-    for (entry in SettingsCatalog) {
-        val place = placeOf(entry.category, entry.level)
-        val others = listOf(entry.words, entry.subtitle, place) + entry.notes
+    val ssh = hosts.filter { isSshLocator(it.url) }
+    val found = mutableListOf<Pair<Int, SettingsHit>>()
+    fun offerRemote(
+        title: String, ko: String, others: List<String>, joined: String, exact: Boolean = false,
+        scopedRank: Int? = null, hit: () -> SettingsHit,
+    ) {
+        val rank = scopedRank ?: score(words, remoteTokens, title, ko, others, joined, exact, joinKorean = !oldPath)
+        if (rank != null) found += rank to hit()
+    }
+    for (entry in searchable) {
+        // A complete path fixes the catalog results, but can also be a saved remote's name.
+        if (page != null && entry.perRemote == null) {
+            if (entry in page) found += PathScore to entry.hit(settings, tailnet)
+            continue
+        }
+        // The unchanged categories have no former name supplying their Korean path prefix.
+        val category = if (path) when (entry.category) {
+            Keyboard -> "키보드"
+            Notifications -> "알림"
+            else -> entry.formerCategory
+        } else entry.formerCategory
+        val joined = compactCatalog[entry].orEmpty()
+        val exact = destination != null && !(oldPath && entry.perRemote != null) && entry.namesDestination(destination)
+        val others = if (oldPath && entry.perRemote != null)
+            listOfNotNull(entry.words, entry.subtitle, RemotesWords.substringBefore(',')) + entry.notes
+        else listOfNotNull(entry.words, entry.sectionWords, entry.subtitle, if (path) entry.path else entry.place, category) + entry.notes
         val remotes = when (entry.perRemote) {
             null -> null
-            PerRemote.Any -> saved
-            PerRemote.Ssh -> saved.filter { isSshLocator(it.url) }
+            PerRemote.Any -> hosts
+            PerRemote.Ssh -> ssh
         }
         when {
-            remotes == null -> offer(entry.title, entry.ko, others) {
-                val waits = entry.needs(settings, tailnet)
-                // A page result already names the page. Its children still need the full path.
-                val parent = if (entry.title == entry.level?.title) entry.category.title else place
-                SettingsHit(keyOf(entry.title), entry.title, parent, waits?.hint,
-                    waits?.route ?: SettingsRoute(entry.category, entry.level, setting = entry.tag))
+            remotes == null -> {
+                val rank = score(words, tokens, entry.title, entry.ko, others, joined, exact)
+                if (rank != null || entry in partial) found += (rank ?: PathScore) to entry.hit(settings, tailnet)
             }
-            remotes.isEmpty() -> offer(entry.title, entry.ko, others) {
+            remotes.isEmpty() && named != null -> continue
+            remotes.isEmpty() -> offerRemote(entry.title, entry.ko, others, joined, exact) {
                 val hint = if (entry.perRemote == PerRemote.Ssh) "In an SSH remote's details" else "In a saved remote's details"
                 SettingsHit(keyOf(entry.title), entry.title, Remotes.title, hint, settingRoute("remotes-add-remote-row"))
             }
             else -> for (remote in remotes) {
+                val scope = scoped?.get(remote)
+                if (scope != null && entry !in scope.rows) continue
                 val name = remoteName(remote)
-                offer(entry.title, entry.ko, others + name) {
+                val rank = when {
+                    named == null -> null
+                    scope != null && (scope.exact == null || scope.exact == entry) -> DestinationScore
+                    scoped == null && remote in named.location && entry == details.first() -> DestinationScore
+                    else -> null
+                }
+                offerRemote(entry.title, entry.ko, others + name, joined + name.compact(), exact, rank) {
                     SettingsHit(keyOf(entry.title) + "@" + remote.id, entry.title, "${Remotes.title} › $name", null,
                         SettingsRoute(Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id, setting = entry.tag))
                 }
             }
         }
     }
-    for (remote in saved) {
+    // A bare name keeps its page. Break case-insensitive ties by spelling.
+    val pages = if (scoped != null) emptyList() else saved.sortedBy { remoteName(it) != text }
+    for (remote in pages) {
         val name = remoteName(remote)
-        offer(name, "", listOf(remote.url, "remote, host, server, 원격, 서버")) {
+        val others = listOf(remote.url, "remote, host, server, 원격, 서버")
+        offerRemote(name, "", others, name.compact() + others.joinToString("") { it.compact() }) {
             SettingsHit("remote@" + remote.id, name, Remotes.title, null, SettingsRoute(Remotes, SettingsLevel.RemoteDetails, remoteId = remote.id))
         }
     }
@@ -335,25 +735,38 @@ internal fun searchSettings(query: String, settings: Settings, saved: List<Remot
 /** How a saved remote is named: its label, else its address. */
 internal fun remoteName(remote: Remote): String = remote.label.ifBlank { remote.url }
 
-private fun placeOf(category: SettingsCategory, level: SettingsLevel?): String =
-    if (level == null || level == SettingsLevel.RemoteDetails) category.title else "${category.title} › ${level.title}"
-
 private fun keyOf(title: String) = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
 /**
  * How well [words] name a setting called [title] and, in Korean, [ko], whose [others] are its other words; null when
- * they do not. Either name that is the words comes first, then one that starts with them, then one holding them.
+ * they do not. A literal name (including a saved host) beats a qualified title, then a prefix, then a substring.
  */
-private fun score(words: String, title: String, ko: String, others: List<String>): Int? {
+private fun score(
+    words: String, tokens: List<String>, title: String, ko: String, others: List<String>, joined: String, exact: Boolean, joinKorean: Boolean = true,
+): Int? {
     val names = listOf(title.lowercase(), ko.lowercase()).filter { it.isNotEmpty() }
-    val tokens = words.split(' ').filter { it.isNotEmpty() }
-    val all = (names + others.map { it.lowercase() }).joinToString(" ")
-    if (!tokens.all { it in all } && words.replace(" ", "") !in all.replace(" ", "")) return null
+    if (words in names) return 0
+    // A compact path may join words within each segment. Plain searches
+    // still have to match the original fields before their rank changes.
+    if (exact && '›' in words) return DestinationScore
+    val fields = names + others.map { it.lowercase() }
+    val all = fields.joinToString(" ")
+    val compact = words.replace(" ", "")
+    if (!tokens.all { it in all } && compact !in joined && fields.none { compact in it.replace(" ", "") }) {
+        if (!joinKorean) return null
+        // Korean names can include English words (SSH 키). A joined token must still
+        // come from one field. Rank the original names and words below.
+        for (token in tokens) {
+            if (token in all) continue
+            if (token.none { it in '가'..'힣' } || !token.all { it in '가'..'힣' || it in 'a'..'z' }) return null
+            if (fields.none { token in it.replace(" ", "") }) return null
+        }
+    }
     return when {
-        names.any { it == words } -> 0
-        names.any { it.startsWith(words) } -> 1
-        names.any { name -> tokens.all { it in name } } -> 2
-        else -> 3
+        exact -> DestinationScore
+        names.any { it.startsWith(words) } -> 2
+        names.any { name -> tokens.all { it in name } } -> 3
+        else -> PathScore
     }
 }
 

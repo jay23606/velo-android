@@ -6,8 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +18,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
@@ -53,15 +56,21 @@ private fun faceMetrics(face: Typeface): FaceMetrics {
     return FaceMetrics(paint.measureText("M") / 100f, cellLineHeight(face))
 }
 
+// Two cells at size 24 and 3× pinch, with a small inset on each side.
+internal val ZoomSampleWidth = 96.dp
+
 /**
- * Under the Font size slider: a few terminal lines in the terminal's font at the chosen size, as
+ * Under the Font size slider or beside [controls]: a few terminal lines in the terminal's font at the chosen size, as
  * the terminal draws them (each cell 0.6 of the size wide and as high as the font's line at the
  * size its 'M' fills that width, times the Line height factor, on the pane's black with its
  * padding), and how many columns and rows the focused pane holds at them.
  * Both follow the focused pane's pinch scale, so they show what that pane will show.
  */
 @Composable
-internal fun FontSizePreview(host: SettingsHost) {
+internal fun FontSizePreview(
+    host: SettingsHost, pane: PaneText?, beside: Boolean,
+    controls: @Composable (inlinePreview: (@Composable () -> Unit)?) -> Unit,
+) {
     val settings = host.settings
     val font = settings.font
     val rasterizer = host.rasterizer
@@ -80,7 +89,6 @@ internal fun FontSizePreview(host: SettingsHost) {
     val shown = fontSizeValue(settings.fontSize)
     // The focused pane's text size in px, its pinch scale with it, else the setting's; in the
     // terminal's own linear sp ([AppController] pxPerSp), not Compose's, which grows large text less.
-    val pane = host.focusedPaneText()
     val fontPx = pane?.fontPx ?: (settings.fontSize * density.density * density.fontScale).coerceAtLeast(4f)
     // The line height the core uses: the face's own, or the rasterizer's while the face loads or failed to, scaled by
     // the person's Line height factor (#907) as every core is sent it.
@@ -94,14 +102,16 @@ internal fun FontSizePreview(host: SettingsHost) {
     // its height and the rows under it hold still while the slider moves; the lines in it keep the terminal's own height.
     val tallest = ceil(fontPx * effectiveLineHeight(fontLineHeight, LineHeightScaleRange.endInclusive))
     val least = with(density) { (tallest * 2).toDp() } + inset * 2
-    Column(Modifier.fillMaxWidth()) {
+    val sampleBox = @Composable {
+        val side = if (beside) VeloTheme.space.s4 else VeloTheme.space.s14
         BoxWithConstraints(
             Modifier.fillMaxWidth().testTag("appearance-font-sample").heightIn(min = least).clip(shape).background(backdrop.surface)
-                .border(sizes.edge, VeloTheme.surface.divider, shape).padding(horizontal = VeloTheme.space.s14, vertical = inset)
+                .border(sizes.edge, VeloTheme.surface.divider, shape).padding(horizontal = side, vertical = inset)
                 .clearAndSetSemantics {
                     if (failure != null) liveRegion = LiveRegionMode.Polite
                     contentDescription = failure ?: if (face == null) "Loading preview…" else "Preview of ${font.label} at $shown"
                 },
+            contentAlignment = if (beside) Alignment.Center else Alignment.TopStart,
         ) {
             if (failure != null) {
                 Text(failure, style = VeloTheme.type.caption, color = VeloTheme.surface.dangerText)
@@ -131,13 +141,17 @@ internal fun FontSizePreview(host: SettingsHost) {
                         example("~/src/web", " main", "app  docs  native", "  0O 1lI 한글"),
                         example("~/src", " main", "app", "  0O 1lI 한글"),
                         example("~", "", "app", "  0O"),
+                        example("", "", "app", ""),
+                        buildAnnotatedString { append("ls\n0O") },
                     ).firstOrNull { measure.measure(it, style, softWrap = false).size.width <= available }
-                        ?: example("", "", "app", "")
+                        ?: buildAnnotatedString { append("0\nO") }
                 }
                 Text(sample, Modifier.testTag("appearance-font-lines"), color = backdrop.text,
                     maxLines = 2, softWrap = false, style = style)
             }
         }
+    }
+    val gridSize = @Composable {
         val paneSize = pane?.paneSize
         if (paneSize != null) {
             val grid = gridFit(paneSize.width, paneSize.height, fontPx, lineHeight, pad * density.density)
@@ -146,5 +160,22 @@ internal fun FontSizePreview(host: SettingsHost) {
                 Modifier.padding(top = inset).testTag("appearance-font-grid"), style = VeloTheme.type.caption, color = VeloTheme.surface.secondary,
             )
         }
+    }
+    val inlinePreview = @Composable {
+        Column(Modifier.fillMaxWidth()) {
+            sampleBox()
+            gridSize()
+        }
+    }
+    // Only the sample moves. The controls keep the same composition and the focused slider
+    // stays attached when a resize or larger type puts the sample back between the sliders.
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f).padding(end = if (beside) VeloTheme.space.s8 else 0.dp)) {
+                controls(if (beside) null else inlinePreview)
+            }
+            if (beside) Column(Modifier.width(ZoomSampleWidth).align(Alignment.CenterVertically)) { sampleBox() }
+        }
+        if (beside) gridSize()
     }
 }

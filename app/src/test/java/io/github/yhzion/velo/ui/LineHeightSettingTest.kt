@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Appearance › Terminal › Line height (#907): a factor on the font's own line height, kept like the font size, sent to
+ * Terminal › Line height (#907): a factor on the font's own line height, kept like the font size, sent to
  * every core as the effective `fontLineHeight`, and drawn by the font size sample and its grid the same way.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -149,7 +149,7 @@ class LineHeightSettingTest {
             CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
                 VeloTheme(UiSize.Medium) {
                     OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Appearance))
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal))
                     }
                 }
             }

@@ -176,7 +176,15 @@ class RemoteControlSettingTest {
         assertFalse(ShadowVeloCore.commandsByCore[thirdCore].orEmpty().any { "\"key\":\"remoteControl\"" in it })
     }
 
-    @Test fun programsMayCopyIsOffUntilThePersonTurnsItOnAndEveryCoreHearsIt() {
+    @Test fun programsMayCopyIsOffUntilThePersonTurnsItOnAndEveryCoreHearsIt() = programCopy(savedOn = false)
+
+    @Test fun programsMayCopyAlreadyEnabledOpensWithoutPushing() = programCopy(savedOn = true)
+
+    private fun programCopy(savedOn: Boolean) {
+        if (savedOn) {
+            val context = ApplicationProvider.getApplicationContext<Application>()
+            Settings(context.getSharedPreferences("fidelity-settings", Context.MODE_PRIVATE)).saveProgramCopy(true)
+        }
         val pushed = mutableListOf<Pair<String, Any>>()
         lateinit var fake: FakeSettingsHost
         compose.setContent {
@@ -191,16 +199,25 @@ class RemoteControlSettingTest {
             CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
                 VeloTheme(UiSize.Medium) {
                     OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Remotes))
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal))
                     }
                 }
             }
         }
         compose.waitForIdle()
-        assertFalse(fake.settings.programCopy)
+        assertTrue(pushed.isEmpty())
+        compose.onNodeWithTag("remotes-program-copy-note").performScrollTo().assertTextEquals(REMOTE_PROGRAM_COPY_NOTE)
+        assertEquals(savedOn, fake.settings.programCopy)
         val copy = compose.onNodeWithTag("remotes-program-copy-row").performScrollTo()
         compose.onNodeWithTag("remotes-program-copy-label", useUnmergedTree = true).assertTextEquals(REMOTE_PROGRAM_COPY)
         compose.onNodeWithTag("remotes-program-copy-caption", useUnmergedTree = true).assertTextEquals(REMOTE_PROGRAM_COPY_LINE)
+        if (savedOn) {
+            copy.assertIsOn().performClick()
+            compose.waitForIdle()
+            copy.assertIsOff()
+            assertEquals(listOf<Pair<String, Any>>("programCopy" to false), pushed)
+            return
+        }
         copy.assertIsOff().performClick()
         compose.waitForIdle()
         copy.assertIsOn()

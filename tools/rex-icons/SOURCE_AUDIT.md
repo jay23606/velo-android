@@ -25,7 +25,7 @@ Check the original file hash before conversion and the archive hash before readi
 of Velo's MIT license. Recheck the grants before commercial use, particularly for Julia, Typst,
 Vercel, Turborepo, Vite and Vite+. Where needed, replace the mark or obtain permission.
 Ship the recorded credits and applicable license texts with the assets through `NOTICE` and
-Settings > About > Open source licenses. An attribution cannot replace an additional required grant.
+Settings > General > About > Open source licenses. An attribution cannot replace an additional required grant.
 
 ## Approved presentation
 

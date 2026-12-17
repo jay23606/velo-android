@@ -194,7 +194,7 @@ private fun KeyBarSettings(s: Settings) {
         // The page opens on the layout this window uses and stays on the chosen one: an edit that changes which layout
         // the window uses moves the dot, not the editor under the hand.
         var layout by rememberSaveable { mutableStateOf(opens ?: used) }
-        LaunchedEffect(shown) { if (shown?.tag == SplitAgainRow) layout = KeyBarLayout.TwoRows }
+        LaunchedEffect(shown) { if (shown?.pendingTag == SplitAgainRow) layout = KeyBarLayout.TwoRows }
         Column {
             GroupCard(Modifier.testTag("keyboard-key-bar-group")) {
                 LayoutRow(layout, used, varies) {

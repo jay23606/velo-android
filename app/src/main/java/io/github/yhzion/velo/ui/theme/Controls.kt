@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
+import io.github.yhzion.velo.ui.LocalPageScroll
 import kotlinx.coroutines.delay
 
 // The controls of a settings sheet, as the redesign's Controls board draws them: a group and its
@@ -149,9 +150,14 @@ fun Modifier.groupInset(): Modifier {
  */
 @Composable
 fun GroupHeader(text: String, modifier: Modifier = Modifier, first: Boolean = false) {
+    GroupHeader(text, modifier, top = VeloTheme.medium(if (first) 12.dp else 20.dp), bottom = VeloTheme.space.s8)
+}
+
+@Composable
+internal fun GroupHeader(text: String, modifier: Modifier, top: Dp, bottom: Dp) {
     Text(
         text,
-        modifier.fillMaxWidth().padding(start = VeloTheme.space.s16, end = VeloTheme.space.s12, top = VeloTheme.medium(if (first) 12.dp else 20.dp), bottom = VeloTheme.space.s8)
+        modifier.fillMaxWidth().padding(start = VeloTheme.space.s16, end = VeloTheme.space.s12, top = top, bottom = bottom)
             .lineBoxOrTaller(VeloTheme.type.caption).semantics { heading() },
         style = VeloTheme.type.caption, fontWeight = FontWeight.Medium, color = VeloTheme.colors.textOnRaised,
     )
@@ -204,12 +210,49 @@ internal fun tagged(tag: String?, part: String): Modifier = if (tag != null) Mod
  * jump is a new ask, so the same row asked for again is brought into view and marked again, even while it still is.
  */
 @Stable
-internal class ShownSetting(initial: String?) {
+internal class ShownSetting(val initial: String?) {
     var tag by mutableStateOf(initial)
         private set
-    // A page with asynchronous groups can move the marked row while its highlight is still visible.
+    // Layout changes above a pending row can interrupt its first scroll.
     var pageOffset by mutableIntStateOf(0)
 
+    // A different row can take over a live mark (Control server after login). Reattaching
+    // the same row never repeats the jump, and a transfer never re-arms the saved request.
+    private var reachedRow by mutableStateOf<String?>(null)
+    val pendingTag get() = if (reachedRow == null) tag else null
+
+    fun needsReveal(row: String) = tag != null && reachedRow != row
+
+    // Transferring the mark does not restart its deadline.
+    private val mark by lazy { Animatable(1f) }
+    val alpha get() = mark.value
+
+    @Composable
+    fun FadeEffect() {
+        if (reachedRow != null && tag != null) LaunchedEffect(this) {
+            delay(2_000)
+            mark.animateTo(0f, tween(1_000))
+            shown()
+        }
+    }
+
+    // Compose also reports bringIntoView as nested user input. After a layout change
+    // the next reveal can start before the cancelled one's finally block runs.
+    private var revealsInFlight = 0
+    suspend fun reveal(requester: BringIntoViewRequester, row: String) {
+        if (!needsReveal(row)) return
+        revealsInFlight++
+        try {
+            requester.bringIntoView()
+            reachedRow = row
+        } finally {
+            revealsInFlight--
+        }
+    }
+
+    fun cancelOnScroll() {
+        if (revealsInFlight == 0) shown()
+    }
 
     /** The row is in view and was marked: coming back to the page scrolls nowhere. */
     fun shown() { tag = null }
@@ -225,22 +268,32 @@ internal val LocalShownSetting = staticCompositionLocalOf<ShownSetting?> { null 
  * row of a page opened elsewhere keep the modifier they were given.
  */
 @Composable
-internal fun Modifier.shownSetting(tag: String?): Modifier {
+internal fun Modifier.shownSetting(tag: String?, standIn: String? = null): Modifier {
     if (tag == null) return this
-    val shown = LocalShownSetting.current?.takeIf { it.tag == tag } ?: return this
-    val requester = remember { BringIntoViewRequester() }
-    val mark = remember(shown) { Animatable(1f) }
+    val shown = LocalShownSetting.current ?: return this
+    if (tag != shown.initial) return this
+    // Only a scrollable settings page can follow a stand-in and yield to manual scrolling.
+    val row = if (standIn != null && LocalPageScroll.current != null) standIn else tag
+    // A live mark can transfer to the setting's own row as well as to a stand-in.
+    // Keep only that transfer attached if the mark fades before the scroll finishes.
+    var transferring by remember(shown, row) { mutableStateOf(false) }
+    val marked = shown.tag == tag
+    if (!marked && !transferring) return this
+    val mark = if (marked) Modifier.background(VeloTheme.surface.selected.copy(alpha = shown.alpha)) else Modifier
+    if (marked && !shown.needsReveal(row)) return then(mark)
     // Asked once the row has its place: a request before the first layout has no rectangle to bring into view.
+    val requester = remember { BringIntoViewRequester() }
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(shown, placed, shown.pageOffset) {
-        if (!placed) return@LaunchedEffect
-        requester.bringIntoView()
-        delay(2_000)
-        mark.animateTo(0f, tween(1_000))
-        shown.shown()
+    if (placed) LaunchedEffect(shown, shown.pageOffset, row) {
+        transferring = shown.pendingTag == null
+        try {
+            shown.reveal(requester, row)
+        } finally {
+            transferring = false
+        }
     }
     return this.onGloballyPositioned { if (!placed) placed = true }
-        .bringIntoViewRequester(requester).background(VeloTheme.surface.selected.copy(alpha = mark.value))
+        .bringIntoViewRequester(requester).then(mark)
 }
 
 /**
