@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.48.0 - 2026-12-17
+
 ### Added
 
 - In Settings > Interface > Color scheme, choose Auto, Light or Dark for the app without changing terminal colors.
