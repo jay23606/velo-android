@@ -62,12 +62,13 @@ import io.github.yhzion.velo.ui.opaque
 import io.github.yhzion.velo.ui.theme.BackdropSource
 import io.github.yhzion.velo.ui.theme.LocalBackdropSource
 import io.github.yhzion.velo.ui.theme.LocalKeyLiftBoost
-import io.github.yhzion.velo.ui.theme.LocalLightSystemBars
 import io.github.yhzion.velo.ui.theme.NativeKeyLiftBoost
 import io.github.yhzion.velo.ui.theme.ProvideHaptics
 import io.github.yhzion.velo.ui.icon.LocalShellIconTheme
 import io.github.yhzion.velo.ui.icon.LocalTabIconColorMode
+import io.github.yhzion.velo.ui.theme.SystemBarBackground
 import io.github.yhzion.velo.ui.theme.VeloColors
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.isLight
 import io.github.yhzion.velo.ui.theme.palette
@@ -244,17 +245,18 @@ class MainActivity : ComponentActivity() {
         // splash, Start and the workspace stay dark even in Light. Dialogs own their windows.
         val colors = VeloTheme.colors
         val edges = when {
+            splash -> VeloPalettes.dark.sidebar
             notice || paired != null || pairing || tailscale -> colors.chrome
             conn == null || openingView != OpeningView.None -> colors.sidebar
+            gate?.showWorkspaceNotice == true -> colors.chrome
             else -> colors.backdrop
         }
-        val lightBars = !splash && edges.isLight
-        WindowColors(root, colors, lightBars)
-        CompositionLocalProvider(LocalLightSystemBars provides lightBars) {
+        WindowColors(root, colors, edges.isLight)
+        SystemBarBackground(edges.surface) {
             // Opened, failed, or never saved: the workspace (or the start screen) takes over and a later Connect starts again.
             if (opening != null && openingView == OpeningView.None) SideEffect { opening = null }
             when {
-                notice -> PaneNotificationNotice(gate!!)
+                notice -> PaneNotificationNotice(gate)
                 paired != null -> PairingConnection(app, paired, app::finishPairing)
                 pairing -> PairingScreen(
                     add = { app.pairRemote("", it) },

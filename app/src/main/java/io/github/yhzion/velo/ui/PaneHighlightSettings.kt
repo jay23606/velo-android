@@ -80,12 +80,15 @@ import io.github.yhzion.velo.ui.theme.shownSetting
 /** A 0xRRGGBB colour, opaque. */
 fun opaque(rgb: Int): Color = Color(0xFF000000.toInt() or (rgb and 0xFFFFFF))
 
-/** Keep the chosen RGB intact. Only a disc that blends into its card needs a contrasting edge. */
-internal fun SurfaceColors.swatchOutline(fill: Color): Color? {
-    val a = fill.luminance() + 0.05f
-    val b = raised.luminance() + 0.05f
-    return if (maxOf(a, b) / minOf(a, b) < MinHighlightContrast) text else null
+private fun Color.contrastWith(other: Color): Float {
+    val a = luminance() + 0.05f
+    val b = other.luminance() + 0.05f
+    return maxOf(a, b) / minOf(a, b)
 }
+
+/** Keep the chosen RGB intact. Only a disc that blends into its card needs a contrasting edge. */
+internal fun SurfaceColors.swatchOutline(fill: Color): Color? =
+    if (fill.contrastWith(raised) < MinHighlightContrast) text else null
 
 /** The hue track of the custom picker: red through the hues back to red. */
 private val HueTrack = listOf(0f, 60f, 120f, 180f, 240f, 300f, 359f).map { opaque(Hsv(it, 1f, 1f).rgb()) }
@@ -261,8 +264,16 @@ private fun Swatch(fill: Color?, ring: Brush?, selected: Boolean, empty: Boolean
         val mark = if (selected) Icons.Default.Check else if (empty) Icons.Default.Add else null
         // The check sits on an arbitrary user colour. Keep the same light/dark inks in both modes.
         val swatch = VeloPalettes.dark.sheet
-        val markTint = if (fill != null && fill.luminance() > 0.3f) swatch.onAccent else swatch.text
-        if (mark != null) Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.sizes.iconRow else VeloTheme.sizes.iconInline), tint = if (empty) c.text else markTint)
+        if (mark != null) {
+            val tint = when {
+                empty || fill == null -> c.text
+                // Preserve the preset checks. Only Custom can have an arbitrary fill.
+                ring == null -> if (fill.luminance() > 0.3f) swatch.onAccent else swatch.text
+                fill.contrastWith(swatch.onAccent) > fill.contrastWith(swatch.text) -> swatch.onAccent
+                else -> swatch.text
+            }
+            Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.sizes.iconRow else VeloTheme.sizes.iconInline), tint = tint)
+        }
     }
 }
 

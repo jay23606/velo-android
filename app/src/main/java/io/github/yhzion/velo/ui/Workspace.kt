@@ -839,7 +839,7 @@ internal fun Workspace(
         }
     }
 
-    if (notification != null && !notification.canUsePane()) {
+    if (notification?.showWorkspaceNotice == true) {
         SideEffect {
             input.disconnectInput()
             // The pane the paste was typed into is left: its question ends unsent and does not come back.

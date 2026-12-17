@@ -1,6 +1,8 @@
 package io.github.yhzion.velo
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.view.ViewGroup
@@ -8,6 +10,7 @@ import android.view.Window
 import android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentDialog
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
@@ -19,11 +22,20 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.descendants
 import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.core.LayoutNode
+import io.github.yhzion.velo.core.SessionInfo
+import io.github.yhzion.velo.core.TabInfo
+import io.github.yhzion.velo.core.UiState
+import io.github.yhzion.velo.core.WindowInfo
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
+import io.github.yhzion.velo.fidelity.publish
 import io.github.yhzion.velo.ui.FakeGlobalTabRules
 import io.github.yhzion.velo.ui.FakeRailRules
 import io.github.yhzion.velo.ui.FakeRailShake
@@ -142,8 +154,220 @@ class MainWindowAppearanceTest {
         overlay
     }
 
-    private fun dismissOverlay() {
-        val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
+    /** Inspect this window alone, including alpha where the window underneath shows through. */
+    private fun Window.checkEdges(top: Color, status: Boolean, bottom: Color = top, navigation: Boolean = status) {
+        compose.runOnIdle {
+            val view = decorView
+            assertTrue("window still attached", view.isAttachedToWindow)
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            try {
+                view.draw(Canvas(image))
+                assertEquals("top pixel", top.toArgb(), image.getPixel(view.width / 2, 0))
+                assertEquals("bottom pixel", bottom.toArgb(), image.getPixel(view.width / 2, view.height - 1))
+            } finally {
+                image.recycle()
+            }
+            val bars = WindowCompat.getInsetsController(this, view)
+            assertEquals("status and navigation", listOf(status, navigation),
+                listOf(bars.isAppearanceLightStatusBars, bars.isAppearanceLightNavigationBars))
+        }
+    }
+
+    private fun Window.insets(top: Int = 0, bottom: Int = 0, ime: Int = 0) {
+        compose.runOnIdle {
+            val root = (decorView as ViewGroup).descendants.filterIsInstance<DialogWindowProvider>().single()
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, top, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, ime))
+                .setVisible(WindowInsetsCompat.Type.ime(), ime > 0)
+                .build()
+            // Changing the icon flags can request another dispatch from the window. Keep
+            // supplying these insets until the next change, upstream of Compose's listener.
+            val container = (root as ViewGroup).parent as ViewGroup
+            ViewCompat.setOnApplyWindowInsetsListener(container) { _, _ -> insets }
+            ViewCompat.dispatchApplyWindowInsets(container, insets)
+        }
+    }
+
+    private fun latest() = compose.runOnIdle {
+        ShadowDialog.getLatestDialog().also { assertTrue(it.isShowing) }.window!!
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun compactSettingsAndItsMenuCoverStartUntilDismissed() {
+        SplashSeen.inProcess = true
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val light = VeloPalettes.light
+        try {
+            val main = activity.get()
+            compose.onNodeWithTag("start-settings-link").performClick()
+            compose.onNodeWithTag("settings-nav-workspace").assertExists()
+            val sheet = latest()
+            main.window.checkEdges(light.sidebar.surface, false)
+            sheet.checkEdges(light.sheet.surface, true)
+            compose.onNodeWithTag("settings-nav-workspace").performClick()
+            sheet.checkEdges(light.sheet.surface, true)
+            compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().performClick()
+            val menu = latest()
+            assertNotSame(sheet, menu)
+            menu.checkEdges(Color.Transparent, true)
+            assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Dark))
+            sheet.checkEdges(VeloPalettes.dark.sheet.surface, false)
+            menu.checkEdges(Color.Transparent, false)
+            assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Light))
+            menu.checkEdges(Color.Transparent, true)
+            val openMenu = ShadowDialog.getLatestDialog() as ComponentDialog
+            host.sshQuestions.handle(listOf(SshQuestion(1, "prompt", "ssh://user@example.invalid", "Over menu")))
+            compose.onNodeWithText("Over menu").assertExists()
+            val question = latest()
+            assertNotSame(menu, question)
+            question.checkEdges(light.scrim, true)
+            host.sshQuestions.handle(emptyList())
+            compose.onNodeWithText("Over menu").assertDoesNotExist()
+            menu.checkEdges(Color.Transparent, true)
+            dismissOverlay(openMenu)
+            sheet.checkEdges(light.sheet.surface, true)
+            compose.onNodeWithTag("settings-close").performClick()
+            compose.onNodeWithTag("screen-settings").assertDoesNotExist()
+            main.window.checkEdges(light.sidebar.surface, false)
+            host.sshQuestions.handle(listOf(SshQuestion(2, "prompt", "ssh://user@example.invalid", "Over Start")))
+            compose.onNodeWithText("Over Start").assertExists()
+            main.checkOverlay(lightBars = false).checkEdges(light.scrim, false)
+        } finally {
+            host.sshQuestions.handle(emptyList())
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w393dp-h894dp-notnight-420dpi", shadows = [RemoteIcons::class])
+    fun compactSettingsOverWorkspaceExposesEachPaddedEdgeToTheMenu() {
+        SplashSeen.inProcess = true
+        host.addRemote("Workspace", "https://workspace.example.invalid")
+        assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Auto))
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val light = VeloPalettes.light
+        try {
+            val main = activity.get()
+            compose.onNodeWithTag("screen-workspace").assertExists()
+            activity.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/workspace")))
+            compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo()
+            assertEquals(AppAppearance(AppColorScheme.Auto, false), app.appearance)
+            val sheet = latest()
+            sheet.insets(top = 70)
+            sheet.checkEdges(light.scrim, false, light.sheet.surface, true)
+            compose.onNodeWithTag("workspace-undo-close-menu").performClick()
+            val menu = latest()
+            assertNotSame(sheet, menu)
+            menu.checkEdges(Color.Transparent, false, Color.Transparent, true)
+            sheet.insets(bottom = 90)
+            sheet.checkEdges(light.sheet.surface, true, light.scrim, false)
+            menu.checkEdges(Color.Transparent, true, Color.Transparent, false)
+            sheet.insets(top = 70, bottom = 90)
+            sheet.checkEdges(light.scrim, false)
+            menu.checkEdges(Color.Transparent, false)
+            sheet.insets(ime = 650)
+            sheet.checkEdges(light.sheet.surface, true, light.scrim, false)
+            menu.checkEdges(Color.Transparent, true, Color.Transparent, false)
+            dismissOverlay()
+            sheet.insets()
+            sheet.checkEdges(light.sheet.surface, true)
+            compose.onNodeWithTag("settings-close").performClick()
+            compose.onNodeWithTag("screen-settings").assertDoesNotExist()
+            main.window.checkEdges(light.backdrop.surface, false)
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun sshAboveSettingsTracksTheSheetEdgesThroughImeAndRestoresTheSheet() {
+        SplashSeen.inProcess = true
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val light = VeloPalettes.light
+        try {
+            compose.onNodeWithTag("start-settings-link").performClick()
+            compose.onNodeWithTag("settings-nav-workspace").performClick()
+            val sheet = latest()
+            host.sshQuestions.handle(listOf(SshQuestion(1, "prompt", "ssh://user@example.invalid", "Over Settings")))
+            compose.onNodeWithText("Over Settings").assertExists()
+            val prompt = latest()
+            assertNotSame(sheet, prompt)
+            assertEquals(0, prompt.attributes.flags and FLAG_ALT_FOCUSABLE_IM)
+            prompt.checkEdges(light.scrim, true)
+            val field = compose.onNode(hasSetTextAction()).performTouchInput { click() }.assertIsFocused()
+            val y = field.fetchSemanticsNode().boundsInRoot.top
+            prompt.insets(ime = 650)
+            assertTrue(field.assertIsFocused().fetchSemanticsNode().boundsInRoot.top < y)
+            prompt.checkEdges(light.scrim, true)
+            sheet.insets(bottom = 90)
+            sheet.checkEdges(light.sheet.surface, true, light.scrim, false)
+            prompt.checkEdges(light.scrim, true, light.scrim, false)
+            prompt.insets()
+            assertEquals(y, field.assertIsFocused().fetchSemanticsNode().boundsInRoot.top)
+            assertSame(prompt, latest())
+            prompt.checkEdges(light.scrim, true, light.scrim, false)
+            host.sshQuestions.handle(emptyList())
+            compose.onNodeWithText("Over Settings").assertDoesNotExist()
+            sheet.checkEdges(light.sheet.surface, true, light.scrim, false)
+            sheet.insets()
+            sheet.checkEdges(light.sheet.surface, true)
+            activity.get().window.checkEdges(light.sidebar.surface, false)
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Implements(NativePaneOpenRules::class)
+    internal class PaneOpening {
+        @Implementation fun open(input: PaneOpenInput) = StandInPaneOpenRules().open(input)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(shadows = [RemoteIcons::class, PaneOpening::class])
+    fun losingAnOpenedNotificationPaneChangesTheEdgesWithTheWorkspaceNotice() {
+        SplashSeen.inProcess = true
+        host.settings.saveBackgroundAsked()
+        host.settings.saveKeyBar(emptyList()) // No native key layout in the test process.
+        host.addRemote("Workspace", "https://workspace.example.invalid")
+        val remote = host.saved.single()
+        val conn = checkNotNull(host.connectionOf(remote))
+        awaitFirstDial(conn)
+        val target = PaneAddress("s", "w", "p")
+        val ready = UiState(status = "connected", session = "s", window = "w", focused = "p",
+            sessions = listOf(SessionInfo("s", "Work", listOf(TabInfo("w", "shell", block = "p", terminalBlocks = listOf("p"))))),
+            windows = listOf(WindowInfo("w", layout = LayoutNode(block = "p"))))
+        compose.runOnIdle { conn.publish(ready) }
+        compose.runOnIdle { host.setPaneAlert(remote, target, "shell", PaneAlertKind.Done, true) }
+        val token = checkNotNull(host.paneAlerts.find(remote.id, target)).token
+        val intent = Intent("io.github.yhzion.velo.OPEN_PANE_NOTIFICATION", Uri.parse("velo-pane://open/$token"))
+        val activity = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
+        val light = VeloPalettes.light
+        try {
+            val main = activity.get()
+            val notice = compose.onNodeWithText("The original pane is unavailable.")
+            compose.onNodeWithTag("screen-workspace").assertExists()
+            assertTrue(target.isOpen(conn.state))
+            main.window.checkEdges(light.backdrop.surface, false)
+            for (missing in listOf(ready.copy(status = "disconnected"), ready.copy(windows = emptyList()))) {
+                compose.runOnIdle { conn.publish(missing) }
+                notice.assertExists()
+                compose.onNodeWithTag("screen-workspace").assertDoesNotExist()
+                assertSame(conn, host.active)
+                assertFalse(target.isOpen(conn.state))
+                main.window.checkEdges(light.chrome.surface, true)
+                compose.runOnIdle { conn.publish(ready) }
+                compose.onNodeWithTag("screen-workspace").assertExists()
+                notice.assertDoesNotExist()
+                main.window.checkEdges(light.backdrop.surface, false)
+            }
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    private fun dismissOverlay(dialog: ComponentDialog = ShadowDialog.getLatestDialog() as ComponentDialog) {
         compose.runOnIdle { dialog.onBackPressedDispatcher.onBackPressed() }
         compose.runOnIdle { assertFalse(dialog.isShowing) }
     }
@@ -160,10 +384,18 @@ class MainWindowAppearanceTest {
             compose.onNodeWithTag("settings-nav-column").assertExists()
             assertEquals(AppAppearance(AppColorScheme.Auto, false), app.appearance)
             val sheet = main.checkOverlay(lightBars = false)
+            sheet.checkEdges(VeloPalettes.light.scrim, false)
             compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().performClick()
             val menu = main.checkOverlay(lightBars = false)
+            menu.checkEdges(Color.Transparent, false)
             assertNotSame(sheet, menu)
             dismissOverlay()
+            host.sshQuestions.handle(listOf(SshQuestion(1, "prompt", "ssh://user@example.invalid", "Over expanded Settings")))
+            compose.onNodeWithText("Over expanded Settings").assertExists()
+            main.checkOverlay(lightBars = false).checkEdges(VeloPalettes.light.scrim, false)
+            host.sshQuestions.handle(emptyList())
+            compose.onNodeWithText("Over expanded Settings").assertDoesNotExist()
+            sheet.checkEdges(VeloPalettes.light.scrim, false)
             compose.onNodeWithTag("settings-close").performClick()
             compose.onNodeWithTag("screen-settings").assertDoesNotExist()
             compose.onNodeWithTag("start-intro").assertExists()

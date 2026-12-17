@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -21,8 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import io.github.yhzion.velo.*
 import io.github.yhzion.velo.core.Remote
+import io.github.yhzion.velo.core.UiState
+import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
+import io.github.yhzion.velo.fidelity.ShadowVeloCore
+import io.github.yhzion.velo.fidelity.rememberFakeConnection
 import io.github.yhzion.velo.ui.theme.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -118,7 +123,9 @@ class SettingsSurfaceTest {
                 assertTrue("Text needs a visible outline: $rim", rim.any { contrast(it, card) >= 3f })
             }
         }
-        swatch.performClick().assertIsSelected()
+        // The touch ripple can still tint the check and fill after Compose goes idle.
+        // Select through the same action without a press, then test touch separately below.
+        swatch.performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
         assertEquals(HighlightPreset.Text, host.settings.paneHighlight.preset)
         for (palette in listOf(VeloPalettes.light, VeloPalettes.dark)) {
             compose.runOnIdle { colors = palette }
@@ -126,7 +133,72 @@ class SettingsSurfaceTest {
             val x = pixels.width / 2
             val ring = radius + with(compose.density) { 4.dp.roundToPx() }
             assertEquals(palette.sheet.text, pixels[x - ring, y])
-            assertTrue("check on Text", (x - 12..x + 12).any { pixels[it, y] == VeloPalettes.dark.sheet.onAccent })
+            assertEquals(fill, pixels[x - 12, y])
+            assertTrue(contrast(VeloPalettes.dark.sheet.onAccent, fill) >= 3f)
+            assertTrue("check on Text, dark=${palette.dark}", (x - 12..x + 12).any { pixels[it, y] == VeloPalettes.dark.sheet.onAccent })
+        }
+        // Blue already has a legible light check. Keep that preset even though Custom
+        // would pick dark ink for the same RGB.
+        val blue = node("appearance-highlight-blue").performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
+        val pixels = blue.captureToImage().toPixelMap()
+        val x = pixels.width / 2
+        assertEquals(opaque(HighlightPreset.Blue.rgb), pixels[x - 12, y])
+        assertTrue("check on Blue", (x - 12..x + 12).any { pixels[it, y] == VeloPalettes.dark.sheet.text })
+        swatch.performClick().assertIsSelected()
+        assertEquals(HighlightPreset.Text, host.settings.paneHighlight.preset)
+    }
+
+    @Test fun customCheckUsesTheMoreLegibleInkWithoutChangingTheChosenFill() {
+        val host = settings(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight))
+        val swatch = node("appearance-highlight-custom")
+        val y = with(compose.density) { 4.dp.roundToPx() + 20.dp.roundToPx() }
+        val inks = listOf(VeloPalettes.dark.sheet.text, VeloPalettes.dark.sheet.onAccent)
+        for (palette in listOf(VeloPalettes.light, VeloPalettes.dark)) {
+            for (rgb in listOf(0x949494, 0x959595, 0x747474, 0x757575, 0x767676, 0x777777, HighlightPreset.Blue.rgb, 0x0000FF, 0x00FF00, 0, 0xFFFFFF)) {
+                compose.runOnIdle {
+                    colors = palette
+                    host.settings.savePaneHighlight(PaneHighlight(null, rgb))
+                }
+                val fill = opaque(rgb)
+                val expected = inks.maxBy { contrast(it, fill) }
+                val pixels = swatch.assertIsSelected().captureToImage().toPixelMap()
+                val x = pixels.width / 2
+                assertEquals(fill, pixels[x - 18, y])
+                val middle = (x - 12..x + 12).map { pixels[it, y] }
+                assertTrue("check on ${hexOf(rgb)} needs $expected: $middle", expected in middle)
+                assertTrue(contrast(expected, fill) >= 3f)
+            }
+        }
+    }
+
+    @Test
+    @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun shellUploadUsesOverlayInkForThePaneHintAndStoppedNotice() {
+        var current by mutableStateOf(true)
+        compose.setContent {
+            val conn = rememberFakeConnection(UiState())
+            val target = remember(conn) { ShellUploadTarget(conn, "s", "p", 1L, "Shell pane") }
+            VeloTheme(UiSize.Medium, colors = colors) {
+                OverlayLayerBox(remember { OverlayLayer() }, Modifier.fillMaxSize()) {
+                    ShellUploadDialog(target, isCurrent = { current }, onClose = {})
+                }
+            }
+        }
+        compose.onNodeWithText(UPLOAD_STOPPED).assertDoesNotExist()
+        compose.runOnIdle { current = false }
+        for (palette in listOf(VeloPalettes.light, VeloPalettes.dark)) {
+            compose.runOnIdle { colors = palette }
+            val overlay = palette.overlay
+            fun check(label: String, ink: Color) {
+                compose.onNodeWithText(label).hasPaint(overlay.surface, ink)
+                for (background in listOf(overlay.surface, palette.overlayOver(Color.Black), palette.overlayOver(Color.White))) {
+                    assertTrue("$label on $background", contrast(ink, background) >= 4.5f)
+                }
+            }
+            check(UploadToShellFolderTitle, overlay.text)
+            check("Shell pane", overlay.secondary)
+            check(UPLOAD_HINT, overlay.secondary)
+            check(UPLOAD_STOPPED, overlay.dangerText)
         }
     }
 

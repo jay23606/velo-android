@@ -110,6 +110,7 @@ internal fun LayoutCoordinates.onScreen(): IntRect {
 internal fun SettingsPanelSurface(modifier: Modifier = Modifier, fullScreen: Boolean = false, content: @Composable () -> Unit) {
     val sheet = VeloTheme.colors.sheet
     val sizes = VeloTheme.sizes
+    if (fullScreen) FullScreenBarBackground(sheet.surface)
     val shape = if (fullScreen) RectangleShape else rounded(VeloTheme.radii.sheet)
     VeloSurface(sheet) {
         Box(
