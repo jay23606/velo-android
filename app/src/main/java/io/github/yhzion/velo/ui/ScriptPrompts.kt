@@ -214,10 +214,13 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     private class Delete(val owner: Connection)
     private enum class SubmitBlock { ClosedAfterDelete, DiscardedEdit }
     private enum class KeySource { Window, Ime }
+    // Starting at a caret, only Cursor rules out both a text edit and a new
+    // selection or composing range. A selection gesture itself can create a range.
+    private enum class Effect { Cursor, Range, Text }
     private class Edit(
         val send: () -> Boolean, val cancel: (() -> Unit)? = null,
         val key: KeyEvent? = null, val source: KeySource = KeySource.Ime,
-        val mayChangeText: Boolean = false,
+        var effect: Effect = Effect.Range,
         val checkRangeOnCancel: Boolean = false,
     )
 
@@ -324,11 +327,13 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             if (depth > 0) cancelEdits()
         }
 
-        private fun edit(changesText: Boolean = true, send: () -> Boolean): Boolean {
+        private fun edit(effect: Effect = Effect.Text, send: () -> Boolean): Boolean {
             if (current !== this) return false
-            if (tail.isNotEmpty()) tail.add(Edit(send, mayChangeText = changesText)) else if (!send()) return false
-            if (inBatch) {
-                if (changesText) pendingText = true else pendingRange = true
+            if (tail.isNotEmpty()) tail.add(Edit(send, effect = effect)) else if (!send()) return false
+            if (inBatch) when (effect) {
+                Effect.Text -> pendingText = true
+                Effect.Range -> pendingRange = true
+                Effect.Cursor -> Unit // A move cannot rule out an earlier unpublished range.
             }
             return true
         }
@@ -339,22 +344,25 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             return edit { send(value) }
         }
 
-        override fun setSelection(start: Int, end: Int) = edit(false) { target.setSelection(start, end) }
-        override fun setComposingRegion(start: Int, end: Int) = edit(false) { target.setComposingRegion(start, end) }
-        override fun finishComposingText() = edit(false) { target.finishComposingText() }
+        private fun rangeEffect(start: Int, end: Int) = if (start == end) Effect.Cursor else Effect.Range
+        private fun deleteEffect(before: Int, after: Int) = if (before == 0 && after == 0) Effect.Cursor else Effect.Text
+
+        override fun setSelection(start: Int, end: Int) = edit(rangeEffect(start, end)) { target.setSelection(start, end) }
+        override fun setComposingRegion(start: Int, end: Int) = edit(rangeEffect(start, end)) { target.setComposingRegion(start, end) }
+        override fun finishComposingText() = edit(Effect.Cursor) { target.finishComposingText() }
         override fun commitText(text: CharSequence, newCursorPosition: Int) =
             editText(text) { target.commitText(it, newCursorPosition) }
         override fun setComposingText(text: CharSequence, newCursorPosition: Int) =
             editText(text) { target.setComposingText(it, newCursorPosition) }
         override fun deleteSurroundingText(before: Int, after: Int) =
-            edit(before != 0 || after != 0) { target.deleteSurroundingText(before, after) }
+            edit(deleteEffect(before, after)) { target.deleteSurroundingText(before, after) }
         override fun deleteSurroundingTextInCodePoints(before: Int, after: Int) =
-            edit(before != 0 || after != 0) { target.deleteSurroundingTextInCodePoints(before, after) }
+            edit(deleteEffect(before, after)) { target.deleteSurroundingTextInCodePoints(before, after) }
 
         // InputConnectionWrapper forwards these directly to the target, bypassing the methods above.
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
         override fun setComposingRegion(start: Int, end: Int, textAttribute: TextAttribute?) =
-            edit(false) { target.setComposingRegion(start, end, textAttribute) }
+            edit(rangeEffect(start, end)) { target.setComposingRegion(start, end, textAttribute) }
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
         override fun commitText(text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
             editText(text) { target.commitText(it, newCursorPosition, textAttribute) }
@@ -373,17 +381,14 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             if (hasReplacementRange || pendingText) return false
             // Without text, cursor commands have nothing to select. With text, even
             // a shortcut or a shifted arrow could create a selection before the miss.
-            if (state.text.isEmpty()) return tail.none { it.mayChangeText }
-            return !pendingRange && tail.all {
-                val code = it.key?.keyCode ?: return@all false
-                code == KeyEvent.KEYCODE_TAB || code == KeyEvent.KEYCODE_COPY || KeyEvent.isModifierKey(code)
-            }
+            if (state.text.isEmpty()) return tail.none { it.effect == Effect.Text }
+            return !pendingRange && tail.all { it.effect == Effect.Cursor }
         }
 
         // Tab can retire this connection during replay. Recheck the actual replacement
         // range before deciding that cancelling a queued empty fallback loses no text.
         private fun hasTextEdit() = pendingText || tail.any {
-            it.mayChangeText || (it.checkRangeOnCancel && hasReplacementRange)
+            it.effect == Effect.Text || (it.checkRangeOnCancel && hasReplacementRange)
         }
 
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -405,7 +410,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                     target.performHandwritingGesture(gesture, executor, consumer)
                     true
                 }, { report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED) },
-                    mayChangeText = changesText, checkRangeOnCancel = emptyAtCaret))
+                    effect = if (changesText) Effect.Text else Effect.Range, checkRangeOnCancel = emptyAtCaret))
                 return
             }
             // The state-based field applies handwriting outside its IME batch. Let Compose
@@ -425,7 +430,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                     tail.add(Edit({
                         target.performHandwritingGesture(gesture, null, null)
                         true
-                    }, mayChangeText = !selects))
+                    }, effect = if (selects) Effect.Range else Effect.Text))
                 }
             }
             report(result)
@@ -496,7 +501,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                     if (prior?.fromEnter == true && pendingGo === prior) pendingGo = null
                 }
                 sent
-            }, key = key, source = source, mayChangeText = key.mayChangeText))
+            }, key = key, source = source, effect = key.effect))
             return true
         }
 
@@ -553,6 +558,11 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             // An extra end would underflow Compose's counter and strand even the next ordinary edit.
             if (current !== this || depth == 0) return false
             depth--
+            // A selection made after the gesture was queued can disappear when Compose
+            // publishes a cursor command or replays an arrow, before Tab cancels the gesture.
+            if (depth == 0 && tail.isNotEmpty() && hasReplacementRange) {
+                for (edit in tail) if (edit.checkRangeOnCancel) edit.effect = Effect.Text
+            }
             val nested = ifSupported { super.endBatchEdit() }
             // Android returns true while inside a batch and false on the last end.
             if (nested != (depth > 0)) supported = false
@@ -681,18 +691,27 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             null
         }
     }
+
+    private val KeyEvent.effect: Effect get() {
+        // Compose handles a printable layout result before mapping the key code.
+        if (action == KeyEvent.ACTION_DOWN && !Character.isISOControl(unicodeChar)) return Effect.Text
+        if (KeyEvent.isModifierKey(keyCode)) return Effect.Cursor
+        return when (keyCode) {
+            KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_COPY -> Effect.Cursor
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN ->
+                if (modifiers and KeyEvent.META_SHIFT_ON == 0 && unicodeChar == 0) Effect.Cursor else Effect.Range
+            KeyEvent.KEYCODE_ESCAPE -> Effect.Range
+            else -> when {
+                action != KeyEvent.ACTION_DOWN -> Effect.Range
+                (keyCode == KeyEvent.KEYCODE_A || keyCode == KeyEvent.KEYCODE_C) && isCtrlPressed && unicodeChar == 0 -> Effect.Range
+                else -> Effect.Text
+            }
+        }
+    }
 }
 
 private val KeyEvent.isEnter: Boolean get() = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
-
-private val KeyEvent.mayChangeText: Boolean get() = action == KeyEvent.ACTION_DOWN && !KeyEvent.isModifierKey(keyCode) &&
-    when (keyCode) {
-        KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_COPY, KeyEvent.KEYCODE_ESCAPE,
-        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
-        KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> false
-        KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_C -> !isCtrlPressed || unicodeChar != 0
-        else -> true
-    }
 
 // Compose clickable, selectable and toggleable share these activation keys. Check
 // the live editor at dispatch, without changing pointer or accessibility clicks.

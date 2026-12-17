@@ -2379,6 +2379,129 @@ class ScriptPromptPaletteTest {
     @Test fun tabWithoutFallbackKeepsTheNextRowUsable() = selectAfterTab(range = false, fallback = null)
     @Test fun tabWithDiscardedTextStillBlocksEnter() = selectAfterTab(range = true, fallback = "x", blocked = true)
 
+    private fun cursorBeforeTab(
+        cursor: Int, range: Boolean = false, blocked: Boolean = false, lateSelection: Boolean = false,
+        expectedText: String = "BAn", prepare: InputConnection.() -> Unit = {}, queue: InputConnection.() -> Unit,
+    ) = withPromptHost { app, _ ->
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            replace("BAN", "BAn")
+            prepare()
+        }
+        val gesture = missedSelection("", range)
+        val results = mutableListOf<Int>()
+        compose.runOnIdle {
+            assertTrue(connection.beginBatchEdit())
+            connection.queue()
+            connection.postKey(KeyEvent.KEYCODE_TAB)
+            assertTrue(view.post {
+                connection.performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+                assertTrue(results.isEmpty())
+            })
+        }
+        if (lateSelection) {
+            compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetSelection) {
+                assertTrue(it(1, 3, false))
+            }
+            compose.runOnIdle { assertEquals("An", connection.getSelectedText(0)?.toString()) }
+        }
+        compose.runOnIdle { assertFalse(connection.endBatchEdit()) }
+        fun replies() = ShadowVeloCore.commands.filter { "promptAnswered" in it || "promptDeclined" in it }
+        fun held() {
+            fieldAt(expectedText, cursor)
+            compose.onNodeWithText("Banana").assertIsDisplayed().assertIsFocused()
+            compose.runOnIdle {
+                assertEquals("42", app.scriptPrompt?.prompt?.call)
+                assertTrue(replies().isEmpty())
+            }
+        }
+        held()
+        compose.runOnIdle {
+            assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED), results)
+            postWindowKey(KeyEvent.KEYCODE_ENTER)
+        }
+        if (blocked) {
+            held()
+            compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_DPAD_CENTER) }
+            held()
+            compose.onNodeWithText("Banana").performSemanticsAction(SemanticsActions.OnClick)
+        }
+        compose.runOnIdle {
+            assertEquals(listOf("""{"op":"promptAnswered","call":"42","answer":{"ids":["visible"]}}"""), replies())
+            assertNull(app.scriptPrompt)
+        }
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun movingTheCaretBeforeTheBatchAllowsTheFirstEnter() =
+        cursorBeforeTab(1, prepare = { assertTrue(setSelection(1, 1)) }) {}
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun movingTheCaretBeforeTabAllowsTheFirstEnter() = cursorBeforeTab(1) { assertTrue(setSelection(1, 1)) }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun restatingTheCaretBeforeTabAllowsTheFirstEnter() = cursorBeforeTab(3, range = true) { assertTrue(setSelection(3, 3)) }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun finishingWithoutCompositionBeforeTabAllowsTheFirstEnter() = cursorBeforeTab(3) { assertTrue(finishComposingText()) }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun leftBeforeTabAllowsTheFirstEnter() = cursorBeforeTab(2, range = true) { sendImeKey(KeyEvent.KEYCODE_DPAD_LEFT) }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun caretCommandsAfterAKeyAlsoAllowTheFirstEnter() = cursorBeforeTab(2) {
+        sendImeKey(KeyEvent.KEYCODE_MOVE_HOME)
+        assertTrue(setSelection(1, 1))
+        sendImeKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertTrue(finishComposingText())
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun upBeforeTabAllowsTheFirstEnter() = cursorBeforeTab(0) { sendImeKey(KeyEvent.KEYCODE_DPAD_UP) }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aCaretMoveCannotHideAnActualSelection() =
+        cursorBeforeTab(1, blocked = true, prepare = { assertTrue(setSelection(3, 1)) }) { assertTrue(setSelection(1, 1)) }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun finishingAnActiveCompositionKeepsTheGuard() =
+        cursorBeforeTab(3, blocked = true, prepare = { assertTrue(setComposingRegion(1, 3)) }) { assertTrue(finishComposingText()) }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aCaretMoveCannotEraseAnEarlierBatchedRange() = cursorBeforeTab(1, blocked = true) {
+        assertTrue(setSelection(1, 3))
+        assertTrue(setSelection(1, 1))
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun shiftLeftBeforeTabStillGuardsTheSelection() = cursorBeforeTab(3, range = true, blocked = true) {
+        postLayoutKey(KeyEvent.KEYCODE_DPAD_LEFT, hardware = false, meta = KeyEvent.META_SHIFT_ON)
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aPriorCommitIsNotACaretMoveEvenWhenTextMatches() = cursorBeforeTab(3, blocked = true) {
+        assertTrue(commitText("", 1))
+        assertTrue(setSelection(3, 3))
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aPrintableLayoutResultBeforeTabIsStillAnEdit() = cursorBeforeTab(4, blocked = true, expectedText = "BAna") {
+        assertTrue(setSelection(3, 3))
+        postLayoutKey(KeyEvent.KEYCODE_COPY, hardware = false, unicode = 'a'.code)
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aLateSelectionIsCheckedBeforeTheBatchCollapsesIt() = cursorBeforeTab(0, blocked = true, lateSelection = true) {
+        assertTrue(setSelection(0, 0))
+    }
+
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun aLateSelectionIsCheckedBeforeLeftCollapsesIt() = cursorBeforeTab(1, blocked = true, lateSelection = true) {
+        sendImeKey(KeyEvent.KEYCODE_DPAD_LEFT)
+    }
+
     private fun partialFallback(fallback: String?, end: Boolean, queued: Boolean = false) {
         show(branchInput)
         tapField()
