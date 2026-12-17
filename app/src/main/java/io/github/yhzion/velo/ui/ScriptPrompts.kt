@@ -211,6 +211,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         val inBatch: Boolean get() = text == null
     }
     private class Delete(val owner: Connection)
+    private enum class SubmitBlock { ClosedAfterDelete, DiscardedEdit }
     private enum class KeySource { Window, Ime }
     private class Edit(
         val send: () -> Boolean, val cancel: (() -> Unit)? = null,
@@ -219,7 +220,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
     private var current: Connection? = null
     private var lastDelete: Delete? = null
-    private var interrupted = false
+    private var submitBlock: SubmitBlock? = null
 
     var checkingGesture = false
         private set
@@ -244,6 +245,10 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     fun lostFocus() {
         // Never replay into a different control if focus moved without onExit.
         current?.retire()
+        // The delete already ran. Its Go hold belongs to the focused field,
+        // whereas an interrupted edit still blocks the next control.
+        lastDelete = null
+        if (submitBlock == SubmitBlock.ClosedAfterDelete) submitBlock = null
     }
 
     // Order hardware edits with the IME batch. Leave focus traversal, dismissal
@@ -259,11 +264,11 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     }
 
     // Hardware Enter reaches the field's keyboard action without calling performEditorAction.
-    val ready: Boolean get() = !interrupted && lastDelete == null && current?.ready != false
+    val ready: Boolean get() = submitBlock == null && lastDelete == null && current?.ready != false
 
     fun textChanged() {
         lastDelete = null
-        interrupted = false
+        submitBlock = null
         current?.onTextChanged()
     }
 
@@ -481,7 +486,9 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             val posted = host.post {
                 if (lastDelete !== key) return@post
                 lastDelete = null
-                if (current == null) interrupted = true
+                // A close without a replacement while the field still has focus
+                // requires another edit before the IME can submit.
+                if (current == null && submitBlock == null) submitBlock = SubmitBlock.ClosedAfterDelete
                 current?.deliverGo()
             }
             if (!posted) lastDelete = null
@@ -515,7 +522,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                 pendingText = false
                 while (tail.isNotEmpty()) {
                     if (!tail.removeFirst().send()) {
-                        interrupted = true
+                        submitBlock = SubmitBlock.DiscardedEdit
                         cancelEdits()
                         break
                     }
@@ -545,7 +552,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             // queue itself for a future edit. A fresh Enter has its own key delivery.
             val deletion = lastDelete
             val retiredDelete = deletion != null && deletion.owner !== this
-            if ((interrupted || (retiredDelete && !enter)) && !pendingText && tail.isEmpty()) return true
+            if ((submitBlock != null || (retiredDelete && !enter)) && !pendingText && tail.isEmpty()) return true
             val go = if (enter) Submission(awaitingEnter = true) else pendingGo ?: Submission(awaitingEnter = false)
             if (enter) {
                 val host = view ?: return false
@@ -569,7 +576,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             val go = pendingGo ?: return true
             if (go.inBatch || go.awaitingEnter || lastDelete != null || !ready) return true
             pendingGo = null
-            if (interrupted) return true
+            if (submitBlock != null) return true
             return target.performEditorAction(EditorInfo.IME_ACTION_GO)
         }
 
@@ -595,7 +602,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             if (current !== this) return
             pendingGo = null
             current = null
-            if (pendingText || tail.any { it.key != null }) interrupted = true
+            if (pendingText || tail.any { it.key != null }) submitBlock = SubmitBlock.DiscardedEdit
             ifSupported { super.closeConnection() }
             // With the old connection detached these take the ordinary hardware path
             // through the still-focused field, against its last published selection.
@@ -607,7 +614,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                     if (current != null) break
                     if (edit.source == KeySource.Window && edit.key != null) view.dispatchKeyEvent(edit.key)
                 }
-                if (!state.text.contentEquals(before)) interrupted = false
+                if (!state.text.contentEquals(before)) submitBlock = null
             }
             cancelEdits()
         }

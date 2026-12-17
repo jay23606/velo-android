@@ -1015,6 +1015,106 @@ class ScriptPromptPaletteTest {
         }
     }
 
+    @Test @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun tabAfterDeleteCancelsTheOldGoButLetsCenterChooseTheFocusedRow() {
+        withPromptHost { app, _ ->
+            tapField()
+            ime {
+                assertTrue(setSelection(3, 3))
+                postKey(KeyEvent.KEYCODE_DEL)
+                assertTrue(view.post { go() })
+                postWindowKey(KeyEvent.KEYCODE_TAB)
+            }
+            fieldAt("BA", 2)
+            compose.onNodeWithText("Banana").assertIsFocused()
+            fun replies() = ShadowVeloCore.commands.filter { "promptAnswered" in it || "promptDeclined" in it }
+            compose.runOnIdle {
+                assertEquals("42", app.scriptPrompt?.prompt?.call)
+                assertTrue(replies().isEmpty())
+                postWindowKey(KeyEvent.KEYCODE_DPAD_CENTER)
+            }
+            compose.runOnIdle {
+                assertEquals(listOf("""{"op":"promptAnswered","call":"42","answer":{"ids":["visible"]}}"""), replies())
+                assertNull(app.scriptPrompt)
+            }
+        }
+    }
+
+    @Test fun dialogCreateTakesEnterAfterACompletedDeleteBatchAndTab() {
+        show(branchInput, dialog = true)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            postKey(KeyEvent.KEYCODE_DEL)
+            assertTrue(editorView().post { assertFalse(endBatchEdit()) })
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+        }
+        fieldAt("mai", 3)
+        compose.onNodeWithText("Create").assertIsFocused()
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            postWindowKey(KeyEvent.KEYCODE_ENTER)
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mai")), answers) }
+    }
+
+    @Test fun backspaceAtTheStartLeavesBothCheckboxAndConfirmationUsable() {
+        show(fruitPick.copy(multiple = true, value = "BAN"))
+        tapField()
+        ime {
+            assertTrue(setSelection(0, 0))
+            postKey(KeyEvent.KEYCODE_DEL)
+            postWindowKey(KeyEvent.KEYCODE_TAB)
+        }
+        fieldAt("BAN", 0)
+        val row = compose.onNodeWithText("Banana").assertIsFocused().assertIsOff()
+        compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_SPACE) }
+        row.assertIsOn()
+        compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_TAB) }
+        compose.onNodeWithText("Use").assertIsFocused()
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            postWindowKey(KeyEvent.KEYCODE_NUMPAD_ENTER)
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("b"))), answers) }
+    }
+
+    @Test fun leavingTheFieldAfterAnImeCloseReleasesOnlyTheDeleteHold() {
+        show(filtered.copy(value = "kiwi", allowOther = true))
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_FORWARD_DEL)
+            closeConnection()
+        }
+        fieldAt("kiwi", 4)
+        compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_TAB) }
+        compose.onNodeWithText("Use “kiwi”").assertIsFocused()
+        compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_ENTER) }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("kiwi")), answers) }
+    }
+
+    @Test fun aDiscardedPreeditAfterDeleteStillBlocksKeyboardActivation() {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            assertTrue(beginBatchEdit())
+            assertTrue(setComposingText("z", 1))
+            closeConnection()
+        }
+        // Let the delete callback run after the preedit was discarded, before Tab.
+        fieldAt("mai", 3)
+        compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_TAB) }
+        val create = compose.onNodeWithText("Create").assertIsFocused()
+        compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_ENTER) }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        create.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mai")), answers) }
+    }
+
     private fun mixedTab(
         prompt: ScriptPrompt, before: Boolean = false, composing: Boolean = false, endFirst: Boolean = false,
         immediate: Boolean = false, dialog: Boolean = false, spaced: Boolean = false,
