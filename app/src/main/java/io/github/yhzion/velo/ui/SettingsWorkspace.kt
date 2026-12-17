@@ -180,20 +180,21 @@ private class SchemeOption {
 }
 
 private class SchemeKeyboard {
-    var target by mutableStateOf<SchemeOption?>(null)
+    // A focus gain or a fresh key can claim the choice even after a jump elsewhere.
+    var claimed by mutableStateOf<SchemeOption?>(null)
         private set
     var revealRequest by mutableIntStateOf(0)
         private set
     private val presses = mutableMapOf<Key, PressInteraction.Press>()
 
-    fun focus(option: SchemeOption?) {
-        if (target === option) return
+    fun claim(option: SchemeOption?) {
+        if (claimed === option) return
         cancel()
-        target = option
+        claimed = option
     }
 
     fun cancel() {
-        for (press in presses.values) target?.interactions?.tryEmit(PressInteraction.Cancel(press))
+        for (press in presses.values) claimed?.interactions?.tryEmit(PressInteraction.Cancel(press))
         presses.clear()
     }
 
@@ -207,7 +208,7 @@ private class SchemeKeyboard {
             return true
         }
         if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-            focus(option)
+            claim(option)
             if (key in presses) return true
             val center = option.visibleCenter()
             if (center == null) {
@@ -218,7 +219,7 @@ private class SchemeKeyboard {
             val press = PressInteraction.Press(center)
             presses[key] = press
             option.interactions.tryEmit(press)
-        } else if (event.type == KeyEventType.KeyUp && target === option) {
+        } else if (event.type == KeyEventType.KeyUp && claimed === option) {
             val press = presses.remove(key) ?: return true
             if (option.visibleCenter() != null && !event.nativeKeyEvent.isCanceled) {
                 option.interactions.tryEmit(PressInteraction.Release(press))
@@ -235,11 +236,14 @@ private class SchemeKeyboard {
 private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppColorScheme) -> Unit) {
     val choices = AppColorScheme.entries
     val targets = remember { choices.associateWith { SchemeOption() } }
-    // SettingsSession.go creates a fresh ShownSetting even for a repeat link to the page top.
-    // Keep the nodes but retire pending work until focus or a new key claims a choice.
-    val keyboard = remember(LocalShownSetting.current) { SchemeKeyboard() }
-    // Capture before the old target receives its detach event.
-    val restore = keyboard.target
+    // A repeat link can leave the same node focused without another focus event.
+    // Only pending reveals and presses belong to the old navigation.
+    var focused by remember { mutableStateOf<SchemeOption?>(null) }
+    val shown = LocalShownSetting.current
+    val keyboard = remember(shown) { SchemeKeyboard() }
+    // Capture before detach. Once this row's jump has finished, a later reflow
+    // can follow its retained focus. Other destinations require fresh input.
+    val restore = if (shown?.initial == tag && shown.pendingTag == null) focused else keyboard.claimed
     val window = LocalSettingsWindowSize.current ?: settingsWindowSize()
     val density = LocalDensity.current
     LaunchedEffect(keyboard, window, density, VeloTheme.uiSize) {
@@ -278,10 +282,10 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
         // Follow measured layout changes, never the scroll offset or the selected value.
         LaunchedEffect(keyboard, keyboard.revealRequest, constraints.maxWidth, row == null,
             density, VeloTheme.uiSize, page?.state?.viewportSize) {
-            val target = keyboard.target ?: return@LaunchedEffect
+            val target = restore ?: return@LaunchedEffect
             if (input.inputMode != InputMode.Keyboard) return@LaunchedEffect
-            snapshotFlow { keyboard.target !== target || active() }.first { it }
-            if (keyboard.target === target && input.inputMode == InputMode.Keyboard) target.reveal.bringIntoView()
+            snapshotFlow { focused !== target || active() }.first { it }
+            if (focused === target && input.inputMode == InputMode.Keyboard) target.reveal.bringIntoView()
         }
         val shape = if (row == null) rounded(VeloTheme.radii.small) else Capsule
         @Composable
@@ -294,7 +298,13 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
             Box(bounds.bringIntoViewRequester(target.reveal).focusRequester(target.focus)
                 .onGloballyPositioned { target.layout = it }
                 .onFocusChanged {
-                    if (it.isFocused) keyboard.focus(target) else if (keyboard.target === target) keyboard.focus(null)
+                    if (it.isFocused) {
+                        focused = target
+                        keyboard.claim(target)
+                    } else if (focused === target) {
+                        focused = null
+                        keyboard.claim(null)
+                    }
                 }
                 .onPreviewKeyEvent { keyboard.key(it, target, active()) { onPick(choice) } }
                 .choiceFocus(shape)

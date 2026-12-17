@@ -367,7 +367,9 @@ class MainWindowAppearanceTest {
                 image.getPixels(pixels, 0, w, label.left.toInt(), label.top.toInt(), w, h)
                 assertTrue("Dark label pixels", pixels.count { Color(it).luminance() < .1f } > 100)
                 val box = button.boundsInWindow
-                for (y in listOf(box.top.toInt() + 2, box.bottom.toInt() - 5)) {
+                // The 2 dp ring is only four pixels thick at 320 dpi.
+                val ring = (2 * decorView.resources.displayMetrics.density).toInt()
+                for (y in listOf(box.top.toInt() + 2, box.bottom.toInt() - ring)) {
                     assertEquals("focus ring", VeloPalettes.light.sheet.focus.toArgb(), image.getPixel(box.center.x.toInt(), y))
                 }
             } finally {
@@ -692,6 +694,79 @@ class MainWindowAppearanceTest {
         schemeChoice("Dark").performKeyInput { pressKey(Key.DirectionLeft) }
         schemeChoice("Light").assertIsFocused().performKeyInput { pressKey(Key.DirectionRight) }
         pickDarkWithEnter()
+    }
+
+    // The second link leaves Dark focused without another focus event. Let both highlights
+    // expire and do not send any more keys until after the independent layout change.
+    private fun repeatSchemeLink(
+        size: UiSize, font: Float, reflow: (ActivityController<MainActivity>, Window) -> Unit,
+    ) = withSchemeKeyboard(size, font, tabToDark = true) { activity, sheet ->
+        val dialog = ShadowDialog.getLatestDialog()
+        val dark = schemeChoice("Dark")
+        val id = dark.fetchSemanticsNode().id
+        compose.mainClock.advanceTimeBy(4200)
+        activity.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/interface/appearance/color-scheme")))
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(4200)
+        dark.assertIsFocused().assertIsDisplayed().assertIsNotSelected()
+        checkScheme(AppColorScheme.Light)
+
+        reflow(activity, sheet)
+        compose.waitForIdle()
+        assertSame(sheet, latest())
+        assertEquals(id, dark.fetchSemanticsNode().id)
+        sheet.checkDarkVisible()
+        dialog.send(KeyEvent.ACTION_DOWN)
+        dark.assertIsFocused().assertIsNotSelected()
+        checkScheme(AppColorScheme.Light)
+        dialog.send(KeyEvent.ACTION_UP)
+        dark.assertIsFocused().assertIsSelected()
+        checkScheme(AppColorScheme.Dark)
+    }
+
+    private fun repeatSchemeLinkAcrossFold(width: Int) = repeatSchemeLink(UiSize.Medium, 1f) { activity, sheet ->
+        val nav = compose.onNodeWithTag("settings-nav-column")
+        if (width == 900) nav.assertDoesNotExist() else nav.assertIsDisplayed()
+        compose.runOnIdle {
+            val orientation = if (width == 900) "land" else "port"
+            RuntimeEnvironment.setQualifiers("w${width}dp-h894dp-$orientation-notnight-420dpi")
+            activity.configurationChange()
+        }
+        compose.waitForIdle()
+        if (sheet.decorView.width != activity.get().resources.displayMetrics.widthPixels) {
+            compose.runOnIdle { Shadow.extract<ShadowViewRootImpl>(sheet.decorView.parent).callDispatchResized() }
+        }
+        if (width == 900) nav.assertIsDisplayed() else nav.assertDoesNotExist()
+        assertEquals(activity.get().resources.displayMetrics.widthPixels, sheet.decorView.width)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w393dp-h894dp-port-notnight-420dpi")
+    fun schemeRepeatLinkThenUnfold() = repeatSchemeLinkAcrossFold(900)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w900dp-h894dp-land-notnight-420dpi")
+    fun schemeRepeatLinkThenFold() = repeatSchemeLinkAcrossFold(393)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeRepeatLinkThenInset() = repeatSchemeLink(UiSize.Large, 2f) { _, sheet ->
+        sheet.insets(right = 126)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeRepeatLinkThenNarrow() = repeatSchemeLink(UiSize.Large, 2f) { activity, sheet ->
+        resize(activity, 364, 393, sheet)
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-320dpi")
+    fun schemeRepeatLinkRespectsWheelUntilReflow() = repeatSchemeLink(UiSize.Large, 2f) { _, sheet ->
+        schemePage.performMouseInput { moveTo(center); scroll(10f) }
+        val away = schemeScroll()
+        sheet.windowFocus(false)
+        sheet.windowFocus(true)
+        compose.mainClock.advanceTimeBy(4200)
+        assertEquals(away, schemeScroll(), 1f)
+        assertTrue(schemeChoice("Dark").assertIsFocused().fetchSemanticsNode().boundsInWindow.isEmpty)
+        sheet.insets(left = 96)
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-320dpi")
