@@ -2282,9 +2282,7 @@ class ScriptPromptPaletteTest {
     @Test fun handwritingFallbackFollowsDeleteInTheSameBatch() = handwritingAfterDelete(abort = false)
     @Test fun closingTheBatchCancelsTheUndeliveredGesture() = handwritingAfterDelete(abort = true)
 
-    private fun selectAfterCopy(fallback: String?, range: Boolean = false, click: Boolean = false, end: Boolean = false) {
-        show(branchInput)
-        tapField()
+    private fun missedSelection(fallback: String?, range: Boolean = false): HandwritingGesture {
         // Miss the letters inside the field so Compose must decide whether to use the fallback.
         val box = compose.onNodeWithTag("palette-input", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val location = IntArray(2)
@@ -2292,7 +2290,7 @@ class ScriptPromptPaletteTest {
         val x = location[0] + box.right - 40f
         val y = location[1] + box.center.y
         val area = RectF(x - 10f, y - 10f, x + 10f, y + 10f)
-        val gesture = if (range) {
+        return if (range) {
             SelectRangeGesture.Builder().setGranularity(HandwritingGesture.GRANULARITY_CHARACTER)
                 .setSelectionStartArea(RectF(area).apply { offset(-32f, 0f) }).setSelectionEndArea(area)
                 .apply { if (fallback != null) setFallbackText(fallback) }.build()
@@ -2300,6 +2298,12 @@ class ScriptPromptPaletteTest {
             SelectGesture.Builder().setGranularity(HandwritingGesture.GRANULARITY_CHARACTER).setSelectionArea(area)
                 .apply { if (fallback != null) setFallbackText(fallback) }.build()
         }
+    }
+
+    private fun selectAfterCopy(fallback: String?, range: Boolean = false, click: Boolean = false, end: Boolean = false) {
+        show(branchInput)
+        tapField()
+        val gesture = missedSelection(fallback, range)
         val results = mutableListOf<Int>()
         lateinit var connection: InputConnection
         ime {
@@ -2337,6 +2341,164 @@ class ScriptPromptPaletteTest {
     @Test fun tappingCreateCancelsANonemptySelectionFallback() = selectAfterCopy("x")
     @Test fun aSelectionWithoutFallbackCanFinishOnTap() = selectAfterCopy(null)
     @Test fun endingTheBatchAppliesTheEmptyFallbackBeforeCreate() = selectAfterCopy("", end = true)
+
+    private fun selectAfterTab(range: Boolean, fallback: String? = "", filter: String = "", blocked: Boolean = false) {
+        show(fruitPick.copy(value = filter))
+        tapField()
+        val gesture = missedSelection(fallback, range)
+        val results = mutableListOf<Int>()
+        ime {
+            assertTrue(setSelection(filter.length, filter.length))
+            assertTrue(beginBatchEdit())
+            sendImeKey(KeyEvent.KEYCODE_TAB)
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+            assertTrue(results.isEmpty())
+            assertFalse(endBatchEdit())
+        }
+        if (filter.isEmpty()) {
+            compose.onNodeWithText("Apple").assertIsFocused()
+            compose.runOnIdle { postWindowKey(KeyEvent.KEYCODE_TAB) }
+        }
+        val banana = compose.onNodeWithText("Banana").assertIsFocused()
+        fieldAt(filter, filter.length)
+        compose.runOnIdle {
+            assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED), results)
+            assertTrue(answers.isEmpty())
+            postWindowKey(KeyEvent.KEYCODE_ENTER)
+        }
+        if (blocked) {
+            compose.runOnIdle { assertTrue(answers.isEmpty()) }
+            banana.performSemanticsAction(SemanticsActions.OnClick)
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("b"))), answers) }
+    }
+
+    @Test fun anEmptyFallbackAfterTabLetsEnterChooseTheNextRow() = selectAfterTab(range = false)
+    @Test fun anEmptyRangeFallbackAfterTabLetsEnterChooseTheNextRow() = selectAfterTab(range = true)
+    @Test fun tabWithACaretAndEmptyFallbackKeepsTheFilteredRowUsable() = selectAfterTab(range = false, filter = "BAn")
+    @Test fun tabWithoutFallbackKeepsTheNextRowUsable() = selectAfterTab(range = false, fallback = null)
+    @Test fun tabWithDiscardedTextStillBlocksEnter() = selectAfterTab(range = true, fallback = "x", blocked = true)
+
+    private fun partialFallback(fallback: String?, end: Boolean, queued: Boolean = false) {
+        show(branchInput)
+        tapField()
+        val gesture = missedSelection(fallback, range = true)
+        val results = mutableListOf<Int>()
+        ime {
+            if (queued) assertTrue(setSelection(4, 4)) else assertTrue(setSelection(1, 3))
+            assertTrue(beginBatchEdit())
+            performContextMenuAction(android.R.id.copy)
+            if (queued) assertTrue(setSelection(1, 3))
+            // A queued selection is still invisible when the gesture arrives.
+            assertEquals(if (queued) "" else "ai", getSelectedText(0)?.toString().orEmpty())
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+            if (end) assertFalse(endBatchEdit())
+        }
+        compose.onNodeWithText("Create").performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle {
+            val result = when {
+                !end -> InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED
+                fallback == null -> InputConnection.HANDWRITING_GESTURE_RESULT_FAILED
+                else -> InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK
+            }
+            assertEquals(listOf(result), results)
+            assertEquals(listOf(PromptAnswer.Text(if (end && fallback != null) "mn" else "main")), answers)
+        }
+    }
+
+    @Test fun cancellingAnEmptyRangeFallbackPreservesAPartialSelection() = partialFallback("", end = false)
+    @Test fun completingAnEmptyRangeFallbackDeletesOnlyTheSelection() = partialFallback("", end = true)
+    @Test fun omittingTheRangeFallbackLeavesTheSelectionIntact() = partialFallback(null, end = true)
+    @Test fun createCannotApplyAnUnpublishedSelectionAndEmptyFallback() = partialFallback("", end = false, queued = true)
+    @Test fun anEmptyFallbackUsesTheSelectionAtExecution() = partialFallback("", end = true, queued = true)
+
+    private fun restartWithFallback(
+        initial: String, blocked: Boolean, prepare: InputConnection.() -> Unit = {}, queue: InputConnection.() -> Unit = {},
+    ) {
+        show(fruitPick.copy(value = initial))
+        tapField()
+        val gesture = missedSelection("")
+        val results = mutableListOf<Int>()
+        ime {
+            assertTrue(setSelection(initial.length, initial.length))
+            prepare()
+            assertTrue(beginBatchEdit())
+            queue()
+            sendImeKey(KeyEvent.KEYCODE_SHIFT_LEFT)
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+            val next = checkNotNull(view.onCreateInputConnection(EditorInfo()))
+            assertFalse(endBatchEdit())
+            assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED), results)
+            assertTrue(answers.isEmpty())
+            next.go()
+        }
+        fieldAt(initial, initial.length)
+        val expected = if (blocked) emptyList() else listOf(PromptAnswer.Ids(listOf("a")))
+        compose.runOnIdle { assertEquals(expected, answers) }
+    }
+
+    @Test fun cancellingAnEmptyFallbackOnRestartAllowsAFreshGo() = restartWithFallback("", blocked = false)
+    @Test fun aComposingRangeCanStillBeReplacedAtACaret() =
+        restartWithFallback("BAN", blocked = true, prepare = { assertTrue(setComposingRegion(0, 3)) })
+    @Test fun aQueuedSelectionCanStillBeDeletedByAnEmptyFallback() =
+        restartWithFallback("BAN", blocked = true) { assertTrue(setSelection(0, 2)) }
+    @Test fun aQueuedSelectAllCanStillBeDeletedByAnEmptyFallback() =
+        restartWithFallback("BAN", blocked = true) { performContextMenuAction(android.R.id.selectAll) }
+    @Test fun aQueuedCompositionCannotBeDiscardedAsAnEmptyFallback() =
+        restartWithFallback("", blocked = true) { assertTrue(setComposingText("BAN", 1)) }
+    @Test fun aQueuedLetterCannotBeDiscardedAsAnEmptyFallback() =
+        restartWithFallback("", blocked = true) { sendImeKey(KeyEvent.KEYCODE_B) }
+
+    private fun editBeforeTab(edit: InputConnection.() -> Unit) {
+        show(branchInput.copy(value = ""))
+        tapField()
+        val gesture = missedSelection("")
+        val results = mutableListOf<Int>()
+        ime {
+            assertTrue(beginBatchEdit())
+            edit()
+            sendImeKey(KeyEvent.KEYCODE_TAB)
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+            // The edit is still invisible here, but has run by the time Tab retires the connection.
+            assertEquals("", getTextBeforeCursor(8, 0)?.toString())
+            assertFalse(endBatchEdit())
+        }
+        val create = compose.onNodeWithText("Create").assertIsFocused()
+        fieldAt("b", 1)
+        compose.runOnIdle {
+            assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED), results)
+            postWindowKey(KeyEvent.KEYCODE_ENTER)
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        create.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("b")), answers) }
+    }
+
+    @Test fun tabAfterABatchedCommitKeepsTheFallbackGuard() = editBeforeTab { assertTrue(commitText("b", 1)) }
+    @Test fun tabAfterAReplayedLetterKeepsTheFallbackGuard() = editBeforeTab { sendImeKey(KeyEvent.KEYCODE_B) }
+
+    @Test fun selectingTextAfterQueueingAnEmptyFallbackStillGuardsRestart() {
+        show(branchInput)
+        tapField()
+        val gesture = missedSelection("")
+        val results = mutableListOf<Int>()
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            performContextMenuAction(android.R.id.copy)
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+        }
+        fieldAt("main", 4)
+        compose.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetSelection) {
+            assertTrue(it(1, 3, false))
+        }
+        ime {
+            assertEquals("ai", getSelectedText(0)?.toString())
+            assertEquals(listOf(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED), results)
+            go()
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
 
     private fun InputConnection.undoNow(hardware: Boolean = false) {
         val now = SystemClock.uptimeMillis()
@@ -2385,6 +2547,26 @@ class ScriptPromptPaletteTest {
     @Test fun firstGoAfterWindowUndoUsesRestoredText() = afterDeleteRestart("main", 4, submits = true) {
         undoNow(hardware = true)
         go()
+    }
+
+    @Test fun firstGoAfterUndoChoosesTheRestoredFilterMatch() {
+        // "BA" would choose Bar. Only the restored "BAN" selects Banana.
+        show(fruitPick.copy(value = "BAN", items = listOf(ScriptPrompt.Item("a", "Bar"), ScriptPrompt.Item("b", "Banana"))))
+        tapField()
+        ime {
+            assertTrue(setSelection(3, 3))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            val next = checkNotNull(view.onCreateInputConnection(EditorInfo()))
+            assertEquals("BA", next.getTextBeforeCursor(8, 0)?.toString())
+            assertTrue(next.beginBatchEdit())
+            next.undoNow()
+            next.go()
+            assertFalse(next.endBatchEdit())
+            assertEquals("BAN", next.getTextBeforeCursor(8, 0)?.toString())
+            assertTrue(answers.isEmpty())
+        }
+        fieldAt("BAN", 3)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("b"))), answers) }
     }
 
     @Test fun aGoBeforeUndoCannotUseTheRestoredText() = afterDeleteRestart("main", 4, submits = false) {

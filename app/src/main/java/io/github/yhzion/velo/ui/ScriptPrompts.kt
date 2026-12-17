@@ -218,6 +218,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         val send: () -> Boolean, val cancel: (() -> Unit)? = null,
         val key: KeyEvent? = null, val source: KeySource = KeySource.Ime,
         val mayChangeText: Boolean = false,
+        val checkRangeOnCancel: Boolean = false,
     )
 
     private var current: Connection? = null
@@ -298,6 +299,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     private inner class Connection(private val target: InputConnection) : InputConnectionWrapper(target, false) {
         private var depth = 0
         private var pendingText = false
+        private var pendingRange = false
         private var textRevision = 0
         private var pendingGo: Submission? = null
         private var supported = true
@@ -325,7 +327,9 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         private fun edit(changesText: Boolean = true, send: () -> Boolean): Boolean {
             if (current !== this) return false
             if (tail.isNotEmpty()) tail.add(Edit(send, mayChangeText = changesText)) else if (!send()) return false
-            if (depth > 0 && changesText) pendingText = true
+            if (inBatch) {
+                if (changesText) pendingText = true else pendingRange = true
+            }
             return true
         }
 
@@ -361,6 +365,27 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         override fun replaceText(start: Int, end: Int, text: CharSequence, newCursorPosition: Int, textAttribute: TextAttribute?) =
             editText(text) { target.replaceText(start, end, it, newCursorPosition, textAttribute) }
 
+        private val hasReplacementRange: Boolean get() = !state.selection.collapsed || state.composition != null
+
+        // Remember uncertainty before replay removes earlier commands. Even a selection
+        // or composing region sent straight to Compose may still be awaiting the outer end.
+        private fun canIgnoreEmptyFallback(): Boolean {
+            if (hasReplacementRange || pendingText) return false
+            // Without text, cursor commands have nothing to select. With text, even
+            // a shortcut or a shifted arrow could create a selection before the miss.
+            if (state.text.isEmpty()) return tail.none { it.mayChangeText }
+            return !pendingRange && tail.all {
+                val code = it.key?.keyCode ?: return@all false
+                code == KeyEvent.KEYCODE_TAB || code == KeyEvent.KEYCODE_COPY || KeyEvent.isModifierKey(code)
+            }
+        }
+
+        // Tab can retire this connection during replay. Recheck the actual replacement
+        // range before deciding that cancelling a queued empty fallback loses no text.
+        private fun hasTextEdit() = pendingText || tail.any {
+            it.mayChangeText || (it.checkRangeOnCancel && hasReplacementRange)
+        }
+
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         override fun performHandwritingGesture(gesture: HandwritingGesture, executor: Executor?, consumer: IntConsumer?) {
             fun report(result: Int) {
@@ -373,12 +398,14 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             val selects = gesture is SelectGesture || gesture is SelectRangeGesture
             if (tail.isNotEmpty()) {
                 // Even an empty fallback can delete the selection if the gesture misses.
-                val changesText = !selects || gesture.fallbackText != null
+                val emptyAtCaret = selects && gesture.fallbackText == "" && canIgnoreEmptyFallback()
+                val changesText = !selects || (gesture.fallbackText != null && !emptyAtCaret)
                 if (changesText) pendingText = true
                 tail.add(Edit({
                     target.performHandwritingGesture(gesture, executor, consumer)
                     true
-                }, { report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED) }, mayChangeText = changesText))
+                }, { report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED) },
+                    mayChangeText = changesText, checkRangeOnCancel = emptyAtCaret))
                 return
             }
             // The state-based field applies handwriting outside its IME batch. Let Compose
@@ -531,6 +558,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             if (nested != (depth > 0)) supported = false
             if (ready) {
                 pendingText = false
+                pendingRange = false
                 while (tail.isNotEmpty()) {
                     if (!tail.removeFirst().send()) {
                         submitBlock = SubmitBlock.DiscardedEdit
@@ -564,7 +592,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             val deletion = lastDelete
             val retiredDelete = deletion != null && deletion.owner !== this
             val guarded = submitBlock != null || (retiredDelete && !enter)
-            if (guarded && !pendingText && tail.none { it.mayChangeText }) return true
+            if (guarded && !hasTextEdit()) return true
             val go = if (enter) Submission(awaitingEnter = true) else pendingGo ?: Submission(awaitingEnter = false)
             if (enter) {
                 val host = view ?: return false
@@ -606,9 +634,9 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
         fun finishKeys() {
             pendingGo = null
-            if (pendingText) {
+            if (pendingText || (inBatch && tail.any { it.checkRangeOnCancel })) {
                 // The unfinished transaction owns the IME keys and cursor commands.
-                // Do not end it. Only keys accepted from the window survive.
+                // Cancel even a harmless fallback instead of executing it on close.
                 retire(keepWindowKeys = true)
             } else if (tail.any { it.key != null }) {
                 // A key-only batch retains its own selection, including on IME restart.
@@ -627,7 +655,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             pendingGo = null
             current = null
             // Tab DOWN can retire us during replay, leaving only its UP in the queue.
-            if (pendingText || tail.any { it.mayChangeText }) submitBlock = SubmitBlock.DiscardedEdit
+            if (hasTextEdit()) submitBlock = SubmitBlock.DiscardedEdit
             ifSupported { super.closeConnection() }
             // With the old connection detached these take the ordinary hardware path
             // through the still-focused field, against its last published selection.
