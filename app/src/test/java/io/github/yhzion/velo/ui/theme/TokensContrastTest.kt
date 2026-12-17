@@ -1,6 +1,7 @@
 package io.github.yhzion.velo.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +15,7 @@ private fun luminance(c: Color): Double {
 
 /** WCAG 2.x contrast ratio, 1 (the same) to 21 (black on white). */
 private fun contrast(a: Color, b: Color): Double {
+    require(a.alpha == 1f && b.alpha == 1f) { "Composite translucent colours before checking contrast" }
     val (hi, lo) = listOf(luminance(a), luminance(b)).sortedDescending()
     return (hi + 0.05) / (lo + 0.05)
 }
@@ -25,7 +27,8 @@ private class Pair(val what: String, val on: String, val fg: Color, val bg: Colo
 private class Drawn(val name: String, val c: SurfaceColors, val surfaces: List<Color>, val textOnGlass: Boolean, val rows: Boolean = true)
 
 class TokensContrastTest {
-    private val appearances = listOf("dark" to VeloTheme.colors, "reference light" to ReferencePalettes.light)
+    private val production = listOf("dark" to VeloPalettes.dark, "light" to VeloPalettes.light)
+    private val appearances = production + ("reference light" to ReferencePalettes.light)
 
     /** Every ninth of each channel: 729 colours, the corners of the colour cube among them. */
     private val anyColour: List<Color> = buildList {
@@ -33,7 +36,7 @@ class TokensContrastTest {
     }
 
     /**
-     * The five groups of an appearance, and the raised card, which keeps the colours of the sheet
+     * The surface groups and the raised card, which keeps the colours of the sheet
      * or the sidebar it stands on. An overlay shows a blur of the terminals through its fill, and
      * a terminal can show any colour: its surface is taken over every colour of [anyColour], as
      * the material the app draws ([VeloColors.overlayOver]).
@@ -42,17 +45,16 @@ class TokensContrastTest {
         Drawn("backdrop", colors.backdrop, listOf(colors.backdrop.surface), textOnGlass = false),
         Drawn("sidebar", colors.sidebar, listOf(colors.sidebar.surface), textOnGlass = true),
         Drawn("chrome", colors.chrome, listOf(colors.chrome.surface), textOnGlass = true),
-        Drawn("overlay", colors.overlay, anyColour.map { colors.overlayOver(it) }.distinct(), textOnGlass = true),
+        // The opaque fallback and the actual material. A menu drops the outer dim layer,
+        // but Glass.kt still applies the same matrix to its captured background.
+        Drawn("overlay", colors.overlay, listOf(colors.overlay.surface) + anyColour.map(colors::overlayOver), textOnGlass = true),
         Drawn("sheet", colors.sheet, listOf(colors.sheet.surface), textOnGlass = true),
-        // A card holds no selected row; the light reference's sidebar is black, so a card stands on it only in Dark.
-        Drawn("card on the sheet", colors.sheet.copyOn(colors.raised), listOf(colors.raised), textOnGlass = true, rows = false),
-        if (colors.dark) Drawn("card on the sidebar", colors.sidebar.copyOn(colors.raised), listOf(colors.raised), textOnGlass = true, rows = false) else null,
-    )
-
-    /** The group's colours on [surface]: a card is drawn with the colours of what it stands on. */
-    private fun SurfaceColors.copyOn(surface: Color) = SurfaceColors(
-        surface, text, secondary, disabled, glass, glassEdge, onGlass, glassSelected, selected, divider,
-        accent, onAccent, ok, warning, danger, dangerText, onDanger, selectedEdge,
+        if (colors !== ReferencePalettes.light)
+            Drawn("settings nav", colors.settingsNav, listOf(colors.settingsNav.surface), textOnGlass = true) else null,
+        // The old reference makes no provision for a card on its black sidebar.
+        Drawn("card on the sheet", colors.sheet, listOf(colors.raised), textOnGlass = true, rows = false),
+        if (colors !== ReferencePalettes.light)
+            Drawn("card on the sidebar", colors.sidebar, listOf(colors.sidebar.raised), textOnGlass = true, rows = false) else null,
     )
 
     /** Every place text is drawn: body, secondary and destructive text on a surface, on glass and on a selected row. */
@@ -72,6 +74,7 @@ class TokensContrastTest {
             add(Pair("onGlass", "glass", c.onGlass, c.glass))
             add(Pair("onGlass", "glassSelected", c.onGlass, c.glassSelected))
             add(Pair("secondary", "glass", c.secondary, c.glass))
+            add(Pair("placeholder", "glass", c.placeholder, c.glass))
         }
     }
 
@@ -193,7 +196,18 @@ class TokensContrastTest {
         }
     }
 
-    @Test fun theSidebarAndTheBackdropAreDarkInBothAppearances() {
+    @Test fun disabledButtonsStayVisibleOnTheirActualFills() {
+        // Regular disabled buttons use selected, dialog actions and switches use glass.
+        // Only unavailable controls qualify. Explanations and tappable rows are ordinary text.
+        for ((name, palette) in production) for (g in groups(palette).filter { it.textOnGlass }) {
+            for (fill in listOf(g.c.selected, g.c.glass)) {
+                val ratio = contrast(g.c.disabled, fill)
+                assertTrue("$name ${g.name} disabled $ratio", ratio >= 1.8 && ratio < contrast(g.c.secondary, fill))
+            }
+        }
+    }
+
+    @Test fun theWorkspaceSidebarAndTheBackdropStayDark() {
         // Measured: in every image of Rex for iOS, the light ones included, they are black or near-black.
         // Its text is light: the Duo's own reads #D5DDE4 in the light clip, a luminance of 0.71.
         for ((appearance, colors) in appearances) for (c in listOf(colors.sidebar, colors.backdrop)) {
@@ -201,9 +215,16 @@ class TokensContrastTest {
         }
     }
 
-    @Test fun appChromeAndOverlaysAreDarkUnlikeTheLightReference() {
-        for (c in listOf(ReferencePalettes.light.chrome, ReferencePalettes.light.overlay)) assertTrue(luminance(c.surface) > 0.8)
-        for (c in listOf(VeloTheme.colors.chrome, VeloTheme.colors.overlay)) assertTrue(luminance(c.surface) < 0.05)
+    @Test fun theWholeSettingsPanelAndChromeFollowOneAppearance() {
+        for ((name, colors) in production) {
+            for (c in listOf(colors.sheet, colors.settingsNav, colors.chrome, colors.overlay)) {
+                for (fill in listOf(c.surface, c.glass, c.selected, c.glassSelected, c.raised)) {
+                    assertTrue("$name $fill", if (colors.dark) luminance(fill) < 0.1 else luminance(fill) > 0.5)
+                }
+            }
+        }
+        assertTrue(luminance(ReferencePalettes.light.chrome.surface) > 0.8)
+        assertTrue(luminance(ReferencePalettes.light.overlay.surface) > 0.8)
     }
 
     @Test fun materialComponentsThatRemainAreReadableOnEverySurface() {
@@ -211,6 +232,11 @@ class TokensContrastTest {
         val failures = buildList {
             for ((appearance, colors) in appearances) for (g in groups(colors)) {
                 val m = materialColors(g.c, colors.scrim)
+                // Cards keep the parent scheme. Only the physical fill changes.
+                for ((role, ink) in listOf("onSurface" to m.onSurface, "onSurfaceVariant" to m.onSurfaceVariant, "error" to m.error)) {
+                    val worst = g.surfaces.minOf { contrast(ink, it) }
+                    if (worst < 4.5) add("$appearance ${g.name}: $role on actual fill is %.2f".format(worst))
+                }
                 val pairs = listOf(
                     Pair("onSurface", "surface", m.onSurface, m.surface),
                     Pair("onBackground", "background", m.onBackground, m.background),
@@ -273,7 +299,9 @@ class TokensContrastTest {
 
     /** Ordinary ListRow still uses a high-contrast edge, independent of Settings choices. */
     @Test fun listRowEdgesStillReachThree() {
-        for ((appearance, colors) in appearances) for ((name, c) in listOf("sheet" to colors.sheet, "sidebar" to colors.sidebar)) {
+        for ((appearance, colors) in appearances) for ((name, c) in listOf(
+            "sheet" to colors.sheet, "sidebar" to colors.sidebar, "settings nav" to colors.settingsNav,
+        )) {
             val onGlass = contrast(c.selectedEdge, c.glass)
             assertTrue("$appearance $name: selectedEdge on glass is %.2f".format(onGlass), onGlass >= 3.0)
             val onCell = contrast(c.selectedEdge, c.glassSelected)
@@ -283,42 +311,99 @@ class TokensContrastTest {
             val onSurface = contrast(c.selectedEdge, c.surface)
             assertTrue("$appearance $name: selectedEdge on the surface is %.2f".format(onSurface), onSurface >= 3.0)
         }
-        val sheet = VeloTheme.colors.sheet
+        val sheet = VeloPalettes.dark.sheet
         assertEquals(Color(0xFF9EA2AA), sheet.selectedEdge)
         assertEquals(5.91, contrast(sheet.selectedEdge, sheet.glass), 0.01)
     }
 
-    /** The list outline must still work on both opaque fills over a dark overlay. */
-    @Test fun theOverlayOutlineContrastsWithBothFills() {
-        val c = VeloTheme.colors.overlay
-        for ((on, fill) in listOf("glass" to c.glass, "the selected cell" to c.glassSelected, "the selected row" to c.selected)) {
-            val ratio = contrast(c.selectedEdge, fill)
-            assertTrue("dark overlay: selectedEdge on $on is %.2f".format(ratio), ratio >= 3.0)
+    @Test fun theOverlayOutlineContrastsWithTheMaterialAndItsControls() {
+        for ((name, palette) in production) {
+            val c = palette.overlay
+            val fills = listOf(c.surface, c.glass, c.glassSelected, c.selected) + anyColour.map(palette::overlayOver)
+            val ratio = fills.minOf { contrast(c.selectedEdge, it) }
+            assertTrue("$name overlay selectedEdge $ratio", ratio >= 3.0)
         }
+        val c = VeloPalettes.dark.overlay
         assertEquals(Color(0xFF9EA2AA), c.selectedEdge)
         assertEquals(4.23, contrast(c.selectedEdge, c.glass), 0.01)
         assertEquals(3.27, contrast(c.selectedEdge, c.glassSelected), 0.01)
     }
 
-    /** A slider's ring for the keyboard's focus is the accent of its surface, on the surface between it and the knob (#917). */
     @Test fun aSlidersFocusRingReachesThreeOnTheSheet() {
-        val ratio = contrast(VeloTheme.colors.sheet.accent, VeloTheme.colors.sheet.surface)
-        assertTrue("the focus ring on the sheet is %.2f".format(ratio), ratio >= 3.0)
-        assertEquals(7.26, ratio, 0.01)
+        for ((name, palette) in production) with(palette.sheet) {
+            val ratio = contrast(focus, surface)
+            assertTrue("$name focus on the sheet $ratio", ratio >= 3.0)
+            assertEquals(if (palette.dark) 7.26 else 5.57, ratio, 0.01)
+        }
     }
 
     @Test fun settingsUseAReadableCheckAndChevronInsteadOfPermanentRings() {
-        val colors = VeloTheme.colors
-        for (c in listOf(colors.sheet, colors.sidebar, colors.overlay)) {
-            assertTrue("checked label and check on chosen cell", contrast(c.onGlass, c.glassSelected) >= 4.5)
-            assertTrue("unselected labels", contrast(colors.textOnRaised, c.glass) >= 4.5)
+        for ((name, colors) in production) {
+            for (c in listOf(colors.sheet, colors.settingsNav, colors.overlay)) {
+                assertTrue("$name checked label and check on chosen cell", contrast(c.onGlass, c.glassSelected) >= 4.5)
+                assertTrue("$name unselected labels", contrast(c.textOnRaised, c.glass) >= 4.5)
+                assertTrue("$name off knob", contrast(c.textOnRaised, c.glassSelected) >= 3.0)
+                assertTrue("$name layout mark on selected cell", contrast(c.accent, c.glassSelected) >= 3.0)
+            }
+            val nav = colors.settingsNav
+            assertTrue("$name active category and directional mark", contrast(nav.text, nav.selected) >= 4.5)
+            assertTrue("$name other categories", contrast(nav.textOnRaised, nav.surface) >= 4.5)
+            assertTrue("$name group titles", contrast(colors.textOnRaised, colors.sheet.surface) >= 4.5)
+            assertTrue("$name captions and arrows", contrast(colors.sheet.secondary, colors.raised) >= 4.5)
+            assertTrue("$name workspace card", contrast(colors.sidebar.textOnRaised, colors.sidebar.raised) >= 4.5)
         }
-        val nav = colors.sidebar
-        assertTrue("active category and directional mark", contrast(nav.text, nav.selected) >= 4.5)
-        assertTrue("other categories", contrast(colors.textOnRaised, nav.surface) >= 4.5)
-        assertTrue("group titles", contrast(colors.textOnRaised, colors.sheet.surface) >= 4.5)
-        assertTrue("captions", contrast(colors.sheet.secondary, colors.raised) >= 4.5)
-        assertTrue("menu arrows", contrast(colors.sheet.secondary, colors.raised) >= 3.0)
+    }
+
+    @Test fun keyboardFocusAndErrorRingsReachThreeOnBothSides() {
+        for ((name, palette) in production) for (group in groups(palette).filter { it.textOnGlass }) {
+            val c = group.c
+            val fills = group.surfaces + listOf(c.glass, c.selected, c.glassSelected)
+            for ((role, ink) in listOf("focus" to c.focus, "field focus" to c.fieldFocus, "error" to c.danger)) {
+                val worst = fills.minOf { contrast(ink, it) }
+                assertTrue("$name ${group.name} $role $worst", worst >= 3.0)
+            }
+        }
+    }
+
+    @Test fun textOnActionsAndErrorsUsesItsOwnSurface() {
+        for ((name, palette) in production) for (group in groups(palette).filter { it.textOnGlass }) {
+            val c = group.c
+            val worst = (group.surfaces + c.glass + c.selected).minOf { contrast(c.actionText, it) }
+            assertTrue("$name ${group.name} action text $worst", worst >= 4.5)
+            assertTrue("$name ${group.name} error on glass", contrast(c.dangerText, c.glass) >= 4.5)
+        }
+        // Selected Settings and workspace rows can include an error caption. Destructive
+        // menu items sit on the material itself (covered by textPairs).
+        for ((name, palette) in production) {
+            for (c in listOf(palette.sheet, palette.settingsNav, palette.sidebar, palette.chrome)) {
+                assertTrue("$name error on selected row", contrast(c.dangerText, c.selected) >= 4.5)
+            }
+        }
+    }
+
+    // Token pairings for the proposed state chip label and slider rim. Existing views
+    // still hard-code some colours and require their own rendering checks.
+    @Test fun statesOnCardsUseTheCompositeFill() {
+        for ((name, palette) in production) {
+            val c = palette.sheet
+            for (base in listOf(c.surface, c.raised)) {
+                val note = c.warning.copy(alpha = 0.10f).compositeOver(base)
+                assertTrue("$name warning message", contrast(c.text, note) >= 4.5)
+                assertTrue("$name warning indicator", contrast(c.warning, note) >= 3.0)
+                for (ink in listOf(c.ok, c.warning, c.danger, c.accent, c.secondary)) {
+                    val chip = ink.copy(alpha = 0.12f).compositeOver(base)
+                    assertTrue("$name chip mark $ink", contrast(ink, chip) >= 3.0)
+                    assertTrue("$name chip label $ink", contrast(c.text, chip) >= 4.5)
+                }
+                assertTrue("$name slider outline", contrast(c.sliderKnobEdge, base) >= 3.0)
+                for (step in 0..10) {
+                    val highlighted = c.selected.copy(alpha = step / 10f).compositeOver(base)
+                    assertTrue("$name highlighted row at $step/10", contrast(c.secondary, highlighted) >= 4.5)
+                }
+            }
+            assertTrue("$name active vs inactive track", contrast(c.accent, c.glassSelected) >= 3.0)
+            assertTrue("$name slider on inactive track", contrast(c.sliderKnobEdge, c.glassSelected) >= 3.0)
+        }
     }
 
     @Test fun searchHighlightAndActiveTokensMeetContrastOverTerminalCellBackgrounds() {
@@ -330,7 +415,9 @@ class TokensContrastTest {
         val failures = buildList {
             for ((appearance, colors) in appearances) {
                 val s = colors.search
-                for ((bgName, bg) in checkNotNull(cellBgs[appearance])) {
+                // Production shares the terminal search payload regardless of app appearance.
+                val sample = if (colors === ReferencePalettes.light) "reference light" else "dark"
+                for ((bgName, bg) in cellBgs.getValue(sample)) {
                     val hl = contrast(s.highlight, bg)
                     if (hl < 3.0) add("$appearance search.highlight on $bgName is %.2f".format(hl))
                     val act = contrast(s.active, bg)

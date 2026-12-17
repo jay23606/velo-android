@@ -100,7 +100,15 @@ class VeloSpace(
     val s18: Dp = medium(18f),
     val s20: Dp = medium(20f),
     val s24: Dp = medium(24f),
-)
+) {
+    // The same insets drive measurement and drawing. Resolve from the already scaled steps.
+    val groupStart: Dp get() = s16
+    val groupEnd: Dp get() = s12
+    val captionGap: Dp get() = s2
+    val labelControlGap: Dp get() = s14
+    val navigationInset: Dp get() = s8
+    val detailInset: Dp get() = s24
+}
 
 @Immutable
 class VeloSizes(
@@ -216,7 +224,13 @@ class VeloSizes(
     val gauge: Dp = medium(46f),
     /** The line of that ring. derived: the mockup the owner chose (v4), 3.4 on a ring of 38, kept in proportion. */
     val gaugeStroke: Dp = 4.3.dp,
-)
+) {
+    /** Keyboard focus uses twice the fixed border width at every Size. */
+    val focusRing: Dp get() = edge * 2
+    /** Preferred track only. Measured labels can raise it and touch bounds keep [MinTouch]. */
+    val segmentHeight: Dp get() = unit * 40
+    val searchFieldHeight: Dp get() = maxOf(MinTouch, unit * 52)
+}
 
 /**
  * Text styles. The redesign's type scale (Tokens board) is given at Medium in Roboto, the
@@ -259,7 +273,12 @@ class VeloType(
     val value: TextStyle = TextStyle(fontSize = mediumSp(15f), lineHeight = robotoLine(15f), lineHeightStyle = BrowserLines, fontWeight = FontWeight.Normal),
     /** A small heading in capitals, such as NEW VERSION (Tokens board "eyebrow"). */
     val eyebrow: TextStyle = TextStyle(fontSize = mediumSp(12f), lineHeight = robotoLine(12f), lineHeightStyle = BrowserLines, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em),
-)
+) {
+    // Use the resolved styles so these roles keep font scaling, tracking and pixel-snapped lines.
+    val groupHeading: TextStyle = caption.copy(fontWeight = FontWeight.Medium)
+    val selectedNavigation: TextStyle = body.copy(fontWeight = FontWeight.SemiBold)
+    val segmentLabel: TextStyle = control.copy(fontWeight = FontWeight.Medium)
+}
 
 /**
  * The Size setting: how large the app's own controls and text are, the terminal's text aside.

@@ -3,17 +3,17 @@ package io.github.yhzion.velo.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Every colour of the app; the corner radii, sizes and text styles are in Metrics.kt. The values
-// are read from images of Rex for iOS; docs/design-tokens.md gives, for each token, the image and
+// App colour roles and palettes. Sizes, spacing, radii and text styles live in Metrics.kt.
+// For the original Rex for iOS values, docs/design-tokens.md gives the image and
 // the pixel it was read from. The id after a value (D12, L06, MB2, …) names the image in that
 // file. A value no image shows is marked "derived" with what it is derived from. A value the
 // redesign canvas sets names its board (Tokens, Controls, Overlays); the redesign keeps the dark
 // values read from the images and adds the sheet's group and the raised card.
 
 /**
- * The colours of one kind of surface and of what is drawn on it. An appearance has five
- * ([VeloColors]); a screen area reads the group of the surface it sits on, never a colour of
- * another group.
+ * The local contract for [VeloSurface]. Read [VeloTheme.surface] for both the fill and
+ * its content, including raised cards, search, selection and focus. Drawing code outside
+ * composition accepts this value explicitly. Only palette definitions choose colours.
  */
 @Immutable
 class SurfaceColors(
@@ -21,7 +21,7 @@ class SurfaceColors(
     val surface: Color,
     /** Body text and the icons that go with it. */
     val text: Color,
-    /** Captions, section headers, placeholders and icons that are not the subject of their row. */
+    /** Captions, section headers and icons that are not the subject of their row. */
     val secondary: Color,
     /** Text and icons of something that takes no tap. Not held to a contrast ratio. */
     val disabled: Color,
@@ -37,7 +37,7 @@ class SurfaceColors(
     val selected: Color,
     /** A hairline between rows or groups. */
     val divider: Color,
-    /** "This one is active": a switched-on toggle, an armed key, the working mark, a link. */
+    /** A switched-on toggle, an armed key or the working mark. See [actionText] for links. */
     val accent: Color,
     /** Text and glyphs on an [accent] fill. */
     val onAccent: Color,
@@ -53,6 +53,20 @@ class SurfaceColors(
     val onDanger: Color,
     /** Outline for a selected [ListRow]. Settings use a check or a chevron instead. */
     val selectedEdge: Color = glassEdge,
+    /** A raised card and its supporting text. Also used for group titles and inactive labels. */
+    val raised: Color = surface,
+    val textOnRaised: Color = secondary,
+    /** An unfilled action's label. The accent may only clear the 3:1 threshold for marks. */
+    val actionText: Color = accent,
+    /** Hint and leading icon inside the field, independent of a selected row's caption. */
+    val placeholder: Color = secondary,
+    /** Keyboard focus on a choice or slider, independent of selection. */
+    val focus: Color = accent,
+    /** The cursor and field ring. An error replaces the ring with [danger]. */
+    val fieldFocus: Color = focus,
+    /** The slider knob and its silhouette on an inactive track or card. */
+    val sliderKnob: Color = onAccent,
+    val sliderKnobEdge: Color = sliderKnob,
 )
 
 /**
@@ -69,24 +83,26 @@ class SearchColors(
     val onActive: Color,
 )
 
-/** The colours of one appearance. */
+/**
+ * Immutable data for one appearance. The owner of a surface provides one group to
+ * [VeloSurface]. A Settings panel stays on [sheet] with a nested [settingsNav] for
+ * the expanded column. [sidebar] belongs to the workspace outside that panel.
+ */
 @Immutable
 class VeloColors(
     val dark: Boolean,
     /** What shows between and around the panes, and behind the tab overview. */
     val backdrop: SurfaceColors,
-    /** The sidebar and its search field. Near-black in both appearances, as on the Duo. */
+    /** The workspace sidebar and its Filter field. Independent of Settings navigation. */
     val sidebar: SurfaceColors,
     /** Chrome beside the panes: the pane header, the key bar, the rail, the full screens. */
     val chrome: SurfaceColors,
     /** Surfaces that open over the panes: menus, dialogs, popovers, the command palette. */
     val overlay: SurfaceColors,
-    /** Settings: chrome's fill with the sidebar's controls (redesign, Tokens board). */
+    /** Settings header, detail, and the single-column home including its search field. */
     val sheet: SurfaceColors,
-    /** A card that stands out of the sheet or the start screen (redesign: "raised"). Its content keeps the colours of the surface around it. */
-    val raised: Color,
-    /** A paragraph inside a card or a dialog: between text and secondary (redesign: "textOnRaised"). */
-    val textOnRaised: Color,
+    /** Expanded Settings navigation, including its search field, hits and empty state. */
+    val settingsNav: SurfaceColors = sheet,
     /**
      * What is behind an overlay, as it looks under the scrim, where the overlay is exactly its
      * [SurfaceColors.surface]: the ground the surface colour was measured over.
@@ -100,9 +116,13 @@ class VeloColors(
     val scrim: Color,
     /** The edge of the pane that takes the keys. Appearance → Active pane can replace its colour, not its strength ([VeloTheme.paneFocus]). */
     val paneFocus: Color,
-    /** Terminal search match highlights and active match (#911). */
+    /** Terminal search payload (#911). App appearance changes must leave this alone. */
     val search: SearchColors,
 ) {
+    // Existing sheet callers. A component on another surface reads the local pair instead.
+    val raised: Color get() = sheet.raised
+    val textOnRaised: Color get() = sheet.textOnRaised
+
     /**
      * The material of an overlay as a colour matrix: twelve numbers, for red, green and blue each
      * the weights of the red, green and blue behind the overlay (0 to 1) and a constant. It is
@@ -139,6 +159,9 @@ object VeloPalettes {
     private val DangerOnDark = Color(0xFFFF453A)
     /** Destructive text on a dark surface. Redesign: the Controls board's outlined button and field error. */
     private val DangerTextOnDark = Color(0xFFFF6B61)
+    private val RaisedOnDark = Color(0xFF15171D) // Tokens board "raised"
+    private val TextOnRaisedDark = Color(0xFFC2C3C9) // Tokens board "textOnRaised"
+    private val ChromeAccent = Color(0xFF7FA6F5) // CM, also the field cursor and ring
 
     /** The overview backdrop and the gutters between panes: the same in both appearances. */
     private val Backdrop = SurfaceColors(
@@ -161,29 +184,36 @@ object VeloPalettes {
         onDanger = Color(0xFF000000), // derived: as onAccent
     )
 
+    private val WorkspaceSidebar = SurfaceColors(
+        surface = Color(0xFF0B0C11), // D12
+        text = Color(0xFFF3F4F9), // MB2 row title (D12 reads #E8ECF0 through thin video strokes)
+        secondary = Color(0xFF8C8F94), // MB2 group header
+        disabled = Color(0xFF5F6064), // MB2 row age
+        glass = Color(0xFF24262B), // D12 "Search" capsule, eye and gear capsule
+        glassEdge = Color(0xFF383C42), // D12 eye and gear capsule top rim
+        onGlass = Color(0xFFF3F4F9), // derived: text (D12 eye glyph reads #E1E6EC)
+        glassSelected = Color(0xFF3A3D44), // derived: chrome's selected cell (D12 tab capsule)
+        selected = Color(0xFF191A1F), // D12 selected row pill
+        divider = Color(0xFF2B2C30), // derived: the list card of MB2, the next step above the surface
+        accent = Color(0xFF63A2F6), // MB2 activity dot (D12 reads #5C9EF3)
+        onAccent = Color(0xFF0B0C11), // derived: the surface
+        ok = OkOnDark, // derived: the iOS system green of the dark appearance
+        warning = WarningOnDark, // derived: the iOS system orange of the dark appearance
+        danger = DangerOnDark, // derived: the iOS system red of the dark appearance
+        dangerText = DangerTextOnDark, // derived: the sheet's
+        onDanger = Color(0xFF0B0C11), // derived: the surface
+        selectedEdge = Color(0xFF9EA2AA), // derived (#917): the sheet's, as its glass and its selected cell are
+        raised = RaisedOnDark,
+        textOnRaised = TextOnRaisedDark,
+        fieldFocus = ChromeAccent,
+        sliderKnob = Color.White,
+    )
+
     val dark = VeloColors(
         dark = true,
         backdrop = Backdrop, // derived: the redesign with gutters and overview is shown in Light only (L09, L20)
-        sidebar = SurfaceColors(
-            surface = Color(0xFF0B0C11), // D12
-            text = Color(0xFFF3F4F9), // MB2 row title (D12 reads #E8ECF0 through thin video strokes)
-            secondary = Color(0xFF8C8F94), // MB2 group header
-            disabled = Color(0xFF5F6064), // MB2 row age
-            glass = Color(0xFF24262B), // D12 "Search" capsule, eye and gear capsule
-            glassEdge = Color(0xFF383C42), // D12 eye and gear capsule top rim
-            onGlass = Color(0xFFF3F4F9), // derived: text (D12 eye glyph reads #E1E6EC)
-            glassSelected = Color(0xFF3A3D44), // derived: chrome's selected cell (D12 tab capsule)
-            selected = Color(0xFF191A1F), // D12 selected row pill
-            divider = Color(0xFF2B2C30), // derived: the list card of MB2, the next step above the surface
-            accent = Color(0xFF63A2F6), // MB2 activity dot (D12 reads #5C9EF3)
-            onAccent = Color(0xFF0B0C11), // derived: the surface
-            ok = OkOnDark, // derived: the iOS system green of the dark appearance
-            warning = WarningOnDark, // derived: the iOS system orange of the dark appearance
-            danger = DangerOnDark, // derived: the iOS system red of the dark appearance
-            dangerText = DangerTextOnDark, // derived: the sheet's
-            onDanger = Color(0xFF0B0C11), // derived: the surface
-            selectedEdge = Color(0xFF9EA2AA), // derived (#917): the sheet's, as its glass and its selected cell are
-        ),
+        sidebar = WorkspaceSidebar,
+        settingsNav = WorkspaceSidebar,
         chrome = SurfaceColors(
             surface = Color(0xFF0F1015), // D12 pane, key bar and rail
             text = Color(0xFFF5F8FE), // PK pane header title
@@ -195,18 +225,21 @@ object VeloPalettes {
             glassSelected = Color(0xFF3A3D44), // D12 tab capsule, selected cell
             selected = Color(0xFF1D1E23), // derived: the sidebar's pill step (#0B0C11 to #191A1F) on this surface
             divider = Color(0xFF2B2C30), // derived: the sidebar's
-            accent = Color(0xFF7FA6F5), // CM layout thumbnail, selected cell
+            accent = ChromeAccent, // CM layout thumbnail, selected cell
             onAccent = Color(0xFF0B0C11), // derived: the darkest surface
             ok = OkOnDark, // derived: the iOS system green of the dark appearance
             warning = WarningOnDark, // derived: the iOS system orange of the dark appearance
             danger = DangerOnDark, // derived: the iOS system red of the dark appearance
             dangerText = DangerTextOnDark, // derived: the sheet's, on the same fill
             onDanger = Color(0xFF0B0C11), // derived
+            raised = RaisedOnDark,
+            textOnRaised = TextOnRaisedDark,
+            sliderKnob = Color.White,
         ),
         overlay = SurfaceColors(
             surface = Color(0xFF2E323E), // AK sheet
             text = Color(0xFFFCFEFF), // AK row text
-            secondary = Color(0xFFC2C3C9), // derived: AK row chevron #A8AAB1, lightened to 4.5 over the lightest the material gets
+            secondary = TextOnRaisedDark, // derived: AK row chevron #A8AAB1, lightened to 4.5 over the lightest the material gets
             disabled = Color(0xFF8B8E98), // derived: halfway from the surface to secondary
             glass = Color(0xFF393D49), // AK field and grouped card
             glassEdge = Color(0xFF727588), // AK close disc top rim. The Overlays board rims a field with glassSelected, #4A4D5C: 1.248 over a bright terminal
@@ -214,13 +247,15 @@ object VeloPalettes {
             glassSelected = Color(0xFF4A4D5C), // AK close disc, the lighter control on the sheet
             selected = Color(0xFF4A4E59), // derived: lighter than the material over any backdrop
             divider = Color(0xFF444854), // AK hairline between rows
-            accent = Color(0xFF7FA6F5), // CM, as chrome
+            accent = ChromeAccent, // CM, as chrome
+            actionText = Color(0xFF9FC0FF), // M2 proposal, 4.54 on selected. Accent falls to 4.20 over the blur.
             onAccent = Color(0xFF0B0C11), // derived
             ok = OkOnDark, // derived: the iOS system green of the dark appearance
             warning = WarningOnDark, // derived: the iOS system orange of the dark appearance
             danger = Color(0xFFFF9994), // derived: the dark red lightened to 4.5 as text over the lightest the material gets (Tokens board "dangerOnOverlay"); #FF453A is 2.98 as a mark over a bright terminal
             dangerText = Color(0xFFFF9994), // Tokens board "dangerOnOverlay": the Overlays board's destructive menu item
             onDanger = Color(0xFF0B0C11), // derived
+            sliderKnob = Color.White,
             selectedEdge = Color(0xFF9EA2AA), // derived (#917): the sheet's, 4.23 over glass and 3.27 over the selected cell, where the glass's own edge is 2.38 and 1.84 on a segmented control in a popover
         ),
         sheet = SurfaceColors(
@@ -242,9 +277,11 @@ object VeloPalettes {
             dangerText = DangerTextOnDark, // Controls board: the outlined destructive button and a field's error line
             onDanger = Color(0xFF0B0C11), // derived: the Overlays board writes white on the red, 3.4; dark text reaches 5.7
             selectedEdge = Color(0xFF9EA2AA), // derived (#917): 5.9 over glass and 4.2 over the selected cell, whose fill alone is 1.4
+            raised = RaisedOnDark,
+            textOnRaised = TextOnRaisedDark,
+            fieldFocus = ChromeAccent,
+            sliderKnob = Color.White,
         ),
-        raised = Color(0xFF15171D), // Tokens board "raised", the one value the redesign adds
-        textOnRaised = Color(0xFFC2C3C9), // Tokens board "textOnRaised", the overlay's secondary
         overlayAnchor = Color(0xFF15161B), // AK the screen above the sheet
         overlayLight = 0.10f, // derived: no image shows an overlay over a bright picture; the most, with overlayTint, at which every text keeps 4.5 over any colour
         overlayTint = 0.45f, // derived: as overlayLight
@@ -257,9 +294,65 @@ object VeloPalettes {
             onActive = Color(0xFF0F1015), // #911 design sheet: dark search.onActive
         ),
     )
+
+    // M2 colour-mode design sheet, revision 2. These are design proposals.
+    // The sheet specifies panel through error. Stronger action/error text, state
+    // marks, disabled ink and boundaries below are derived for the tested pairings.
+    private val Panel = Color(0xFFF0F2F6)
+    private val Ink = Color(0xFF171C26)
+    private val Muted = Color(0xFF586272)
+    private val Supporting = Color(0xFF394354)
+    private val Track = Color(0xFFDFE5EF)
+    private val Chosen = Color(0xFFC2CDDF)
+    private val Rim = Color(0xFFBDC6D4)
+    private val Line = Color(0xFFD3D9E2)
+    private val Focus = Color(0xFF205CC1)
+    private val Error = Color(0xFFB42332)
+    private val StrongAccent = Color(0xFF1D4B93)
+    private val StrongError = Color(0xFF992131)
+
+    // The board shows the track and selected cell. Rows with secondary text use a
+    // lighter fill. The navigation and overlay use stronger ink on their deeper rows.
+    private fun lightSurface(
+        surface: Color, glass: Color, divider: Color, selected: Color = Track,
+        secondary: Color = Muted, accent: Color = Focus, dangerText: Color = Error,
+    ) = SurfaceColors(
+        surface = surface, text = Ink, secondary = secondary, disabled = Color(0xFF8993A4), // proposal, 1.93 even on Chosen
+        glass = glass, glassEdge = Rim, onGlass = Ink, glassSelected = Chosen,
+        selected = selected, selectedEdge = Muted, divider = divider,
+        accent = accent, onAccent = Color.White,
+        ok = Color(0xFF226B37), warning = Color(0xFF954500),
+        danger = Error, dangerText = dangerText, onDanger = Color.White,
+        raised = Color.White, textOnRaised = Supporting, placeholder = Muted,
+        focus = Focus, sliderKnobEdge = Focus,
+    )
+
+    /** Production Light. The workspace sidebar, pane gutters and terminal are independent. */
+    val light = VeloColors(
+        dark = false,
+        backdrop = Backdrop,
+        sidebar = WorkspaceSidebar,
+        chrome = lightSurface(surface = Panel, glass = Color.White, divider = Line),
+        sheet = lightSurface(surface = Panel, glass = Track, divider = Line),
+        settingsNav = lightSurface(
+            surface = Color(0xFFE7ECF4), glass = Color.White, divider = Rim, selected = Chosen,
+            secondary = Supporting, accent = StrongAccent, dangerText = StrongError,
+        ),
+        overlay = lightSurface(
+            surface = Color(0xFFECEDF1), glass = Color.White, divider = Line, selected = Chosen,
+            secondary = Supporting, accent = StrongAccent, dangerText = StrongError,
+        ),
+        // MB1/M03 material and scrim. The sheet itself is opaque.
+        overlayAnchor = Color(0xFFBDBEC2),
+        overlayLight = 0.10f,
+        overlayTint = 0.45f,
+        scrim = Color(0x3B000000),
+        paneFocus = dark.paneFocus,
+        search = dark.search,
+    )
 }
 
-/** Measured light tokens for dev/tokens/table.py and contrast tests; never loaded by the app. */
+/** Historical iOS comparison data for contrast and program icon tests. Keep out of production paths. */
 internal object ReferencePalettes {
     private val Backdrop = VeloPalettes.dark.backdrop
     private val OkOnDark = Backdrop.ok
@@ -267,6 +360,8 @@ internal object ReferencePalettes {
     private val DangerOnDark = Backdrop.danger
 
     private val LightChrome = SurfaceColors(
+        raised = Color(0xFFFFFFFF), // derived: a step lighter than chrome
+        textOnRaised = Color(0xFF3C3C40), // derived: between chrome's text and secondary
         surface = Color(0xFFF9F9F9), // L06 pane card, L20 key bar strip
         text = Color(0xFF151616), // M01 pane header title
         secondary = Color(0xFF626164), // L01 pane header subtitle
@@ -331,8 +426,6 @@ internal object ReferencePalettes {
             onDanger = Color(0xFFFFFFFF), // derived
         ),
         sheet = LightChrome, // derived: the redesign draws no light settings
-        raised = Color(0xFFFFFFFF), // derived: a step lighter than chrome
-        textOnRaised = Color(0xFF3C3C40), // derived: between chrome's text and secondary
         overlayAnchor = Color(0xFFBDBEC2), // MB1 backdrop behind the sheet
         overlayLight = 0.10f, // derived: Dark's; here too the most at which every text keeps 4.5 over any colour
         overlayTint = 0.45f, // derived: as overlayLight
