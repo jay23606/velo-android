@@ -1,22 +1,33 @@
 package io.github.yhzion.velo.ui
 
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -26,6 +37,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,10 +45,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipeUp
+import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.AppController
+import io.github.yhzion.velo.FakeKeySoundCore
+import io.github.yhzion.velo.HostConnection
+import io.github.yhzion.velo.ShadowTailnetNative
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
@@ -45,6 +65,7 @@ import io.github.yhzion.velo.ui.theme.OverlayLayerBox
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.paletteRowTag
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,6 +75,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * A question a Rex action asks the person (#657), in the command palette: a pick shows its items and answers with the
@@ -70,6 +92,7 @@ class ScriptPromptPaletteTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
 
     private val answers = mutableListOf<PromptAnswer>()
+    private lateinit var view: View
 
     /** The core's handoffs, as `Prompt.read` words them for the measured `rex.ui.pick` and `rex.ui.input`. */
     private val fruitPick = ScriptPrompt.parse(
@@ -79,11 +102,21 @@ class ScriptPromptPaletteTest {
     private val branchInput = ScriptPrompt.parse(
         """{"call":"2","action":"p2_input","kind":"input","title":"Branch name","placeholder":"feature/...","value":"main","confirm":"Create","multiple":false,"allowOther":false,"items":[]}""",
     )!!
+    // Exact Prompt.read handoff asserted by the two-client test in test_core.zig.
+    private val handoff =
+        """{"call":"42","action":"p2_pick","kind":"pick","title":"Fruit","value":"BAN","multiple":false,"allowOther":false,""" +
+            """"items":[{"id":"raw","title":"Apple","selected":false},{"id":"visible","title":"Banana","selected":false},{"id":"later","title":"Plantain","subtitle":"banana family","selected":false}]}"""
+    private val filtered = ScriptPrompt.parse(handoff)!!
 
-    private fun show(prompt: ScriptPrompt, remote: String? = null) {
+    private var inDialog = false
+
+    private fun show(prompt: ScriptPrompt, remote: String? = null, dialog: Boolean = false, overlay: Modifier = Modifier) {
+        inDialog = dialog
         compose.setContent {
+            view = LocalView.current
             VeloTheme {
-                OverlayLayerBox(OverlayLayer(), Modifier.fillMaxSize()) {
+                if (dialog) ScriptPromptPalette(prompt, remote) { answers += it }
+                else OverlayLayerBox(remember { OverlayLayer() }, overlay.fillMaxSize()) {
                     ScriptPromptPalette(prompt, remote) { answers += it }
                 }
             }
@@ -93,6 +126,654 @@ class ScriptPromptPaletteTest {
     /** The person taps the palette's field: the question was touched, and the field takes the keys. */
     private fun tapField() {
         compose.onNode(hasSetTextAction()).performClick()
+    }
+
+    private fun editorView() = if (inDialog) checkNotNull(ShadowDialog.getLatestDialog().window!!.decorView.findFocus()) else view
+
+    // Semantics actions wait for Compose to settle between edits and Go. An IME need not wait a frame.
+    private fun ime(actions: InputConnection.() -> Unit) {
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.runOnIdle {
+            checkNotNull(editorView().onCreateInputConnection(EditorInfo())).actions()
+        }
+    }
+
+    private fun InputConnection.replace(previous: String, text: String) {
+        assertTrue(setSelection(0, previous.length))
+        assertTrue(commitText(text, 1))
+    }
+
+    private fun InputConnection.go() {
+        assertTrue(performEditorAction(EditorInfo.IME_ACTION_GO))
+    }
+
+    // Deliver DOWN and UP to the same window. Only the filter changes between the two events.
+    private fun pressAcrossEdit(dialog: Boolean, typed: Boolean) {
+        val initial = if (typed) "Kiwi" else "BAN"
+        val before = if (typed) "Use “Kiwi”" else "Banana"
+        val after = if (typed) "Use “Pear”" else "Apple"
+        show(filtered.copy(value = initial, allowOther = typed), dialog = dialog)
+        tapField()
+        val row = compose.onNodeWithText(before).assertIsDisplayed()
+        val point = row.fetchSemanticsNode().boundsInRoot.center
+        row.performTouchInput { down(center) }
+        ime { replace(initial, if (typed) "Pear" else "APP") }
+        compose.onNodeWithText(before).assertDoesNotExist()
+        val replacement = compose.onNodeWithText(after).assertIsDisplayed()
+        assertTrue(replacement.fetchSemanticsNode().boundsInRoot.contains(point))
+        release()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        replacement.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(if (typed) PromptAnswer.Text("Pear") else PromptAnswer.Ids(listOf("raw")), answers.single()) }
+    }
+
+    private fun release() {
+        compose.onNodeWithTag("command-palette").performTouchInput { advanceEventTime(48); up() }
+    }
+
+    @Test fun dialogPressCannotPickAReplacementItem() = pressAcrossEdit(dialog = true, typed = false)
+    @Test fun overlayPressCannotPickAReplacementItem() = pressAcrossEdit(dialog = false, typed = false)
+    @Test fun dialogPressCannotUseReplacementText() = pressAcrossEdit(dialog = true, typed = true)
+    @Test fun overlayPressCannotUseReplacementText() = pressAcrossEdit(dialog = false, typed = true)
+
+    @Test fun aPressSurvivesAnEditThatKeepsTheSameChoice() {
+        show(filtered)
+        tapField()
+        compose.onNodeWithText("Banana").performTouchInput { down(center) }
+        ime { replace("BAN", "bana") }
+        compose.onNodeWithText("bana").assertIsDisplayed()
+        release()
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun duplicateIdsAndAnIdenticalTypedValueHaveSeparateRows() {
+        val items = listOf(ScriptPrompt.Item("BAN", "Banana"), ScriptPrompt.Item("BAN", "Bandana"))
+        show(filtered.copy(items = items, allowOther = true))
+        tapField()
+        compose.onNodeWithText("Use “BAN”").assertIsDisplayed()
+        compose.onNodeWithText("Banana").performTouchInput { down(center) }
+        ime { replace("BAN", "Band") }
+        compose.onNodeWithText("Banana").assertDoesNotExist()
+        compose.onNodeWithText("Bandana").assertIsDisplayed()
+        release()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Use “Band”").performClick()
+        compose.runOnIdle { assertEquals(PromptAnswer.Text("Band"), answers.single()) }
+    }
+
+    @Test fun aReplacedCheckboxDoesNotToggleTheNewChoice() {
+        show(filtered.copy(multiple = true))
+        tapField()
+        compose.onNodeWithText("Banana").performTouchInput { down(center) }
+        ime { replace("BAN", "APP") }
+        compose.onNodeWithText("Apple").assertIsOff()
+        release()
+        compose.onNodeWithText("Apple").assertIsOff().performClick()
+        compose.onNodeWithTag(paletteRowTag("Done")).performClick()
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("raw")), answers.single()) }
+    }
+
+    // Keep the Android view and pointer positions fixed in root pixels across frames. In
+    // particular, don't inject a MOVE or translate the UP relative to a freshly located row.
+    private inner class Touch {
+        private val target = compose.runOnIdle { editorView() }
+        private var start = 0L
+
+        fun send(action: Int, first: Offset, second: Offset? = null, firstId: Int = 0, elapsedMs: Long? = null) {
+            val points = listOfNotNull(first, second)
+            compose.runOnIdle {
+                val now = elapsedMs?.let { start + it } ?: SystemClock.uptimeMillis()
+                if (action == MotionEvent.ACTION_DOWN) start = now
+                val event = MotionEvent.obtain(
+                    start, now, action, points.size,
+                    Array(points.size) { index ->
+                        MotionEvent.PointerProperties().apply {
+                            id = firstId + index
+                            toolType = MotionEvent.TOOL_TYPE_FINGER
+                        }
+                    },
+                    Array(points.size) { index ->
+                        MotionEvent.PointerCoords().apply {
+                            x = points[index].x
+                            y = points[index].y
+                            pressure = if (action == MotionEvent.ACTION_UP) 0f else 1f
+                            size = 1f
+                        }
+                    },
+                    0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+                )
+                try {
+                    val handled = target.dispatchTouchEvent(event)
+                    if (action == MotionEvent.ACTION_DOWN) assertTrue(handled)
+                } finally {
+                    event.recycle()
+                }
+            }
+        }
+
+        fun press(at: Offset) = send(MotionEvent.ACTION_DOWN, at)
+        fun lift(at: Offset) = send(MotionEvent.ACTION_UP, at)
+    }
+
+    private fun bounds(label: String) = compose.onNodeWithText(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+
+    private fun movedChoice(dialog: Boolean, tall: Boolean) {
+        val before = if (tall) "B" else ""
+        val after = if (tall) "A" else "BAN"
+        val earlier = if (tall) listOf(ScriptPrompt.Item("x", "Bob"), ScriptPrompt.Item("y", "Apple", "one\ntwo\nthree\nfour"))
+            else List(3) { ScriptPrompt.Item("x$it", "Red$it") }
+        show(filtered.copy(value = before, items = earlier + filtered.items[1]), dialog = dialog)
+        tapField()
+        val touch = Touch()
+        val point = bounds("Banana").center
+        touch.press(point)
+        ime { replace(before, after) }
+        assertFalse(point in bounds("Banana"))
+        if (tall) assertTrue(point in bounds("Apple")) // Banana is still the second match.
+        else assertFalse(point in compose.onNodeWithTag("command-palette").fetchSemanticsNode().boundsInRoot)
+        touch.lift(point)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Banana").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun dialogLiftOverTheScrimCannotAnswer() = movedChoice(dialog = true, tall = false)
+    @Test fun overlayLiftOverTheScrimCannotAnswer() = movedChoice(dialog = false, tall = false)
+    @Test fun dialogNeighborCanMoveTheSameIndex() = movedChoice(dialog = true, tall = true)
+    @Test fun overlayNeighborCanMoveTheSameIndex() = movedChoice(dialog = false, tall = true)
+
+    @Test fun aFirstTapCanPickWithoutFocusingTheFilter() {
+        show(filtered, dialog = true)
+        compose.onNode(hasSetTextAction()).assertIsNotFocused()
+        compose.onNodeWithText("Plantain").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("later")), answers.single()) }
+    }
+
+    @Test fun aMovingCheckboxAndDoneBothNeedANewTap() {
+        val items = filtered.items.take(2).map { it.copy(selected = it.id == "raw") }
+        show(filtered.copy(items = items, multiple = true), dialog = true)
+        tapField()
+        val touch = Touch()
+        val banana = bounds("Banana").center
+        touch.press(banana)
+        ime { replace("BAN", "") }
+        assertTrue(banana in bounds("Apple"))
+        touch.lift(banana)
+        compose.onNodeWithText("Banana").assertIsOff()
+        compose.onNodeWithText("Apple").assertIsOn()
+        val done = bounds("Done").center
+        touch.press(done)
+        ime { replace("", "BAN") }
+        assertFalse(done in bounds("Done"))
+        touch.lift(done)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Banana").performTouchInput { click() }
+        compose.onNodeWithText("Banana").assertIsOn()
+        compose.onNodeWithText("Done").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("raw", "visible")), answers.single()) }
+    }
+
+    @Test fun aTallChoiceStillUnderTheFingerCanBePicked() {
+        val banana = filtered.items[1].copy(detail = "one\ntwo\nthree\nfour")
+        show(filtered.copy(value = "", items = listOf(filtered.items[0], banana)))
+        tapField()
+        val touch = Touch()
+        val before = bounds("Banana")
+        val point = before.topCenter + Offset(0f, 4f)
+        touch.press(point)
+        ime { replace("", "BAN") }
+        val after = bounds("Banana")
+        assertTrue(after.top < before.top && point in after)
+        touch.lift(point + Offset(1f, 1f))
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun anUpThatFollowsTheChoiceAcrossRowsIsNotATap() {
+        show(filtered)
+        tapField()
+        val touch = Touch()
+        val point = bounds("Banana").center
+        touch.press(point)
+        ime { replace("BAN", "") }
+        val moved = bounds("Banana")
+        assertFalse(point in moved)
+        touch.lift(moved.center)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Banana").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun aPixelAcrossTheBoundaryCannotClickEitherRow() {
+        show(filtered, dialog = true)
+        tapField()
+        val touch = Touch()
+        val edge = bounds("Banana").bottomCenter
+        val inside = edge - Offset(0f, 1f)
+        assertTrue(edge in bounds("Plantain"))
+        touch.press(inside)
+        touch.lift(edge)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        touch.press(inside)
+        touch.lift(inside + Offset(1f, 0f))
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun aLiftInsideTheRowButBelowTheViewportCannotAnswer() {
+        show(filtered.copy(items = listOf(filtered.items[1].copy(detail = "line\n".repeat(50)))), dialog = true)
+        tapField()
+        val touch = Touch()
+        val row = compose.onNodeWithText("Banana").fetchSemanticsNode()
+        val edge = row.boundsInRoot.bottomCenter
+        assertTrue(edge.y + 1 < row.positionInRoot.y + row.size.height)
+        touch.press(edge - Offset(0f, 1f))
+        touch.lift(edge + Offset(0f, 1f))
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        touch.press(edge - Offset(0f, 2f))
+        touch.lift(edge - Offset(0f, 1f))
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun aTransformedOverlayCannotClickBeyondTheRoot() {
+        var shift by mutableStateOf(0f)
+        show(branchInput, overlay = Modifier.graphicsLayer { scaleX = 0.8f; translationX = shift })
+        tapField()
+        val touch = Touch()
+        val row = bounds("Create")
+        touch.press(row.center)
+        compose.runOnIdle { shift = -row.center.x }
+        val moved = bounds("Create")
+        assertFalse(row.center in moved)
+        touch.lift(row.center)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        val at = Offset(1f, moved.center.y)
+        assertTrue(at in moved)
+        touch.press(at)
+        touch.lift(at - Offset(2f, 0f))
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        touch.press(at)
+        touch.lift(at)
+        compose.runOnIdle { assertEquals(PromptAnswer.Text("main"), answers.single()) }
+    }
+
+    @Test fun slopIsMeasuredInWindowPixelsAcrossAScaleChange() {
+        var scale by mutableStateOf(1f)
+        show(filtered, overlay = Modifier.graphicsLayer { scaleX = scale })
+        tapField()
+        val touch = Touch()
+        val point = bounds("Banana").center
+        val slop = compose.onNodeWithText("Banana").fetchSemanticsNode().layoutInfo.viewConfiguration.touchSlop
+        touch.press(point)
+        compose.runOnIdle { scale = 0.5f }
+        val up = point + Offset(slop * 0.75f, 0f)
+        assertTrue(up in bounds("Banana"))
+        touch.lift(up)
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun aRotatedViewportClipsEvenInsideItsBoundingBox() {
+        val prompt = filtered.copy(items = listOf(filtered.items[1].copy(detail = "line\n".repeat(50))))
+        show(prompt, overlay = Modifier.graphicsLayer { rotationZ = 6f })
+        tapField()
+        val touch = Touch()
+        val list = compose.onNode(hasScrollToIndexAction()).fetchSemanticsNode()
+        fun nearEdge(dy: Float) = compose.runOnIdle {
+            list.layoutInfo.coordinates.localToRoot(Offset(list.size.width / 2f, list.size.height + dy))
+        }
+        val inside = nearEdge(-2f)
+        val outside = nearEdge(2f)
+        assertTrue(outside in bounds("Banana"))
+        touch.press(inside)
+        touch.lift(outside)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        touch.press(inside)
+        touch.lift(inside)
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun aUseButtonDoesNotAcceptALiftInTheMargin() {
+        show(filtered.copy(allowOther = true))
+        tapField()
+        val touch = Touch()
+        val edge = bounds("Use “BAN”").centerRight
+        touch.press(edge - Offset(1f, 0f))
+        touch.lift(edge + Offset(1f, 0f))
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Use “BAN”").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Text("BAN"), answers.single()) }
+    }
+
+    @Test fun cancelAndTwoFingersCannotToggleOrTransferAPress() {
+        show(filtered.copy(multiple = true), dialog = true)
+        tapField()
+        val touch = Touch()
+        val first = bounds("Banana").center
+        touch.press(first)
+        touch.send(MotionEvent.ACTION_CANCEL, first)
+        compose.onNodeWithText("Banana").assertIsOff()
+        val secondIndex = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        for (second in listOf(first + Offset(8f, 0f), bounds("Plantain").center)) {
+            touch.press(first)
+            touch.send(MotionEvent.ACTION_POINTER_DOWN or secondIndex, first, second)
+            touch.send(MotionEvent.ACTION_POINTER_UP or secondIndex, first, second)
+            touch.lift(first)
+            compose.onNodeWithText("Banana").assertIsOff()
+            compose.onNodeWithText("Plantain").assertIsOff()
+            touch.press(first)
+            touch.send(MotionEvent.ACTION_POINTER_DOWN or secondIndex, first, second)
+            touch.send(MotionEvent.ACTION_POINTER_UP, first, second)
+            touch.send(MotionEvent.ACTION_UP, second, firstId = 1)
+            compose.onNodeWithText("Banana").assertIsOff()
+            compose.onNodeWithText("Plantain").assertIsOff()
+        }
+        compose.onNodeWithText("Banana").performSemanticsAction(SemanticsActions.OnClick).assertIsOn()
+        compose.onNodeWithText("Done").performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun aSwipeFromAChoiceScrollsWithoutSelecting() {
+        show(filtered.copy(value = "", items = List(40) { ScriptPrompt.Item("$it", "Row $it") }))
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performTouchInput { swipeUp() }
+        compose.onNodeWithText("Row 0").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        list.performScrollToIndex(40) // The question title precedes the 40 choices.
+        compose.onNodeWithText("Row 39").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("39")), answers.single()) }
+    }
+
+    private fun flingFromChoice(dialog: Boolean, multiple: Boolean) {
+        val items = List(40) { ScriptPrompt.Item("$it", "Row $it") }
+        show(filtered.copy(value = "", items = items, multiple = multiple), dialog = dialog)
+        tapField()
+        val touch = Touch()
+        val start = bounds("Row 4").center
+        val clock = compose.mainClock
+        clock.autoAdvance = false
+        try {
+            touch.press(start)
+            // Give the velocity tracker distinct event times even when Robolectric's uptime stands still.
+            for (step in 1..8) {
+                clock.advanceTimeByFrame()
+                touch.send(MotionEvent.ACTION_MOVE, start - Offset(0f, 40f * step), elapsedMs = 16L * step)
+            }
+            clock.advanceTimeByFrame()
+            assertTrue(bounds("Row 4").center.y < start.y)
+            touch.send(MotionEvent.ACTION_UP, start - Offset(0f, 320f), elapsedMs = 144L)
+            // Let the last drag frame settle before measuring motion due to the fling alone.
+            clock.advanceTimeByFrame()
+            val released = bounds("Row 4").top
+            clock.advanceTimeBy(64)
+            val later = bounds("Row 4").top
+            assertTrue("Row stopped after UP ($released -> $later)", later < released - 1f)
+            if (multiple) compose.onNodeWithText("Row 4").assertIsOff()
+        } finally {
+            clock.autoAdvance = true
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test @Config(qualifiers = "w393dp-h894dp-420dpi")
+    fun dialogChoiceKeepsScrollingAfterRelease() = flingFromChoice(dialog = true, multiple = false)
+
+    @Test @Config(qualifiers = "w393dp-h894dp-420dpi")
+    fun overlayCheckboxKeepsScrollingAfterRelease() = flingFromChoice(dialog = false, multiple = true)
+
+    @Test fun aFocusedCheckboxStillTakesHardwareEnter() {
+        show(filtered.copy(multiple = true))
+        tapField()
+        compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Tab) }
+        compose.onNodeWithText("Banana").assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        compose.onNodeWithText("Banana").assertIsOn()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    // Use the same live editor across turns. Neither a posted callback nor the inner end is a flush.
+    private fun nestedGo(dialog: Boolean, edit: String, expected: PromptAnswer?, allowOther: Boolean = false) {
+        show(filtered.copy(allowOther = allowOther), dialog = dialog)
+        compose.onNode(hasSetTextAction()).assertIsNotFocused()
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(beginBatchEdit())
+            assertTrue(beginBatchEdit())
+            replace("BAN", edit)
+            go()
+            go()
+        }
+        compose.mainClock.advanceTimeBy(96)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertTrue(connection.endBatchEdit())
+        }
+        compose.mainClock.advanceTimeBy(96)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertFalse(connection.endBatchEdit())
+        }
+        compose.runOnIdle { assertEquals(listOfNotNull(expected), answers) }
+        if (expected == null) {
+            compose.onNodeWithText("No matching item").assertIsDisplayed()
+            compose.onNode(hasSetTextAction()).assertIsFocused()
+            compose.runOnIdle {
+                assertTrue(connection.beginBatchEdit())
+                connection.replace(edit, "family")
+                connection.endBatchEdit()
+                assertTrue(answers.isEmpty())
+                connection.go()
+            }
+            compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("later")), answers.single()) }
+        }
+    }
+
+    @Test fun nestedDialogGoWaitsForTheLastEnd() = nestedGo(true, "APP", PromptAnswer.Ids(listOf("raw")))
+    @Test fun nestedOverlayGoWaitsForTheLastEnd() = nestedGo(false, "APP", PromptAnswer.Ids(listOf("raw")))
+    @Test fun nestedDialogGoWithUnchangedText() = nestedGo(true, "BAN", PromptAnswer.Ids(listOf("visible")))
+    @Test fun nestedOverlayGoWithUnchangedText() = nestedGo(false, "BAN", PromptAnswer.Ids(listOf("visible")))
+    @Test fun nestedGoOnAMissDoesNotCarryOverToTheNextBatch() = nestedGo(true, "BANz", null)
+    @Test fun nestedGoCanUseOtherText() = nestedGo(false, " BANz ", PromptAnswer.Text("BANz"), allowOther = true)
+
+    @Test fun anUnmatchedEndCannotBreakTheNextEdit() {
+        show(filtered)
+        tapField()
+        ime {
+            assertFalse(endBatchEdit())
+            replace("BAN", "APP")
+            go()
+        }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("raw")), answers.single()) }
+    }
+
+    @Test fun closingAnUnfinishedBatchCancelsItsGo() {
+        show(filtered, dialog = true)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            replace("BAN", "APP")
+            go()
+            closeConnection()
+            endBatchEdit()
+            performEditorAction(EditorInfo.IME_ACTION_GO)
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun aNewConnectionCannotInheritAPreviousGoOrLateEdit() {
+        show(filtered)
+        tapField()
+        lateinit var old: InputConnection
+        ime {
+            old = this
+            assertTrue(beginBatchEdit())
+            replace("BAN", "APP")
+            go()
+        }
+        ime {
+            // A restart can deliver Go on a second connection before the first batch closes.
+            go()
+            assertTrue(answers.isEmpty())
+            replace("BAN", "family")
+            old.endBatchEdit()
+            old.performEditorAction(EditorInfo.IME_ACTION_GO)
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Plantain").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("later")), answers.single()) }
+    }
+
+    @Test fun hardwareEnterCannotSubmitAnOutstandingEdit() {
+        show(filtered)
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(beginBatchEdit())
+            replace("BAN", "APP")
+        }
+        compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            connection.endBatchEdit()
+        }
+        compose.onNodeWithText("Apple").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("raw")), answers.single()) }
+    }
+
+    @Test
+    @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun peerFirstAndReusedCallCancelAQueuedGo() {
+        withPromptHost { app, conn ->
+            tapField()
+            lateinit var old: InputConnection
+            ime {
+                old = this
+                assertTrue(beginBatchEdit())
+                replace("BAN", "APP")
+                go()
+            }
+            compose.runOnIdle {
+                conn.receivePrompt(conn, ScriptPrompt("42", ended = true))
+                assertNull(app.scriptPrompt)
+                conn.receivePrompt(conn, filtered)
+                old.endBatchEdit()
+                assertTrue(ShadowVeloCore.commands.none { "promptAnswered" in it })
+            }
+            compose.onNode(hasSetTextAction()).assertIsNotFocused()
+            tapField()
+            ime {
+                assertTrue(beginBatchEdit())
+                replace("BAN", "family")
+                go()
+                go()
+                endBatchEdit()
+                go()
+            }
+            compose.runOnIdle {
+                assertEquals(listOf("""{"op":"promptAnswered","call":"42","answer":{"ids":["later"]}}"""),
+                    ShadowVeloCore.commands.filter { "promptAnswered" in it })
+            }
+        }
+    }
+
+    @Test fun editsAndGoOnDifferentTurnsUseTheFinalBatchText() {
+        show(filtered, dialog = true)
+        tapField()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(beginBatchEdit())
+            assertTrue(setSelection(0, 3))
+            assertTrue(setComposingText("fa", 1))
+        }
+        compose.runOnIdle { assertTrue(connection.commitText("family", 1)) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { connection.go() }
+        compose.mainClock.advanceTimeBy(160)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            connection.endBatchEdit()
+        }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("later")), answers.single()) }
+    }
+
+    @Test fun aBatchWithoutAnEditCanStillSubmit() {
+        show(filtered)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            go()
+            assertTrue(answers.isEmpty())
+            endBatchEdit()
+        }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun batchedInputPreservesTheCommittedWhitespace() {
+        show(branchInput, dialog = true)
+        tapField()
+        ime {
+            assertTrue(beginBatchEdit())
+            replace("main", "  feature/b  ")
+            go()
+            endBatchEdit()
+        }
+        compose.runOnIdle { assertEquals(PromptAnswer.Text("  feature/b  "), answers.single()) }
+    }
+
+    @Test fun aNewPromptWithTheSameIdAndNewMeaningNeedsANewPress() {
+        var prompt by mutableStateOf(filtered)
+        compose.setContent {
+            VeloTheme {
+                OverlayLayerBox(remember { OverlayLayer() }, Modifier.fillMaxSize()) {
+                    ScriptPromptPalette(prompt) { answers += it }
+                }
+            }
+        }
+        compose.onNodeWithText("Banana").performTouchInput { down(center) }
+        compose.runOnIdle { prompt = filtered.copy(items = listOf(ScriptPrompt.Item("visible", "Bandana"))) }
+        compose.onNodeWithText("Bandana").assertIsDisplayed()
+        release()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Bandana").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun unsupportedOrContradictoryBatchSignalsCannotDeliverGo() {
+        show(filtered)
+        tapField()
+        ime {
+            val editor = PromptEditor()
+            // Stand in for editors which cannot tell us when their edits have reached the field.
+            var actions = 0
+            fun unreliable(begin: () -> Boolean, end: () -> Boolean) = editor.connect(
+                object : BaseInputConnection(view, true) {
+                    override fun beginBatchEdit() = begin()
+                    override fun endBatchEdit() = end()
+                    override fun performEditorAction(actionCode: Int): Boolean {
+                        actions++
+                        return true
+                    }
+                },
+            )
+            val rejected = unreliable({ false }, { false })
+            assertFalse(rejected.beginBatchEdit())
+            assertFalse(rejected.performEditorAction(EditorInfo.IME_ACTION_GO))
+            assertFalse(editor.ready)
+            for (end in listOf<() -> Boolean>({ throw UnsupportedOperationException() }, { true })) {
+                val unfinished = unreliable({ true }, end)
+                assertTrue(unfinished.beginBatchEdit())
+                unfinished.go()
+                unfinished.endBatchEdit()
+                assertFalse(editor.ready)
+                assertFalse(unfinished.performEditorAction(EditorInfo.IME_ACTION_GO))
+            }
+            assertEquals(0, actions)
+            editor.connect(this).go()
+        }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
     }
 
     @Test
@@ -130,6 +811,207 @@ class ScriptPromptPaletteTest {
         compose.onNodeWithText("Apple").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).performImeAction()
         compose.runOnIdle { assertEquals(listOf<PromptAnswer>(PromptAnswer.Ids(listOf("b"))), answers) }
+    }
+
+    @Test fun prefilledPickEnterUsesTheFirstVisibleIdWithoutStealingFocus() {
+        show(filtered)
+        compose.onNode(hasSetTextAction()).assertIsNotFocused()
+        compose.onNodeWithText("BAN").assertIsDisplayed()
+        compose.onNodeWithText("Apple").assertDoesNotExist()
+        compose.onNodeWithText("Banana").assertIsDisplayed()
+        compose.onNodeWithText("Plantain").assertIsDisplayed()
+        tapField()
+        compose.onNode(hasSetTextAction()).assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals("""{"ids":["visible"]}""", answers.single().json().toString()) }
+    }
+
+    @Test fun prefilledFilterCanBeEditedAndClearedAndNoMatchDoesNotSubmit() {
+        show(filtered)
+        tapField()
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextReplacement("missing")
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        field.performImeAction()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        field.performTextReplacement(" FaMiLy ")
+        compose.onNodeWithText("Banana").assertDoesNotExist()
+        compose.onNodeWithText("Plantain").assertIsDisplayed()
+        field.performTextReplacement("")
+        compose.onNodeWithText("Apple").assertIsDisplayed()
+        field.performImeAction()
+        compose.runOnIdle { assertEquals("""{"ids":["raw"]}""", answers.single().json().toString()) }
+    }
+
+    @Test fun emptyValueLeavesTheOriginalOrder() {
+        show(filtered.copy(value = ""))
+        compose.onNodeWithText("Apple").assertIsDisplayed()
+        tapField()
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.runOnIdle { assertEquals("""{"ids":["raw"]}""", answers.single().json().toString()) }
+    }
+
+    @Test fun whenOtherTextIsAllowedEnterStillPrefersAMatchingItem() {
+        show(filtered.copy(allowOther = true))
+        compose.onNodeWithTag(paletteRowTag("Use “BAN”")).assertExists()
+        tapField()
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.runOnIdle { assertEquals("""{"ids":["visible"]}""", answers.single().json().toString()) }
+    }
+
+    @Test fun filteringAMultiplePickKeepsHiddenChecksInQuestionOrder() {
+        show(filtered.copy(multiple = true, items = filtered.items.map { it.copy(selected = it.id == "raw") }))
+        compose.onNodeWithText("Apple").assertDoesNotExist()
+        compose.onNodeWithText("Banana").performClick()
+        compose.onNodeWithText("Banana").assertIsOn()
+        compose.onNodeWithTag(paletteRowTag("Done")).performClick()
+        compose.runOnIdle { assertEquals("""{"ids":["raw","visible"]}""", answers.single().json().toString()) }
+    }
+
+    @Test fun immediateGoOnAMissKeepsTheFieldOpenForASubtitleMatch() {
+        show(filtered)
+        tapField()
+        ime { replace("BAN", "BANz"); go() }
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        ime { replace("BANz", " FaMiLy "); go() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("later")), answers.single()) }
+    }
+
+    @Test fun immediateGoWithNoInitialFilterFindsTheFirstActualMatch() {
+        show(filtered.copy(value = null))
+        tapField()
+        ime { assertTrue(commitText("ban", 1)); go() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun immediateGoPrefersANewMatchOverThePreviousOtherText() {
+        show(filtered.copy(value = "kiwi", allowOther = true))
+        tapField()
+        ime { replace("kiwi", " bAn "); go() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Ids(listOf("visible")), answers.single()) }
+    }
+
+    @Test fun immediateGoUsesNewTrimmedOtherTextWhenNoItemMatches() {
+        show(filtered.copy(allowOther = true))
+        tapField()
+        ime { replace("BAN", "  포도  "); go() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Text("포도"), answers.single()) }
+    }
+
+    @Test fun immediateGoCannotSubmitBlankOtherText() {
+        show(filtered.copy(value = "kiwi", items = emptyList(), allowOther = true))
+        tapField()
+        ime { replace("kiwi", "   "); go() }
+        compose.onNodeWithText("No matching item").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun thePreviousUseRowCannotSubmitAfterAnEditBeforeTheNextFrame() {
+        show(filtered.copy(value = "kiwi", allowOther = true))
+        tapField()
+        val use = compose.onNodeWithTag(paletteRowTag("Use “kiwi”")).assertIsDisplayed()
+            .fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        ime {
+            replace("kiwi", "  BAN  ")
+            // The old row is still on screen when its accessibility action arrives.
+            use()
+        }
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Banana").assertIsDisplayed()
+        compose.onNodeWithTag(paletteRowTag("Use “BAN”")).performClick()
+        compose.runOnIdle { assertEquals(PromptAnswer.Text("BAN"), answers.single()) }
+    }
+
+    @Test fun immediateGoPreservesWhitespaceForAnInput() {
+        show(branchInput)
+        tapField()
+        ime { replace("main", "  feature/a  "); go() }
+        compose.runOnIdle { assertEquals(PromptAnswer.Text("  feature/a  "), answers.single()) }
+    }
+
+    @Test
+    @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun immediateGoAnswersOnlyTheCurrentQuestionOnceEvenWhenTheCallIsReused() {
+        withPromptHost { app, conn ->
+            tapField()
+            ime {
+                replace("BAN", "APP")
+                conn.receivePrompt(conn, ScriptPrompt("42", ended = true))
+                conn.receivePrompt(conn, filtered)
+                go()
+                assertTrue(ShadowVeloCore.commands.none { "promptAnswered" in it })
+                assertEquals(filtered, app.scriptPrompt?.prompt)
+            }
+            tapField()
+            compose.onNodeWithText("Banana").assertIsDisplayed()
+            ime {
+                replace("BAN", "APP")
+                go()
+                go()
+            }
+            compose.onNode(hasSetTextAction()).assertDoesNotExist()
+            compose.runOnIdle {
+                assertEquals(listOf("""{"op":"promptAnswered","call":"42","answer":{"ids":["raw"]}}"""),
+                    ShadowVeloCore.commands.filter { "promptAnswered" in it })
+            }
+        }
+    }
+
+    private fun withPromptHost(test: (AppController, HostConnection) -> Unit) {
+        val app = AppController(ApplicationProvider.getApplicationContext(), FakeRailRules(), FakeRailTapJudges()::make,
+            FakeRailShake(), FakeKeySoundCore(), FakeGlobalTabRules(), deviceName = { "Fixture" })
+        try {
+            // ShadowVeloCore handles the transport. Only this test's synthetic remote opts in.
+            app.addRemote("Fixture", "https://fixture.invalid")
+            val remote = app.saved.single()
+            app.store.saveOpenLinks(remote.id, true)
+            app.resumedActivities = 1
+            val conn = checkNotNull(app.connectionOf(remote))
+            compose.setContent {
+                view = LocalView.current
+                VeloTheme {
+                    OverlayLayerBox(OverlayLayer(), Modifier.fillMaxSize()) { ScriptPromptHost(app) }
+                }
+            }
+            compose.runOnIdle {
+                ShadowVeloCore.commands.clear()
+                assertTrue(conn.onPrompt(handoff))
+            }
+            test(app, conn)
+        } finally {
+            app.destroy()
+            ShadowVeloCore.commands.clear()
+            ShadowVeloCore.commandsByCore.clear()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ShadowVeloCore::class, ShadowTailnetNative::class])
+    fun promptHostSendsTheVisibleIdOnceOrNothingIfAPeerAlreadyAnswered() {
+        withPromptHost { app, conn ->
+            tapField()
+            val enter = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsActions.OnImeAction].action!!
+            compose.runOnIdle {
+                // Deliver onPrompt's main-thread callback before recomposition removes the field.
+                conn.receivePrompt(conn, ScriptPrompt.parse("""{"call":"84","ended":true}""")!!)
+                assertEquals("42", app.scriptPrompt?.prompt?.call)
+                conn.receivePrompt(conn, ScriptPrompt.parse("""{"call":"42","ended":true}""")!!)
+                assertNull(app.scriptPrompt)
+                enter()
+            }
+            compose.onNode(hasSetTextAction()).assertDoesNotExist()
+            compose.runOnIdle {
+                assertTrue(ShadowVeloCore.commands.none { "promptAnswered" in it || "promptDeclined" in it })
+                assertTrue(conn.onPrompt(handoff.replace("\"42\"", "\"43\"")))
+            }
+            tapField()
+            compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Enter) }
+            compose.onNode(hasSetTextAction()).assertDoesNotExist()
+            compose.runOnIdle {
+                assertEquals(listOf("""{"op":"promptAnswered","call":"43","answer":{"ids":["visible"]}}"""),
+                    ShadowVeloCore.commands.filter { "promptAnswered" in it })
+            }
+        }
     }
 
     @Test

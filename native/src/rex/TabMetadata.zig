@@ -96,18 +96,30 @@ test "glyph: process-only fields, entry scripts and display matches cannot confe
     try std.testing.expect(processGlyph(other, program(other)) == null);
 }
 
-/// The name of the program a restart of the terminal runs again, from a
-/// `com.superlogical.terminal.program_resume_records` result (#800): that of the record marked
-/// `chosen`, and "" when none is. The server marks the one record a restart would resume and
-/// leaves `chosen` out of the others, so a list without it resumes nothing.
-/// Only this is read: a record's command and variables can hold secrets, such as a token
-/// passed as a flag, so none of them is kept.
-pub fn resumeProgram(result: std.json.Value) []const u8 {
-    for (model.items(model.get(result, "records"))) |record| {
-        if (model.boolean(model.get(record, "chosen")) == true) return string(record, "program");
+/// Display metadata only. The server chooses the candidate and separately decides whether
+/// it trusts it for automatic resume. Never read command, reported_command, env or paths.
+pub const ResumeRecord = struct {
+    program: []const u8 = "",
+    eligible: bool = false,
+
+    /// Borrows only the chosen record's program name. An older result without trust
+    /// evidence can name a candidate, but cannot establish eligibility.
+    pub fn read(result: std.json.Value) ResumeRecord {
+        var chosen: ?std.json.Value = null;
+        for (model.items(model.get(result, "records"))) |record| {
+            if (model.boolean(model.get(record, "chosen")) != true) continue;
+            if (chosen != null) return .{}; // ambiguous selection
+            chosen = record;
+        }
+        const record = chosen orelse return .{};
+        const name = string(record, "program");
+        if (std.mem.trim(u8, name, " \t\r\n").len == 0) return .{};
+        return .{
+            .program = name,
+            .eligible = model.boolean(model.get(record, "trusted")) == true and model.get(record, "untrusted_reason") == null,
+        };
     }
-    return "";
-}
+};
 
 test "a resume record is named by the program it marks as chosen, and only by that" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
@@ -118,11 +130,19 @@ test "a resume record is named by the program it marks as chosen, and only by th
         \\{"owner":{"pid":3497781,"name":"bash"},"program":"claude","cwd":"/tmp/800-resume","reported_at":"2026-12-08T11:56:43Z",
         \\ "chosen":true,"untrusted_reason":"no_rule","command":["claude","--resume","demo-session"]}]}
     , .{});
-    try std.testing.expectEqualStrings("claude", resumeProgram(chosen_second));
+    try std.testing.expectEqualStrings("claude", ResumeRecord.read(chosen_second).program);
+    try std.testing.expect(!ResumeRecord.read(chosen_second).eligible);
     for ([_][2][]const u8{
         .{ "{\"records\":[{\"program\":\"a\",\"chosen\":false},{\"program\":\"b\"}]}", "" },
         .{ "{\"records\":[{\"owner\":{\"pid\":1,\"name\":\"zsh\"},\"program\":\"vim\",\"reported_at\":\"2026-12-08T11:56:43Z\"}]}", "" },
         .{ "{\"records\":[{\"program\":\"a\"},{\"program\":\"b\",\"chosen\":true}]}", "b" },
+        .{ "{\"records\":[{\"program\":\"a\",\"trusted\":true}]}", "" },
+        .{ "{\"records\":[{\"program\":\"a\",\"chosen\":true,\"trusted\":false}]}", "a" },
+        .{ "{\"records\":[{\"program\":\"a\",\"chosen\":true,\"trusted\":\"true\"}]}", "a" },
+        .{ "{\"records\":[{\"program\":\"a\",\"chosen\":true,\"trusted\":true,\"untrusted_reason\":\"unknown\"}]}", "a" },
+        .{ "{\"records\":[{\"chosen\":true,\"trusted\":true,\"command\":[\"hidden\"]}]}", "" },
+        .{ "{\"records\":[{\"chosen\":true,\"trusted\":true,\"program\":\"  \"}]}", "" },
+        .{ "{\"records\":[{\"program\":\"a\",\"chosen\":true,\"trusted\":true},{\"program\":\"b\",\"chosen\":true}]}", "" },
         .{ "{\"records\":[]}", "" },
         .{ "{}", "" },
         .{ "null", "" },
@@ -130,7 +150,8 @@ test "a resume record is named by the program it marks as chosen, and only by th
         .{ "{\"records\":[{\"owner\":{\"pid\":1,\"name\":\"zsh\"},\"reported_at\":\"2026-12-08T11:56:43Z\",\"command\":[\"ls\"]}]}", "" },
     }) |case| {
         const result = try std.json.parseFromSliceLeaky(std.json.Value, arena.allocator(), case[0], .{});
-        try std.testing.expectEqualStrings(case[1], resumeProgram(result));
+        try std.testing.expectEqualStrings(case[1], ResumeRecord.read(result).program);
+        try std.testing.expect(!ResumeRecord.read(result).eligible);
     }
 }
 

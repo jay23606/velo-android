@@ -428,9 +428,8 @@ pub const BlockInfo = struct {
     tab_report: @import("TabMetadata.zig").Details = .{},
     /// Its working directory, with the home directory written as `~`; "" when unknown.
     cwd: []const u8 = "",
-    /// The program a restart of its terminal runs again, as it reported with OSC 7577 (#800);
-    /// "" when its terminal has no record.
-    resume_program: []const u8 = "",
+    /// Display-only candidate and its eligibility, learned together (#800).
+    resume_record: @import("TabMetadata.zig").ResumeRecord = .{},
     activity: Activity = .idle,
     /// Arrival time of the status report, as Unix milliseconds.
     since: ?i64 = null,
@@ -513,7 +512,7 @@ pub fn leadBlock(w: *const Window) ?*const Block {
 ///  forwards:[{block,host,port,localPort,connections}], sessions:[{id,label,tabs:[{id,label,icon?,glyph,panes,active,minimized,block,title,program,cwd,
 ///  activity,since?,progress?,others?,otherGlyphs?,layout?,zoomed?,floating?,floatingLayouts?}]}], session, windows:[{id,label,icon?,glyph,
 ///  layout,zoomed,minimized, floating:[{block,x,y,w,h,layer?,box?}], floatingLayouts?:[{layer,layout}]}], window, focused,
-///  blocks:{id:{icon?,glyph,title,program,cwd,activity,since?,progress?}}}
+///  blocks:{id:{icon?,glyph,title,program,cwd,resume?,resumeEligible?,activity,since?,progress?}}}
 /// A floating pane's `layer` is the id of its layer (left out when the server gave none): the
 /// panes of one layer move together (#567). `box` is that layer's own `[x,y,w,h]`, left out
 /// when it is the pane's (a layer of one pane). `floatingLayouts` has the layout of each
@@ -1034,9 +1033,11 @@ fn writeBlockInfo(jw: *json.Stringify, block: ?*const Block, info: BlockInfo) st
     try writeString(jw, info.program);
     try jw.objectField("cwd");
     try writeString(jw, info.cwd);
-    if (info.resume_program.len > 0) {
+    if (info.resume_record.program.len > 0) {
         try jw.objectField("resume");
-        try writeString(jw, info.resume_program);
+        try writeString(jw, info.resume_record.program);
+        try jw.objectField("resumeEligible");
+        try jw.write(info.resume_record.eligible);
     }
     try jw.objectField("activity");
     try jw.write(@tagName(info.activity));

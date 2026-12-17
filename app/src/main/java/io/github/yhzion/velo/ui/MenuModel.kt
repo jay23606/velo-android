@@ -591,7 +591,7 @@ fun paletteItems(u: PaletteUnits): List<MenuItem<PaletteAction>> {
 }
 
 /**
- * A palette command that moves the focus to [block], with the line its row says of what resumes after a restart
+ * A palette command that moves the focus to [block], with the line its row says of its resume candidate
  * ([resumeLine]), if any (#800).
  */
 data class FocusPaneCommand(val label: String, val block: String, val description: String? = null)
@@ -614,7 +614,7 @@ fun focusPaneCommands(window: WindowInfo, state: UiState, focused: String?): Lis
 
 /**
  * A palette command that makes [block] the full screen pane in place of the one that is (#157), with the line its
- * row says of what resumes after a restart ([resumeLine]), if any (#800).
+ * row says of its resume candidate ([resumeLine]), if any (#800).
  */
 data class FullScreenPaneCommand(val label: String, val block: String, val description: String? = null)
 
@@ -645,7 +645,7 @@ private fun paneCommandLabel(verb: String, tabPanes: List<String>, block: String
 
 /** The line [block]'s row of [window] says of its resume record, or null while it has none (#800). */
 private fun paneResumeLine(state: UiState, window: WindowInfo, block: String): String? =
-    resumeLine(window.paneRow(state, state.session.orEmpty(), block).resume)
+    window.paneRow(state, state.session.orEmpty(), block).resumeLine()
 
 /** How a remote's connection reads: the colour and the glyph of its mark. */
 enum class ConnectionLevel { Up, Busy, Down }

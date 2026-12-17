@@ -737,24 +737,79 @@ The core asks the method for a pane when the pane is made or the link returns (`
 and again at each `program_resume_changed` of its block (`handleBlockEvent`), as it reads a status
 change: the event says that the records changed, and the method is read. Only a server whose
 terminal creator lists the method is asked (`resume_records_offered`, from the `creators` answer;
-a pane made before that answer asks at it, `requestAllResume`). `tab_meta.resumeProgram` reads the
-answer: the `program` of the record marked `chosen`, and "" when no record is, since the server
-leaves `chosen` out of every record when a restart would resume nothing. Nothing else of a record
-is kept. It is the pane's `resume_program` (pending `resume_records`), written into the
-state's block record as `"resume"` when it is not empty (`model.BlockInfo.resume_program`). A
-minimized pane of the selected session is read the same way (`Lead.resume_program`, pending
-`lead_resume`, timed as its other reads are, and read again when an event comes meanwhile or its
-answer is lost), since its row is a pane's row; a followed session's tab and a block beside its
-lead are not asked. The app says it on a pane's row (`BlockInfo.resume`, `resumeLine` in
-`ui/SidebarModel.kt`): "<program> resumes after a restart", in the hardware keys' pane switcher,
-in the full-screen picker's cells after the pane's number on the line under its name, and to a
-screen reader in the picker's capsules (their description: a capsule is too narrow to draw the
-line, so it draws its name and number only), drawn under the minimized pane's name in the pane
-menu's `View on This Device` row, and under the title of the palette's `Focus Pane`,
-`Full Screen Pane` and `View on This Device` commands (`PaletteCommand.description`, a line the
-palette draws whether the row can run or not; its `note` stays the reason a disabled row cannot).
+a pane made before that answer asks at it, `requestAllResume`).
 
-Tests: `zig build test -Dtest-filter=resume`.
+Rex's [session restore diagnostics](https://www.superlogical.com/rex/docs/features/session-restore#debugging)
+separate selection (`chosen`) from permission to resume without asking (`trusted`). The measured
+record above is chosen but has `untrusted_reason: "no_rule"`. `tab_meta.ResumeRecord.read` keeps
+only the chosen program's name and a display flag. Velo never builds or runs a resume command.
+The state carries these together as `resume` and `resumeEligible` on a block. A change event
+withdraws eligibility until a fresh read. Only a name still chosen in the event's full list
+can remain visible as a candidate. An empty list removes it immediately. A dropped change
+event clears both fields and triggers a refresh. Dropping the link also clears both fields.
+
+For a minimized pane, the row (`Lead`) owns the read even while a local preview is open.
+Opening or refreshing the preview supersedes the previous read and its timeout. Closing
+the preview leaves the latest read with the row. Restoring the pane transfers responsibility
+to the shown pane (`Entry`), which asks again under its own serial. Both owners time the
+latest read with `Awaited`. An error or a lost answer removes both fields. A superseded or
+expired request cannot restore them. Changes while a minimized row waits for its answer
+cause one follow-up read, even if that answer never arrives.
+
+The label describes the last observed selection. A foreground change (`process_changed`)
+alone does not trigger a resume read. In a two-record fixture, both the shown and minimized
+pane kept `demo/true` after the foreground changed to `tool` without a resume event. The next
+preview read reported `tool/false`. The foreground name alone says nothing about eligibility.
+
+Other sessions' leads and neighboring blocks do not request it. The hardware pane switcher,
+full-screen picker (including screen reader descriptions), minimized pane menu and palette
+use the same wording from `resumeLine` in `ui/SidebarModel.kt`. A palette command's description
+is independent of whether that command is enabled.
+
+### Rex compatibility matrix (offline)
+
+| Input | Velo behavior | Evidence |
+|---|---|---|
+| [Single choice](https://www.superlogical.com/rex/docs/customize/custom-ui#asking-for-a-choice) with `value: "BAN"` | The filter hides Apple. Enter picks Banana's ID `visible` before a later subtitle match. Empty and absent values preserve the order. | `ScriptPromptPaletteTest` and `test_core.zig` check the same handoff. |
+| Replace `BAN` with `APP` or append `z`, then press Go immediately | The replacement picks Apple. The miss leaves the prompt open unless other text is allowed. | Robolectric uses the Compose field's `InputConnection` without waiting for recomposition. |
+| Hold a choice or a “Use” row while the filter replaces it | Lifting does not pick the replacement. A fresh tap picks it. A choice that stays under the finger can still be picked. | Split pointer events in the dialog and the in-window overlay. |
+| Go inside nested IME edits | One Go waits for the outermost end, including when the text stays the same. Closing the connection cancels its Go. | Real Compose input connections in both Robolectric windows, with edits and actions on separate turns. |
+| [Another app answers first](https://www.superlogical.com/rex/docs/customize/custom-ui#which-apps-are-asked) | The matching call closes. A queued Enter sends nothing. An unrelated call's end leaves the prompt open. | Two isolated cores with replayed end events and the Android prompt host with shadow transport. |
+| One named record with `chosen: true`, `trusted: true` and no `untrusted_reason` | “demo is eligible for automatic resume”. The server still decides at restart. | Synthetic record through the advertised method, state decoding and pane picker. |
+| Chosen but missing or negative trust, conflicting reason, or older Velo state with only `resume` | “demo is a resume candidate”. | Native parser and separate legacy snapshot in `ResumeLineUiTest`. |
+| No method, no unambiguous chosen program, or no record | No line. Unsupported servers receive no read. | Creator, reconnect and parser fixtures. |
+| A preview closes before the latest clear arrives | The minimized row loses both resume fields. Older answers cannot reinstate eligibility. | `test_core.zig` replays both response orders, a later grant, restoration and link loss. |
+| A read expires on an active link | The row loses its label. The next valid read can restore it. | Synthetic writer time for shown and minimized panes, plus replacement blocks applied to the open picker in `ResumeLineUiTest`. |
+
+The prompt intercepts only its own field's input connection. Compose delivers pending edits
+before returning from the outermost `endBatchEdit`. An extra end is ignored. An unsupported
+or inconsistent batch signal blocks Go on that connection. If a restart interrupts an open
+batch, keyboard submission waits for an observable text change. The person can still tap
+a visible choice. Hardware Enter during an open batch is ignored. These checks use the
+pinned Compose build and synthetic input, without a physical keyboard or vendor IME.
+
+[Rex zoom](https://www.superlogical.com/rex/docs/reference/api#sessionzoom_block) targets the
+block's layer. A tiled zoom can stay behind a floating layer. A floating zoom requires focus.
+The following are independent inputs to `model.parseView`. T is tiled and F is floating.
+Velo currently reads only `zoomed_block_id`.
+
+| Focus | `tiled_zoomed_block_id` | `zoomed_block_id` | Schema meaning | Velo `Window.zoomed` |
+|---|---|---|---|---|
+| T | none | none | Neither zoomed | none |
+| T | T | T | T zoomed behind floating layers | T |
+| F | T | none | F at normal size over zoomed T | none |
+| F | T | F | F covers zoomed T | F |
+| F | none | F | Only F zoomed | F |
+| T | absent | T | Older single-zoom view | T |
+
+`test_model.zig` checks the layouts and both zoom and unzoom request bodies for each target.
+Velo cannot retain a separate background T in the third and fourth cases. No isolated Rex
+server ran in this check. Focus transitions, layer ordering on screen and restoring T
+after F closes remain unverified. Production zoom behavior is unchanged.
+
+Run `zig build test` in `native` with each of `-Dtest-filter=question`, `-Dtest-filter='resume record'`,
+`-Dtest-filter=#800` and `-Dtest-filter=zoom`. The Android regression tests include
+`ScriptPromptPaletteTest`, `ResumeLineUiTest`, `MenuModelTest` and `ZoomMinimapUiTest`.
 
 ## `rex/StreamFilter.zig` (Model)
 
@@ -3432,7 +3487,11 @@ says. `Core.promptRequested` answers or hands on every question (`Prompt.read`):
   with that `result`: one id of a single pick, any of a multiple pick in the question's order,
   text only for an input or a pick with `allow_other`. An answer that does not fit is not sent,
   and the question stays open. Closing the palette answers `{"cancelled":true}`, which ends the
-  question on every device.
+  question on every device. For a pick, `value` seeds the editable filter once. The same
+  title and subtitle search feeds the rows and the action. Enter or IME Go reads the
+  current edit, even before the next frame. A single pick takes the first match's ID.
+  With no match it accepts trimmed, nonblank text only when allowed. Filtering a multiple
+  pick preserves hidden checks and their original order.
 - The app declines a question it has no workspace on screen to show in (intent
   `promptDeclined{call}`, or `Host.onPrompt` returning false): `not_supported`. While the phone
   shows another remote's question, it declines a new one as busy (`promptDeclined{call,busy:true}`,

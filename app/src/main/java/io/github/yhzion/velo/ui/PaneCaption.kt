@@ -39,9 +39,8 @@ internal const val CaptionTile = 18f
  * tile's box when it draws a tile.
  *
  * While the tab is zoomed ([zoom]) its end shows "Full Screen n/m" and the tab's minimap ([ZoomMinimap]), which
- * names a pane with [paneName], says under its number what [paneResumes] says of it, a program that resumes after a
- * restart (#800), and calls [onZoom] with the pane to zoom instead, while [connected]; the minimap stands for the
- * panes, so the tile draws one (#141).
+ * names each pane with [paneName] and shows its resume status ([paneResumes]) under its number (#800).
+ * While [connected], picking a pane calls [onZoom]. The minimap represents the panes, so the tile draws one (#141).
  */
 @Composable
 internal fun PaneCaption(

@@ -554,9 +554,8 @@ const Entry = struct {
     last_status_request: u64 = 0,
     last_title_request: u64 = 0,
     last_process_request: u64 = 0,
-    /// The program a restart of the terminal runs again (#800); "" without a record.
-    resume_program: []u8 = &.{},
-    last_resume_response: u64 = 0,
+    /// The server's chosen resume candidate and trust decision (#800).
+    resume_record: tab_meta.ResumeRecord = .{},
     last_resume_request: u64 = 0,
     /// At most one live pair of prompt checks per pane; never contains IME text.
     preedit_ask: ?PreeditAsk = null,
@@ -624,9 +623,10 @@ const Lead = struct {
     cwd: []u8 = &.{},
     activity: model.Activity = .idle,
     since: ?i64 = null,
-    /// The program a restart of its terminal runs again (#800); "" without a record. Read for
-    /// a minimized pane of the selected session only, whose row is a pane's row.
-    resume_program: []u8 = &.{},
+    /// Only for minimized panes of the selected session (#800).
+    resume_record: tab_meta.ResumeRecord = .{},
+    /// The row owns the read even when its temporary preview requested it.
+    last_resume_request: u64 = 0,
     /// One request of each kind at a time; an event meanwhile asks once more after it.
     process: Refresh = .{},
     status: Refresh = .{},
@@ -3920,8 +3920,7 @@ pub const Core = struct {
         if (!self.quit and self.ready and self.stashed.contains(block)) {
             if (!self.entries.contains(block)) {
                 // A stashed block is one of the selected session's view.
-                if (self.selected) |session| self.createEntry(block, session, null, false);
-                if (self.entries.get(block)) |entry| entry.minimized_preview = true;
+                if (self.selected) |session| self.createEntry(block, session, null, .minimized_preview);
             }
             if (self.entries.get(block)) |entry| if (entry.minimized_preview) {
                 entry.pane.attachSurface(win, w, h) catch {};
@@ -5855,7 +5854,7 @@ pub const Core = struct {
                 .process_glyph = l.*.process_glyph,
                 .tab_report = l.*.tab_report,
                 .cwd = l.*.cwd,
-                .resume_program = l.*.resume_program,
+                .resume_record = l.*.resume_record,
                 .activity = l.*.activity,
                 .since = l.*.since,
             });
@@ -6709,6 +6708,7 @@ pub const Core = struct {
                 l.*.status = .{};
                 l.*.title_refresh = .{};
                 l.*.resume_refresh = .{};
+                self.copyResumeRecord(&l.*.resume_record, .{});
             }
         }
         self.resume_pending = false;
@@ -6718,6 +6718,11 @@ pub const Core = struct {
         var entries = self.entries.valueIterator();
         while (entries.next()) |e| {
             const entry = e.*;
+            // The next link may not even offer the method. No prior decision survives it.
+            if (entry.resume_record.program.len > 0) {
+                self.copyResumeRecord(&entry.resume_record, .{});
+                self.syncBlockInfo(entry);
+            }
             entry.preedit_ask = null;
             _ = entry.pane.hidePreedit();
             if (entry.ticket_state == .waiting) entry.ticket_state = .failed;
@@ -7742,9 +7747,8 @@ pub const Core = struct {
             },
             .resume_records => |serial| {
                 const entry = self.entryBySerial(serial) orelse return;
-                if (err != null or request_id < entry.last_resume_response) return;
-                entry.last_resume_response = request_id;
-                self.setResumeProgram(entry.id, tab_meta.resumeProgram(payload orelse .null));
+                if (request_id != entry.last_resume_request) return;
+                self.setResumeRecord(entry.id, if (err == null) tab_meta.ResumeRecord.read(payload orelse .null) else .{});
             },
             .ticket => |serial| {
                 const entry = self.entryBySerial(serial) orelse return;
@@ -7823,10 +7827,7 @@ pub const Core = struct {
             },
             .lead_resume => |serial| {
                 const lead = self.leadBySerial(serial) orelse return;
-                lead.resume_refresh.inflight = false;
-                if (lead.resume_refresh.again) self.requestLeadResume(lead);
-                if (err != null) return;
-                self.setResumeProgram(lead.id, tab_meta.resumeProgram(payload orelse .null));
+                self.finishLeadResume(lead, if (err == null) payload else null);
             },
             .entry_title => |q| {
                 const entry = self.entryBySerial(q.serial) orelse return;
@@ -8180,7 +8181,15 @@ pub const Core = struct {
                     self.requestList();
             } else if (mine) {
                 self.requestView();
-                if (self.stashed.get(model.str(model.get(payload, "block_id")) orelse "")) |lead| self.requestLead(lead);
+                const block = model.str(model.get(payload, "block_id")) orelse "";
+                if (self.stashed.get(block)) |lead| self.requestLead(lead);
+                if (std.mem.eql(u8, model.str(model.get(payload, "event_type")) orelse "", "block_event") and
+                    std.mem.eql(u8, model.str(model.get(payload, "block_event_name")) orelse "", "program_resume_changed"))
+                {
+                    // The snapshot was lost. A minimized row already asked in requestLead.
+                    self.setResumeRecord(block, .{});
+                    if (self.shownEntry(block)) |entry| if (!entry.minimized_preview) self.requestResume(entry);
+                }
                 if (std.mem.eql(u8, model.str(model.get(payload, "event_type")) orelse "", "block_event") and
                     std.mem.eql(u8, model.str(model.get(payload, "block_event_name")) orelse "", "title_changed"))
                 {
@@ -9072,7 +9081,7 @@ pub const Core = struct {
         } else if (std.mem.eql(u8, name, "program_status_changed") or std.mem.eql(u8, name, "program_status_removed")) {
             self.requestProgramStatus(entry);
         } else if (std.mem.eql(u8, name, "program_resume_changed")) {
-            // As a status change: the event says the records changed, and the method is read (#800).
+            self.resumeChanged(block, entry.resume_record, payload);
             self.requestResume(entry);
         } else if (std.mem.eql(u8, name, "clipboard_written")) {
             self.programCopied(entry, model.get(payload, "payload") orelse .null);
@@ -9183,18 +9192,47 @@ pub const Core = struct {
         }
     }
 
-    /// Ask what a restart of the entry's terminal runs again (#800). Asked when the pane is made
+    /// The event lists all remaining records. A clear can concern another owner.
+    /// Keep a matching name only, never an old grant or a grant from the event.
+    fn resumeChanged(self: *Core, block: []const u8, old: tab_meta.ResumeRecord, event: json.Value) void {
+        if (old.program.len == 0) return;
+        const current = tab_meta.ResumeRecord.read(model.get(event, "payload") orelse .null);
+        self.setResumeRecord(block, if (std.mem.eql(u8, current.program, old.program)) .{ .program = old.program } else .{});
+    }
+
+    /// Only the owner's latest read may publish a decision or time it out. These
+    /// two pending variants hold just the owner's serial.
+    fn cancelResumeRead(self: *Core, id: u64) void {
+        if (id == 0) return;
+        _ = self.pending.remove(id);
+        _ = self.awaited.swapRemove(id);
+    }
+
+    fn sendResumeRead(self: *Core, session: []const u8, block: []const u8, last: *u64, pending: Pending) bool {
+        self.cancelResumeRead(last.*);
+        last.* = 0;
+        defer if (last.* == 0) self.setResumeRecord(block, .{});
+        const payload = protocol.blockCall(self.gpa, session, block) catch return false;
+        if (!self.sendAwaited(protocol.methods.terminalResumeRecords, payload, pending)) return false;
+        last.* = self.next_id - 1;
+        return true;
+    }
+
+    /// Ask for the terminal's resume candidates (#800). Asked when the pane is made
     /// or the link returns, and at each `program_resume_changed` of its block. Not asked of a
     /// server whose terminals lack the method (`resume_records_offered`), nor for a demanded
     /// pane of a session the core does not show, which has no record in `blocks`.
     fn requestResume(self: *Core, entry: *Entry) void {
         if (!self.resume_records_offered or self.resume_pending or entry.watched or entry.removed) return;
-        const session = self.selected orelse return;
-        const payload = protocol.blockCall(self.gpa, session, entry.id) catch return;
-        const id = self.next_id;
-        if (self.sendRequest(protocol.methods.terminalResumeRecords, payload, .{ .resume_records = entry.serial })) {
-            entry.last_resume_request = id;
+        if (entry.minimized_preview) {
+            // Refresh immediately as for a shown pane, but address the answer to the row:
+            // it outlives the preview. Retire only the superseded read and its timeout.
+            const lead = self.stashed.get(entry.id) orelse return;
+            lead.resume_refresh = .{};
+            return self.requestLeadResume(lead);
         }
+        const session = self.selected orelse return;
+        _ = self.sendResumeRead(session, entry.id, &entry.last_resume_request, .{ .resume_records = entry.serial });
     }
 
     /// The server's terminals turned out to list resume records: every pane and minimized pane
@@ -9202,7 +9240,7 @@ pub const Core = struct {
     fn requestAllResume(self: *Core) void {
         var panes = self.entries.valueIterator();
         while (panes.next()) |entry| {
-            if (!self.pending.contains(entry.*.last_resume_request)) self.requestResume(entry.*);
+            if (!entry.*.minimized_preview and !self.pending.contains(entry.*.last_resume_request)) self.requestResume(entry.*);
         }
         var stashed = self.stashed.valueIterator();
         while (stashed.next()) |lead| {
@@ -9231,7 +9269,7 @@ pub const Core = struct {
             .process_glyph = entry.process_glyph,
             .tab_report = entry.tab_report,
             .cwd = entry.cwd,
-            .resume_program = entry.resume_program,
+            .resume_record = entry.resume_record,
             .activity = entry.activity,
             .since = entry.since,
         }) catch {
@@ -9240,12 +9278,22 @@ pub const Core = struct {
         self.dirty = true;
     }
 
-    /// Keep what a terminal resumes in step between a minimized pane's local view and the row the
-    /// pane has while it is minimized: either one may learn it, and the row outlives the view (#800).
-    fn setResumeProgram(self: *Core, block: []const u8, program: []const u8) void {
-        if (self.stashed.get(block)) |lead| self.setText(&lead.resume_program, program);
-        if (self.entries.get(block)) |entry| {
-            self.setText(&entry.resume_program, program);
+    /// Copy name and eligibility together, even when only the trust decision changed.
+    fn copyResumeRecord(self: *Core, slot: *tab_meta.ResumeRecord, record: tab_meta.ResumeRecord) void {
+        if (!std.mem.eql(u8, slot.program, record.program)) {
+            const name = self.gpa.dupe(u8, record.program) catch "";
+            self.gpa.free(slot.program);
+            slot.program = name;
+        } else if (slot.eligible == record.eligible) return;
+        slot.eligible = slot.program.len > 0 and record.eligible;
+        self.dirty = true;
+    }
+
+    /// A minimized pane's local view and its row share one decision. The row outlives the view.
+    fn setResumeRecord(self: *Core, block: []const u8, record: tab_meta.ResumeRecord) void {
+        if (self.stashed.get(block)) |lead| self.copyResumeRecord(&lead.resume_record, record);
+        if (self.shownEntry(block)) |entry| {
+            self.copyResumeRecord(&entry.resume_record, record);
             self.syncBlockInfo(entry);
         }
     }
@@ -9716,6 +9764,8 @@ pub const Core = struct {
     /// - A tab's read of what its lead block runs, reports or is titled (#613): read again if
     ///   something changed meanwhile (`Lead.Refresh.again`), else nothing is asked until the
     ///   next change. Nothing is said.
+    /// - A pane's resume read (#800): remove the name and decision just as on an error.
+    ///   A minimized row asks once more if a change arrived during the read.
     /// - A followed session's view request, so too: read again if a change came meanwhile
     ///   (`Follow.again`) or a newer revision than the view held is known, else nothing is
     ///   asked until the next change or list. Its late answer is taken (`late_follow`),
@@ -9769,9 +9819,13 @@ pub const Core = struct {
                 const lead = self.leadBySerial(serial) orelse return null;
                 if (lead.status.giveUp()) self.requestLeadStatus(lead);
             },
+            .resume_records => |serial| {
+                const entry = self.entryBySerial(serial) orelse return null;
+                self.setResumeRecord(entry.id, .{});
+            },
             .lead_resume => |serial| {
                 const lead = self.leadBySerial(serial) orelse return null;
-                if (lead.resume_refresh.giveUp()) self.requestLeadResume(lead);
+                self.finishLeadResume(lead, null);
             },
             .lead_title => |q| {
                 const lead = self.leadBySerial(q.serial) orelse return null;
@@ -10304,7 +10358,7 @@ pub const Core = struct {
                 lead.since = entry.since;
             }
             // A minimized pane goes on saying what resumes (#800); nothing asks a block beside a lead.
-            if (map == &self.stashed) self.setText(&lead.resume_program, entry.resume_program);
+            if (map == &self.stashed) self.copyResumeRecord(&lead.resume_record, entry.resume_record);
             lead.asked = self.ready and entry.program.len > 0;
             // Outstanding pane requests still address the old serial after handover.
             if (lead.asked) {
@@ -10330,6 +10384,7 @@ pub const Core = struct {
 
     fn destroyLead(self: *Core, map: *std.StringHashMapUnmanaged(*Lead), lead: *Lead) void {
         const gpa = self.gpa;
+        self.cancelResumeRead(lead.last_resume_request);
         self.unawait(.{ .serial = lead.serial });
         _ = map.remove(lead.id);
         gpa.free(lead.session);
@@ -10337,7 +10392,7 @@ pub const Core = struct {
         if (lead.title) |title| gpa.free(title);
         gpa.free(lead.program);
         gpa.free(lead.cwd);
-        gpa.free(lead.resume_program);
+        gpa.free(lead.resume_record.program);
         gpa.free(lead.id);
         gpa.destroy(lead);
         self.dirty = true;
@@ -10400,17 +10455,24 @@ pub const Core = struct {
         lead.status.inflight = self.sendAwaited(protocol.methods.terminalProgramStatus, payload, .{ .lead_status = lead.serial });
     }
 
-    /// Ask what a restart of the lead's terminal runs again (#800), of a server whose terminals
-    /// list resume records.
+    /// Ask for the minimized pane's resume candidates (#800).
     fn requestLeadResume(self: *Core, lead: *Lead) void {
-        if (!self.resume_records_offered) return;
+        if (!self.resume_records_offered or self.resume_pending) return;
         if (lead.resume_refresh.inflight) {
             lead.resume_refresh.again = true;
             return;
         }
         lead.resume_refresh.again = false;
-        const payload = protocol.blockCall(self.gpa, lead.session, lead.id) catch return;
-        lead.resume_refresh.inflight = self.sendAwaited(protocol.methods.terminalResumeRecords, payload, .{ .lead_resume = lead.serial });
+        lead.resume_refresh.inflight = self.sendResumeRead(lead.session, lead.id, &lead.last_resume_request, .{ .lead_resume = lead.serial });
+    }
+
+    /// A change during a read supersedes its result. Failure (including timeout)
+    /// still clears the cached decision while the one follow-up is pending.
+    fn finishLeadResume(self: *Core, lead: *Lead, result: ?json.Value) void {
+        lead.resume_refresh.inflight = false;
+        if (result == null or !lead.resume_refresh.again)
+            self.setResumeRecord(lead.id, tab_meta.ResumeRecord.read(result orelse .null));
+        if (lead.resume_refresh.again) self.requestLeadResume(lead);
     }
 
     /// A block of a session that is not selected sent an event: its lead's events are
@@ -10433,7 +10495,10 @@ pub const Core = struct {
             self.requestLeadStatus(lead);
         } else if (std.mem.eql(u8, name, "program_resume_changed")) {
             // Only a minimized pane of the selected session is asked: its row is a pane's row (#800).
-            if (self.stashed.get(lead.id) == lead) self.requestLeadResume(lead);
+            if (self.stashed.get(lead.id) == lead) {
+                self.resumeChanged(lead.id, lead.resume_record, payload);
+                self.requestLeadResume(lead);
+            }
         } else if (std.mem.eql(u8, name, "title_changed")) {
             const title = model.str(model.get(model.get(payload, "payload") orelse .null, "title")) orelse return;
             lead.title_revision +%= 1;
@@ -10457,6 +10522,8 @@ pub const Core = struct {
                 if (entry.minimized_preview) {
                     entry.pane.detachSurface();
                     entry.minimized_preview = false;
+                    // Restoring retires the row and its pending read in syncStashed below.
+                    if (!reattached) self.requestResume(entry);
                 }
                 if (entry.seen) continue;
                 entry.seen = true;
@@ -10476,7 +10543,7 @@ pub const Core = struct {
                     if (entry.pane.hidePreedit()) self.checkPreedit(entry);
                 }
             } else {
-                self.createEntry(b.id, view.session, ticketFor(tickets, b.id), false);
+                self.createEntry(b.id, view.session, ticketFor(tickets, b.id), .shown);
             }
             // The view names each block's owner; a block this client made is its own.
             if (self.entries.get(b.id)) |entry| entry.size.owned = self.isMe(b.owner);
@@ -10563,7 +10630,7 @@ pub const Core = struct {
             const view = self.viewOf(session) orelse continue;
             if (!drawsTerminal(view, block)) continue;
             const entry = self.entries.get(block) orelse {
-                self.createEntry(block, session, null, true);
+                self.createEntry(block, session, null, .watched);
                 continue;
             };
             // The local viewer of a minimized pane is the shown session's.
@@ -10630,6 +10697,8 @@ pub const Core = struct {
     /// size rules forget what this client took and asked for.
     fn demote(self: *Core, entry: *Entry) void {
         entry.watched = true;
+        self.cancelResumeRead(entry.last_resume_request);
+        self.copyResumeRecord(&entry.resume_record, .{});
         // Its block was given up with the session's other panes (`disownPanes`): shown
         // again, it is taken and sized as a pane made then.
         entry.size.givenUp();
@@ -10676,9 +10745,9 @@ pub const Core = struct {
         return null;
     }
 
-    /// A pane and a data stream for `block` of `session`. `watched`: a demanded block of a
-    /// session the core does not show, which asks the server nothing about its block.
-    fn createEntry(self: *Core, block: []const u8, session: []const u8, ticket: ?[]const u8, watched: bool) void {
+    /// Set the pane's role before its first requests, including a minimized preview's
+    /// read through its row. A watched block asks nothing about its terminal.
+    fn createEntry(self: *Core, block: []const u8, session: []const u8, ticket: ?[]const u8, role: enum { shown, watched, minimized_preview }) void {
         const gpa = self.gpa;
         const p = pane.Pane.create(gpa, self.host.glyphs) catch return;
         p.setThreadTag(pane.Trace.blockTag(block));
@@ -10700,10 +10769,18 @@ pub const Core = struct {
             gpa.destroy(entry);
             return p.destroy();
         };
-        entry.* = .{ .core = self, .id = id, .session = owner, .watched = watched, .serial = self.next_serial, .pane = p };
+        entry.* = .{
+            .core = self,
+            .id = id,
+            .session = owner,
+            .watched = role == .watched,
+            .minimized_preview = role == .minimized_preview,
+            .serial = self.next_serial,
+            .pane = p,
+        };
         self.entries.put(gpa, id, entry) catch return self.destroyEntry(entry);
         self.next_serial += 1;
-        if (!watched) {
+        if (!entry.watched) {
             self.inherit(entry);
             self.requestBlockInfo(entry);
         }
@@ -10717,7 +10794,7 @@ pub const Core = struct {
         if (lead.title) |title| _ = self.setTitle(&entry.title, title);
         self.setText(&entry.program, lead.program);
         self.setText(&entry.cwd, lead.cwd);
-        self.setText(&entry.resume_program, lead.resume_program);
+        self.copyResumeRecord(&entry.resume_record, lead.resume_record);
         entry.agent = lead.agent;
         entry.process_glyph = lead.process_glyph;
         _ = entry.tab_report.replace(self.gpa, lead.tab_report) catch false;
@@ -10739,6 +10816,7 @@ pub const Core = struct {
 
     /// The block is gone: stop its stream. The pane goes with the stream's thread.
     fn removeEntry(self: *Core, entry: *Entry) void {
+        self.cancelResumeRead(entry.last_resume_request);
         self.unawait(.{ .serial = entry.serial });
         _ = self.entries.remove(entry.id);
         _ = self.blocks.remove(entry.id);
@@ -10763,7 +10841,7 @@ pub const Core = struct {
         if (entry.title) |title| gpa.free(title);
         gpa.free(entry.program);
         gpa.free(entry.cwd);
-        gpa.free(entry.resume_program);
+        gpa.free(entry.resume_record.program);
         gpa.free(entry.session);
         gpa.free(entry.id);
         gpa.destroy(entry);

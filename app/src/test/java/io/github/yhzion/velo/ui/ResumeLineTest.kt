@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * A pane whose terminal has a resume record says on its row that its program resumes after a restart, with the program's
+ * A pane whose terminal has a resume record says on its row that its program is a resume candidate, with the program's
  * name, and a pane without one says nothing of it (#800). The row is [WindowInfo.paneRow], which the places that list a
  * pane alone read: the hardware keys' pane switcher and the full-screen picker's cells ([zoomPaneResumeLine]).
  */
@@ -26,21 +26,21 @@ class ResumeLineTest {
     })
     private val state = UiState(status = "connected", session = "s", window = window.id, windows = listOf(window), blocks = panes)
 
-    @Test fun aPaneRowWithAResumeRecordSaysItsProgramResumesAfterARestart() {
+    @Test fun aPaneRowWithALegacyRecordNamesTheCandidate() {
         val row = window.paneRow(state, "s", "resumes")
         assertEquals("claude", row.resume)
-        assertEquals("claude resumes after a restart", resumeLine(row.resume))
-        assertEquals("claude resumes after a restart", zoomPaneResumeLine(state, window, "resumes"))
+        assertEquals("claude is a resume candidate", row.resumeLine())
+        assertEquals("claude is a resume candidate", zoomPaneResumeLine(state, window, "resumes"))
     }
 
     @Test fun aPaneRowWithoutAResumeRecordSaysNothingOfIt() {
         for (block in listOf("shell", "unknown")) {
             assertEquals(block, "", window.paneRow(state, "s", block).resume)
-            assertNull(resumeLine(window.paneRow(state, "s", block).resume))
+            assertNull(window.paneRow(state, "s", block).resumeLine())
             assertNull(zoomPaneResumeLine(state, window, block))
         }
         // The record names the program by one rule: the line is the record's words or none, never a placeholder.
-        assertNull(resumeLine("  "))
+        assertNull(BlockInfo(resume = "  ", resumeEligible = true).resumeLine())
     }
 
     @Test fun aTabRowSaysNothingOfWhatItsLeadPaneResumes() {
@@ -50,7 +50,7 @@ class ResumeLineTest {
 
     @Test fun theLineSaysARecordOnOneLine() {
         // A title's rule: a line break or a control in what the server sent is a space there.
-        assertEquals("claude resumes after a restart", resumeLine("claude\r\n\u0007"))
+        assertEquals("claude is a resume candidate", BlockInfo(resume = "claude\r\n\u0007").resumeLine())
     }
 
     @Test fun aPickersCellSaysTheLineUnderItsNumberAndToAScreenReader() {
@@ -61,8 +61,8 @@ class ResumeLineTest {
         assertEquals(listOf("resumes", "shell", "unknown"), map.cells.map { it.block })
         val record = 0
         val recordLine = zoomPaneResumeLine(state, zoomed, "resumes")
-        assertEquals("Pane 1 · claude resumes after a restart", zoomCellLine(record, recordLine))
-        assertEquals("Pane 1 of 3, Deploy check, claude resumes after a restart",
+        assertEquals("Pane 1 · claude is a resume candidate", zoomCellLine(record, recordLine))
+        assertEquals("Pane 1 of 3, Deploy check, claude is a resume candidate",
             zoomCellDescription(map, record, cells[record], "Deploy check", recordLine))
         // A pane without a record is as it was, and a report not yet seen is still said after the line.
         val plainLine = zoomPaneResumeLine(state, zoomed, "shell")

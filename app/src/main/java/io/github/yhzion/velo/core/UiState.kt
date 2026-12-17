@@ -337,8 +337,10 @@ data class TabInfo(
     val floatingLayouts: List<FloatingLayout> = emptyList(),
     /** The name someone gave the lead block, as [BlockInfo.givenName] says it (#665). */
     val givenName: String = "",
-    /** The program a restart of the pane's terminal runs again, as [BlockInfo.resume] says it (#800). */
+    /** The pane's resume candidate, as [BlockInfo.resume] names it (#800). */
     val resume: String = "",
+    /** Only an explicitly trusted choice is eligible. Older snapshots carry the name alone. */
+    val resumeEligible: Boolean = false,
     /** Exact catalog ID from the core. An older snapshot or an unknown program has none. */
     val glyph: String? = null,
     /** One ID per [others] slot, including nulls, in layout order. */
@@ -423,12 +425,10 @@ data class BlockInfo(
      * terminal reports.
      */
     val givenName: String = "",
-    /**
-     * The program a restart of the terminal runs again, as it reported to Rex with OSC 7577 (Program Resume): the last
-     * element of its path, such as `claude`; "" while the terminal has no record (#800). A record's command and
-     * variables can hold secrets, so the core keeps only this.
-     */
+    /** Program name of the server's chosen resume record, or "" without one. No arguments or environment (#800). */
     val resume: String = "",
+    /** Only an explicitly trusted choice is eligible. Older snapshots carry the name alone. */
+    val resumeEligible: Boolean = false,
     /** Exact catalog ID from the core. An older snapshot or an unknown program has none. */
     val glyph: String? = null,
 )

@@ -1,22 +1,48 @@
 package io.github.yhzion.velo.ui
 
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import io.github.yhzion.velo.AppController
+import io.github.yhzion.velo.ui.theme.OverlayHost
 import io.github.yhzion.velo.ui.theme.PaletteRow
+import io.github.yhzion.velo.ui.theme.PaletteSurface
 import io.github.yhzion.velo.ui.theme.SelectMenuItem
-import io.github.yhzion.velo.ui.theme.VeloPalette
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -143,10 +169,185 @@ internal fun ScriptPromptHost(app: AppController) {
     val remote = held.remote.ifBlank { null }?.takeIf { app.connectedRemotes > 1 }
     key(held) {
         ScriptPromptPalette(held.prompt, remote) { answer ->
-            if (app.scriptPrompt === held) app.scriptPrompt = null
+            // A peer may have answered while this key was queued, before the field leaves composition.
+            if (app.scriptPrompt !== held || !held.link.live) return@ScriptPromptPalette
+            app.scriptPrompt = null
             held.link.answered(held.prompt.call, answer)
         }
     }
+}
+
+/**
+ * Compose's string field applies a batch synchronously at the outermost endBatchEdit, but delivers
+ * editor actions immediately. Keep one Go on that connection until its edits have reached the field.
+ * Never infer completion from a frame, a timeout or a change of text (a commit can leave it unchanged).
+ */
+internal class PromptEditor {
+    private var current: Connection? = null
+    private var interrupted = false
+
+    // Hardware Enter reaches the field's keyboard action without calling performEditorAction.
+    val ready: Boolean get() = !interrupted && current?.ready != false
+
+    fun textChanged() {
+        interrupted = false
+    }
+
+    fun connect(target: InputConnection): InputConnection {
+        current?.closeConnection()
+        return Connection(target).also { current = it }
+    }
+
+    private inner class Connection(target: InputConnection) : InputConnectionWrapper(target, false) {
+        private var depth = 0
+        private var pendingGo = false
+        private var supported = true
+        val ready: Boolean get() = supported && depth == 0
+
+        override fun beginBatchEdit(): Boolean {
+            if (current !== this || !supported) return false
+            if (ifSupported { super.beginBatchEdit() } != true) {
+                supported = false
+                return false
+            }
+            depth++
+            return true
+        }
+
+        override fun endBatchEdit(): Boolean {
+            // An extra end would underflow Compose's counter and strand even the next ordinary edit.
+            if (current !== this || depth == 0) return false
+            val nested = ifSupported { super.endBatchEdit() }
+            depth--
+            // Android returns true while inside a batch and false on the last end.
+            if (nested != (depth > 0)) supported = false
+            if (depth == 0 && pendingGo) {
+                pendingGo = false
+                if (current === this && supported) super.performEditorAction(EditorInfo.IME_ACTION_GO)
+            }
+            return nested == true
+        }
+
+        override fun performEditorAction(actionCode: Int): Boolean {
+            if (current !== this) return false
+            if (actionCode == EditorInfo.IME_ACTION_GO) {
+                if (!supported) return false
+                if (depth > 0) {
+                    pendingGo = true
+                    return true
+                }
+            }
+            return super.performEditorAction(actionCode)
+        }
+
+        override fun closeConnection() {
+            if (current !== this) return
+            // A restart can deliver Go to a new connection after dropping the old one's edits.
+            // Wait for an observable edit. Explicit choices on screen remain available.
+            if (depth > 0) interrupted = true
+            current = null
+            pendingGo = false
+            // BaseInputConnection may itself finish a batch as part of close.
+            ifSupported { super.closeConnection() }
+        }
+
+        // An editor without a reliable batch boundary cannot safely submit until it is replaced.
+        private inline fun <T> ifSupported(call: () -> T): T? = try {
+            call()
+        } catch (_: UnsupportedOperationException) {
+            null
+        } catch (_: AbstractMethodError) {
+            null
+        }
+    }
+}
+
+@Composable
+private fun PromptWindow(
+    query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit, onDismissRequest: () -> Unit,
+    modifier: Modifier, placeholder: String, keyFocus: () -> Boolean, content: LazyListScope.() -> Unit,
+) {
+    // Install inside the window: OverlayLayerBox composes its entries outside the caller's locals.
+    OverlayHost(onDismissRequest, scrimTag = "palette-scrim") {
+        val editor = remember { PromptEditor() }
+        val interceptor = remember {
+            PlatformTextInputInterceptor { request, session ->
+                session.startInputMethod { info -> editor.connect(request.createInputConnection(info)) }
+            }
+        }
+        InterceptPlatformTextInput(interceptor) {
+            PaletteSurface(
+                query, { editor.textChanged(); onQueryChange(it) }, onGo = { if (editor.ready) onGo() },
+                modifier = modifier.align(Alignment.TopCenter).padding(VeloTheme.sizes.overlayMargin),
+                placeholder = placeholder, keyFocus = keyFocus, content = content,
+            )
+        }
+    }
+}
+
+// A keyed row keeps its DOWN when filtering moves it. With no MOVE, clickable can accept
+// the UP without checking its position. Veto only the release, before clickable's Main pass.
+private data object PromptRowTouch : ModifierNodeElement<PromptRowTouchNode>() {
+    override fun create() = PromptRowTouchNode()
+    override fun update(node: PromptRowTouchNode) = Unit
+}
+
+private class PromptRowTouchNode : Modifier.Node(), PointerInputModifierNode, CompositionLocalConsumerModifierNode {
+    private var pointer: PointerId? = null
+    private var down = Offset.Zero
+    private var dragClaimed = false
+
+    override fun onCancelPointerInput() { pointer = null }
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        // A consumed move cancels clickable. LazyColumn still needs the UP to start its fling.
+        if (pass == PointerEventPass.Final) {
+            val change = pointerEvent.changes.singleOrNull() ?: return
+            if (change.id == pointer && change.previousPressed && change.pressed &&
+                change.isConsumed && change.positionChangedIgnoreConsumed()
+            ) {
+                dragClaimed = true
+            }
+            return
+        }
+        if (pass != PointerEventPass.Initial) return
+        // Compose splits changes by hit path. A second finger may be on a different row.
+        val single = pointerEvent.changes.size == 1 && pointerEvent.motionEvent?.pointerCount == 1
+        if (!single) pointer = null
+        for (change in pointerEvent.changes) {
+            if (single && change.changedToDown()) {
+                pointer = change.id
+                dragClaimed = false
+                down = requireLayoutCoordinates().localToWindow(change.position)
+            } else if (change.changedToUp()) {
+                if (pointer != change.id || (!dragClaimed && !validRelease(change.position, bounds))) change.consume()
+                pointer = null
+            }
+        }
+    }
+
+    private fun validRelease(position: Offset, bounds: IntSize): Boolean {
+        // These rows are direct LazyColumn children. Test both rectangles in their own
+        // coordinates: a rotated viewport's bounding box includes clipped parts of a row.
+        val row = requireLayoutCoordinates()
+        val viewport = row.parentLayoutCoordinates ?: return false
+        if (position !in bounds.toSize().toRect() ||
+            viewport.localPositionOf(row, position) !in viewport.size.toSize().toRect()) return false
+        // Clip to the window root too. Measure finger travel independently of row motion.
+        val up = row.localToWindow(position)
+        return up in row.boundsInWindow() && (up - down).getDistance() <= currentValueOf(LocalViewConfiguration).touchSlop
+    }
+}
+
+private class PickFilter(prompt: ScriptPrompt, query: String) {
+    private val typed = query.trim()
+    val matches = prompt.items.withIndex().filter { (_, item) ->
+        typed.isEmpty() || item.title.contains(typed, true) || item.subtitle?.contains(typed, true) == true
+    }
+    val other = typed.takeIf { prompt.allowOther && it.isNotEmpty() }
+
+    fun firstAnswer(): PromptAnswer? = matches.firstOrNull()?.value?.let { PromptAnswer.Ids(listOf(it.id)) }
+        ?: other?.let { PromptAnswer.Text(it) }
 }
 
 /**
@@ -162,30 +363,25 @@ internal fun ScriptPromptHost(app: AppController) {
  * take focus at once.
  */
 @Composable
-internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, onAnswer: (PromptAnswer) -> Unit) {
+internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, onAnswer: (PromptAnswer) -> Unit) = key(prompt) {
     val keys = rememberUninvitedKeys()
-    val gate = Modifier.keyFocusAfterTouch(keys.canFocus)
-    var query by remember { mutableStateOf(if (prompt.input) prompt.value.orEmpty() else "") }
+    val gate = Modifier.keyFocusAfterTouch(keys.canFocus).then(PromptRowTouch)
+    // The same field edits an input's initial text or a pick's initial filter.
+    var query by remember { mutableStateOf(prompt.value.orEmpty()) }
     val chosen = remember { mutableStateListOf<String>().apply { addAll(prompt.items.filter { it.selected }.map { it.id }) } }
     val confirm = prompt.confirm?.ifBlank { null } ?: "Done"
-    val typed = query.trim()
-    val matches = if (prompt.input) emptyList() else prompt.items.filter {
-        typed.isEmpty() || it.title.contains(typed, true) || it.subtitle?.contains(typed, true) == true
-    }
-    val other = prompt.allowOther && typed.isNotEmpty()
-    val first = matches.firstOrNull()
+    // An IME can commit text and send Go before the next composition. Read the same filter at both sites.
+    val filter by remember(prompt) { derivedStateOf { PickFilter(prompt, query) } }
     val onGo: () -> Unit = {
         when {
             prompt.input -> onAnswer(PromptAnswer.Text(query))
             // A multiple pick answers in the question's order: the core keeps that order too.
             prompt.multiple -> onAnswer(PromptAnswer.Ids(prompt.items.map { it.id }.filter { it in chosen }))
-            first != null -> onAnswer(PromptAnswer.Ids(listOf(first.id)))
-            other -> onAnswer(PromptAnswer.Text(typed))
-            else -> {}
+            else -> filter.firstAnswer()?.let(onAnswer)
         }
     }
 
-    VeloPalette(
+    PromptWindow(
         query, { query = it }, onGo = onGo, onDismissRequest = { onAnswer(PromptAnswer.Cancelled) }, modifier = keys.touch,
         // The question's title is the palette's first line, so the field does not repeat it.
         placeholder = prompt.placeholder?.ifBlank { null } ?: if (prompt.input) "" else "Filter",
@@ -202,7 +398,11 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
         when {
             prompt.input -> item { PaletteRow(confirm, modifier = gate, onClick = onGo) }
             else -> {
-                items(matches) { item ->
+                val matches = filter.matches
+                val other = filter.other
+                // This index belongs to the original question, so even repeated IDs keep distinct
+                // identities through filtering. A new question gets a new palette (including reused calls).
+                items(matches, key = { "option:${it.index}:${it.value.id}" }) { (_, item) ->
                     val note = listOfNotNull(item.subtitle, item.detail).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { null }
                     SelectMenuItem(
                         item.title, selected = prompt.multiple && item.id in chosen, note = note, modifier = gate, checkbox = prompt.multiple,
@@ -212,8 +412,13 @@ internal fun ScriptPromptPalette(prompt: ScriptPrompt, remote: String? = null, o
                         },
                     )
                 }
-                if (other) item { PaletteRow("Use “$typed”", modifier = gate, onClick = { onAnswer(PromptAnswer.Text(typed)) }) }
-                if (matches.isEmpty() && !other) item {
+                if (other != null) item(key = "other:$other") {
+                    PaletteRow("Use “$other”", modifier = gate, onClick = {
+                        // The row may still show the previous text while the new filter is pending.
+                        if (other == filter.other) onAnswer(PromptAnswer.Text(other))
+                    })
+                }
+                if (matches.isEmpty() && other == null) item {
                     Text("No matching item", Modifier.padding(VeloTheme.sizes.menuPadding), style = VeloTheme.type.body,
                         color = VeloTheme.surface.secondary)
                 }
