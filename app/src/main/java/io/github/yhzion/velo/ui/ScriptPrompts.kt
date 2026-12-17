@@ -207,6 +207,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     // the Enter callback arrives first, so a later editing key can still cancel it.
     private class Submission(var awaitingEnter: Boolean) {
         var fromEnter = awaitingEnter
+        var requests = 0
         var text: String? = null
         val inBatch: Boolean get() = text == null
     }
@@ -216,6 +217,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     private class Edit(
         val send: () -> Boolean, val cancel: (() -> Unit)? = null,
         val key: KeyEvent? = null, val source: KeySource = KeySource.Ime,
+        val mayChangeText: Boolean = false,
     )
 
     private var current: Connection? = null
@@ -296,6 +298,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
     private inner class Connection(private val target: InputConnection) : InputConnectionWrapper(target, false) {
         private var depth = 0
         private var pendingText = false
+        private var textRevision = 0
         private var pendingGo: Submission? = null
         private var supported = true
         val inBatch: Boolean get() = depth > 0
@@ -311,6 +314,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
         }
 
         fun onTextChanged() {
+            textRevision++
             // Only changes published by the outer end belong to a batched Go.
             // An earlier change (e.g. accessibility SetText) supersedes queued keys.
             // A later change must never turn an unanswered Go into a new match.
@@ -320,7 +324,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 
         private fun edit(changesText: Boolean = true, send: () -> Boolean): Boolean {
             if (current !== this) return false
-            if (tail.isNotEmpty()) tail.add(Edit(send)) else if (!send()) return false
+            if (tail.isNotEmpty()) tail.add(Edit(send, mayChangeText = changesText)) else if (!send()) return false
             if (depth > 0 && changesText) pendingText = true
             return true
         }
@@ -366,14 +370,16 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             // The state-based input connection can still edit the field after close.
             if (current !== this) return report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED)
             if (depth == 0) return super.performHandwritingGesture(gesture, executor, consumer)
+            val selects = gesture is SelectGesture || gesture is SelectRangeGesture
             if (tail.isNotEmpty()) {
                 // A gesture can insert fallback text. Keep it after the key, or cancel
                 // the request if the IME abandons this batch.
-                pendingText = true
+                val changesText = !selects || !gesture.fallbackText.isNullOrEmpty()
+                if (changesText) pendingText = true
                 tail.add(Edit({
                     target.performHandwritingGesture(gesture, executor, consumer)
                     true
-                }, { report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED) }))
+                }, { report(InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED) }, mayChangeText = changesText))
                 return
             }
             // The state-based field applies handwriting outside its IME batch. Let Compose
@@ -389,11 +395,11 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             when (result) {
                 InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK -> commitText(gesture.fallbackText.orEmpty(), 1)
                 InputConnection.HANDWRITING_GESTURE_RESULT_SUCCESS -> {
-                    if (gesture !is SelectGesture && gesture !is SelectRangeGesture) pendingText = true
+                    if (!selects) pendingText = true
                     tail.add(Edit({
                         target.performHandwritingGesture(gesture, null, null)
                         true
-                    }))
+                    }, mayChangeText = !selects))
                 }
             }
             report(result)
@@ -458,7 +464,7 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                 val sent = dispatch(host, key, source)
                 if (before != null && pendingGo === prior && !state.text.contentEquals(before)) pendingGo = null
                 sent
-            }, key = key, source = source))
+            }, key = key, source = source, mayChangeText = key.mayChangeText))
             return true
         }
 
@@ -552,7 +558,8 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             // queue itself for a future edit. A fresh Enter has its own key delivery.
             val deletion = lastDelete
             val retiredDelete = deletion != null && deletion.owner !== this
-            if ((submitBlock != null || (retiredDelete && !enter)) && !pendingText && tail.isEmpty()) return true
+            val guarded = submitBlock != null || (retiredDelete && !enter)
+            if (guarded && !pendingText && tail.none { it.mayChangeText }) return true
             val go = if (enter) Submission(awaitingEnter = true) else pendingGo ?: Submission(awaitingEnter = false)
             if (enter) {
                 val host = view ?: return false
@@ -562,6 +569,18 @@ internal class PromptEditor(private val view: View? = null, private val state: T
                     deliverGo()
                 }
                 if (!posted) return false
+            }
+            // Multiple requests share one delivery (including a posted Enter).
+            // Only the last request's check can cancel it.
+            val request = ++go.requests
+            if (guarded) {
+                // Compose hasn't published the batch yet. Check at this Go's position:
+                // a no-op before it cannot borrow a text change from a later command.
+                val revision = textRevision
+                tail.add(Edit({
+                    if (pendingGo === go && go.requests == request && revision == textRevision) pendingGo = null
+                    true
+                }))
             }
             go.fromEnter = enter
             go.text = if (inBatch) null else state.text.toString()
@@ -602,7 +621,8 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             if (current !== this) return
             pendingGo = null
             current = null
-            if (pendingText || tail.any { it.key != null }) submitBlock = SubmitBlock.DiscardedEdit
+            // Tab DOWN can retire us during replay, leaving only its UP in the queue.
+            if (pendingText || tail.any { it.mayChangeText }) submitBlock = SubmitBlock.DiscardedEdit
             ifSupported { super.closeConnection() }
             // With the old connection detached these take the ordinary hardware path
             // through the still-focused field, against its last published selection.
@@ -631,6 +651,15 @@ internal class PromptEditor(private val view: View? = null, private val state: T
 }
 
 private val KeyEvent.isEnter: Boolean get() = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+
+private val KeyEvent.mayChangeText: Boolean get() = action == KeyEvent.ACTION_DOWN && !KeyEvent.isModifierKey(keyCode) &&
+    when (keyCode) {
+        KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_COPY, KeyEvent.KEYCODE_ESCAPE,
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> false
+        KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_C -> !isCtrlPressed || unicodeChar != 0
+        else -> true
+    }
 
 // Compose clickable, selectable and toggleable share these activation keys. Check
 // the live editor at dispatch, without changing pointer or accessibility clicks.

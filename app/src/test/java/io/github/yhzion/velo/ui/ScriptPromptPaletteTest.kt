@@ -1115,6 +1115,87 @@ class ScriptPromptPaletteTest {
         compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text("mai")), answers) }
     }
 
+    private fun batchedTab(delete: Boolean) {
+        show(branchInput)
+        tapField()
+        ime {
+            assertTrue(setSelection(4, 4))
+            assertTrue(beginBatchEdit())
+            if (delete) postKey(KeyEvent.KEYCODE_DEL)
+            postKey(KeyEvent.KEYCODE_TAB)
+            assertTrue(editorView().post { assertFalse(endBatchEdit()) })
+        }
+        val text = if (delete) "mai" else "main"
+        fieldAt(text, text.length)
+        compose.onNodeWithText("Create").assertIsFocused()
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            postWindowKey(KeyEvent.KEYCODE_ENTER)
+        }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Text(text)), answers) }
+    }
+
+    @Test fun batchedTabUpLeavesCreateReadyForEnter() = batchedTab(delete = false)
+    @Test fun batchedTabUpAfterBackspaceLeavesCreateReadyForEnter() = batchedTab(delete = true)
+
+    private fun afterDiscardedPreedit(actions: InputConnection.() -> Unit) {
+        show(filtered.copy(value = "BAn"))
+        tapField()
+        ime {
+            assertTrue(setSelection(0, 3))
+            assertTrue(beginBatchEdit())
+            assertTrue(setComposingText("lost", 1))
+        }
+        ime(actions)
+    }
+
+    @Test fun anArrowCannotAuthorizeGoForALaterCommit() {
+        lateinit var next: InputConnection
+        afterDiscardedPreedit {
+            next = this
+            assertTrue(beginBatchEdit())
+            sendImeKey(KeyEvent.KEYCODE_DPAD_LEFT)
+            go()
+            replace("BAn", "APP")
+            assertFalse(endBatchEdit())
+        }
+        fieldAt("APP", 3)
+        compose.runOnIdle { assertTrue(answers.isEmpty()); next.go() }
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("raw"))), answers) }
+    }
+
+    @Test fun anUnchangedCommitCannotAuthorizeGoForALaterEdit() {
+        afterDiscardedPreedit {
+            assertTrue(beginBatchEdit())
+            replace("BAn", "BAn")
+            go()
+            replace("BAn", "APP")
+            assertFalse(endBatchEdit())
+        }
+        fieldAt("APP", 3)
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+    }
+
+    @Test fun aHardwareArrowMovesTheCursorButOnlyAnEditEnablesGo() {
+        lateinit var next: InputConnection
+        afterDiscardedPreedit {
+            next = this
+            assertTrue(beginBatchEdit())
+            postWindowKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+            assertTrue(editorView().post { go(); assertFalse(endBatchEdit()) })
+        }
+        fieldAt("BAn", 3)
+        compose.runOnIdle {
+            assertTrue(answers.isEmpty())
+            assertTrue(next.beginBatchEdit())
+            next.sendImeKey(KeyEvent.KEYCODE_DEL)
+            next.go()
+            assertFalse(next.endBatchEdit())
+        }
+        fieldAt("BA", 2)
+        compose.runOnIdle { assertEquals(listOf(PromptAnswer.Ids(listOf("visible"))), answers) }
+    }
+
     private fun mixedTab(
         prompt: ScriptPrompt, before: Boolean = false, composing: Boolean = false, endFirst: Boolean = false,
         immediate: Boolean = false, dialog: Boolean = false, spaced: Boolean = false,
