@@ -75,6 +75,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val velo get() = application as VeloApplication
+
     /** The process's one controller: every instance of this activity uses it (see [VeloApplication]). */
     private lateinit var app: AppController
     private lateinit var input: TerminalInputView
@@ -101,7 +103,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        app = (application as VeloApplication).controller.acquire(this)
+        velo.refreshAppearance()
+        app = velo.controller.acquire(this)
         // A system font size change makes the activity again while the cores keep running, and the
         // controller read its first scale from the application: this activity's scale is the one.
         app.displayChanged(resources)
@@ -136,6 +139,7 @@ class MainActivity : ComponentActivity() {
                 val keepScreenOn = app.settings.keepScreenOn
                 SideEffect { root.keepScreenOn = keepScreenOn }
                 CompositionLocalProvider(
+                    LocalAppAppearance provides velo.appearance,
                     LocalBackdropSource provides backdrop, LocalKeyLiftBoost provides NativeKeyLiftBoost,
                     LocalTabIconColorMode provides app.settings.tabIconColorMode,
                     LocalShellIconTheme provides app.settings.shellIconTheme,
@@ -392,6 +396,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        velo.refreshAppearance()
         app.resumedActivities++
         input.onActivityResumed()
     }
@@ -399,6 +404,7 @@ class MainActivity : ComponentActivity() {
     // The manifest keeps the activity through a `density` change: the terminals take the new scale here.
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        velo.refreshAppearance()
         app.displayChanged(resources)
     }
 
@@ -475,7 +481,7 @@ class MainActivity : ComponentActivity() {
      * views attach their surfaces again.
      */
     override fun onDestroy() {
-        (application as VeloApplication).controller.release(this, forGood = isFinishing)
+        velo.controller.release(this, forGood = isFinishing)
         super.onDestroy()
     }
 }
