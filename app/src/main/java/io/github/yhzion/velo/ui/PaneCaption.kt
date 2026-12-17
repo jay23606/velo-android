@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.ui.theme.TabTile
 import io.github.yhzion.velo.ui.theme.VeloSurface
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.naturalLines
 import io.github.yhzion.velo.ui.theme.rememberTitleText
@@ -60,7 +61,7 @@ internal fun PaneCaption(
     fun titled(name: String?) = listOf(host, name.orEmpty()).filter(String::isNotEmpty).joinToString(" · ")
     TabCaption(
         tile, activity, titled(row?.name),
-        VeloTheme.colors.textOnRaised, VeloTheme.type.caption.naturalLines(), tag = "pane-caption",
+        VeloPalettes.dark.textOnRaised, VeloTheme.type.caption.naturalLines(), tag = "pane-caption",
         modifier.testTag("pane-caption").fillMaxWidth().heightIn(min = least)
             .padding(horizontal = VeloTheme.medium(8.dp)),
         drawnTitle = titled(row?.title),

@@ -70,7 +70,7 @@ fun Modifier.glass(shape: Shape = Capsule, selected: Boolean = false): Modifier 
 fun Modifier.glassControl(shape: Shape = Capsule, ring: Color? = null): Modifier {
     val c = VeloTheme.surface
     val rim = ring ?: if (c === VeloTheme.colors.overlay) c.glassSelected else c.glassEdge
-    val width = if (ring != null) VeloTheme.sizes.edge * 2 else VeloTheme.sizes.edge
+    val width = if (ring != null) VeloTheme.sizes.focusRing else VeloTheme.sizes.edge
     return clip(shape).background(c.glass).border(width, rim, shape)
 }
 
@@ -110,6 +110,7 @@ internal fun LayoutCoordinates.onScreen(): IntRect {
 internal fun SettingsPanelSurface(modifier: Modifier = Modifier, fullScreen: Boolean = false, content: @Composable () -> Unit) {
     val sheet = VeloTheme.colors.sheet
     val sizes = VeloTheme.sizes
+    if (fullScreen) FullScreenBarBackground(sheet.surface)
     val shape = if (fullScreen) RectangleShape else rounded(VeloTheme.radii.sheet)
     VeloSurface(sheet) {
         Box(

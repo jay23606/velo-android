@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import io.github.yhzion.velo.HostConnection
+import io.github.yhzion.velo.ui.theme.BottomBarBackground
 import io.github.yhzion.velo.ui.theme.OverlayHost
 import io.github.yhzion.velo.ui.theme.OverlaySurface
 import io.github.yhzion.velo.ui.theme.RowIconButton
@@ -120,6 +121,7 @@ internal fun PaneCopyMode(
                 else -> false
             }
         }.focusRequester(focus).focusable()) {
+            BottomBarBackground(VeloTheme.surface.surface)
             Row(Modifier.padding(horizontal = VeloTheme.sizes.overlayPadding), verticalAlignment = Alignment.CenterVertically) {
                 // Two lines at most, so the bar keeps its height on a phone: the buttons beside it name Find, Select all,
                 // Copy and Exit, so the hint names only what no button shows.

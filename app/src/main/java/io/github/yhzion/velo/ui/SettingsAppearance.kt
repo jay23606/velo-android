@@ -1,6 +1,7 @@
 package io.github.yhzion.velo.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -42,7 +43,10 @@ internal fun PaneAppearance(host: SettingsHost, session: SettingsSession) {
     NavigationRow("Highlight color", { session.openLevel(SettingsLevel.Highlight) },
         tag = "appearance-highlight") {
         SettingSummary(highlight.preset?.label ?: "Custom ${hexOf(highlight.rgb)}", "appearance-highlight-value")
-        Box(Modifier.size(VeloTheme.space.s12).background(opaque(highlight.rgb), CircleShape))
+        val fill = opaque(highlight.rgb)
+        val outline = VeloTheme.surface.swatchOutline(fill)
+        Box(Modifier.size(VeloTheme.space.s12).background(fill, CircleShape)
+            .then(if (outline == null) Modifier else Modifier.border(VeloTheme.sizes.edge, outline, CircleShape)))
     }
 }
 

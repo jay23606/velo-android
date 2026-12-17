@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import io.github.yhzion.velo.cellLineHeight
 import io.github.yhzion.velo.effectiveLineHeight
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.rounded
 import kotlinx.coroutines.withContext
@@ -114,9 +115,9 @@ internal fun FontSizePreview(
             contentAlignment = if (beside) Alignment.Center else Alignment.TopStart,
         ) {
             if (failure != null) {
-                Text(failure, style = VeloTheme.type.caption, color = VeloTheme.surface.dangerText)
+                Text(failure, style = VeloTheme.type.caption, color = VeloPalettes.dark.sheet.dangerText)
             } else if (face != null && metrics != null) {
-                val accent = VeloTheme.colors.chrome.accent
+                val accent = VeloPalettes.dark.chrome.accent // Sample content on terminal black.
                 val style = TextStyle(
                     fontFamily = remember(face) { FontFamily(face) },
                     // As the rasterizer does: the face's 'M' fills a cell, and a line is a cell high.

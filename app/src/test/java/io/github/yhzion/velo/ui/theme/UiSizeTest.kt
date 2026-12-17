@@ -18,7 +18,7 @@ class UiSizeTest {
         .associate { it.name to it.invoke(t) as TextStyle }
 
     /** The tokens that are the same at every size: a line, a focus edge, a blur and a shadow. */
-    private val unscaled = setOf("getEdge", "getBlur", "getOverlayShadow", "getPaneFocus")
+    private val unscaled = setOf("getEdge", "getBlur", "getOverlayShadow", "getPaneFocus", "getFocusRing")
 
     @Test fun aSavedChoiceComesBackAsItWasSaved() {
         for (size in UiSize.entries) assertEquals(size, UiSize.parse(size.saved))

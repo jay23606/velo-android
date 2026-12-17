@@ -1,0 +1,309 @@
+package io.github.yhzion.velo
+
+import android.app.UiModeManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.PackageInfo
+import android.content.res.Configuration
+import android.content.res.Resources
+import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.AppColorScheme.Auto
+import io.github.yhzion.velo.AppColorScheme.Dark
+import io.github.yhzion.velo.AppColorScheme.Light
+import io.github.yhzion.velo.fidelity.CorePackage
+import io.github.yhzion.velo.fidelity.ShadowVeloCore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+class AppColorSchemeInstallTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val prefs by lazy { context.getSharedPreferences("velo", Context.MODE_PRIVATE) }
+
+    private fun profileWith(local: FakePrefs) = object : ContextWrapper(context) {
+        override fun getSharedPreferences(name: String, mode: Int) =
+            if (name == "velo") local else super.getSharedPreferences(name, mode)
+    }
+
+    private fun installed(first: Long, updated: Long) {
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = context.packageName
+            firstInstallTime = first
+            lastUpdateTime = updated
+        })
+    }
+
+    @Test fun aNewInstallKeepsAutoThroughSettingsStartupAndAnInPlaceUpdate() {
+        installed(100, 100)
+        assertTrue(prefs.all.isEmpty())
+        assertEquals(Auto, AppColorScheme.initialize(context))
+        assertEquals(mapOf("appColorScheme" to "auto"), prefs.all)
+        assertEquals(Auto, Settings(prefs).appColorScheme)
+        // Constructing Settings already writes this key, even if the user never changes anything.
+        assertTrue(prefs.contains("tailnetControlLocked"))
+        val afterStartup = prefs.all
+        installed(100, 200)
+        repeat(2) {
+            assertEquals(Auto, AppColorScheme.initialize(context))
+            assertEquals(Auto, Settings(prefs).appColorScheme)
+            assertEquals(afterStartup, prefs.all)
+        }
+    }
+
+    @Test fun aNewProfileInstalledAfterThePackageUpdateKeepsAutoOnRestart() {
+        installed(200, 100)
+        val local = FakePrefs()
+        val profile = profileWith(local)
+        assertEquals(Auto, AppColorScheme.initialize(profile))
+        local.crash()
+        assertEquals("auto", local.getString("appColorScheme", null))
+        installed(200, 300)
+        assertEquals(Auto, AppColorScheme.initialize(profile))
+        assertEquals(Auto, Settings(local).appColorScheme)
+    }
+
+    @Test fun aLaterProfileInstallDoesNotReplaceRestoredPreferencesOrAnExplicitChoice() {
+        installed(200, 100)
+        prefs.edit().putString("uiSize", "large").commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("uiSize" to "large", "appColorScheme" to "dark"), prefs.all)
+        for (choice in listOf(Light, Auto, Dark)) {
+            assertTrue(AppColorScheme.save(prefs, choice))
+            val before = prefs.all
+            assertEquals(choice, AppColorScheme.initialize(context))
+            assertEquals(before, prefs.all)
+        }
+    }
+
+    @Test fun aLaterProfileInstallWithOnlyRestoredFilesStaysDark() {
+        installed(200, 100)
+        val restored = context.filesDir.resolve("terminal-fonts")
+        assertTrue(restored.mkdir())
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals("dark", prefs.getString("appColorScheme", null))
+        assertTrue(restored.isDirectory)
+    }
+
+    @Test fun aLaterProfileInstallWithOnlyAnotherStoreStaysDark() {
+        installed(200, 100)
+        val other = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+        other.edit().putBoolean("automatic", false).commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("automatic" to false), other.all)
+    }
+
+    @Test fun aMissingPackageUpdateTimeCannotProveAFreshProfile() {
+        installed(200, 0)
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals("dark", prefs.getString("appColorScheme", null))
+    }
+
+    @Test fun anUntouchedOlderInstallCanHaveNoPreferencesAtAll() {
+        installed(100, 200)
+        val manager = context.getSystemService(UiModeManager::class.java)!!
+        manager.setApplicationNightMode(UiModeManager.MODE_NIGHT_NO)
+        assertTrue(prefs.all.isEmpty())
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("appColorScheme" to "dark"), prefs.all)
+        assertEquals(Dark, Settings(prefs).appColorScheme)
+        assertEquals(UiModeManager.MODE_NIGHT_NO, shadowOf(manager).applicationNightMode)
+    }
+
+    @Test fun restoredSettingsOutweighMatchingInstallTimesAndAnExplicitChoiceSurvivesUpdates() {
+        installed(200, 200)
+        prefs.edit().putString("colorScheme", "light").putString("uiSize", "large")
+            .putString("boldBright", "dark").putFloat("fontSize", 16f).commit()
+        val before = prefs.all
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(before + ("appColorScheme" to "dark"), prefs.all)
+        val settings = Settings(prefs)
+        assertTrue(settings.saveAppColorScheme(Light))
+        installed(200, 300)
+        assertEquals(Light, AppColorScheme.initialize(context))
+        assertEquals(Light, Settings(prefs).appColorScheme)
+    }
+
+    @Test fun aRestoreMayLeaveOnlyAnotherVeloStore() {
+        installed(200, 200)
+        val updates = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+        updates.edit().putBoolean("automatic", false).commit()
+        assertTrue(prefs.all.isEmpty())
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("automatic" to false), updates.all)
+    }
+
+    @Test fun restoredFilesCanOutliveThePreferences() {
+        installed(200, 200)
+        val fonts = context.filesDir.resolve("terminal-fonts")
+        assertTrue(fonts.mkdir())
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertTrue(fonts.isDirectory)
+    }
+
+    @Test fun aClearedPreferenceFileIsStillEvidenceOfAPriorInstall() {
+        installed(200, 200)
+        prefs.edit().putString("uiSize", "large").commit()
+        prefs.edit().clear().commit()
+        assertTrue(prefs.all.isEmpty())
+        assertEquals(Dark, AppColorScheme.initialize(context))
+    }
+
+    @Test fun initializingCannotReplaceAnUnreadableStoreWithJustTheScheme() {
+        installed(200, 200)
+        val xml = context.dataDir.resolve("shared_prefs/velo.xml")
+        xml.parentFile!!.mkdirs()
+        val truncated = """<map><string name="uiSize">small</string><string name="appColorScheme">"""
+        xml.writeText(truncated)
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(truncated, xml.readText())
+    }
+
+    @Test fun aCorruptLegacyBackupCannotBeReplacedWithAStartupDefault() {
+        installed(100, 100)
+        val backup = context.dataDir.resolve("shared_prefs/velo.xml.bak")
+        backup.parentFile!!.mkdirs()
+        val truncated = """<map><string name="colorScheme">light"""
+        backup.writeText(truncated)
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertTrue(prefs.all.isEmpty())
+        // Android may move the backup back to the primary path when loading it.
+        assertEquals(truncated, listOf(backup, backup.resolveSibling("velo.xml")).single { it.exists() }.readText())
+    }
+
+    @Test fun theMigrationAloneIsNeverProofOfAFreshInstall() {
+        installed(100, 100)
+        prefs.edit().putBoolean("tailnetControlLocked", false).commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to "dark"), prefs.all)
+    }
+
+    @Test fun missingPackageInformationCannotProveAFreshInstall() {
+        val unknown = object : ContextWrapper(context) {
+            override fun getPackageName() = "missing.package"
+        }
+        assertEquals(Dark, AppColorScheme.initialize(unknown))
+        assertEquals("dark", prefs.getString("appColorScheme", null))
+    }
+
+    @Test fun twoUnsetTimestampsAreNotEvidenceOfANewInstall() {
+        installed(0, 0)
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals("dark", prefs.getString("appColorScheme", null))
+    }
+
+    @Test fun deniedPackageInformationDoesNotOverrideAnExplicitChoice() {
+        val denied = object : ContextWrapper(context) {
+            override fun getPackageName(): String = throw SecurityException()
+        }
+        assertEquals(Dark, AppColorScheme.initialize(denied))
+        assertTrue(Settings(prefs).saveAppColorScheme(Auto))
+        assertEquals(Auto, AppColorScheme.initialize(denied))
+    }
+
+    @Test fun theMigrationPreservesTheFirstDecisionOnlyForTheSameInstall() {
+        retryAfterMigration(first = 100, expected = Auto)
+        retryAfterMigration(first = 300, expected = Dark)
+    }
+
+    private fun retryAfterMigration(first: Long, expected: AppColorScheme) {
+        installed(100, 100)
+        val local = FakePrefs().apply { commitsFail = true }
+        val profile = profileWith(local)
+        assertEquals(Dark, AppColorScheme.initialize(profile))
+        Settings(local)
+        local.commitsFail = false
+        local.flush()
+        local.crash()
+        installed(first, first)
+        assertEquals(expected, AppColorScheme.initialize(profile))
+        local.crash()
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to expected.name.lowercase()), local.all)
+    }
+
+    @Test fun anInitialWriteFailureFallsBackToDarkAndCanBeRetried() {
+        installed(100, 100)
+        val local = FakePrefs().apply { commitsFail = true }
+        val full = profileWith(local)
+        assertEquals(Dark, AppColorScheme.initialize(full))
+        assertFalse(local.contains("appColorScheme"))
+        local.crash()
+        assertTrue(local.all.isEmpty())
+        local.commitsFail = false
+        assertEquals(Auto, AppColorScheme.initialize(full))
+        local.crash()
+        assertEquals(Auto, Settings(local).appColorScheme)
+    }
+
+    @Test fun evenWithFreshTimestampsAnInvalidChoiceIsSafeAndLeftAlone() {
+        installed(100, 100)
+        prefs.edit().putInt("appColorScheme", 1).commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(Dark, Settings(prefs).appColorScheme)
+        assertEquals(1, prefs.getInt("appColorScheme", 0))
+        prefs.edit().putString("appColorScheme", "unknown").commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals("unknown", prefs.getString("appColorScheme", null))
+    }
+
+    @Test fun switchingFromForcedDarkToAutoRequiresClearingTheOverrideEvenOnADarkDevice() {
+        installed(100, 200)
+        val manager = context.getSystemService(UiModeManager::class.java)!!
+        manager.setApplicationNightMode(UiModeManager.MODE_NIGHT_YES)
+        RuntimeEnvironment.setQualifiers("+night")
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        val settings = Settings(prefs)
+        assertEquals(true, settings.appColorScheme.darkOverride)
+        assertTrue(settings.saveAppColorScheme(Auto))
+        val choice = settings.appColorScheme
+        assertNull(choice.darkOverride)
+        assertTrue(choice.isDark(Resources.getSystem().configuration.uiMode))
+
+        // Model a stale activity configuration separately: the shadow records the override only.
+        RuntimeEnvironment.setQualifiers("+notnight")
+        val stale = context.createConfigurationContext(Configuration().apply {
+            uiMode = Configuration.UI_MODE_NIGHT_YES
+        })
+        assertTrue(stale.resources.configuration.isNightModeActive)
+        assertFalse(choice.isDark(Resources.getSystem().configuration.uiMode))
+        RuntimeEnvironment.setQualifiers("+night")
+        assertTrue(choice.isDark(Resources.getSystem().configuration.uiMode))
+        assertEquals(Auto, AppColorScheme.initialize(context))
+        // F2 owns actually changing the override. Reading and saving a choice cannot do it.
+        assertEquals(UiModeManager.MODE_NIGHT_YES, shadowOf(manager).applicationNightMode)
+    }
+
+    @Test
+    @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun savingAChoiceSendsNothingAndLeavesTheTerminalSettingsIdentical() {
+        prefs.edit().putString("boldBright", "light").putString("cursorStyle", "bar").commit()
+        val settings = Settings(prefs)
+        val env = CoreEnv(emptyArray(), 1f, 1f, GlyphRasterizer(context.assets), settings, HostStore(prefs))
+        val commands = ShadowVeloCore.commands
+        commands.clear()
+        val connection = HostConnection("https://test.invalid", env, initiallyParked = false, waitForNode = true,
+            onConnectivityChanged = {})
+        try {
+            val initial = commands.toList()
+            assertTrue(initial.any { "boldBright" in it })
+            assertTrue(initial.none { "appColorScheme" in it })
+            for (choice in listOf(Light, Dark, Auto)) {
+                commands.clear()
+                assertTrue(settings.saveAppColorScheme(choice))
+                assertTrue(commands.isEmpty())
+                connection.pushSettings()
+                assertEquals(initial, commands)
+            }
+        } finally {
+            connection.destroy()
+            commands.clear()
+        }
+    }
+}

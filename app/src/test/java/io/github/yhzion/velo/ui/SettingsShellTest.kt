@@ -52,7 +52,7 @@ import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.NavigationRow
 import io.github.yhzion.velo.ui.theme.UiSize
-import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -344,7 +344,7 @@ class SettingsShellTest {
 
     @Test fun theOpenCategoryHasTheSidebarFillAndTheOnlyEndChevron() {
         show(UnfoldedWidth, SettingsRoute(SettingsCategory.Workspace))
-        val sidebar = VeloTheme.colors.sidebar
+        val sidebar = VeloPalettes.dark.sidebar
         for (id in SettingsCategory.entries.map { it.id }) {
             val row = compose.onNodeWithTag("settings-nav-$id")
             val current = id == "workspace"

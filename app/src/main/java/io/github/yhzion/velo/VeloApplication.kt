@@ -1,8 +1,10 @@
 package io.github.yhzion.velo
 
 import android.app.Application
-import android.app.UiModeManager
-import android.os.Build
+import android.content.res.Configuration
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AndroidComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import java.util.Collections
@@ -45,6 +47,9 @@ class PerProcess<T : Any>(private val create: () -> T, private val destroy: (T) 
 class VeloApplication : Application() {
     val controller = PerProcess(create = { AppController(this) }, destroy = AppController::destroy)
 
+    internal var appearance by mutableStateOf(AppAppearance(AppColorScheme.Dark, isDark = true))
+        private set
+
     override fun onCreate() {
         super.onCreate()
         // Compose UI 1.13.0, after each scroll with the screen not in touch mode (a keyboard in use), sends an
@@ -55,9 +60,32 @@ class VeloApplication : Application() {
         // When a Compose update makes ScrollFocusEventTest's test of Compose's default fail, decide this line again.
         @OptIn(ExperimentalComposeUiApi::class)
         AndroidComposeUiFlags.isScrollAccessibilityFocusEventEnabled = false
-        // Replace any per-app light override from an older install, never the device-wide mode.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getSystemService(UiModeManager::class.java)?.setApplicationNightMode(UiModeManager.MODE_NIGHT_YES)
+
+        // Before any activity or service acquires the controller: Tailnet.controlSettings writes
+        // to the same store, after which a fresh install looks like an upgrade.
+        appearance = applyAppColorScheme(AppColorScheme.initialize(this))
+    }
+
+    /** Main thread. Only an explicit choice writes. A rejected commit leaves both modes alone. */
+    internal fun selectAppColorScheme(settings: Settings, scheme: AppColorScheme): Boolean {
+        // The displayed Dark fallback may have no saved choice yet.
+        if (scheme == appearance.scheme) {
+            return settings.savedAppColorScheme == scheme || settings.saveAppColorScheme(scheme)
         }
+        if (!settings.saveAppColorScheme(scheme)) return false
+        appearance = applyAppColorScheme(scheme)
+        return true
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshAppearance()
+    }
+
+    // Releasing a package override can itself deliver a later configuration. Never feed that
+    // callback back into UiModeManager or infer the system mode from a still-overridden context.
+    internal fun refreshAppearance() {
+        val scheme = appearance.scheme
+        if (scheme == AppColorScheme.Auto) appearance = scheme.resolveAppearance()
     }
 }

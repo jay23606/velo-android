@@ -14,6 +14,7 @@ import io.github.yhzion.velo.R
 import io.github.yhzion.velo.ui.theme.CapsuleIcon
 import io.github.yhzion.velo.ui.theme.GlassCapsule
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.mediumAt
 import io.github.yhzion.velo.ui.theme.veloSizes
@@ -41,7 +42,7 @@ class ActivityEyeFillTest {
     private val compose = createComposeRule()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
 
-    private val sidebar = VeloTheme.colors.sidebar
+    private val sidebar = VeloPalettes.dark.sidebar
 
     private fun near(a: Color, b: Color) =
         abs(a.red - b.red) < 3 / 255f && abs(a.green - b.green) < 3 / 255f && abs(a.blue - b.blue) < 3 / 255f

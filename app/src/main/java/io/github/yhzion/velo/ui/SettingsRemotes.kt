@@ -291,8 +291,8 @@ private fun SavedRemoteRow(
 ) {
     val c = VeloTheme.surface
     val name = remote.label.ifEmpty { "Remote" }
-    // As its sidebar row is: the disabled grey while it is disconnected.
-    val ink = if (remote.disconnected) c.disabled else c.text
+    // Disconnected remotes still open their details, even on the menu's selected fill.
+    val ink = if (remote.disconnected) c.secondary else c.text
     var menu by remember { mutableStateOf(menuOpen) }
     Row(
         // The row whose menu is open stays marked while the menu covers the page around it.
@@ -310,14 +310,14 @@ private fun SavedRemoteRow(
         Row(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
         ) {
-        Icon(painterResource(remoteIconDrawable(remote.icon, forDevice = false)), null, Modifier.size(VeloTheme.medium(22.dp)).testTag("saved-remote-icon-$name"), tint = if (remote.disconnected) c.disabled else c.accent)
+        Icon(painterResource(remoteIconDrawable(remote.icon, forDevice = false)), null, Modifier.size(VeloTheme.medium(22.dp)).testTag("saved-remote-icon-$name"), tint = if (remote.disconnected) c.secondary else c.accent)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s2)) {
             Text(name, Modifier.fillMaxWidth().testTag("saved-remote-name-$name"), style = VeloTheme.type.body, color = ink,
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text(remote.url, Modifier.fillMaxWidth().testTag("saved-remote-address-$name"), style = VeloTheme.type.caption, color = if (remote.disconnected) c.disabled else c.secondary,
+            Text(remote.url, Modifier.fillMaxWidth().testTag("saved-remote-address-$name"), style = VeloTheme.type.caption, color = c.secondary,
                 maxLines = 4, overflow = TextOverflow.Ellipsis)
             if (sameServer) Text(SAME_SERVER_NOTE, Modifier.fillMaxWidth().testTag("saved-remote-same-server-$name"), style = VeloTheme.type.caption,
-                color = if (remote.disconnected) c.disabled else c.secondary)
+                color = c.secondary)
             if (server != null) OlderServerLine(name, server, ago)
         }
         }

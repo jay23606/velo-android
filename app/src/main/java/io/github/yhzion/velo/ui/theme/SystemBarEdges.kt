@@ -1,0 +1,127 @@
+package io.github.yhzion.velo.ui.theme
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import io.github.yhzion.velo.ui.screenSafeDrawing
+
+private enum class NavigationEdge { Left, Right, Bottom }
+
+/** Keep the physical edges separate. A window above this one may receive a rotation first. */
+private class DialogEdges(val scrim: State<Color>, val navigation: State<NavigationEdge?>) {
+    var top by mutableStateOf<Color?>(null)
+    var left by mutableStateOf<Color?>(null)
+    var right by mutableStateOf<Color?>(null)
+    var bottom by mutableStateOf<Color?>(null)
+
+    fun at(edge: NavigationEdge) = when (edge) {
+        NavigationEdge.Left -> left
+        NavigationEdge.Right -> right
+        NavigationEdge.Bottom -> bottom
+    }
+}
+
+private val LocalScreen = compositionLocalOf<Color?> { null }
+private val LocalDialogs = staticCompositionLocalOf<MutableList<DialogEdges>?> { null }
+private val LocalDialog = staticCompositionLocalOf<DialogEdges?> { null }
+
+@Composable
+internal fun SystemBarBackground(screen: Color, content: @Composable () -> Unit) {
+    // One stack per screen. A menu is nested in Settings, but an SSH question is its sibling.
+    val dialogs = remember { mutableStateListOf<DialogEdges>() }
+    CompositionLocalProvider(LocalScreen provides screen, LocalDialogs provides dialogs, content = content)
+}
+
+/** The Settings panel reaches each edge where OverlayScrim leaves no padding. */
+@Composable
+internal fun FullScreenBarBackground(color: Color) {
+    val dialog = LocalDialog.current ?: return
+    BottomBarBackground(color)
+    val safe = WindowInsets.screenSafeDrawing
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val top = color.takeIf { safe.getTop(density) == 0 }
+    val left = color.takeIf { safe.getLeft(density, direction) == 0 }
+    val right = color.takeIf { safe.getRight(density, direction) == 0 }
+    DisposableEffect(dialog, top, left, right) {
+        dialog.top = top
+        dialog.left = left
+        dialog.right = right
+        onDispose {
+            dialog.top = null
+            dialog.left = null
+            dialog.right = null
+        }
+    }
+}
+
+/** The bottom of the safe area can also be filled by a bar alone (Copy mode). */
+@Composable
+internal fun BottomBarBackground(color: Color) {
+    val dialog = LocalDialog.current ?: return
+    if (WindowInsets.screenSafeDrawing.getBottom(LocalDensity.current) != 0) return
+    DisposableEffect(dialog, color) {
+        dialog.bottom = color
+        onDispose { dialog.bottom = null }
+    }
+}
+
+@Composable
+private fun navigationEdge(): NavigationEdge? {
+    val bars = WindowInsets.navigationBars
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    return when {
+        bars.getLeft(density, direction) > 0 -> NavigationEdge.Left
+        bars.getRight(density, direction) > 0 -> NavigationEdge.Right
+        bars.getBottom(density) > 0 -> NavigationEdge.Bottom
+        else -> null
+    }
+}
+
+private fun Color.prefersDarkIcons(): Boolean {
+    // Compare black and white against the composite, including every intervening scrim.
+    val value = luminance() + 0.05f
+    return value / 0.05f > 1.05f / value
+}
+
+/** Register in window order, keeping that order when the insets, layout or palette change. */
+@Composable
+internal fun DialogBarBackground(scrim: Color, content: @Composable (status: Boolean?, navigation: Boolean?) -> Unit) {
+    val screen = LocalScreen.current
+    val dialogs = LocalDialogs.current
+    if (screen == null || dialogs == null) {
+        content(null, null)
+        return
+    }
+    val paint = rememberUpdatedState(scrim)
+    val bar = rememberUpdatedState(navigationEdge())
+    val current = remember { DialogEdges(paint, bar) }
+    DisposableEffect(dialogs, current) {
+        dialogs.add(current)
+        onDispose { dialogs.remove(current) }
+    }
+    // Use this window's bar position through the entire stack. While it reports none,
+    // use the nearest reported position below it, or the bottom when all bars are hidden.
+    var edge = NavigationEdge.Bottom
+    for (dialog in dialogs) {
+        if (dialog === current) break
+        edge = dialog.navigation.value ?: edge
+    }
+    edge = bar.value ?: edge
+    var top: Color = screen
+    var behindBar: Color = screen
+    for (dialog in dialogs) {
+        if (dialog === current) break
+        top = dialog.top ?: dialog.scrim.value.compositeOver(top)
+        behindBar = dialog.at(edge) ?: dialog.scrim.value.compositeOver(behindBar)
+    }
+    val status = (current.top ?: scrim.compositeOver(top)).prefersDarkIcons()
+    val navigation = (current.at(edge) ?: scrim.compositeOver(behindBar)).prefersDarkIcons()
+    CompositionLocalProvider(LocalDialog provides current) { content(status, navigation) }
+}

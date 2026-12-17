@@ -43,8 +43,12 @@ import io.github.yhzion.velo.ui.theme.KeyCapColors
 import io.github.yhzion.velo.ui.theme.KeyStrip
 import io.github.yhzion.velo.ui.theme.KeyTouch
 import io.github.yhzion.velo.ui.theme.ShownTap
+import io.github.yhzion.velo.ui.theme.SurfaceColors
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloPalettes
+import io.github.yhzion.velo.ui.theme.VeloSurface
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.isLight
 import io.github.yhzion.velo.ui.theme.keyLegendPadding
 import io.github.yhzion.velo.ui.theme.veloSizes
 import kotlin.math.roundToInt
@@ -572,28 +576,30 @@ internal fun KeyBar(
                 fun top(i: Int) = if (i < columns) gap else gap - gap / 2
                 fun bottom(i: Int) = if (i / columns == caps.rows - 1) gap else gap / 2
                 val buttons = subcompose(KeyBarSlot.Keys) {
-                    for ((i, key) in cells.withIndex()) {
-                        if (key == null) {
-                            // An empty cell: its room and nothing else, no node a finger or a screen reader can find.
-                            key(i) { Box(Modifier) }
-                            continue
-                        }
-                        key(key) {
-                            // The cap stands inside the part of the bar it takes the taps in, half a gap from the next.
-                            val insets = with(density) {
-                                PaddingValues(start = start(i).toDp(), end = end(i).toDp(), top = top(i).toDp(), bottom = bottom(i).toDp())
+                    VeloSurface(keyStripSurface()) {
+                        for ((i, key) in cells.withIndex()) {
+                            if (key == null) {
+                                // An empty cell: its room and nothing else, no node a finger or a screen reader can find.
+                                key(i) { Box(Modifier) }
+                                continue
                             }
-                            // The Arrows key takes its finger itself, drawn held while it is on it, and sends the arrows (#669).
-                            val stick = if (key == ArrowsKey) remember { ShownTap() } else null
-                            KeyCap(key, { if (stick == null) onKey(key, false) }, armed = capArmed(key),
-                                // The Arrows key takes its own pointer input (#669); a locked modifier tells a screen reader its state (#654).
-                                // A key is one or the other: Arrows is no modifier, and a modifier is never Arrows.
-                                modifier = (if (stick != null && enabled) arrowStick(stick, spoken, onTouch, onKey) else Modifier)
-                                    .then(if (key in locked) Modifier.semantics { stateDescription = LockedKeyState } else Modifier),
-                                contentDescription = LocalMacroKeys.current.macroLabel(key) ?: spoken(key), enabled = enabled,
-                                holdRepeat = key in REPEAT_KEYS, onRepeat = { onKey(key, true) },
-                                capInsets = insets, capModifier = Modifier.testTag(keyTestTag(key, tag)),
-                                onTouch = { onTouch(key, it) }, shown = taps[key] ?: stick)
+                            key(key) {
+                                // The cap stands inside the part of the bar it takes the taps in, half a gap from the next.
+                                val insets = with(density) {
+                                    PaddingValues(start = start(i).toDp(), end = end(i).toDp(), top = top(i).toDp(), bottom = bottom(i).toDp())
+                                }
+                                // The Arrows key takes its finger itself, drawn held while it is on it, and sends the arrows (#669).
+                                val stick = if (key == ArrowsKey) remember { ShownTap() } else null
+                                KeyCap(key, { if (stick == null) onKey(key, false) }, armed = capArmed(key),
+                                    // The Arrows key takes its own pointer input (#669); a locked modifier tells a screen reader its state (#654).
+                                    // A key is one or the other: Arrows is no modifier, and a modifier is never Arrows.
+                                    modifier = (if (stick != null && enabled) arrowStick(stick, spoken, onTouch, onKey) else Modifier)
+                                        .then(if (key in locked) Modifier.semantics { stateDescription = LockedKeyState } else Modifier),
+                                    contentDescription = LocalMacroKeys.current.macroLabel(key) ?: spoken(key), enabled = enabled,
+                                    holdRepeat = key in REPEAT_KEYS, onRepeat = { onKey(key, true) },
+                                    capInsets = insets, capModifier = Modifier.testTag(keyTestTag(key, tag)),
+                                    onTouch = { onTouch(key, it) }, shown = taps[key] ?: stick)
+                            }
                         }
                     }
                 }
@@ -638,6 +644,14 @@ internal fun KeyBar(
             }
         }
     }
+}
+
+/** The caps and the hosted bar's shadow draw their focus ring over the same dark [KeyCapColors.strip]. */
+@Composable
+internal fun keyStripSurface(): SurfaceColors {
+    val surface = VeloTheme.surface
+    // Preserve the existing accent on dark surfaces, including the typing preview on a sheet.
+    return if (surface.isLight) VeloPalettes.dark.chrome else surface
 }
 
 private enum class KeyBarSlot { Labels, Keys }

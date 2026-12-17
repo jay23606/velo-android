@@ -27,8 +27,9 @@ private const val RightPane = "M85 1H123A12 12 0 0 1 135 13V83A12 12 0 0 1 123 9
  */
 @Composable
 fun AppMark(modifier: Modifier = Modifier) {
-    val focus = VeloTheme.colors.chrome.accent
-    val other = VeloTheme.colors.sidebar.glassSelected
+    // Fixed artwork, shared with the splash even on a light Settings page.
+    val focus = VeloPalettes.dark.chrome.accent
+    val other = VeloPalettes.dark.sidebar.glassSelected
     val panes = remember { PathParser().parsePathString(LeftPane).toPath() to PathParser().parsePathString(RightPane).toPath() }
     Canvas(modifier) {
         val k = minOf(size.width / UnitsW, size.height / UnitsH)

@@ -591,9 +591,9 @@ internal fun ShellUploadDialog(
     fun dismiss() { if (!queue.running) onClose() }
     val idle = current && !queue.running && !queue.naming
     val s = VeloTheme.sizes
-    val c = VeloTheme.surface
     OverlayHost(::dismiss) {
         OverlaySurface(Modifier.align(Alignment.Center).padding(s.overlayMargin).width(s.dialogWidth)) {
+            val c = VeloTheme.surface
             Column(Modifier.padding(s.overlayPadding), verticalArrangement = Arrangement.spacedBy(s.overlayPadding)) {
                 // The list takes the room left above the buttons' row, and scrolls: in any window, Close and Upload stay on screen.
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(s.menuPadding)) {
@@ -607,7 +607,7 @@ internal fun ShellUploadDialog(
                     }
                     queue.notice?.let {
                         Text(it, Modifier.padding(horizontal = s.menuPadding).semantics { liveRegion = LiveRegionMode.Polite },
-                            style = VeloTheme.type.caption, color = c.danger)
+                            style = VeloTheme.type.caption, color = c.dangerText)
                     }
                     for (item in queue.items) key(item) {
                         UploadItemRow(item, cancel = { queue.cancel(item) }, remove = { queue.remove(item) })

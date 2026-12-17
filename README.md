@@ -91,7 +91,7 @@ Velo checks for updates in **Settings → General → App version → Updates** 
 
 ## Build from source
 
-On x86-64 Linux, use JDK 25, Gradle 9.6.0, Zig 0.17.1, and the [Go version pinned by the project](native/tailscale/go.mod). Install the Android SDK and NDK versions listed in the [release workflow](.github/workflows/release.yml), then set `ANDROID_HOME` to your SDK directory.
+On x86-64 Linux, use JDK 25, Gradle 9.6.0, Python 3.11 or later, Zig 0.17.1, and the [Go version pinned by the project](native/tailscale/go.mod). Gradle runs `python3` to generate Kotlin theme tokens from [the TOML files](app/theme/) using the standard library. Install the Android SDK and NDK versions listed in the [release workflow](.github/workflows/release.yml), then set `ANDROID_HOME` to your SDK directory.
 
 ```sh
 gradle :app:assembleDebug

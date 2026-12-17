@@ -364,7 +364,7 @@ private fun GridEditor(s: Settings, previewWidth: Int) {
         preview = { radius ->
             Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s10)) {
                 if (lastWidth != null) Text(lastTwoRowNote(lastWidth), Modifier.testTag("keyboard-grid-width-note"),
-                    style = textAt(12f).paragraph(GridNoteLine), color = VeloTheme.surface.secondary)
+                    style = textAt(12f).paragraph(GridNoteLine), color = VeloTheme.colors.backdrop.secondary)
                 GridEditorPreview(board, drag, grid, barWidth, radius, speech,
                     onStep = { key, move ->
                         // The cells are read again after the edit: a column emptied by it is trimmed, and the others move up.

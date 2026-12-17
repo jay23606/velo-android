@@ -139,6 +139,7 @@ private val pages: Map<String, SettingsRoute> = mapOf(
  * ([settingRoute]) says which page holds the row, a page under a category when it has one (Cursor's rows, the key bar's).
  */
 private val settings: Map<String, SettingsRoute> = mapOf(
+    "colorscheme" to settingRoute("appearance-color-scheme"),
     "cursorstyle" to settingRoute("appearance-cursor-style"),
     "forcestyle" to settingRoute("appearance-force-cursor-style"),
     "thickness" to settingRoute("appearance-cursor-thickness"),

@@ -1,0 +1,57 @@
+# Dark values from docs/design-tokens.md and the Tokens, Controls and Overlays boards.
+version = 1
+overlayAnchor = "#15161B" # AK
+scrim = "#73000000" # #AARRGGBB, black at 45%
+settingsNav = "sidebar" # the same SurfaceColors instance
+
+[defaults]
+text = "#F3F4F9"
+secondary = "#8C8F94"
+disabled = "#5F6064"
+glass = "#24262B"
+glassEdge = "#383C42"
+onGlass = "#F3F4F9"
+glassSelected = "#3A3D44"
+selected = "#1D1E23"
+divider = "#2B2C30"
+accent = "#63A2F6"
+onAccent = "#0B0C11"
+ok = "#30D158" # iOS dark state marks
+warning = "#FF9F0A"
+danger = "#FF453A"
+dangerText = "#FF6B61" # field error and outlined action
+onDanger = "#0B0C11" # white reaches only 3.4 on red
+
+[sheet]
+surface = "#0F1015"
+selectedEdge = "#9EA2AA" # #917: the selected cell's fill alone is 1.4
+raised = "#15171D"
+textOnRaised = "#C2C3C9"
+fieldFocus = "#7FA6F5"
+
+[chrome]
+surface = "#0F1015" # D12
+text = "#F5F8FE" # PK
+glass = "#25282F"
+glassEdge = "#424348"
+onGlass = "#F5F8FE"
+accent = "#7FA6F5" # CM
+raised = "#15171D"
+textOnRaised = "#C2C3C9"
+
+[overlay]
+surface = "#2E323E" # AK
+text = "#FCFEFF"
+secondary = "#C2C3C9" # lightened for the brightest material
+disabled = "#8B8E98"
+glass = "#393D49"
+glassEdge = "#727588"
+onGlass = "#FCFEFF"
+glassSelected = "#4A4D5C"
+selected = "#4A4E59"
+selectedEdge = "#9EA2AA"
+divider = "#444854"
+accent = "#7FA6F5"
+actionText = "#9FC0FF" # accent reaches only 4.20 over blur
+danger = "#FF9994" # #FF453A reaches 2.98 over a bright terminal
+dangerText = "#FF9994"

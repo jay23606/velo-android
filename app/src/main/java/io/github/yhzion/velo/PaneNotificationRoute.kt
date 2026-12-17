@@ -232,6 +232,10 @@ internal class PaneNotificationGate(
     val notice: (@Composable () -> Unit)? = null,
 ) {
     fun canUsePane() = opened && targetIsOpen()
+
+    // After opening, Workspace keeps its input cleanup but paints a notice if the pane goes away.
+    // The window also needs that decision, without recomposing for unrelated pane updates.
+    val showWorkspaceNotice by derivedStateOf { !canUsePane() }
 }
 
 @Composable

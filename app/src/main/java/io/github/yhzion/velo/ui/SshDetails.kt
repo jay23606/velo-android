@@ -567,13 +567,13 @@ private fun automationAnchor(request: ShownSetting): Modifier {
 @Composable
 private fun RemoteDetailsPopover(app: AppController, remote: Remote, onDismiss: () -> Unit) {
     val s = VeloTheme.sizes
-    val c = VeloTheme.surface
     val ssh = isSshLocator(remote.url)
     val address = if (ssh) sshLogin(remote.url) else remote.url
     val state = app.connectionOf(remote)?.steady
     val (ended, node) = lastEnded(app, remote, state, LocalContext.current)
     OverlayHost(onDismiss) {
         PopoverSurface(Modifier.align(Alignment.Center).padding(s.overlayMargin).width(s.dialogWidth)) {
+            val c = VeloTheme.surface
             Column(Modifier.verticalScroll(rememberScrollState()).padding(s.menuPadding), verticalArrangement = Arrangement.spacedBy(s.menuPadding)) {
                 Text(if (ssh) SSH_DETAILS else REMOTE_DETAILS, Modifier.semantics { heading() }, style = VeloTheme.type.overlayTitle, color = c.text)
                 Text(listOf(remote.label, address).filter { it.isNotBlank() }.distinct().joinToString(" · "),
@@ -645,7 +645,7 @@ private fun UpdateNote(server: RemoteServer) {
         if (server.onMac) append(MAC_UPDATE)
         else {
             append("Update it on that device: ")
-            withLink(LinkAnnotation.Url(RexInstallationUrl, TextLinkStyles(SpanStyle(color = c.accent)))) { append("Rex install guide") }
+            withLink(LinkAnnotation.Url(RexInstallationUrl, TextLinkStyles(SpanStyle(color = c.actionText)))) { append("Rex install guide") }
             append(".")
         }
     }

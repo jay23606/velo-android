@@ -110,8 +110,8 @@ private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this a
 
 /**
  * The window of an overlay: as large as the screen's, the scrim over all of it, [content]
- * placed inside the safe area. It keeps the system bars as the screen's window has them, so
- * that opening an overlay moves and resizes nothing behind it. Back and a tap on the scrim call
+ * placed inside the safe area. It keeps the host's bar visibility and chooses icon contrast
+ * from the paint behind each bar. Back and a tap on the scrim call
  * [onDismissRequest], unless [closesOnBack] or [closesOnTapOutside] is false: then they do nothing.
  */
 @Composable
@@ -130,9 +130,10 @@ internal fun OverlayHost(
             onDispose { count.open-- }
         }
     }
+    val scrim = if (dims) VeloTheme.colors.scrim else Color.Transparent
     val layer = LocalOverlayLayer.current
     if (layer != null) {
-        val body by rememberUpdatedState<@Composable () -> Unit> { OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, dims, content) }
+        val body by rememberUpdatedState<@Composable () -> Unit> { OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, scrim, content) }
         DisposableEffect(layer) {
             val entry: @Composable () -> Unit = { body() }
             layer.open += entry
@@ -158,18 +159,29 @@ internal fun OverlayHost(
                 hide(bars)
             }
         }
-        OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, dims, content)
+        DialogBarBackground(scrim) { status, navigation ->
+            SideEffect {
+                val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+                // Outside MainActivity, inherit the host window's two flags independently.
+                val host = if (status == null) activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) } else null
+                WindowCompat.getInsetsController(window, view).run {
+                    isAppearanceLightStatusBars = status ?: host?.isAppearanceLightStatusBars ?: false
+                    isAppearanceLightNavigationBars = navigation ?: host?.isAppearanceLightNavigationBars ?: false
+                }
+            }
+            OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, scrim, content)
+        }
     }
 }
 
 /** The scrim of an overlay's window, with the overlay's [content] inside the safe area. */
 @Composable
-private fun OverlayScrim(onDismissRequest: () -> Unit, closesOnTapOutside: Boolean, scrimTag: String?, dims: Boolean, content: @Composable BoxScope.() -> Unit) {
+private fun OverlayScrim(onDismissRequest: () -> Unit, closesOnTapOutside: Boolean, scrimTag: String?, scrim: Color, content: @Composable BoxScope.() -> Unit) {
     CompositionLocalProvider(LocalOverlayWindow provides true) {
         // This window has haptics of its own: the setting gates them here too.
         ProvideHaptics {
             Box(
-                Modifier.fillMaxSize().then(if (scrimTag != null) Modifier.testTag(scrimTag) else Modifier).background(if (dims) VeloTheme.colors.scrim else Color.Transparent)
+                Modifier.fillMaxSize().then(if (scrimTag != null) Modifier.testTag(scrimTag) else Modifier).background(scrim)
                     .pointerInput(onDismissRequest, closesOnTapOutside) { detectTapGestures { if (closesOnTapOutside) onDismissRequest() } }
                     .windowInsetsPadding(WindowInsets.screenSafeDrawing),
                 content = content,

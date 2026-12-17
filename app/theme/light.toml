@@ -1,0 +1,51 @@
+# M2 colour-mode design sheet, revision 2. The panel is opaque.
+version = 1
+overlayAnchor = "#BDBEC2" # MB1
+scrim = "#3B000000" # M03, black at 23%
+
+[defaults]
+text = "#171C26"
+secondary = "#586272"
+disabled = "#8993A4" # 1.93 on the selected cell
+glass = "#FFFFFF"
+glassEdge = "#BDC6D4"
+onGlass = "#171C26"
+glassSelected = "#C2CDDF"
+selected = "#DFE5EF"
+selectedEdge = "#586272"
+divider = "#D3D9E2"
+accent = "#205CC1"
+onAccent = "#FFFFFF"
+ok = "#226B37"
+warning = "#954500"
+danger = "#B42332"
+dangerText = "#B42332"
+onDanger = "#FFFFFF"
+raised = "#FFFFFF"
+textOnRaised = "#394354"
+placeholder = "#586272"
+focus = "#205CC1"
+sliderKnobEdge = "#205CC1"
+
+[sheet]
+surface = "#F0F2F6"
+glass = "#DFE5EF"
+
+[chrome]
+surface = "#F0F2F6"
+
+# Deeper selected rows need stronger captions, actions and errors.
+[settingsNav]
+surface = "#E7ECF4"
+divider = "#BDC6D4"
+selected = "#C2CDDF"
+secondary = "#394354"
+accent = "#1D4B93"
+dangerText = "#992131"
+
+[overlay]
+surface = "#ECEDF1"
+selected = "#C2CDDF"
+secondary = "#394354"
+accent = "#1D4B93"
+dangerText = "#992131"

@@ -69,14 +69,26 @@ import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
+import io.github.yhzion.velo.ui.theme.SurfaceColors
 import io.github.yhzion.velo.ui.theme.VeloSlider
 import io.github.yhzion.velo.ui.theme.VeloTextField
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.rounded
 import io.github.yhzion.velo.ui.theme.shownSetting
 
 /** A 0xRRGGBB colour, opaque. */
 fun opaque(rgb: Int): Color = Color(0xFF000000.toInt() or (rgb and 0xFFFFFF))
+
+private fun Color.contrastWith(other: Color): Float {
+    val a = luminance() + 0.05f
+    val b = other.luminance() + 0.05f
+    return maxOf(a, b) / minOf(a, b)
+}
+
+/** Keep the chosen RGB intact. Only a disc that blends into its card needs a contrasting edge. */
+internal fun SurfaceColors.swatchOutline(fill: Color): Color? =
+    if (fill.contrastWith(raised) < MinHighlightContrast) text else null
 
 /** The hue track of the custom picker: red through the hues back to red. */
 private val HueTrack = listOf(0f, 60f, 120f, 180f, 240f, 300f, 359f).map { opaque(Hsv(it, 1f, 1f).rgb()) }
@@ -129,7 +141,7 @@ internal fun PaneHighlightSettings(settings: Settings) {
 @Composable
 private fun HighlightPreview(colour: Color) {
     val palette = VeloTheme.colors
-    val line = VeloTheme.surface.divider
+    val line = palette.sidebar.divider
     val space = VeloTheme.space
     val paneRadius = VeloTheme.space.s8
     Row(
@@ -245,13 +257,23 @@ private fun Swatch(fill: Color?, ring: Brush?, selected: Boolean, empty: Boolean
                 if (fill != null) drawCircle(fill, r * 0.7f - 2.dp.toPx(), centre)
             } else if (fill != null) {
                 drawCircle(fill, r, centre)
-                // A hairline around the disc, so that Text's near-white reads as a disc on the card.
-                drawCircle(Color.White.copy(alpha = 0.18f), r, centre, style = Stroke(hairline.toPx()))
+                val rim = c.swatchOutline(fill) ?: Color.White.copy(alpha = 0.18f)
+                drawCircle(rim, r, centre, style = Stroke(hairline.toPx()))
             }
         }
         val mark = if (selected) Icons.Default.Check else if (empty) Icons.Default.Add else null
-        val markTint = if (fill != null && fill.luminance() > 0.3f) c.onAccent else c.text
-        if (mark != null) Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.sizes.iconRow else VeloTheme.sizes.iconInline), tint = if (empty) c.text else markTint)
+        // The check sits on an arbitrary user colour. Keep the same light/dark inks in both modes.
+        val swatch = VeloPalettes.dark.sheet
+        if (mark != null) {
+            val tint = when {
+                empty || fill == null -> c.text
+                // Preserve the preset checks. Only Custom can have an arbitrary fill.
+                ring == null -> if (fill.luminance() > 0.3f) swatch.onAccent else swatch.text
+                fill.contrastWith(swatch.onAccent) > fill.contrastWith(swatch.text) -> swatch.onAccent
+                else -> swatch.text
+            }
+            Icon(mark, null, Modifier.size(if (ring != null) VeloTheme.sizes.iconRow else VeloTheme.sizes.iconInline), tint = tint)
+        }
     }
 }
 

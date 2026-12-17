@@ -1,0 +1,5 @@
+<resources>
+    <!-- VeloPalettes.light.chrome.surface. Keep the system and drawn brand splash identical. -->
+    <color name="velo_window_background">#F0F2F6</color>
+    <bool name="velo_light_bars">true</bool>
+</resources>

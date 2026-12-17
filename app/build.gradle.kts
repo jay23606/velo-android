@@ -1,4 +1,6 @@
 import java.io.File
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
 
 plugins {
     id("com.android.application")
@@ -42,6 +44,40 @@ val copyNotices by tasks.registering(Sync::class) {
     from(rootProject.file("licenses")) { into("third-party") }
 }
 tasks.named("preBuild") { dependsOn(copyNotices) }
+
+// Build-time only. Python 3.11's tomllib needs no packages or network access.
+abstract class GenerateThemeTokens : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val configDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val operations: ExecOperations
+
+    @TaskAction
+    fun generate() {
+        operations.exec {
+            workingDir(configDir.get().asFile)
+            commandLine("python3", "-B", "generate.py", outputDir.get().asFile)
+        }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val name = variant.name.replaceFirstChar { it.uppercaseChar() }
+    val generate = tasks.register<GenerateThemeTokens>("generate${name}ThemeTokens") {
+        configDir.set(layout.projectDirectory.dir("theme"))
+    }
+    requireNotNull(variant.sources.kotlin).addGeneratedSourceDirectory(generate, GenerateThemeTokens::outputDir)
+}
+
+val testThemeConfig = tasks.register<Exec>("testThemeConfig") {
+    workingDir("theme")
+    commandLine("python3", "-B", "test_generate.py")
+}
 
 android {
     namespace = "io.github.yhzion.velo"
@@ -151,6 +187,7 @@ val readOutsideApp = listOf(
     "VERSION", "LICENSE", "NOTICE", "licenses/**", "tools/rex-icons/shapes.json",
 )
 tasks.withType<Test>().configureEach {
+    dependsOn(testThemeConfig)
     inputs.files(robolectricSdkDir)
         .withPropertyName("robolectricSdk")
         .withPathSensitivity(PathSensitivity.NAME_ONLY)

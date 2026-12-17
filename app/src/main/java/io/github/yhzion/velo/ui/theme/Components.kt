@@ -647,7 +647,7 @@ enum class ButtonKind { Primary, Secondary, Destructive, Text }
 /**
  * A button (Controls board): [ButtonKind.Primary] is filled with the accent; [ButtonKind.Secondary]
  * is glass with a rim; [ButtonKind.Destructive] is a rim of the red with red words; [ButtonKind.Text]
- * is the accent's words alone. A button that is not [enabled] is the selected fill with grey words.
+ * uses the surface's action text. A button that is not [enabled] is the selected fill with grey words.
  * [small] is the 40 high button of a list row, such as Connect; [row] the 44 high one at the end of
  * a settings row, such as Rename. [icon] goes before the words, or
  * after them with [iconAtEnd] (a link that leaves the app). Every button keeps the least touch target.
@@ -679,7 +679,7 @@ fun VeloButton(
         kind == ButtonKind.Primary -> c.onAccent
         kind == ButtonKind.Secondary -> c.onGlass
         kind == ButtonKind.Destructive || danger -> c.dangerText
-        else -> c.accent
+        else -> c.actionText
     }
     val height = when {
         words || row -> VeloTheme.sizes.controlHeight
@@ -735,9 +735,10 @@ fun StateChip(text: String, status: Status, modifier: Modifier = Modifier) {
 /** The green of a chip's words (Controls board); the other states' words are their colour lightened as much. */
 private val OkChipText = Color(0xFF7EE29A)
 
-private fun stateChipText(status: Status, tint: Color, c: SurfaceColors): Color = when (status) {
-    Status.Ok -> OkChipText
-    Status.Off -> c.secondary
+private fun stateChipText(status: Status, tint: Color, c: SurfaceColors): Color = when {
+    c.isLight -> c.text
+    status == Status.Ok -> OkChipText
+    status == Status.Off -> c.secondary
     else -> lerp(tint, Color.White, 0.4f)
 }
 
@@ -757,7 +758,7 @@ fun TagBadge(text: String, modifier: Modifier = Modifier) {
         text, modifier.clip(rounded(VeloTheme.radii.badge)).background(VeloTheme.surface.glass)
             .padding(horizontal = VeloTheme.medium(9.dp), vertical = VeloTheme.space.s4),
         style = type.caption.copy(fontSize = type.eyebrow.fontSize, lineHeight = type.eyebrow.lineHeight),
-        color = VeloTheme.colors.textOnRaised,
+        color = VeloTheme.surface.textOnRaised,
     )
 }
 

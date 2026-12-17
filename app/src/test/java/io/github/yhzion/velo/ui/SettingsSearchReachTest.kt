@@ -136,6 +136,7 @@ class SettingsSearchReachTest {
     /** Where each setting's find goes, by its name, while nothing it waits for holds it back. */
     private fun expected(): Map<String, SettingsRoute> = linkedMapOf(
         "Size" to route(Workspace, setting = "appearance-size"),
+        "Color scheme" to route(Workspace, setting = "appearance-color-scheme"),
         "Pane style" to route(Workspace, setting = "appearance-pane-style"),
         "Highlight color" to route(Workspace, Highlight),
         "Show colored icons" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-icon-color"),
@@ -260,9 +261,9 @@ class SettingsSearchReachTest {
             shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
         }
         val expected = expected()
-        assertEquals(93, expected.size)
+        assertEquals(94, expected.size)
         assertEquals(listOf("Customize tabs", "Customize panes"), SettingsNavigationEntries.map { it.title })
-        assertEquals(listOf(13, 14, 20, 20, 17, 9), SettingsCategory.entries.map { category ->
+        assertEquals(listOf(14, 14, 20, 20, 17, 9), SettingsCategory.entries.map { category ->
             SettingsCatalog.count { it.category == category }
         })
         assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.keys.sorted())

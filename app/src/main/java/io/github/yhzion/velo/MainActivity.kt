@@ -3,15 +3,14 @@ package io.github.yhzion.velo
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.ApplicationInfo
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.*
@@ -67,7 +66,12 @@ import io.github.yhzion.velo.ui.theme.NativeKeyLiftBoost
 import io.github.yhzion.velo.ui.theme.ProvideHaptics
 import io.github.yhzion.velo.ui.icon.LocalShellIconTheme
 import io.github.yhzion.velo.ui.icon.LocalTabIconColorMode
+import io.github.yhzion.velo.ui.theme.SystemBarBackground
+import io.github.yhzion.velo.ui.theme.VeloColors
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.isLight
+import io.github.yhzion.velo.ui.theme.palette
 import io.github.yhzion.velo.updates.AutoUpdateCheck
 import io.github.yhzion.velo.updates.UpdateInstallation
 import io.github.yhzion.velo.updates.updateInstallation
@@ -75,6 +79,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val velo get() = application as VeloApplication
+
     /** The process's one controller: every instance of this activity uses it (see [VeloApplication]). */
     private lateinit var app: AppController
     private lateinit var input: TerminalInputView
@@ -101,13 +107,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        app = (application as VeloApplication).controller.acquire(this)
+        velo.refreshAppearance()
+        app = velo.controller.acquire(this)
         // A system font size change makes the activity again while the cores keep running, and the
         // controller read its first scale from the application: this activity's scale is the one.
         app.displayChanged(resources)
-        val chrome = VeloTheme.colors.chrome.surface.toArgb()
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // Keep both bars transparent. The app, including its API 30 overrides, owns
+        // icon contrast, so no configuration listener should reapply a device style.
+        WindowCompat.enableEdgeToEdge(window)
         input = TerminalInputView(this)
         val received = launchTarget(intent)
         // A `rex://settings/…` link is no launch the notice shows: Settings opens at its page, below, once.
@@ -121,8 +128,9 @@ class MainActivity : ComponentActivity() {
             deepLink = received != null || intent?.hasExtra(SshQuestionNotices.EXTRA_TARGET) == true)
         SplashSeen.inProcess = true
 
-        // The area behind edge-to-edge content stays dark, including during IME resize.
-        val root = FrameLayout(this).apply { setBackgroundColor(chrome) }
+        val root = FrameLayout(this)
+        val initial = velo.appearance.palette
+        applyWindowColors(root, initial, lightBars = !splash && initial.chrome.isLight)
         // Ask at capture time: switching remote, tab or overview replaces the attached pane views.
         // Compose adds a view to its owner when it is made, so a pane docked by a split comes after
         // a floating one; the stable sort puts the floating panes last, as they are on the screen.
@@ -136,6 +144,7 @@ class MainActivity : ComponentActivity() {
                 val keepScreenOn = app.settings.keepScreenOn
                 SideEffect { root.keepScreenOn = keepScreenOn }
                 CompositionLocalProvider(
+                    LocalAppAppearance provides velo.appearance,
                     LocalBackdropSource provides backdrop, LocalKeyLiftBoost provides NativeKeyLiftBoost,
                     LocalTabIconColorMode provides app.settings.tabIconColorMode,
                     LocalShellIconTheme provides app.settings.shellIconTheme,
@@ -157,7 +166,7 @@ class MainActivity : ComponentActivity() {
                                             else paneNotificationGate(app, token, leave)
                                     }
                                 }
-                                Screens(gate)
+                                Screens(root, gate)
                             }
                             // Over the screens, which start under it: the start screen or the workspace is ready when it goes.
                             if (splash) Splash(animatorScale = animatorScale()) { splash = false }
@@ -195,7 +204,7 @@ class MainActivity : ComponentActivity() {
         root.descendants.filterIsInstance<PaneSurfaceView>().filter { it.isShown }.sortedBy { it.floating }.toList()
 
     @Composable
-    private fun Screens(gate: PaneNotificationGate?) {
+    private fun Screens(root: FrameLayout, gate: PaneNotificationGate?) {
         var settings by rememberSaveable { mutableStateOf(false) }
         // The `rex://settings/…` link Settings opens at, as the link spells its path ([RexLink.Settings.asText]); null: its start.
         var settingsLink by rememberSaveable { mutableStateOf<String?>(null) }
@@ -232,49 +241,78 @@ class MainActivity : ComponentActivity() {
         val notice = gate != null && (!gate.opened || conn == null)
         val openingView = openingView(opening != null && conn != null, connected = conn?.connected == true,
             failed = conn?.failure != null, slow = openingSlow)
-        // Opened, failed, or never saved: the workspace (or the start screen) takes over and a later Connect starts again.
-        if (opening != null && openingView == OpeningView.None) SideEffect { opening = null }
-        when {
-            notice -> PaneNotificationNotice(gate!!)
-            paired != null -> PairingConnection(app, paired, app::finishPairing)
-            pairing -> PairingScreen(
-                add = { app.pairRemote("", it) },
-                onDone = { pairing = false; settings = false },
-                onBack = { pairing = false },
-            )
-            tailscale -> TailscaleScreen(app, onBack = { tailscale = false })
-            // No remote connected: none is saved, or the user disconnected each (#630). Log in to the tailnet, pick a
-            // server found there, connect a saved one again, or scan a code. The computer picked there stays on the
-            // start screen while it opens: at once when it is fast, as step 3 when not.
-            conn == null || openingView != OpeningView.None -> StartScreen(
-                app, onAddByQr = { pairing = true }, onSettings = { openSettings(null) },
-                opening = opening.takeIf { openingView == OpeningView.Show }, keep = opening?.url,
-                onConnect = { server ->
-                    if (opening == null) {
-                        opening = StartOpening(server.name, server.url)
-                        app.addRemote(server.name, server.url)
-                    }
-                },
-                onCancelOpening = {
-                    opening?.let { o -> remoteWithUrl(app.saved, o.url)?.let { app.removeRemote(it.id) } }
-                    opening = null
-                },
-            )
-            else -> CompositionLocalProvider(LocalMacroKeys provides app.settings.macros) {
-                Workspace(app, conn, input, fold, gate, notificationLaunches, settingsOpen = settings,
-                    onSettings = { link -> openSettings(link?.asText()) }, onTailscale = { tailscale = true })
+        // The transparent bars look onto the screen, not the IME resize fill. The branded
+        // splash, Start and the workspace stay dark even in Light. Dialogs own their windows.
+        val colors = VeloTheme.colors
+        val edges = when {
+            splash -> VeloPalettes.dark.sidebar
+            notice || paired != null || pairing || tailscale -> colors.chrome
+            conn == null || openingView != OpeningView.None -> colors.sidebar
+            gate?.showWorkspaceNotice == true -> colors.chrome
+            else -> colors.backdrop
+        }
+        WindowColors(root, colors, edges.isLight)
+        SystemBarBackground(edges.surface) {
+            // Opened, failed, or never saved: the workspace (or the start screen) takes over and a later Connect starts again.
+            if (opening != null && openingView == OpeningView.None) SideEffect { opening = null }
+            when {
+                notice -> PaneNotificationNotice(gate)
+                paired != null -> PairingConnection(app, paired, app::finishPairing)
+                pairing -> PairingScreen(
+                    add = { app.pairRemote("", it) },
+                    onDone = { pairing = false; settings = false },
+                    onBack = { pairing = false },
+                )
+                tailscale -> TailscaleScreen(app, onBack = { tailscale = false })
+                // No remote connected: none is saved, or the user disconnected each (#630). Log in to the tailnet, pick a
+                // server found there, connect a saved one again, or scan a code. The computer picked there stays on the
+                // start screen while it opens: at once when it is fast, as step 3 when not.
+                conn == null || openingView != OpeningView.None -> StartScreen(
+                    app, onAddByQr = { pairing = true }, onSettings = { openSettings(null) },
+                    opening = opening.takeIf { openingView == OpeningView.Show }, keep = opening?.url,
+                    onConnect = { server ->
+                        if (opening == null) {
+                            opening = StartOpening(server.name, server.url)
+                            app.addRemote(server.name, server.url)
+                        }
+                    },
+                    onCancelOpening = {
+                        opening?.let { o -> remoteWithUrl(app.saved, o.url)?.let { app.removeRemote(it.id) } }
+                        opening = null
+                    },
+                )
+                else -> CompositionLocalProvider(LocalMacroKeys provides app.settings.macros) {
+                    Workspace(app, conn, input, fold, gate, notificationLaunches, settingsOpen = settings,
+                        onSettings = { link -> openSettings(link?.asText()) }, onTailscale = { tailscale = true })
+                }
+            }
+            // The settings are made again after the connection screen of a remote they added: at Remotes, where its details are offered.
+            if (settings && !notice && !pairing && !tailscale && paired == null) SettingsSheet(app, onClose = { settings = false; app.clearAddedRemoteOffer() },
+                start = settingsStart(settingsLink, app.addedRemoteOffer, settingsOpening), startGeneration = settingsOpening)
+            // First time a remote is connected: ask whether Velo may stay connected off screen.
+            if (!notice && !pairing && !tailscale && paired == null && conn?.connected == true) BackgroundPrompt(app)
+            // An SSH login that waits for the user (a host key, a password): over whatever screen is up.
+            SshQuestionDialog(app.sshQuestions)
+            // A remote the user disconnected was asked for (#630): the offer to connect it, over whatever screen is up.
+            app.connectOffer?.let { remote ->
+                ConnectRemoteDialog(remote, connect = { app.connectRemote(remote.id, makeActive = true) }, onDismiss = app::dismissConnectOffer)
             }
         }
-        // The settings are made again after the connection screen of a remote they added: at Remotes, where its details are offered.
-        if (settings && !notice && !pairing && !tailscale && paired == null) SettingsSheet(app, onClose = { settings = false; app.clearAddedRemoteOffer() },
-            start = settingsStart(settingsLink, app.addedRemoteOffer, settingsOpening), startGeneration = settingsOpening)
-        // First time a remote is connected: ask whether Velo may stay connected off screen.
-        if (!notice && !pairing && !tailscale && paired == null && conn?.connected == true) BackgroundPrompt(app)
-        // An SSH login that waits for the user (a host key, a password): over whatever screen is up.
-        SshQuestionDialog(app.sshQuestions)
-        // A remote the user disconnected was asked for (#630): the offer to connect it, over whatever screen is up.
-        app.connectOffer?.let { remote ->
-            ConnectRemoteDialog(remote, connect = { app.connectRemote(remote.id, makeActive = true) }, onDismiss = app::dismissConnectOffer)
+    }
+
+    @Composable
+    private fun WindowColors(root: FrameLayout, colors: VeloColors, lightBars: Boolean) {
+        SideEffect { applyWindowColors(root, colors, lightBars) }
+    }
+
+    private fun applyWindowColors(root: FrameLayout, colors: VeloColors, lightBars: Boolean) {
+        // Also cover the area exposed between frames during IME resize.
+        val fill = colors.chrome.surface.toArgb()
+        window.setBackgroundDrawable(ColorDrawable(fill))
+        root.setBackgroundColor(fill)
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
         }
     }
 
@@ -392,6 +430,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        velo.refreshAppearance()
         app.resumedActivities++
         input.onActivityResumed()
     }
@@ -399,6 +438,7 @@ class MainActivity : ComponentActivity() {
     // The manifest keeps the activity through a `density` change: the terminals take the new scale here.
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        velo.refreshAppearance()
         app.displayChanged(resources)
     }
 
@@ -475,7 +515,7 @@ class MainActivity : ComponentActivity() {
      * views attach their surfaces again.
      */
     override fun onDestroy() {
-        (application as VeloApplication).controller.release(this, forGood = isFinishing)
+        velo.controller.release(this, forGood = isFinishing)
         super.onDestroy()
     }
 }

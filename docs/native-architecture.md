@@ -212,8 +212,8 @@ a script can update the group even when the process name is unchanged.
   connection with a test prefix starts without attaching any session; it checks the server's
   list and attaches only the sessions matching its prefix and the ones it created itself.
 
-[Interface](settings-design.md#interface) controls UI size under Appearance and pane padding and
-highlight color under Panes. The app keeps its dark palette regardless of Android appearance.
+[Interface](settings-design.md#interface) controls UI size and app color scheme under Appearance
+and pane padding and highlight color under Panes. Auto follows Android. Light and Dark override it.
 The server supplies each pane's terminal palette. [Terminal › Colors](settings-design.md#colors)
 controls text contrast and bold rendering. Fonts and line height belong to Terminal › Typography.
 

@@ -36,7 +36,7 @@ internal fun SettingLine(
     val rowHeight = VeloTheme.sizes.row
     Layout(
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(space.s2)) { label() }
+            Column(verticalArrangement = Arrangement.spacedBy(space.captionGap)) { label() }
             Box { value() }
         }, modifier = modifier,
     ) { children, constraints ->

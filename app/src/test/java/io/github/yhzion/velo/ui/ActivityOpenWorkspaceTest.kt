@@ -94,6 +94,9 @@ class ActivityOpenWorkspaceTest {
     /** Runs posted main-looper updates and advances Compose without waiting on infinite attention animations. */
     private fun settle() {
         shadowOf(Looper.getMainLooper()).idle()
+        // Deliver snapshot changes from clicks and posted remote states before advancing the
+        // manual clock. Both the sidebar and the pane opener's snapshotFlow depend on them.
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(500)
         shadowOf(Looper.getMainLooper()).idle()
         compose.mainClock.advanceTimeByFrame()

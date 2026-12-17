@@ -92,6 +92,7 @@ import io.github.yhzion.velo.ui.theme.GroupHeader
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloDialog
 import io.github.yhzion.velo.ui.theme.VeloTextField
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -670,7 +671,7 @@ private fun PhoneKeyCard(row: KeyRow, copied: String?, onAction: (KeyRow, KeyAct
             Modifier.fillMaxWidth().testTag("ssh-public-key").clip(rounded(VeloTheme.radii.small)).background(VeloTheme.colors.backdrop.surface)
                 .padding(space.s12)
                 .clearAndSetSemantics { text = AnnotatedString(row.key.publicLine) },
-            style = monoAt(12f).paragraph(1.5.em), color = VeloTheme.colors.textOnRaised,
+            style = monoAt(12f).paragraph(1.5.em), color = VeloPalettes.dark.textOnRaised, // Always on the black key block.
         )
         VeloButton(KeyAction.CopyInstallCommand.label, { onAction(row, KeyAction.CopyInstallCommand) }, Modifier.fillMaxWidth(),
             kind = ButtonKind.Primary, tag = "ssh-copy-install-command", contentDescription = keyActionDescription(KeyAction.CopyInstallCommand, row))

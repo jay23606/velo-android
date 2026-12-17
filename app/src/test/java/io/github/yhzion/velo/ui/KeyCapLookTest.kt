@@ -48,6 +48,7 @@ import io.github.yhzion.velo.ui.theme.KeyReleaseMillis
 import io.github.yhzion.velo.ui.theme.KeyTouch
 import io.github.yhzion.velo.ui.theme.ShownTap
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.keyCapBody
 import io.github.yhzion.velo.ui.theme.mediumAt
@@ -284,7 +285,7 @@ class KeyCapLookTest {
             assertEquals(name, luminance(tone.legend) > luminance(tone.faceTop), luminance(ink) > luminance(face))
         }
         // Without the fade, the modifiers' legends were 1.06 to 1 on their faces in the grey every paused legend had.
-        assertTrue(contrast(VeloTheme.colors.chrome.disabled, KeyCapColors.modifier.faceTop) < 1.1f)
+        assertTrue(contrast(VeloPalettes.dark.chrome.disabled, KeyCapColors.modifier.faceTop) < 1.1f)
         key("Esc").performClick()
         key("Tab").performTouchInput { down(center); up() }
         compose.waitForIdle()
@@ -730,7 +731,8 @@ class KeyCapLookTest {
         compose.setContent {
             val unit = with(LocalDensity.current) { VeloTheme.medium(1.dp).toPx() }
             VeloTheme(UiSize.Medium) {
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                // Compare translucent shadows on the strip they actually sit on, independent of the launch window.
+                Row(Modifier.background(KeyCapColors.strip), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     // Room around each cap for the shadow its skirt throws on the strip; the two far enough apart that neither draws in the other's room.
                     Box(Modifier.size(84.dp, 68.dp).testTag("image")) { Box(Modifier.size(60.dp, 44.dp).keyCapBody(tone, unit, 7, null, { depth }, { darken })) }
                     // The same cap a ten-thousandth from that look: drawn from its primitives, to the same pixels.

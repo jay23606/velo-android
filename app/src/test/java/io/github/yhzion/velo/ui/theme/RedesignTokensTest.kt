@@ -3,7 +3,9 @@ package io.github.yhzion.velo.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.float
@@ -12,7 +14,11 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.lang.reflect.Modifier
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,7 +31,7 @@ class RedesignTokensTest {
         RedesignTokensTest::class.java.classLoader!!.getResource("redesign/tokens.json")!!.readText(),
     ).jsonObject
 
-    private val colors = VeloTheme.colors
+    private val colors = VeloPalettes.dark
     private val type = veloType(UiSize.Medium)
     private val radii = veloRadii(UiSize.Medium)
     private val sizes = veloSizes(UiSize.Medium)
@@ -143,11 +149,104 @@ class RedesignTokensTest {
         assertEquals(14f * 0.72f / 0.85f, mediumAt(UiSize.Small, Dp(14f)).value, 0.001f)
     }
 
-    @Test fun settingsReuseTheSidebarForegroundAndTheSmallerRowCornersAtEverySize() {
-        assertEquals(colors.sheet.text, colors.sidebar.text)
+    @Test fun settingsUseTheSameModeAndTheSmallerRowCornersAtEverySize() {
+        for (palette in listOf(colors, VeloPalettes.light)) {
+            assertEquals(palette.sheet.text, palette.settingsNav.text)
+            // RaisedCard distinguishes these by identity, including on a stand-alone screen.
+            assertNotSame(palette.sheet, palette.chrome)
+            assertEquals(palette.sheet.raised, palette.raised)
+            assertEquals(palette.sheet.textOnRaised, palette.textOnRaised)
+        }
         for (size in UiSize.entries) {
             assertEquals(veloSpace(size).s10.value, veloRadii(size).small.value, .01f)
             assertTrue(veloSizes(size).tabRow >= MinTouch)
+        }
+    }
+
+    @Test fun theLightProposalUsesTheRevisedModalAndKeepsTheTerminalIndependent() {
+        val light = VeloPalettes.light
+        assertTrue(colors.dark && !light.dark)
+        assertNotSame(ReferencePalettes.light, light)
+        assertNotSame(light.sidebar, light.settingsNav)
+        assertSame(colors.backdrop, light.backdrop)
+        assertSame(colors.search, light.search)
+        assertEquals(colors.paneFocus, light.paneFocus)
+        with(light.sheet) {
+            assertEquals(Color(0xFFF0F2F6), surface)
+            assertEquals(Color(0xFF171C26), text)
+            assertEquals(Color(0xFF586272), secondary)
+            assertEquals(Color.White, raised)
+            assertEquals(Color(0xFF394354), textOnRaised)
+            assertEquals(Color(0xFFDFE5EF), glass)
+            assertEquals(Color(0xFFC2CDDF), glassSelected)
+            assertEquals(Color(0xFF205CC1), focus)
+            assertEquals(Color(0xFFB42332), dangerText)
+        }
+        with(light.settingsNav) {
+            assertEquals(Color(0xFFE7ECF4), surface)
+            assertEquals(Color.White, glass)
+            assertEquals(light.sheet.secondary, placeholder)
+            assertEquals(light.sheet.glassSelected, selected)
+            assertEquals(light.sheet.focus, focus)
+            assertEquals(light.sheet.textOnRaised, textOnRaised)
+        }
+        assertEquals(Color.White, light.chrome.glass)
+        assertEquals(Color.Black, ReferencePalettes.light.sidebar.surface)
+        assertEquals(Color(0xFFF9F9F9), ReferencePalettes.light.sheet.surface)
+    }
+
+    @Test fun darkRolesKeepTheOriginalBoardAndFieldValues() {
+        assertSame(colors.sidebar, colors.settingsNav)
+        assertEquals(colors.sheet.accent, colors.sheet.focus)
+        assertEquals(colors.chrome.accent, colors.sheet.fieldFocus)
+        assertEquals(colors.sheet.secondary, colors.settingsNav.placeholder)
+        assertEquals(colors.sheet.danger, colors.settingsNav.danger)
+        assertEquals(Color(0xFFFF6B61), colors.sheet.dangerText)
+        assertEquals(Color.White, colors.sheet.sliderKnob)
+        assertEquals(colors.sheet.sliderKnob, colors.sheet.sliderKnobEdge)
+    }
+
+    @Test fun palettesAndMetricsHaveNoMutableState() {
+        val models = listOf(
+            VeloPalettes::class.java, VeloColors::class.java, SurfaceColors::class.java, SearchColors::class.java,
+            VeloSpace::class.java, VeloSizes::class.java, VeloType::class.java, VeloRadii::class.java,
+        )
+        for (model in models) for (field in model.declaredFields) {
+            assertTrue("mutable token $field", Modifier.isFinal(field.modifiers))
+        }
+        for (palette in listOf(colors, VeloPalettes.light)) {
+            val matrix = palette.overlayMaterial()
+            val original = matrix.copyOf()
+            matrix.fill(0f)
+            assertArrayEquals(original, palette.overlayMaterial(), 0f)
+        }
+    }
+
+    @Test fun layoutRolesUseTheExistingSizeStepsAndKeepTheTouchFloor() {
+        for (size in UiSize.entries) {
+            with(veloSpace(size)) {
+                assertEquals(s16, groupStart)
+                assertEquals(s12, groupEnd)
+                assertEquals(s2, captionGap)
+                assertEquals(s14, labelControlGap)
+                assertEquals(s8, navigationInset)
+                assertEquals(s24, detailInset)
+            }
+            with(veloSizes(size)) {
+                assertEquals(2.dp, focusRing)
+                assertEquals(mediumAt(size, 40.dp), segmentHeight)
+                assertEquals(maxOf(MinTouch, mediumAt(size, 52.dp)), searchFieldHeight)
+            }
+        }
+    }
+
+    @Test fun textRolesInheritTheResolvedFamilyAndLineBox() {
+        for (size in UiSize.entries) for (scale in listOf(1f, 2f)) for (dpi in listOf(1f, 2.625f, 3f)) {
+            with(veloType(size).onPixels(Density(dpi, scale))) {
+                assertEquals(caption.copy(fontWeight = FontWeight.Medium), groupHeading)
+                assertEquals(body.copy(fontWeight = FontWeight.SemiBold), selectedNavigation)
+                assertEquals(control.copy(fontWeight = FontWeight.Medium), segmentLabel)
+            }
         }
     }
 }

@@ -20,7 +20,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.isLight
 
 // The rail's battery gauge, after the status ring of the iPhone Duo (docs/design-tokens.md, M01):
 // a ring open at the bottom that fills clockwise from seven o'clock, the percentage inside, the
@@ -82,9 +82,8 @@ internal fun gaugeDescription(battery: BatteryState, network: DeviceNetwork): St
     return parts.joinToString(", ")
 }
 
-/** Battery saver's yellow: the iOS system yellow of each appearance; no image shows it. */
+/** Keep the original yellow on dark rails. On a light rail it would disappear against the track. */
 private val PowerSaveOnDark = Color(0xFFFFD60A)
-private val PowerSaveOnLight = Color(0xFFFFCC00)
 
 /** The share of the text colour the empty part of the ring takes. derived: the mockup the owner chose (v4). */
 private const val TrackAlpha = 0.28f
@@ -98,7 +97,7 @@ internal fun BatteryGauge(battery: BatteryState, network: DeviceNetwork, modifie
         BatteryTone.Normal -> c.text
         BatteryTone.Low -> c.danger
         BatteryTone.Charging -> c.ok
-        BatteryTone.PowerSave -> if (c.surface.luminance() < 0.5f) PowerSaveOnDark else PowerSaveOnLight
+        BatteryTone.PowerSave -> if (c.isLight) c.warning else PowerSaveOnDark
     }
     val track = c.text.copy(alpha = TrackAlpha)
     // The gauge takes exactly the square of a round button: the network mark sits inside the
