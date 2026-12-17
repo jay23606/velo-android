@@ -12,10 +12,12 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,6 +45,7 @@ import io.github.yhzion.velo.ui.FakeRailTapJudges
 import io.github.yhzion.velo.ui.FakeRemoteIconRules
 import io.github.yhzion.velo.ui.NativeRemoteIconRules
 import io.github.yhzion.velo.ui.SplashSeen
+import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.updates.UpdateSettings
 import org.junit.After
@@ -57,12 +60,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowViewRootImpl
 import org.robolectric.util.ReflectionHelpers
 
 /** Transparent bars look onto the current screen. The IME resize fill stays on app chrome. */
@@ -155,7 +162,10 @@ class MainWindowAppearanceTest {
     }
 
     /** Inspect this window alone, including alpha where the window underneath shows through. */
-    private fun Window.checkEdges(top: Color, status: Boolean, bottom: Color = top, navigation: Boolean = status) {
+    private fun Window.checkEdges(
+        top: Color, status: Boolean, bottom: Color = top, navigation: Boolean = status,
+        left: Color? = null, right: Color? = null, bottomFill: Color? = null,
+    ) {
         compose.runOnIdle {
             val view = decorView
             assertTrue("window still attached", view.isAttachedToWindow)
@@ -164,6 +174,11 @@ class MainWindowAppearanceTest {
                 view.draw(Canvas(image))
                 assertEquals("top pixel", top.toArgb(), image.getPixel(view.width / 2, 0))
                 assertEquals("bottom pixel", bottom.toArgb(), image.getPixel(view.width / 2, view.height - 1))
+                if (left != null) assertEquals("left pixel", left.toArgb(), image.getPixel(0, view.height / 2))
+                if (right != null) assertEquals("right pixel", right.toArgb(), image.getPixel(view.width - 1, view.height / 2))
+                if (bottomFill != null) for (x in 1..3) {
+                    assertEquals("inside bottom border at $x/4", bottomFill.toArgb(), image.getPixel(view.width * x / 4, view.height - 10))
+                }
             } finally {
                 image.recycle()
             }
@@ -173,12 +188,18 @@ class MainWindowAppearanceTest {
         }
     }
 
-    private fun Window.insets(top: Int = 0, bottom: Int = 0, ime: Int = 0) {
+    private fun Window.checkFrame(color: Color, status: Boolean, navigation: Boolean = status) =
+        checkEdges(color, status, color, navigation, left = color, right = color)
+
+    private fun Window.insets(
+        top: Int = 0, bottom: Int = 0, ime: Int = 0, left: Int = 0, right: Int = 0, cutoutLeft: Int = 0,
+    ) {
         compose.runOnIdle {
             val root = (decorView as ViewGroup).descendants.filterIsInstance<DialogWindowProvider>().single()
             val insets = WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, top, 0, 0))
-                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(left, 0, right, bottom))
+                .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(cutoutLeft, 0, 0, 0))
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, ime))
                 .setVisible(WindowInsetsCompat.Type.ime(), ime > 0)
                 .build()
@@ -192,6 +213,173 @@ class MainWindowAppearanceTest {
 
     private fun latest() = compose.runOnIdle {
         ShadowDialog.getLatestDialog().also { assertTrue(it.isShowing) }.window!!
+    }
+
+    private val navigationBars = listOf(Insets.of(126, 0, 0, 0), Insets.of(0, 0, 126, 0), Insets.of(0, 0, 0, 90))
+
+    // Resize the real windows, not just the configuration used to choose a Settings layout.
+    private fun resize(activity: ActivityController<MainActivity>, width: Int, height: Int, vararg dialogs: Window) {
+        val main = activity.get()
+        val windows = listOf(main.window) + dialogs
+        compose.runOnIdle {
+            RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-land-notnight-420dpi")
+            activity.configurationChange()
+            for (window in windows) Shadow.extract<ShadowViewRootImpl>(window.decorView.parent).callDispatchResized()
+        }
+        compose.runOnIdle {
+            assertSame(main, activity.get())
+            for (window in windows) {
+                assertTrue(window.decorView.isAttachedToWindow)
+                assertEquals(main.resources.displayMetrics.widthPixels, window.decorView.width)
+                assertEquals(main.resources.displayMetrics.heightPixels, window.decorView.height)
+            }
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w894dp-h393dp-land-notnight-420dpi")
+    fun landscapeSettingsAndMenuFollowTheNavigationEdgeAcrossResize() {
+        SplashSeen.inProcess = true
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val light = VeloPalettes.light
+        val panel = light.sheet.surface
+        val scrim = light.scrim
+        try {
+            compose.onNodeWithTag("start-settings-link").performClick()
+            compose.onNodeWithTag("settings-nav-workspace").performClick()
+            val column = compose.onNodeWithTag("settings-nav-column")
+            column.assertDoesNotExist()
+            val sheet = latest()
+            activity.get().window.checkFrame(light.sidebar.surface, false)
+            sheet.insets(top = 60, right = 126)
+            sheet.checkEdges(scrim, false, light.sheet.raised, false, left = panel, right = scrim)
+            compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().performClick()
+            val menu = latest()
+            assertNotSame(sheet, menu)
+            menu.insets(top = 60, right = 126)
+            menu.checkFrame(Color.Transparent, false)
+
+            // The menu can receive the move before Settings. Its new left edge is still over the panel.
+            menu.insets(left = 126)
+            menu.checkFrame(Color.Transparent, false, navigation = true)
+            sheet.insets(left = 126)
+            sheet.checkEdges(panel, true, panel, false, left = scrim, right = panel)
+            menu.checkFrame(Color.Transparent, true, navigation = false)
+            sheet.insets(top = 60, bottom = 90)
+            menu.checkFrame(Color.Transparent, false, navigation = true)
+            menu.insets(bottom = 90)
+            sheet.checkEdges(scrim, false, scrim, false, left = panel, right = panel)
+            menu.checkFrame(Color.Transparent, false)
+
+            // A cutout leaves the side clear but doesn't move the navigation bar there.
+            sheet.insets(cutoutLeft = 90)
+            menu.insets()
+            sheet.checkEdges(panel, true, panel, true, left = scrim, right = panel)
+            menu.checkFrame(Color.Transparent, true)
+            sheet.insets(right = 126)
+            sheet.checkEdges(panel, true, panel, false, left = panel, right = scrim)
+            menu.checkFrame(Color.Transparent, true, navigation = false)
+
+            resize(activity, 900, 640, sheet, menu)
+            column.assertExists()
+            for (bar in navigationBars + Insets.NONE) {
+                for (window in listOf(sheet, menu)) window.insets(left = bar.left, right = bar.right, bottom = bar.bottom)
+                sheet.checkFrame(scrim, false)
+                menu.checkFrame(Color.Transparent, false)
+            }
+            resize(activity, 894, 393, sheet, menu)
+            column.assertDoesNotExist()
+            sheet.insets(left = 126)
+            menu.insets(left = 126)
+            menu.checkFrame(Color.Transparent, true, navigation = false)
+            assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Dark))
+            menu.checkFrame(Color.Transparent, false)
+            assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Light))
+            menu.checkFrame(Color.Transparent, true, navigation = false)
+            assertSame(menu, latest())
+            dismissOverlay()
+            sheet.insets()
+            sheet.checkEdges(panel, true, light.sheet.raised, true, left = panel, right = panel)
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    // Robolectric gives a terminal no Surface to copy. Exercise OverlaySurface's opaque fallback.
+    @Implements(className = "io.github.yhzion.velo.ui.theme.BackdropKt")
+    class NoBlur {
+        companion object { @JvmStatic @Implementation fun getCanBlur(): Boolean = false }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(shadows = [RemoteIcons::class, NoBlur::class])
+    fun copyModeAndSshFollowOnlyTheUnpaddedBottomUntilCopyCloses() {
+        connectedPane()
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val light = VeloPalettes.light
+        try {
+            compose.onNodeWithTag("screen-workspace").assertExists()
+            compose.onNodeWithTag("rail-pane-menu").performClick()
+            latest().checkFrame(Color.Transparent, false)
+            compose.onNodeWithText("Copy mode").performScrollTo().performClick()
+            val exit = compose.onNodeWithContentDescription("Exit copy mode").assertIsDisplayed()
+            val copy = latest()
+            assertTrue(copy.attributes.flags and FLAG_ALT_FOCUSABLE_IM != 0)
+            activity.get().window.checkFrame(light.backdrop.surface, false)
+            fun checkCopy(navigation: Boolean, colors: VeloColors = light) {
+                copy.checkEdges(Color.Transparent, false, colors.overlay.divider, navigation,
+                    left = Color.Transparent, right = Color.Transparent, bottomFill = colors.overlay.surface)
+            }
+            checkCopy(true)
+            copy.insets(bottom = 120)
+            copy.checkFrame(Color.Transparent, false)
+            copy.insets()
+            checkCopy(true)
+
+            host.sshQuestions.handle(listOf(SshQuestion(1, "prompt", "ssh://user@example.invalid", "Over Copy")))
+            compose.onNodeWithText("Over Copy").assertExists()
+            val prompt = latest()
+            assertNotSame(copy, prompt)
+            assertEquals(0, prompt.attributes.flags and FLAG_ALT_FOCUSABLE_IM)
+            prompt.checkFrame(light.scrim, false, navigation = true)
+            prompt.insets(ime = 650)
+            prompt.checkFrame(light.scrim, false, navigation = true)
+            copy.insets(ime = 650)
+            copy.checkFrame(Color.Transparent, false)
+            prompt.checkFrame(light.scrim, false)
+            copy.insets(ime = 4000) // Whole-window IME is ignored by screenSafeDrawing.
+            checkCopy(true)
+            prompt.checkFrame(light.scrim, false, navigation = true)
+            copy.insets()
+            prompt.insets()
+            resize(activity, 900, 640, copy, prompt)
+            checkCopy(true)
+            prompt.checkFrame(light.scrim, false, navigation = true)
+            copy.insets(left = 126)
+            prompt.insets(left = 126)
+            checkCopy(false)
+            prompt.checkFrame(light.scrim, false)
+            copy.insets()
+            prompt.insets()
+            assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Dark))
+            checkCopy(false, VeloPalettes.dark)
+            prompt.checkFrame(VeloPalettes.dark.scrim, false)
+            assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Light))
+            checkCopy(true)
+            prompt.checkFrame(light.scrim, false, navigation = true)
+
+            // Remove the lower window first. The same question now looks onto the workspace.
+            exit.performClick().assertDoesNotExist()
+            assertSame(prompt, latest())
+            assertFalse(copy.decorView.isAttachedToWindow)
+            prompt.checkFrame(light.scrim, false)
+            host.sshQuestions.handle(emptyList())
+            compose.onNodeWithText("Over Copy").assertDoesNotExist()
+            activity.get().window.checkFrame(light.backdrop.surface, false)
+        } finally {
+            host.sshQuestions.handle(emptyList())
+            activity.pause().stop().destroy()
+        }
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -324,9 +512,7 @@ class MainWindowAppearanceTest {
         @Implementation fun open(input: PaneOpenInput) = StandInPaneOpenRules().open(input)
     }
 
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(shadows = [RemoteIcons::class, PaneOpening::class])
-    fun losingAnOpenedNotificationPaneChangesTheEdgesWithTheWorkspaceNotice() {
+    private fun connectedPane(): Pair<HostConnection, UiState> {
         SplashSeen.inProcess = true
         host.settings.saveBackgroundAsked()
         host.settings.saveKeyBar(emptyList()) // No native key layout in the test process.
@@ -334,14 +520,71 @@ class MainWindowAppearanceTest {
         val remote = host.saved.single()
         val conn = checkNotNull(host.connectionOf(remote))
         awaitFirstDial(conn)
-        val target = PaneAddress("s", "w", "p")
         val ready = UiState(status = "connected", session = "s", window = "w", focused = "p",
             sessions = listOf(SessionInfo("s", "Work", listOf(TabInfo("w", "shell", block = "p", terminalBlocks = listOf("p"))))),
             windows = listOf(WindowInfo("w", layout = LayoutNode(block = "p"))))
         compose.runOnIdle { conn.publish(ready) }
+        return conn to ready
+    }
+
+    private fun paneIntent(target: PaneAddress): Intent {
+        val remote = host.saved.single()
         compose.runOnIdle { host.setPaneAlert(remote, target, "shell", PaneAlertKind.Done, true) }
         val token = checkNotNull(host.paneAlerts.find(remote.id, target)).token
-        val intent = Intent("io.github.yhzion.velo.OPEN_PANE_NOTIFICATION", Uri.parse("velo-pane://open/$token"))
+        return Intent("io.github.yhzion.velo.OPEN_PANE_NOTIFICATION", Uri.parse("velo-pane://open/$token"))
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w900dp-h640dp-land-notnight-420dpi", shadows = [RemoteIcons::class, PaneOpening::class, NoBlur::class])
+    fun exposedSettingsEdgesFollowTheWorkspaceAndItsLightNotice() {
+        val (conn, ready) = connectedPane()
+        val activity = Robolectric.buildActivity(MainActivity::class.java, paneIntent(PaneAddress("s", "w", "p"))).setup()
+        val light = VeloPalettes.light
+        try {
+            compose.onNodeWithTag("screen-workspace").assertExists()
+            activity.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("rex://settings/workspace")))
+            compose.onNodeWithTag("settings-nav-column").assertExists()
+            val sheet = latest()
+            compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().performClick()
+            val menu = latest()
+            assertNotSame(sheet, menu)
+            fun checkHost(notice: Boolean) {
+                compose.runOnIdle { conn.publish(if (notice) ready.copy(windows = emptyList()) else ready) }
+                val missing = compose.onNodeWithText("The original pane is unavailable.")
+                if (notice) missing.assertExists() else missing.assertDoesNotExist()
+                activity.get().window.checkFrame(if (notice) light.chrome.surface else light.backdrop.surface, notice)
+                sheet.checkFrame(light.scrim, notice)
+                menu.checkFrame(Color.Transparent, notice)
+            }
+            for (window in listOf(sheet, menu)) window.insets(top = 60, left = 126)
+            checkHost(false)
+            checkHost(true)
+            for (bar in navigationBars) {
+                for (window in listOf(sheet, menu)) window.insets(left = bar.left, right = bar.right, bottom = bar.bottom)
+                sheet.checkFrame(light.scrim, true)
+                menu.checkFrame(Color.Transparent, true)
+            }
+            resize(activity, 894, 393, sheet, menu)
+            compose.onNodeWithTag("settings-nav-column").assertDoesNotExist()
+            for (window in listOf(sheet, menu)) window.insets(top = 60, right = 126)
+            activity.get().window.checkFrame(light.chrome.surface, true)
+            sheet.checkEdges(light.scrim, true, light.sheet.raised, true, left = light.sheet.surface, right = light.scrim)
+            menu.checkFrame(Color.Transparent, true)
+            compose.runOnIdle { conn.publish(ready) }
+            activity.get().window.checkFrame(light.backdrop.surface, false)
+            sheet.checkEdges(light.scrim, false, light.sheet.raised, false, left = light.sheet.surface, right = light.scrim)
+            menu.checkFrame(Color.Transparent, false)
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(shadows = [RemoteIcons::class, PaneOpening::class])
+    fun losingAnOpenedNotificationPaneChangesTheEdgesWithTheWorkspaceNotice() {
+        val (conn, ready) = connectedPane()
+        val target = PaneAddress("s", "w", "p")
+        val intent = paneIntent(target)
         val activity = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
         val light = VeloPalettes.light
         try {
@@ -465,7 +708,7 @@ class MainWindowAppearanceTest {
             val main = activity.get()
             compose.onNodeWithTag("screen-workspace").assertExists()
             compose.onNodeWithTag("rail-connection").performClick()
-            main.checkOverlay(lightBars = false)
+            main.checkOverlay(lightBars = false).checkFrame(VeloPalettes.light.scrim, false)
             dismissOverlay()
             compose.runOnIdle { main.checkWindow(lightBars = false) }
         } finally {
