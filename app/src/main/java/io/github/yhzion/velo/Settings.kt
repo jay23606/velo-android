@@ -87,6 +87,8 @@ class Settings internal constructor(
     /** How large the app's own controls and text are; the terminal's text has [fontSize]. */
     var uiSize by mutableStateOf(UiSize.parse(prefs.getString("uiSize", null)))
         private set
+    /** The local choice, independent of the system's current appearance and terminal colors. */
+    internal val appColorScheme get() = AppColorScheme.read(prefs)
     /** Program icons belong to this installation. They never change a remote's settings. */
     var tabIconColorMode by mutableStateOf(TabIconColorMode.parse(prefs.getString("tabIconColorMode", null)))
         private set
@@ -330,6 +332,8 @@ class Settings internal constructor(
         prefs.edit().putString("shellIconTheme", value.saved).apply()
     }
     fun saveUiSize(v: UiSize) { uiSize = v; prefs.edit().putString("uiSize", v.saved).apply() }
+    /** Commits synchronously. On failure the previous choice remains in effect. */
+    internal fun saveAppColorScheme(value: AppColorScheme): Boolean = AppColorScheme.save(prefs, value)
     fun saveOverviewLayout(v: OverviewLayout) { overviewLayout = v; prefs.edit().putString("overviewLayout", v.saved).apply() }
     fun saveLastTabClose(v: LastTabClose) { lastTabClose = v; prefs.edit().putString("lastTabClose", v.saved).apply() }
     fun saveUndoCloseLasts(v: UndoCloseLasts) { undoCloseLasts = v; prefs.edit().putString("undoCloseLasts", v.saved).apply() }
