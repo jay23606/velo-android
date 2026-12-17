@@ -195,6 +195,9 @@ internal data class RemoteDraft(val label: String = "", val address: String = ""
 /** What the open page starts with ([SettingsOpen]). */
 internal val LocalSettingsOpen = staticCompositionLocalOf { SettingsOpen() }
 
+/** The same host dimensions that move the detail page, even if the Dialog configuration lags. */
+internal val LocalSettingsWindowSize = compositionLocalOf<DpSize?> { null }
+
 /**
  * The settings, as a modal over the screen ([SettingsPanel]), opened at [start]. Back goes up one level; the close
  * button, a tap beside the sheet on the unfolded screen and Back at the top close it ([onClose]). A new
@@ -215,7 +218,7 @@ internal fun SettingsSheet(host: SettingsHost, onClose: () -> Unit, start: Setti
 }
 
 @Composable
-private fun settingsWindowSize(): DpSize {
+internal fun settingsWindowSize(): DpSize {
     val window = LocalConfiguration.current
     return DpSize(window.screenWidthDp.dp, window.screenHeightDp.dp)
 }
@@ -317,7 +320,7 @@ internal fun SettingsPanel(
     BackHandler(enabled = back != null) { back?.invoke() }
     CompositionLocalProvider(
         LocalSettingsOpen provides start.open, LocalShownSetting provides session.shown, LocalSettingsSession provides session,
-        LocalOverlayCount provides overlays,
+        LocalOverlayCount provides overlays, LocalSettingsWindowSize provides windowSize,
     ) {
         SettingsLayout(
             onClose, nav, expanded, home, title, back, scrollStates, escapes,

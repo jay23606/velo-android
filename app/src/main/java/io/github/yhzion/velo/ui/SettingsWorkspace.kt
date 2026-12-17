@@ -37,16 +37,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.AppColorScheme
 import io.github.yhzion.velo.LocalAppAppearance
 import io.github.yhzion.velo.Settings
@@ -148,16 +145,16 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
     var focused by remember { mutableStateOf<FocusRequester?>(null) }
     // Capture before the old target receives its detach event.
     val restore = focused
-    val config = LocalConfiguration.current
+    val window = LocalSettingsWindowSize.current ?: settingsWindowSize()
     val density = LocalDensity.current
-    LaunchedEffect(config.screenWidthDp, config.screenHeightDp, density, VeloTheme.uiSize) {
+    LaunchedEffect(window, density, VeloTheme.uiSize) {
         restore?.requestFocus()
     }
 
     val space = VeloTheme.space
     val colors = VeloTheme.surface
     val inset = VeloTheme.sizes.cellInset
-    val style = VeloTheme.type.control.copy(fontWeight = FontWeight.Medium)
+    val style = VeloTheme.type.segmentLabel
     val measurer = rememberTextMeasurer()
     val labels = choices.map { measurer.measure(it.name, style, softWrap = false).size }
     BoxWithConstraints(Modifier.testTag("$tag-options").selectableGroup()) {
@@ -165,7 +162,7 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
             val check = space.s16.roundToPx()
             segmentRow(labels.map { it.width + check + space.s4.roundToPx() },
                 maxOf(check, labels.maxOf { it.height }), constraints.maxWidth, false,
-                VeloTheme.medium(40.dp).roundToPx(), inset.roundToPx(), space.s8.roundToPx(),
+                VeloTheme.sizes.segmentHeight.roundToPx(), inset.roundToPx(), space.s8.roundToPx(),
                 space.s4.roundToPx(), MinTouch.roundToPx())
         }
         val shape = if (row == null) rounded(VeloTheme.radii.small) else Capsule

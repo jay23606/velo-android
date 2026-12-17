@@ -62,6 +62,7 @@ import io.github.yhzion.velo.ui.opaque
 import io.github.yhzion.velo.ui.theme.BackdropSource
 import io.github.yhzion.velo.ui.theme.LocalBackdropSource
 import io.github.yhzion.velo.ui.theme.LocalKeyLiftBoost
+import io.github.yhzion.velo.ui.theme.LocalLightSystemBars
 import io.github.yhzion.velo.ui.theme.NativeKeyLiftBoost
 import io.github.yhzion.velo.ui.theme.ProvideHaptics
 import io.github.yhzion.velo.ui.icon.LocalShellIconTheme
@@ -247,50 +248,53 @@ class MainActivity : ComponentActivity() {
             conn == null || openingView != OpeningView.None -> colors.sidebar
             else -> colors.backdrop
         }
-        WindowColors(root, colors, lightBars = !splash && edges.isLight)
-        // Opened, failed, or never saved: the workspace (or the start screen) takes over and a later Connect starts again.
-        if (opening != null && openingView == OpeningView.None) SideEffect { opening = null }
-        when {
-            notice -> PaneNotificationNotice(gate!!)
-            paired != null -> PairingConnection(app, paired, app::finishPairing)
-            pairing -> PairingScreen(
-                add = { app.pairRemote("", it) },
-                onDone = { pairing = false; settings = false },
-                onBack = { pairing = false },
-            )
-            tailscale -> TailscaleScreen(app, onBack = { tailscale = false })
-            // No remote connected: none is saved, or the user disconnected each (#630). Log in to the tailnet, pick a
-            // server found there, connect a saved one again, or scan a code. The computer picked there stays on the
-            // start screen while it opens: at once when it is fast, as step 3 when not.
-            conn == null || openingView != OpeningView.None -> StartScreen(
-                app, onAddByQr = { pairing = true }, onSettings = { openSettings(null) },
-                opening = opening.takeIf { openingView == OpeningView.Show }, keep = opening?.url,
-                onConnect = { server ->
-                    if (opening == null) {
-                        opening = StartOpening(server.name, server.url)
-                        app.addRemote(server.name, server.url)
-                    }
-                },
-                onCancelOpening = {
-                    opening?.let { o -> remoteWithUrl(app.saved, o.url)?.let { app.removeRemote(it.id) } }
-                    opening = null
-                },
-            )
-            else -> CompositionLocalProvider(LocalMacroKeys provides app.settings.macros) {
-                Workspace(app, conn, input, fold, gate, notificationLaunches, settingsOpen = settings,
-                    onSettings = { link -> openSettings(link?.asText()) }, onTailscale = { tailscale = true })
+        val lightBars = !splash && edges.isLight
+        WindowColors(root, colors, lightBars)
+        CompositionLocalProvider(LocalLightSystemBars provides lightBars) {
+            // Opened, failed, or never saved: the workspace (or the start screen) takes over and a later Connect starts again.
+            if (opening != null && openingView == OpeningView.None) SideEffect { opening = null }
+            when {
+                notice -> PaneNotificationNotice(gate!!)
+                paired != null -> PairingConnection(app, paired, app::finishPairing)
+                pairing -> PairingScreen(
+                    add = { app.pairRemote("", it) },
+                    onDone = { pairing = false; settings = false },
+                    onBack = { pairing = false },
+                )
+                tailscale -> TailscaleScreen(app, onBack = { tailscale = false })
+                // No remote connected: none is saved, or the user disconnected each (#630). Log in to the tailnet, pick a
+                // server found there, connect a saved one again, or scan a code. The computer picked there stays on the
+                // start screen while it opens: at once when it is fast, as step 3 when not.
+                conn == null || openingView != OpeningView.None -> StartScreen(
+                    app, onAddByQr = { pairing = true }, onSettings = { openSettings(null) },
+                    opening = opening.takeIf { openingView == OpeningView.Show }, keep = opening?.url,
+                    onConnect = { server ->
+                        if (opening == null) {
+                            opening = StartOpening(server.name, server.url)
+                            app.addRemote(server.name, server.url)
+                        }
+                    },
+                    onCancelOpening = {
+                        opening?.let { o -> remoteWithUrl(app.saved, o.url)?.let { app.removeRemote(it.id) } }
+                        opening = null
+                    },
+                )
+                else -> CompositionLocalProvider(LocalMacroKeys provides app.settings.macros) {
+                    Workspace(app, conn, input, fold, gate, notificationLaunches, settingsOpen = settings,
+                        onSettings = { link -> openSettings(link?.asText()) }, onTailscale = { tailscale = true })
+                }
             }
-        }
-        // The settings are made again after the connection screen of a remote they added: at Remotes, where its details are offered.
-        if (settings && !notice && !pairing && !tailscale && paired == null) SettingsSheet(app, onClose = { settings = false; app.clearAddedRemoteOffer() },
-            start = settingsStart(settingsLink, app.addedRemoteOffer, settingsOpening), startGeneration = settingsOpening)
-        // First time a remote is connected: ask whether Velo may stay connected off screen.
-        if (!notice && !pairing && !tailscale && paired == null && conn?.connected == true) BackgroundPrompt(app)
-        // An SSH login that waits for the user (a host key, a password): over whatever screen is up.
-        SshQuestionDialog(app.sshQuestions)
-        // A remote the user disconnected was asked for (#630): the offer to connect it, over whatever screen is up.
-        app.connectOffer?.let { remote ->
-            ConnectRemoteDialog(remote, connect = { app.connectRemote(remote.id, makeActive = true) }, onDismiss = app::dismissConnectOffer)
+            // The settings are made again after the connection screen of a remote they added: at Remotes, where its details are offered.
+            if (settings && !notice && !pairing && !tailscale && paired == null) SettingsSheet(app, onClose = { settings = false; app.clearAddedRemoteOffer() },
+                start = settingsStart(settingsLink, app.addedRemoteOffer, settingsOpening), startGeneration = settingsOpening)
+            // First time a remote is connected: ask whether Velo may stay connected off screen.
+            if (!notice && !pairing && !tailscale && paired == null && conn?.connected == true) BackgroundPrompt(app)
+            // An SSH login that waits for the user (a host key, a password): over whatever screen is up.
+            SshQuestionDialog(app.sshQuestions)
+            // A remote the user disconnected was asked for (#630): the offer to connect it, over whatever screen is up.
+            app.connectOffer?.let { remote ->
+                ConnectRemoteDialog(remote, connect = { app.connectRemote(remote.id, makeActive = true) }, onDismiss = app::dismissConnectOffer)
+            }
         }
     }
 

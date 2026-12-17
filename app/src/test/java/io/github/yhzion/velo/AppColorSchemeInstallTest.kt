@@ -53,6 +53,57 @@ class AppColorSchemeInstallTest {
         }
     }
 
+    @Test fun aNewProfileInstalledAfterThePackageUpdateKeepsAutoOnRestart() {
+        installed(200, 100)
+        val local = FakePrefs()
+        val profile = object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                if (name == "velo") local else super.getSharedPreferences(name, mode)
+        }
+        assertEquals(Auto, AppColorScheme.initialize(profile))
+        local.crash()
+        assertEquals("auto", local.getString("appColorScheme", null))
+        installed(200, 300)
+        assertEquals(Auto, AppColorScheme.initialize(profile))
+        assertEquals(Auto, Settings(local).appColorScheme)
+    }
+
+    @Test fun aLaterProfileInstallDoesNotReplaceRestoredPreferencesOrAnExplicitChoice() {
+        installed(200, 100)
+        prefs.edit().putString("uiSize", "large").commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("uiSize" to "large", "appColorScheme" to "dark"), prefs.all)
+        for (choice in listOf(Light, Auto, Dark)) {
+            assertTrue(AppColorScheme.save(prefs, choice))
+            val before = prefs.all
+            assertEquals(choice, AppColorScheme.initialize(context))
+            assertEquals(before, prefs.all)
+        }
+    }
+
+    @Test fun aLaterProfileInstallWithOnlyRestoredFilesStaysDark() {
+        installed(200, 100)
+        val restored = context.filesDir.resolve("terminal-fonts")
+        assertTrue(restored.mkdir())
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals("dark", prefs.getString("appColorScheme", null))
+        assertTrue(restored.isDirectory)
+    }
+
+    @Test fun aLaterProfileInstallWithOnlyAnotherStoreStaysDark() {
+        installed(200, 100)
+        val other = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+        other.edit().putBoolean("automatic", false).commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("automatic" to false), other.all)
+    }
+
+    @Test fun aMissingPackageUpdateTimeCannotProveAFreshProfile() {
+        installed(200, 0)
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals("dark", prefs.getString("appColorScheme", null))
+    }
+
     @Test fun anUntouchedOlderInstallCanHaveNoPreferencesAtAll() {
         installed(100, 200)
         val manager = context.getSystemService(UiModeManager::class.java)!!

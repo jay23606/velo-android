@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Stable
@@ -108,6 +109,9 @@ import io.github.yhzion.velo.ui.screenSafeDrawing
 
 private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
 
+/** The host draws behind both bars. Follow its decision even while a dialog remains open. */
+internal val LocalLightSystemBars = compositionLocalOf<Boolean?> { null }
+
 /**
  * The window of an overlay: as large as the screen's, the scrim over all of it, [content]
  * placed inside the safe area. It keeps the system bars as the screen's window has them, so
@@ -144,7 +148,7 @@ internal fun OverlayHost(
     Dialog(onDismissRequest, DialogProperties(dismissOnBackPress = closesOnBack, dismissOnClickOutside = closesOnTapOutside,
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
-        val light = !VeloTheme.colors.dark
+        val light = LocalLightSystemBars.current
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -154,9 +158,12 @@ internal fun OverlayHost(
             if (keepImeTarget) window.addFlags(FLAG_ALT_FOCUSABLE_IM)
             val bars = WindowInsetsCompat.Type.systemBars()
             val shown = activity?.window?.decorView?.let { ViewCompat.getRootWindowInsets(it) }?.isVisible(bars) ?: true
+            // The scrim is transparent or dims the host. The surface inside the safe area
+            // never supplies the bars' background. Outside MainActivity read the host window.
+            val host = if (light == null) activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) } else null
             WindowCompat.getInsetsController(window, view).run {
-                isAppearanceLightStatusBars = light
-                isAppearanceLightNavigationBars = light
+                isAppearanceLightStatusBars = light ?: host?.isAppearanceLightStatusBars ?: false
+                isAppearanceLightNavigationBars = light ?: host?.isAppearanceLightNavigationBars ?: false
                 if (!shown) {
                     systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     hide(bars)

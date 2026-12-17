@@ -1,8 +1,8 @@
 # Design tokens
 
-**Current app policy:** Velo uses the workspace's dark appearance throughout. The Light columns
-below record reference and comparison values, not a selectable Android theme. For the current
-settings layout, its controls and the reasons for their spacing, see [Settings design](settings-design.md).
+[Settings › Interface › Appearance](settings-design.md#appearance) offers Auto, Light and Dark.
+Auto follows Android. The Light columns below record the original reference measurements.
+[light.toml](../app/theme/light.toml) defines the shipped Light palette with the shared roles in `common.toml`.
 
 Velo's colours, corner radii, sizes and type were read from images of Rex for iOS, and the
 redesign canvas (boards Tokens, Controls, Overlays, Tile, KeyBar, Rail and Pane) then set the
@@ -10,7 +10,9 @@ values it draws. The redesign keeps the dark colours read from the images, adds 
 settings sheet and the raised card, and gives its sizes at the **Medium** size; a source that
 names a board is the redesign's. This file lists what was read, where, what is built from it,
 and what is still open. The tokens live in `app/src/main/java/io/github/yhzion/velo/ui/theme/`:
-the colours in `Tokens.kt`, the radii, sizes, spacing steps and text styles in `Metrics.kt`.
+`Tokens.kt` defines the surface roles and `Metrics.kt` resolves sizes, spacing and type.
+Gradle uses Python 3.11 or later to generate `ThemeTokens.kt` from [common.toml](../app/theme/common.toml),
+[dark.toml](../app/theme/dark.toml) and `light.toml` for each variant.
 `RedesignTokensTest` holds them against `app/src/test/resources/redesign/tokens.json`, the
 Tokens board's values copied by hand.
 
@@ -86,12 +88,11 @@ colour that differs between Dark and Light counts twice); a token whose value wa
 measured one to meet a contrast ratio counts as derived. The redesign's values are not in
 those counts; each names its board.
 
-Colours come in five groups, one per kind of surface, and every group has the same nineteen
-roles. A screen area reads the group of the surface it sits on. That is what lets the sidebar
-stay dark in Light: it has its own group, dark in both appearances, while the chrome and the
-overlays of Light are light. The fifth group, `sheet`, is the redesign's settings: chrome's
-fill with the sidebar's controls. The workspace's chrome (the rail, the key bar) keeps its own
-glass and its `#7FA6F5` accent, as the Rail and KeyBar boards draw them.
+The app has six surface groups. The workspace `backdrop` and `sidebar` stay dark.
+The `chrome`, `overlay` and `sheet` groups follow the resolved appearance.
+The expanded Settings column uses `settingsNav`. It shares the workspace sidebar in Dark
+and has its own fill and selected row in Light. Keycaps, pane focus and terminal search
+colours remain independent of the app scheme.
 
 Ruling kept: in every image, the light ones included, the sidebar, its "Search" field and the
 overview backdrop are black or near-black (L06, L09, D12, MB2). In Light they stay so.
@@ -126,7 +127,8 @@ overlays (AK `#A8AAB1`, M03 `#727271`; each moved until it reaches 4.5 over the 
 
 **Backdrop: around the panes and behind the tab overview. One set for both appearances** (`VeloTheme.colors.backdrop`)
 
-The app requests light system-bar icons over its dark surfaces, regardless of device appearance.
+System-bar icons follow the surface at the screen edges. The splash, Start and the workspace
+use light icons in both appearances. Transparent overlays inherit the host's icon contrast.
 
 | token | for | value | source |
 |---|---|---|---|
@@ -218,7 +220,10 @@ The app requests light system-bar icons over its dark surfaces, regardless of de
 | `onDanger` | Text on a [danger] fill (a destructive confirm button). | `#0B0C11` | derived | `#FFFFFF` | derived |
 | `selectedEdge` | Outline of a selected `ListRow`. | `#9EA2AA` | derived (#917): the sheet's, 4.23 over glass and 3.27 over the selected cell, where the glass's own edge is 2.38 and 1.84 | `#AEAFB3` | the `glassEdge`'s own: the light reference sets none |
 
-**Sheet: Settings, as the redesign draws it. Dark only** (`VeloTheme.colors.sheet`; Light uses chrome's)
+**Sheet in the Dark design** (`VeloTheme.colors.sheet`)
+
+Light uses a separate sheet with a `#F0F2F6` fill, white cards and `#DFE5EF` glass.
+The expanded navigation column has a `#E7ECF4` fill.
 
 | token | Dark | source |
 |---|---|---|
@@ -252,7 +257,7 @@ The app requests light system-bar icons over its dark surfaces, regardless of de
 | `paneFocus` | The edge of the pane that takes the keys. | `#7FA6F5` at 70 % | derived: chrome's accent at 70 %, the strength the app uses today | `#63A2F6` at 70 % | derived: the backdrop's accent at 70 %, as Dark's strength; chrome's #336FB1 reads 2.46 on black |
 
 The Settings categories use 20dp monochrome line icons. The open category takes the
-sidebar's `selected` fill, its `text` ink and a single end chevron. The other category
+navigation column's `selected` fill, its `text` ink and a single end chevron. The other category
 icons and labels use `textOnRaised`. Colors still identify status, updates, and user
 choices such as the pane highlight.
 
@@ -709,19 +714,20 @@ dp follow the mappings above.
 `ui/theme/Theme.kt`.
 
 ```kotlin
-@Composable fun VeloTheme(size: UiSize = UiSize.Large, content: @Composable () -> Unit)
-object VeloTheme { colors: VeloColors; surface: SurfaceColors; radii: VeloRadii; sizes: VeloSizes; type: VeloType; space: VeloSpace; size: UiSize; fun medium(value: Dp): Dp }
+@Composable fun VeloTheme(size: UiSize = UiSize.Large, paneHighlight: Color? = null,
+    colors: VeloColors = LocalAppAppearance.current.palette, content: @Composable () -> Unit)
+object VeloTheme { colors: VeloColors; surface: SurfaceColors; radii: VeloRadii; sizes: VeloSizes; type: VeloType; space: VeloSpace; uiSize: UiSize; fun medium(value: Dp): Dp }
 @Composable fun VeloSurface(colors: SurfaceColors, content: @Composable () -> Unit)
 fun rounded(radius: Dp): Shape
 val Capsule: Shape
 fun materialColors(s: SurfaceColors, scrim: Color): ColorScheme
 ```
 
-- `VeloTheme(size = app.settings.uiSize)` uses the same dark palette on every launch. An old
-  `colorScheme` preference does not override it. Interface size and terminal font remain independent.
+- `VeloTheme` reads the resolved `appColorScheme` from `LocalAppAppearance`. An unconfigured
+  composition defaults to Dark. Interface size and terminal font remain independent.
 - A screen area declares the surface it is on with `VeloSurface(VeloTheme.colors.sidebar) { … }`
-  (or `backdrop`, `chrome`, `overlay`, `sheet`); `VeloTheme` starts on chrome. The settings
-  panel (`SettingsPanelSurface`) is on `sheet`. Inside, every component
+  (or `backdrop`, `chrome`, `overlay`, `sheet`, `settingsNav`). `VeloTheme` starts on chrome. The settings
+  panel (`SettingsPanelSurface`) uses `sheet` with `settingsNav` in the expanded column. Each component
   reads `VeloTheme.surface` for the area beneath it.
 - The Material bridge: `VeloSurface` wraps its content in a `MaterialTheme` whose colour scheme,
   typography and shapes are made from the tokens of that surface (`materialColors`), and sets

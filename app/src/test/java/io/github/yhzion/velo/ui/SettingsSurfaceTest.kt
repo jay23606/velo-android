@@ -1,11 +1,16 @@
 package io.github.yhzion.velo.ui
 
+import android.view.Window
+import android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,19 +18,23 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import io.github.yhzion.velo.*
 import io.github.yhzion.velo.core.Remote
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.*
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /** Exercise the consumers, including the surface outside the composable that opens a popover. */
 @RunWith(RobolectricTestRunner::class)
@@ -47,6 +56,136 @@ class SettingsSurfaceTest {
             assertTrue("$name missing $color", (0 until pixels.height).any { y ->
                 (0 until pixels.width).any { x -> pixels[x, y] == color }
             })
+        }
+    }
+
+    private fun settings(route: SettingsRoute, prepare: (Settings) -> Unit = {}): FakeSettingsHost {
+        val host = FakeSettingsHost(RuntimeEnvironment.getApplication())
+        prepare(host.settings)
+        compose.setContent {
+            val scheme = if (colors.dark) AppColorScheme.Dark else AppColorScheme.Light
+            CompositionLocalProvider(LocalAppAppearance provides AppAppearance(scheme, colors.dark)) {
+                SettingsShellFrame(host, host, UnfoldedWidth, rememberSettingsSession(route), start = route)
+            }
+        }
+        return host
+    }
+
+    private fun contrast(first: Color, second: Color): Float {
+        val a = first.luminance() + 0.05f
+        val b = second.luminance() + 0.05f
+        return maxOf(a, b) / minOf(a, b)
+    }
+
+    private fun previewText(level: SettingsLevel, tag: String) {
+        settings(SettingsRoute(SettingsCategory.Keyboard, level, open = SettingsOpen(keyBarLayout = KeyBarLayout.TwoRows))) {
+            it.saveTwoRowWidth(320f)
+        }
+        for (palette in listOf(VeloPalettes.dark, VeloPalettes.light)) {
+            compose.runOnIdle { colors = palette }
+            val label = node(tag).performScrollTo().assertIsDisplayed()
+            val band = palette.backdrop
+            label.hasPaint(band.surface, band.secondary)
+            assertTrue(contrast(band.secondary, band.surface) >= 4.5f)
+        }
+    }
+
+    @Test fun keyFeelTitleReadsOnTheActualBlackBand() =
+        previewText(SettingsLevel.KeyFeel, "keyboard-try-title")
+
+    @Test fun lastTwoRowWidthReadsOnTheActualBlackBand() =
+        previewText(SettingsLevel.KeyBar, "keyboard-grid-width-note")
+
+    @Test fun textPresetKeepsItsFillAndOnlyNeedsAContrastingRimOnTheLightCard() {
+        val host = settings(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight))
+        val swatch = node("appearance-highlight-text")
+        val fill = opaque(HighlightPreset.Text.rgb)
+        val radius = with(compose.density) { 20.dp.roundToPx() }
+        val y = with(compose.density) { 4.dp.roundToPx() } + radius
+        for (palette in listOf(VeloPalettes.dark, VeloPalettes.light)) {
+            compose.runOnIdle { colors = palette }
+            val pixels = swatch.assertIsNotSelected().captureToImage().toPixelMap()
+            val x = pixels.width / 2
+            val card = pixels[x - radius - 6, y]
+            assertEquals(palette.sheet.raised, card)
+            assertEquals(fill, pixels[x, y])
+            val rim = (x - radius - 2..x - radius + 2).map { pixels[it, y] }
+            if (palette.dark) {
+                // Keep the old translucent white edge, with no dark outline on the bright disc.
+                val hairline = Color.White.copy(alpha = 0.18f).compositeOver(card)
+                assertTrue("Dark rim: $rim", rim.any { contrast(it, hairline) < 1.02f })
+            } else {
+                assertTrue("Text needs a visible outline: $rim", rim.any { contrast(it, card) >= 3f })
+            }
+        }
+        swatch.performClick().assertIsSelected()
+        assertEquals(HighlightPreset.Text, host.settings.paneHighlight.preset)
+        for (palette in listOf(VeloPalettes.light, VeloPalettes.dark)) {
+            compose.runOnIdle { colors = palette }
+            val pixels = swatch.captureToImage().toPixelMap()
+            val x = pixels.width / 2
+            val ring = radius + with(compose.density) { 4.dp.roundToPx() }
+            assertEquals(palette.sheet.text, pixels[x - ring, y])
+            assertTrue("check on Text", (x - 12..x + 12).any { pixels[it, y] == VeloPalettes.dark.sheet.onAccent })
+        }
+    }
+
+    @Test fun customSummaryKeepsTheExactColourAndOutlinesOnlyLowContrastFills() {
+        val host = settings(SettingsRoute(SettingsCategory.Workspace))
+        val row = node("appearance-highlight-row")
+        for (palette in listOf(VeloPalettes.light, VeloPalettes.dark)) {
+            for (rgb in listOf(0xFFFFFF, 0x000000, 0x949494, 0x959595)) {
+                compose.runOnIdle {
+                    colors = palette
+                    host.settings.savePaneHighlight(PaneHighlight(null, rgb))
+                }
+                val value = node("appearance-highlight-value").assertTextEquals("Custom ${hexOf(rgb)}")
+                val pixels = row.captureToImage().toPixelMap()
+                // The 12dp sample follows the summary after a 12dp gap.
+                val right = value.fetchSemanticsNode().boundsInRoot.right - row.fetchSemanticsNode().boundsInRoot.left
+                val start = right.toInt() + with(compose.density) { 12.dp.roundToPx() }
+                val x = start + with(compose.density) { 6.dp.roundToPx() }
+                val y = pixels.height / 2
+                val card = pixels[start - 4, y]
+                val fill = opaque(rgb)
+                assertEquals(palette.sheet.raised, card)
+                assertEquals(fill, pixels[x, y])
+                val edge = (start..start + 3).map { pixels[it, y] }
+                if (contrast(fill, card) < 3f) {
+                    assertTrue("outline on $card: $edge", edge.any { contrast(it, card) >= 3f })
+                } else {
+                    assertTrue("no outline needed: $edge", edge.drop(1).all { it == fill })
+                }
+            }
+        }
+    }
+
+    @Test fun aMenuWithoutTheActivityProviderInheritsEachBarAndKeepsTheImeTarget() {
+        lateinit var host: Window
+        var open by mutableStateOf(false)
+        compose.setContent {
+            host = LocalActivity.current!!.window
+            VeloTheme(colors = colors) {
+                VeloMenu(open, { open = false }, keepImeTarget = true) { MenuItem("Close", { open = false }) }
+            }
+        }
+        for (status in listOf(true, false)) {
+            compose.runOnIdle {
+                val bars = WindowCompat.getInsetsController(host, host.decorView)
+                bars.isAppearanceLightStatusBars = status
+                bars.isAppearanceLightNavigationBars = !status
+                open = true
+            }
+            compose.onNodeWithText("Close").assertExists()
+            compose.runOnIdle {
+                val dialog = ShadowDialog.getLatestDialog().window!!
+                val bars = WindowCompat.getInsetsController(dialog, dialog.decorView)
+                assertEquals(status, bars.isAppearanceLightStatusBars)
+                assertEquals(!status, bars.isAppearanceLightNavigationBars)
+                assertEquals(FLAG_ALT_FOCUSABLE_IM, dialog.attributes.flags and FLAG_ALT_FOCUSABLE_IM)
+            }
+            compose.onNodeWithText("Close").performClick()
+            compose.onNodeWithText("Close").assertDoesNotExist()
         }
     }
 

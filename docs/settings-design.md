@@ -8,11 +8,11 @@ Settings opens over the current screen and respects safe areas. With both window
 
 The sizes below refer to Medium. The original SetNav and Set* boards predate the current controls.
 
-- **Categories.** A 20dp line icon and the name share a single row. The selected page uses the sidebar's selected fill, a semibold label, and a trailing chevron. The keyboard focus outline moves separately. General's update dot continues to signal an unread update.
+- **Categories.** A 20dp line icon and the name share a single row. The selected page uses the navigation column's selected fill, a semibold label, and a trailing chevron. The keyboard focus outline moves separately. General's update dot continues to signal an unread update.
 - **One column.** The list includes a short description and a disclosure chevron on every row. The page header has a back button and a close button. It grows with a wrapping title. The page has 16dp side margins.
 - **Two columns.** The sheet has 8dp outer margins and an 820dp width limit. The sidebar starts at 236dp. `settingsListWidth` measures the widest selected title and its symbols, including the update dot. It reserves room in the detail column for switch labels and color choices. Changing categories keeps the divider still. The page has 24dp side margins.
 
-The opaque surface is `sheet` (the redesign's settings: chrome's fill with the sidebar's controls), and the category column takes the `sidebar` fill; menus and confirmations use `overlay`. A card that stands out of a page is `RaisedCard` (`colors.raised`). The interface stays dark regardless of Android appearance. A glass border or small glass control does not make the entire sheet translucent. Use `onAccent` and `onDanger` for text on their respective fills.
+The header, detail page and single-column list use the opaque `sheet` surface. The expanded category column uses `settingsNav`, which shares `sidebar` in Dark and has its own light surface in Light. Menus and confirmations use `overlay`. Group cards use the current surface's `raised` fill. A glass border or small glass control does not make the entire sheet translucent. Use `onAccent` and `onDanger` for text on their respective fills.
 
 ### Search and state
 
@@ -50,7 +50,13 @@ The [concentric corner guidance](https://developer.apple.com/videos/play/wwdc202
 
 ## Interface
 
-**Appearance › Size** changes interface typography and spacing. The [terminal font size](#typography) has its own control.
+### Appearance
+
+**Size** changes interface typography and spacing. The [terminal font size](#typography) has its own control.
+
+**Color scheme** offers Auto, Light and Dark. Auto follows Android's current light or dark appearance. Choosing Auto clears Velo's app override on Android 12 and later. Light and Dark keep the chosen appearance as the system changes. The workspace backdrop and sidebar stay dark. Keycaps retain their colors. Terminal colors and search highlights are independent of this setting.
+
+Velo keeps the saved choice across updates and restores. A fresh install starts on Auto, including a new Android user or work profile that installs an existing package. If no choice is saved, Velo keeps Dark when it detects an upgrade, finds previous Velo data or cannot verify the installation times. The retired `colorScheme` key does not select a mode.
 
 ### Toolbar
 
@@ -88,7 +94,7 @@ are separate from the tab artwork.
 
 **Pane style** selects Comfortable (default) or Compact and updates pane padding. **Highlight color** and **Customize panes** each open directly from Panes. Back from either page returns to Interface.
 
-**Highlight color** shows the selected color and a picture of two panes, the left one with the edge. The swatches sit four to a row, or two or one when the labels need the space. The presets are Accent (default), Blue, Green, Yellow, Cyan, Magenta, and Text. **Custom** remembers its last color, even after a preset is selected. The saturation and brightness area, hue slider, and hex field apply changes immediately. Hex accepts six digits with or without `#`; low contrast against black produces a warning rather than rejecting the color.
+**Highlight color** shows the selected color and a picture of two panes, the left one with the edge. Preset swatches and the summary dot keep their original colors and gain an outline only below 3:1 contrast against the card. The swatches sit four to a row, or two or one when the labels need the space. The presets are Accent (default), Blue, Green, Yellow, Cyan, Magenta, and Text. **Custom** remembers its last color, even after a preset is selected. The saturation and brightness area, hue slider, and hex field apply changes immediately. Hex accepts six digits with or without `#`; low contrast against black produces a warning rather than rejecting the color.
 
 **Customize panes** groups two choices.
 
@@ -115,7 +121,7 @@ Search matches font names by case-insensitive substring; **Monospaced** and **Al
 
 ### Colors
 
-The server supplies the terminal palette for each pane. These controls affect how Velo renders terminal text. The surrounding app stays dark.
+The server supplies the terminal palette for each pane. These controls affect how Velo renders terminal text. The app's [Color scheme](#appearance) is separate.
 
 - **Improve text contrast** is on by default. Text whose color contrasts with its cell's background by less than 4.5 to 1 (WCAG 2.2, level AA) is lightened or darkened, whichever change is smaller, until it reads. The background is unchanged, and text that already reads is drawn as the program chose it. The rule is the core's (`native/src/term/Contrast.zig`, setting `textContrast`).
 - **Bold text uses bright colors** offers Off (default), Always, In light themes and In dark themes.
@@ -314,7 +320,7 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 | Area | Keys |
 | --- | --- |
-| Interface › Appearance | `uiSize` |
+| Interface › Appearance | `uiSize`, `appColorScheme` (`auto`, `light`, `dark`) |
 | Interface › Toolbar | `railPosition`, `railSwitchAction`, `railOnLeft` |
 | Interface › Toolbar › Customize tabs | `tabIconColorMode`, `shellIconTheme`, `overviewLayout`, `lastTabClose` |
 | Interface › Panes | `paneStyle` |
@@ -354,17 +360,18 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 ## Settings migration table (#1068)
 
-The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 79 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
+The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 80 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
 
 - **Baseline (93)** includes Appearance 19, Workspace 8, Keyboard 20, Notifications 20, Remotes 18 and About 8.
-- **Current catalog (93)** includes Interface 13, Terminal 14, Keyboard 20, Notifications 20, Remote Hosts 17 and General 9.
-- **Additions since baseline.** No catalog entries were added through `0ae1b91f`. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
+- **Current catalog (94)** includes Interface 14, Terminal 14, Keyboard 20, Notifications 20, Remote Hosts 17 and General 9.
+- **Additions since baseline.** No catalog entries were added through `0ae1b91f`. Color scheme adds one Interface entry. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
 
 Each line in the third column pairs a search title with its normal jump tag or a page top. Several titles share a destination. Paths include section headings. Only the [subpages](#page-routes-and-actions-outside-the-catalog) add a Back step. The [preference keys](#preference-keys) stay in their existing stores, with `velo` as the default. Terminal choices apply across this phone's connections.
 
 | Baseline group | Current destination | Search title → row or page | Scope and preference family | Migration issue |
 | --- | --- | --- | --- | --- |
 | Appearance › Display | Interface › Appearance | Size → `appearance-size` | Phone, `uiSize` | #1085 |
+| New | Interface › Appearance | Color scheme → `appearance-color-scheme` | Phone, `appColorScheme` | New setting |
 | Appearance › Display | Interface › Panes | Pane style → `appearance-pane-style` | Phone and terminal padding, `paneStyle` | #1085 |
 | Appearance › Display | Interface › Panes › Highlight color | Highlight color → `Highlight` top<br>Custom color → `appearance-highlight-picker` | Phone, `paneHighlight`, `paneHighlightCustom` | #1085 |
 | Appearance › Program icons | Interface › Toolbar › Customize tabs › Tab icons | Show colored icons → `appearance-icon-color`<br>Shell icon color → `appearance-shell-theme` | Phone, `tabIconColorMode`, `shellIconTheme` | #1082 |

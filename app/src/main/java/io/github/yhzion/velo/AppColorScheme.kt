@@ -39,8 +39,8 @@ internal enum class AppColorScheme(private val saved: String, val darkOverride: 
             return if (save(prefs, initial)) initial else Dark
         }
 
-        // An untouched install can have no prefs even after an update. Matching positive times
-        // are necessary but cannot, on their own, rule out a transfer of old user data.
+        // firstInstallTime is per user. A new profile can install an existing package after
+        // its last update. Missing times or a later update cannot prove a fresh install.
         private fun looksFresh(context: Context): Boolean {
             val info = try {
                 context.packageManager.getPackageInfo(context.packageName, 0)
@@ -49,7 +49,7 @@ internal enum class AppColorScheme(private val saved: String, val darkOverride: 
             } catch (_: SecurityException) {
                 return false
             }
-            if (info.firstInstallTime <= 0 || info.firstInstallTime != info.lastUpdateTime) return false
+            if (info.lastUpdateTime <= 0 || info.firstInstallTime < info.lastUpdateTime) return false
 
             val files = context.filesDir
             return listOf("terminal-fonts", "tailscale", "ssh").none { files.resolve(it).exists() }

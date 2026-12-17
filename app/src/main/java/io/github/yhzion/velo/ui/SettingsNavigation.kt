@@ -92,7 +92,7 @@ internal fun CategoryList(nav: SettingsNavState, chevrons: Boolean, modifier: Mo
                 horizontalArrangement = Arrangement.spacedBy(space.s12),
             ) {
                 CategoryIcon(painterResource(category.icon), Modifier.testTag("settings-nav-$id-icon"), ink)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.captionGap)) {
                     Text(category.title, Modifier.fillMaxWidth().testTag("settings-nav-$id-label"), style = if (selected) type.selectedNavigation else type.body, color = ink)
                     if (chevrons) Text(if (category == SettingsCategory.About) nav.about else category.summary,
                         Modifier.fillMaxWidth().testTag("settings-nav-$id-summary"), style = type.caption, color = c.secondary)

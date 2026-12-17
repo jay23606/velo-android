@@ -975,8 +975,8 @@ Behaviour:
   `textContrast` (true or false) → `setTextContrast` on all panes (#653: text too close to its
   background in contrast is drawn in a color that reads, the rule of `term/Contrast.zig`). The
   [Terminal › Typography](settings-design.md#typography) and [Terminal › Colors](settings-design.md#colors)
-  controls affect terminal rendering. The server supplies the pane palette. The app stays dark
-  and Interface › Appearance › Size scales the Android controls independently.
+  controls affect terminal rendering. The server supplies the pane palette. Interface › Appearance
+  controls the size and color scheme of the Android interface independently.
 - Clear and Reset Terminal (#647; see "Clear or reset a terminal"): both ask the server by block ID.
 - Stashing panes. A stashed pane is a block of a minimized floating layer: hidden, still
   running. Each request is checked against the held view of the selected session right

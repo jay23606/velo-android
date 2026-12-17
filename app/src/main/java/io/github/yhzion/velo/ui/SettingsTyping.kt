@@ -267,7 +267,7 @@ private fun TryIt(s: Settings, sounds: TypingSounds, feel: KeyFeelPlayer, tap: A
     }
     KeyBarBand(s, "keyboard-try", spacing = VeloTheme.space.s10) { radius ->
         Text("Try your key feel", Modifier.testTag("keyboard-try-title").semantics { contentDescription = TryBarName; heading() },
-            style = textAt(12f).paragraph(TryTitleLine), color = VeloTheme.surface.secondary)
+            style = textAt(12f).paragraph(TryTitleLine), color = VeloTheme.colors.backdrop.secondary)
         // One row whatever the window: the bar is a sample of keys, not the saved layout.
         KeyBar(TryKeys, modifiers.latched, Modifier, radius = radius, upright = false, locked = modifiers.locked,
             onTouch = { key, touch ->

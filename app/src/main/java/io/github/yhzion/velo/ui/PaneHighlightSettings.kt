@@ -69,6 +69,7 @@ import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
+import io.github.yhzion.velo.ui.theme.SurfaceColors
 import io.github.yhzion.velo.ui.theme.VeloSlider
 import io.github.yhzion.velo.ui.theme.VeloTextField
 import io.github.yhzion.velo.ui.theme.VeloPalettes
@@ -78,6 +79,13 @@ import io.github.yhzion.velo.ui.theme.shownSetting
 
 /** A 0xRRGGBB colour, opaque. */
 fun opaque(rgb: Int): Color = Color(0xFF000000.toInt() or (rgb and 0xFFFFFF))
+
+/** Keep the chosen RGB intact. Only a disc that blends into its card needs a contrasting edge. */
+internal fun SurfaceColors.swatchOutline(fill: Color): Color? {
+    val a = fill.luminance() + 0.05f
+    val b = raised.luminance() + 0.05f
+    return if (maxOf(a, b) / minOf(a, b) < MinHighlightContrast) text else null
+}
 
 /** The hue track of the custom picker: red through the hues back to red. */
 private val HueTrack = listOf(0f, 60f, 120f, 180f, 240f, 300f, 359f).map { opaque(Hsv(it, 1f, 1f).rgb()) }
@@ -246,8 +254,8 @@ private fun Swatch(fill: Color?, ring: Brush?, selected: Boolean, empty: Boolean
                 if (fill != null) drawCircle(fill, r * 0.7f - 2.dp.toPx(), centre)
             } else if (fill != null) {
                 drawCircle(fill, r, centre)
-                // A hairline around the disc, so that Text's near-white reads as a disc on the card.
-                drawCircle(Color.White.copy(alpha = 0.18f), r, centre, style = Stroke(hairline.toPx()))
+                val rim = c.swatchOutline(fill) ?: Color.White.copy(alpha = 0.18f)
+                drawCircle(rim, r, centre, style = Stroke(hairline.toPx()))
             }
         }
         val mark = if (selected) Icons.Default.Check else if (empty) Icons.Default.Add else null

@@ -3,10 +3,14 @@ package io.github.yhzion.velo.ui
 import android.app.Instrumentation
 import android.content.Context
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
@@ -16,6 +20,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.AppAppearance
@@ -28,6 +33,7 @@ import io.github.yhzion.velo.VeloApplication
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloTheme
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -180,6 +186,34 @@ class InterfaceColorSchemeTest {
         compose.runOnIdle { assertTrue(app.selectAppColorScheme(store, Light)) }
         selected(Light)
         compose.searchInput().assertIsFocused().assertTextContains("dark")
+    }
+
+    @Test fun thePanelCanFoldWhileTheDialogConfigurationStillReportsTheOldWidth() {
+        val fake = FakeSettingsHost(app)
+        var dialogWidth = 0
+        compose.setContent {
+            input = LocalInputModeManager.current
+            dialogWidth = LocalConfiguration.current.screenWidthDp
+            session = rememberSettingsSession(SettingsRoute(SettingsCategory.Workspace))
+            VeloTheme(UiSize.Medium) {
+                Box(Modifier.requiredSize(width.dp, ShellHeight.dp)) {
+                    SettingsPanel(fake, {}, session = session, windowSize = DpSize(width.dp, ShellHeight.dp))
+                }
+            }
+        }
+        selected(Dark)
+        compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+        val auto = option("Auto").requestFocus().assertIsFocused().assertIsNotSelected()
+        val original = session
+        for (next in listOf(UnfoldedWidth, 320, UnfoldedWidth)) {
+            compose.runOnIdle { width = next }
+            selected(Dark)
+            assertEquals(UnfoldedWidth, dialogWidth)
+            assertSame(original, session)
+            val nav = compose.drawn("settings-nav-column")
+            if (next == UnfoldedWidth) nav.assertIsDisplayed() else nav.assertDoesNotExist()
+            auto.assertIsFocused().assertIsNotSelected()
+        }
     }
 
     @Test fun aFailedSaveLeavesThePublishedChoiceSelected() {
