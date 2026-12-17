@@ -372,9 +372,8 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             if (depth == 0) return super.performHandwritingGesture(gesture, executor, consumer)
             val selects = gesture is SelectGesture || gesture is SelectRangeGesture
             if (tail.isNotEmpty()) {
-                // A gesture can insert fallback text. Keep it after the key, or cancel
-                // the request if the IME abandons this batch.
-                val changesText = !selects || !gesture.fallbackText.isNullOrEmpty()
+                // Even an empty fallback can delete the selection if the gesture misses.
+                val changesText = !selects || gesture.fallbackText != null
                 if (changesText) pendingText = true
                 tail.add(Edit({
                     target.performHandwritingGesture(gesture, executor, consumer)
@@ -460,9 +459,15 @@ internal class PromptEditor(private val view: View? = null, private val state: T
             // A subsequent explicit Go still requests the batch's final text.
             val prior = pendingGo
             tail.add(Edit({
-                val before = if (prior?.fromEnter == true && pendingGo === prior) state.text.toString() else null
+                val before = state.text.toString()
+                val revision = textRevision
                 val sent = dispatch(host, key, source)
-                if (before != null && pendingGo === prior && !state.text.contentEquals(before)) pendingGo = null
+                if (current === this && !state.text.contentEquals(before)) {
+                    // Undo and redo bypass InputTransformation. Count the change here,
+                    // before the next queued Go check, without releasing the delete hold.
+                    if (textRevision == revision) textRevision++
+                    if (prior?.fromEnter == true && pendingGo === prior) pendingGo = null
+                }
                 sent
             }, key = key, source = source, mayChangeText = key.mayChangeText))
             return true

@@ -15,6 +15,7 @@ import android.view.inputmethod.HandwritingGesture
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InsertGesture
 import android.view.inputmethod.SelectGesture
+import android.view.inputmethod.SelectRangeGesture
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -2280,6 +2281,127 @@ class ScriptPromptPaletteTest {
 
     @Test fun handwritingFallbackFollowsDeleteInTheSameBatch() = handwritingAfterDelete(abort = false)
     @Test fun closingTheBatchCancelsTheUndeliveredGesture() = handwritingAfterDelete(abort = true)
+
+    private fun selectAfterCopy(fallback: String?, range: Boolean = false, click: Boolean = false, end: Boolean = false) {
+        show(branchInput)
+        tapField()
+        // Miss the letters inside the field so Compose must decide whether to use the fallback.
+        val box = compose.onNodeWithTag("palette-input", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val location = IntArray(2)
+        compose.runOnIdle { view.getLocationOnScreen(location) }
+        val x = location[0] + box.right - 40f
+        val y = location[1] + box.center.y
+        val area = RectF(x - 10f, y - 10f, x + 10f, y + 10f)
+        val gesture = if (range) {
+            SelectRangeGesture.Builder().setGranularity(HandwritingGesture.GRANULARITY_CHARACTER)
+                .setSelectionStartArea(RectF(area).apply { offset(-32f, 0f) }).setSelectionEndArea(area)
+                .apply { if (fallback != null) setFallbackText(fallback) }.build()
+        } else {
+            SelectGesture.Builder().setGranularity(HandwritingGesture.GRANULARITY_CHARACTER).setSelectionArea(area)
+                .apply { if (fallback != null) setFallbackText(fallback) }.build()
+        }
+        val results = mutableListOf<Int>()
+        lateinit var connection: InputConnection
+        ime {
+            connection = this
+            assertTrue(setSelection(0, 4))
+            assertTrue(beginBatchEdit())
+            performContextMenuAction(android.R.id.copy)
+            performHandwritingGesture(gesture, Runnable::run) { results.add(it) }
+        }
+        val field = compose.onNode(hasSetTextAction()).fetchSemanticsNode().config
+        assertEquals("main", field[SemanticsProperties.EditableText].text)
+        assertEquals(TextRange(0, 4), field[SemanticsProperties.TextSelectionRange])
+        assertTrue(results.isEmpty())
+        assertTrue(answers.isEmpty())
+        if (end) {
+            compose.runOnIdle { assertFalse(connection.endBatchEdit()) }
+            fieldAt("", 0)
+        }
+        val create = compose.onNodeWithText("Create").assertIsDisplayed()
+        if (click) create.performSemanticsAction(SemanticsActions.OnClick) else create.performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals(listOf(PromptAnswer.Text(if (end) "" else "main")), answers)
+            val result = when {
+                end -> InputConnection.HANDWRITING_GESTURE_RESULT_FALLBACK
+                fallback == null -> InputConnection.HANDWRITING_GESTURE_RESULT_FAILED
+                else -> InputConnection.HANDWRITING_GESTURE_RESULT_CANCELLED
+            }
+            assertEquals(listOf(result), results)
+        }
+    }
+
+    @Test fun tappingCreateCancelsAnEmptySelectionFallback() = selectAfterCopy("")
+    @Test fun clickingCreateCancelsAnEmptySelectionFallback() = selectAfterCopy("", click = true)
+    @Test fun tappingCreateCancelsAnEmptyRangeFallback() = selectAfterCopy("", range = true)
+    @Test fun tappingCreateCancelsANonemptySelectionFallback() = selectAfterCopy("x")
+    @Test fun aSelectionWithoutFallbackCanFinishOnTap() = selectAfterCopy(null)
+    @Test fun endingTheBatchAppliesTheEmptyFallbackBeforeCreate() = selectAfterCopy("", end = true)
+
+    private fun InputConnection.undoNow(hardware: Boolean = false) {
+        val now = SystemClock.uptimeMillis()
+        val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        val device = if (hardware) 1 else KeyCharacterMap.VIRTUAL_KEYBOARD
+        val flags = if (hardware) 0 else KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val key = object : KeyEvent(now, now + action, action, KeyEvent.KEYCODE_Z, 0, ctrl, device, 0, flags, InputDevice.SOURCE_KEYBOARD) {
+                override fun getUnicodeChar() = 0
+                override fun getUnicodeChar(metaState: Int) = 0
+            }
+            if (hardware) view.dispatchKeyEvent(key) else assertTrue(sendKeyEvent(key))
+        }
+    }
+
+    private fun afterDeleteRestart(text: String, cursor: Int, submits: Boolean, actions: InputConnection.() -> Unit) {
+        show(branchInput)
+        tapField()
+        lateinit var next: InputConnection
+        ime {
+            assertTrue(setSelection(4, 4))
+            sendImeKey(KeyEvent.KEYCODE_DEL)
+            // Run the new batch before the previous connection's posted delete callback.
+            next = checkNotNull(view.onCreateInputConnection(EditorInfo()))
+            assertEquals("mai", next.getTextBeforeCursor(8, 0)?.toString())
+            assertTrue(next.beginBatchEdit())
+            next.actions()
+            assertTrue(answers.isEmpty())
+            assertFalse(next.endBatchEdit())
+        }
+        fieldAt(text, cursor)
+        compose.runOnIdle {
+            if (!submits) {
+                assertTrue(answers.isEmpty())
+                next.go()
+            }
+            assertEquals(listOf(PromptAnswer.Text(text)), answers)
+        }
+    }
+
+    @Test fun firstGoAfterImeUndoUsesRestoredText() = afterDeleteRestart("main", 4, submits = true) {
+        undoNow()
+        go()
+    }
+
+    @Test fun firstGoAfterWindowUndoUsesRestoredText() = afterDeleteRestart("main", 4, submits = true) {
+        undoNow(hardware = true)
+        go()
+    }
+
+    @Test fun aGoBeforeUndoCannotUseTheRestoredText() = afterDeleteRestart("main", 4, submits = false) {
+        sendImeKey(KeyEvent.KEYCODE_FORWARD_DEL) // At the end this changes nothing.
+        go()
+        undoNow()
+    }
+
+    @Test fun aGoAfterOnlyAnArrowStillWaitsForANewRequest() = afterDeleteRestart("mai", 2, submits = false) {
+        sendImeKey(KeyEvent.KEYCODE_DPAD_LEFT)
+        go()
+    }
+
+    @Test fun firstGoAfterAnOrdinaryCommitUsesRestoredText() = afterDeleteRestart("main", 4, submits = true) {
+        assertTrue(commitText("n", 1))
+        go()
+    }
 
     // Keep selection, key acceptance and delivery distinct. A restart can happen in the
     // same UI callback as sendKeyEvent, before the window sees either DOWN or UP.
