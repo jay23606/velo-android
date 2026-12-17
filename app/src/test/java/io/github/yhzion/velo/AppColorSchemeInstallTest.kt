@@ -28,6 +28,11 @@ class AppColorSchemeInstallTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val prefs by lazy { context.getSharedPreferences("velo", Context.MODE_PRIVATE) }
 
+    private fun profileWith(local: FakePrefs) = object : ContextWrapper(context) {
+        override fun getSharedPreferences(name: String, mode: Int) =
+            if (name == "velo") local else super.getSharedPreferences(name, mode)
+    }
+
     private fun installed(first: Long, updated: Long) {
         shadowOf(context.packageManager).installPackage(PackageInfo().apply {
             packageName = context.packageName
@@ -56,10 +61,7 @@ class AppColorSchemeInstallTest {
     @Test fun aNewProfileInstalledAfterThePackageUpdateKeepsAutoOnRestart() {
         installed(200, 100)
         val local = FakePrefs()
-        val profile = object : ContextWrapper(context) {
-            override fun getSharedPreferences(name: String, mode: Int) =
-                if (name == "velo") local else super.getSharedPreferences(name, mode)
-        }
+        val profile = profileWith(local)
         assertEquals(Auto, AppColorScheme.initialize(profile))
         local.crash()
         assertEquals("auto", local.getString("appColorScheme", null))
@@ -164,6 +166,25 @@ class AppColorSchemeInstallTest {
         assertEquals(truncated, xml.readText())
     }
 
+    @Test fun aCorruptLegacyBackupCannotBeReplacedWithAStartupDefault() {
+        installed(100, 100)
+        val backup = context.dataDir.resolve("shared_prefs/velo.xml.bak")
+        backup.parentFile!!.mkdirs()
+        val truncated = """<map><string name="colorScheme">light"""
+        backup.writeText(truncated)
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertTrue(prefs.all.isEmpty())
+        // Android may move the backup back to the primary path when loading it.
+        assertEquals(truncated, listOf(backup, backup.resolveSibling("velo.xml")).single { it.exists() }.readText())
+    }
+
+    @Test fun theMigrationAloneIsNeverProofOfAFreshInstall() {
+        installed(100, 100)
+        prefs.edit().putBoolean("tailnetControlLocked", false).commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to "dark"), prefs.all)
+    }
+
     @Test fun missingPackageInformationCannotProveAFreshInstall() {
         val unknown = object : ContextWrapper(context) {
             override fun getPackageName() = "missing.package"
@@ -187,16 +208,34 @@ class AppColorSchemeInstallTest {
         assertEquals(Auto, AppColorScheme.initialize(denied))
     }
 
+    @Test fun theMigrationPreservesTheFirstDecisionOnlyForTheSameInstall() {
+        retryAfterMigration(first = 100, expected = Auto)
+        retryAfterMigration(first = 300, expected = Dark)
+    }
+
+    private fun retryAfterMigration(first: Long, expected: AppColorScheme) {
+        installed(100, 100)
+        val local = FakePrefs().apply { commitsFail = true }
+        val profile = profileWith(local)
+        assertEquals(Dark, AppColorScheme.initialize(profile))
+        Settings(local)
+        local.commitsFail = false
+        local.flush()
+        local.crash()
+        installed(first, first)
+        assertEquals(expected, AppColorScheme.initialize(profile))
+        local.crash()
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to expected.name.lowercase()), local.all)
+    }
+
     @Test fun anInitialWriteFailureFallsBackToDarkAndCanBeRetried() {
         installed(100, 100)
         val local = FakePrefs().apply { commitsFail = true }
-        val full = object : ContextWrapper(context) {
-            override fun getSharedPreferences(name: String, mode: Int) =
-                if (name == "velo") local else super.getSharedPreferences(name, mode)
-        }
+        val full = profileWith(local)
         assertEquals(Dark, AppColorScheme.initialize(full))
         assertFalse(local.contains("appColorScheme"))
         local.crash()
+        assertTrue(local.all.isEmpty())
         local.commitsFail = false
         assertEquals(Auto, AppColorScheme.initialize(full))
         local.crash()

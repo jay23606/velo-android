@@ -68,7 +68,10 @@ class VeloApplication : Application() {
 
     /** Main thread. Only an explicit choice writes. A rejected commit leaves both modes alone. */
     internal fun selectAppColorScheme(settings: Settings, scheme: AppColorScheme): Boolean {
-        if (scheme == appearance.scheme) return true
+        // The displayed Dark fallback may have no saved choice yet.
+        if (scheme == appearance.scheme) {
+            return settings.savedAppColorScheme == scheme || settings.saveAppColorScheme(scheme)
+        }
         if (!settings.saveAppColorScheme(scheme)) return false
         appearance = applyAppColorScheme(scheme)
         return true

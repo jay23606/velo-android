@@ -17,6 +17,7 @@ internal enum class AppColorScheme(private val saved: String, val darkOverride: 
         private const val STORE = "velo"
         // The retired "colorScheme" can still be present on upgraded phones.
         private const val KEY = "appColorScheme"
+        private const val PENDING_AUTO = "appColorSchemePendingInstall"
         private val otherStores = setOf("velo-ssh", "app_updates", "rex_servers", "notification_permission", "next-actions")
 
         /**
@@ -26,51 +27,85 @@ internal enum class AppColorScheme(private val saved: String, val darkOverride: 
         @Synchronized fun initialize(context: Context): AppColorScheme {
             val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
             if (prefs.contains(KEY)) return read(prefs)
-            var initial = Dark
-            if (prefs.all.isEmpty()) {
+            val values = prefs.all
+            val pending = values[PENDING_AUTO] as? Long
+            var freshInstall: Long? = null
+            if (values.isEmpty()) {
                 // Android also returns an empty map for malformed XML. Never replace such a file
                 // with just the initial choice. A transfer may have brought back other stores.
                 val dir = context.dataDir.resolve("shared_prefs")
                 val files = if (!dir.exists()) emptyArray() else dir.list() ?: return Dark
                 val stores = files.map { it.substringBefore('.') }
                 if (STORE in stores) return Dark
-                if (stores.none { it in otherStores } && looksFresh(context)) initial = Auto
+                if (stores.none { it in otherStores }) freshInstall = freshInstallTime(context)
+            } else if (pending != null && pending > 0) {
+                // Only retry this installation's own decision, even after an in-place update.
+                // A migration key alone or a different install time is not enough.
+                val info = packageInfo(context) ?: return Dark
+                if (info.firstInstallTime <= 0 || info.lastUpdateTime <= 0) return Dark
+                if (pending == info.firstInstallTime) freshInstall = pending
             }
-            return if (save(prefs, initial)) initial else Dark
+            val initial = if (freshInstall == null) Dark else Auto
+            return if (write(prefs, initial, freshInstall)) initial else Dark
+        }
+
+        private fun packageInfo(context: Context) = try {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (_: SecurityException) {
+            null
         }
 
         // firstInstallTime is per user. A new profile can install an existing package after
         // its last update. Missing times or a later update cannot prove a fresh install.
-        private fun looksFresh(context: Context): Boolean {
-            val info = try {
-                context.packageManager.getPackageInfo(context.packageName, 0)
-            } catch (_: PackageManager.NameNotFoundException) {
-                return false
-            } catch (_: SecurityException) {
-                return false
-            }
-            if (info.lastUpdateTime <= 0 || info.firstInstallTime < info.lastUpdateTime) return false
-
+        private fun freshInstallTime(context: Context): Long? {
+            val info = packageInfo(context) ?: return null
+            if (info.lastUpdateTime <= 0 || info.firstInstallTime < info.lastUpdateTime) return null
             val files = context.filesDir
-            return listOf("terminal-fonts", "tailscale", "ssh").none { files.resolve(it).exists() }
+            if (listOf("terminal-fonts", "tailscale", "ssh").any { files.resolve(it).exists() }) return null
+            return info.firstInstallTime
         }
 
-        private fun stored(prefs: SharedPreferences): String? = try {
-            prefs.getString(KEY, null)
-        } catch (_: ClassCastException) {
-            Dark.saved
+        fun read(prefs: SharedPreferences): AppColorScheme = savedChoice(prefs) ?: Dark
+
+        @Synchronized fun savedChoice(prefs: SharedPreferences): AppColorScheme? {
+            val value = try {
+                prefs.getString(KEY, null)
+            } catch (_: ClassCastException) {
+                null
+            }
+            return entries.firstOrNull { it.saved == value }
         }
 
-        @Synchronized fun read(prefs: SharedPreferences): AppColorScheme {
-            val value = stored(prefs)
-            return entries.firstOrNull { it.saved == value } ?: Dark
-        }
+        @Synchronized fun save(prefs: SharedPreferences, choice: AppColorScheme): Boolean =
+            write(prefs, choice, freshInstall = null)
 
-        @Synchronized fun save(prefs: SharedPreferences, choice: AppColorScheme): Boolean {
-            val before = stored(prefs)
-            if (prefs.edit().putString(KEY, choice.saved).commit()) return true
-            // Even a rejected commit updates Android's in-memory map. Undo just this key.
-            prefs.edit().putString(KEY, before).commit()
+        private fun write(prefs: SharedPreferences, choice: AppColorScheme, freshInstall: Long?): Boolean {
+            val values = prefs.all
+            val before = values[KEY]
+            val pending = values[PENDING_AUTO] as? Long
+            val strings = if (before is Set<*>) prefs.getStringSet(KEY, null)?.toSet() else null
+            val edit = prefs.edit().putString(KEY, choice.saved)
+            if (pending != null) edit.remove(PENDING_AUTO)
+            if (edit.commit()) return true
+
+            // Even a rejected commit updates Android's in-memory map. Restore the raw value,
+            // not the Dark fallback used for display.
+            val undo = prefs.edit()
+            when (before) {
+                null -> undo.remove(KEY)
+                is String -> undo.putString(KEY, before)
+                is Boolean -> undo.putBoolean(KEY, before)
+                is Int -> undo.putInt(KEY, before)
+                is Long -> undo.putLong(KEY, before)
+                is Float -> undo.putFloat(KEY, before)
+                is Set<*> -> undo.putStringSet(KEY, strings)
+            }
+            // If even this commit fails, a later Settings migration can still flush the
+            // retry marker with its own changes. Until then it only survives in memory.
+            (freshInstall ?: pending)?.let { undo.putLong(PENDING_AUTO, it) }
+            undo.commit()
             return false
         }
     }

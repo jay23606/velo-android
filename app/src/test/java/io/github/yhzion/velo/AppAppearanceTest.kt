@@ -73,6 +73,46 @@ class AppAppearanceTest {
         assertEquals(MODE_NIGHT_AUTO, appMode)
     }
 
+    private fun startWith(prefs: SharedPreferences) = start(object : ContextWrapper(context) {
+        override fun getSharedPreferences(name: String, mode: Int) =
+            if (name == "velo") prefs else super.getSharedPreferences(name, mode)
+    })
+
+    @Test fun aFirstWriteFailureStillRecoversAutoAfterTheStartupMigration() {
+        installed(100)
+        val local = FakePrefs().apply { commitsFail = true }
+        val app = startWith(local)
+        assertEquals(Dark, app.appearance.scheme)
+        assertEquals(MODE_NIGHT_YES, appMode)
+        val settings = Settings(local)
+        assertTrue(local.contains("tailnetControlLocked"))
+        assertFalse(local.contains("appColorScheme"))
+        assertFalse(app.selectAppColorScheme(settings, Light))
+        assertEquals(Dark, settings.appColorScheme)
+        local.commitsFail = false
+        local.flush() // The migration reaches disk before the next process starts.
+        local.crash()
+        installed(200)
+        assertEquals(Auto, startWith(local).appearance.scheme)
+        assertEquals(MODE_NIGHT_AUTO, appMode)
+        local.crash()
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to "auto"), local.all)
+    }
+
+    @Test fun choosingTheFallbackExplicitlyMustSaveItBeforeReportingSuccess() {
+        installed(100)
+        val local = FakePrefs().apply { commitsFail = true }
+        val app = startWith(local)
+        val settings = Settings(local)
+        assertFalse(app.selectAppColorScheme(settings, Dark))
+        assertFalse(local.contains("appColorScheme"))
+        local.commitsFail = false
+        repeat(2) { assertTrue(app.selectAppColorScheme(settings, Dark)) }
+        local.crash()
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to "dark"), local.all)
+        assertEquals(Dark, startWith(local).appearance.scheme)
+    }
+
     @Test fun anUntouchedUpgradeKeepsDarkAndReplacesEvenAnOldLightOverride() {
         installed(200)
         manager.setApplicationNightMode(MODE_NIGHT_NO)
@@ -202,10 +242,7 @@ class AppAppearanceTest {
         val disk = FakePrefs()
         val settings = Settings(disk)
         assertTrue(settings.saveAppColorScheme(Light))
-        val app = start(object : ContextWrapper(context) {
-            override fun getSharedPreferences(name: String, mode: Int) =
-                if (name == "velo") disk else super.getSharedPreferences(name, mode)
-        })
+        val app = startWith(disk)
         disk.commitsFail = true
         assertFalse(app.selectAppColorScheme(settings, Auto))
         assertEquals(Light, settings.appColorScheme)

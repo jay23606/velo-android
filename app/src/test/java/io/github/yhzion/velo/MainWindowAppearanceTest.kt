@@ -737,25 +737,24 @@ class MainWindowAppearanceTest {
     private fun repeatSchemeLinkAcrossFold(width: Int) = repeatSchemeLink(UiSize.Medium, 1f) { activity, sheet ->
         val nav = compose.onNodeWithTag("settings-nav-column")
         if (width == 900) nav.assertDoesNotExist() else nav.assertIsDisplayed()
-        activity.changeSchemeWidth(width)
+        activity.changeSchemeWidth(sheet, width)
         sheet.checkSchemeWidth(activity, width)
     }
 
-    private fun ActivityController<MainActivity>.changeSchemeWidth(width: Int) {
+    private fun ActivityController<MainActivity>.changeSchemeWidth(sheet: Window, width: Int) {
         compose.runOnUiThread {
             val orientation = if (width == 900) "land" else "port"
             val height = get().resources.configuration.screenHeightDp
             RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-$orientation-notnight-420dpi")
             configurationChange()
+            // Deliver the dialog resize too. Another Compose frame can already finish a pending reveal.
+            Shadow.extract<ShadowViewRootImpl>(sheet.decorView.parent).callDispatchResized()
         }
     }
 
     private fun Window.checkSchemeWidth(activity: ActivityController<MainActivity>, width: Int) {
         val nav = compose.onNodeWithTag("settings-nav-column")
         compose.waitForIdle()
-        if (decorView.width != activity.get().resources.displayMetrics.widthPixels) {
-            compose.runOnIdle { Shadow.extract<ShadowViewRootImpl>(decorView.parent).callDispatchResized() }
-        }
         if (width == 900) nav.assertIsDisplayed() else nav.assertDoesNotExist()
         assertEquals(activity.get().resources.displayMetrics.widthPixels, decorView.width)
     }
@@ -807,12 +806,19 @@ class MainWindowAppearanceTest {
                 assertEquals(button.size.height.toFloat(), button.boundsInWindow.height, 1f)
                 if (wheel) assertTrue(checkNotNull(locals()[LocalPageScroll]).state.isScrollInProgress)
                 val pending = session.shown
-                activity.changeSchemeWidth(width)
-                // Drive both clocks until the dialog catches up with the Activity.
-                for (step in 1..12) {
-                    frame()
-                    if (sheet.decorView.width == activity.get().resources.displayMetrics.widthPixels) break
-                }
+                val pageWidth = schemePage.fetchSemanticsNode().size.width
+                activity.changeSchemeWidth(sheet, width)
+                // Observe the measured page before letting the request finish.
+                compose.waitForIdle()
+                assertEquals(activity.get().resources.displayMetrics.widthPixels, sheet.decorView.width)
+                val resized = schemePage.fetchSemanticsNode().size.width
+                assertTrue(if (width == 900) resized > pageWidth else resized < pageWidth)
+                assertSame(session, locals()[LocalSettingsSession])
+                assertSame(pending, session.shown)
+                assertSame(pending, locals()[LocalShownSetting])
+                assertEquals(id, dark.fetchSemanticsNode().id)
+                if (wheel) assertTrue(checkNotNull(locals()[LocalPageScroll]).state.isScrollInProgress)
+                assertEquals("appearance-color-scheme", pending.pendingTag)
                 pending
             } finally {
                 clock.autoAdvance = true

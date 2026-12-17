@@ -89,6 +89,7 @@ class Settings internal constructor(
         private set
     /** The local choice, independent of the system's current appearance and terminal colors. */
     internal val appColorScheme get() = AppColorScheme.read(prefs)
+    internal val savedAppColorScheme get() = AppColorScheme.savedChoice(prefs)
     /** Program icons belong to this installation. They never change a remote's settings. */
     var tabIconColorMode by mutableStateOf(TabIconColorMode.parse(prefs.getString("tabIconColorMode", null)))
         private set

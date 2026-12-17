@@ -45,6 +45,15 @@ class AppColorSchemeTest {
         }
     }
 
+    @Test fun anExplicitSaveCannotRelyOnAnUnflushedValue() {
+        val prefs = FakePrefs()
+        val settings = Settings(prefs)
+        prefs.edit().putString("appColorScheme", "light").apply()
+        assertTrue(settings.saveAppColorScheme(Light))
+        prefs.crash()
+        assertEquals(Light, settings.appColorScheme)
+    }
+
     @Test fun aFailedSaveKeepsTheLastChoiceInMemoryAndOnDisk() {
         val prefs = FakePrefs()
         prefs.edit().putString("appColorScheme", "light").commit()
@@ -55,6 +64,34 @@ class AppColorSchemeTest {
         assertEquals(Light, Settings(prefs).appColorScheme)
         prefs.crash()
         assertEquals(Light, Settings(prefs).appColorScheme)
+    }
+
+    @Test fun rejectedWritesRestoreTheRawValueOrAbsenceEvenIfAnotherEditReachesDisk() {
+        val key = "appColorScheme"
+        val seeds = listOf<SharedPreferences.Editor.() -> Unit>(
+            { remove(key) }, { putString(key, "unknown") }, { putInt(key, 1) }, { putLong(key, 2L) },
+            { putFloat(key, 3f) }, { putBoolean(key, true) }, { putStringSet(key, setOf("auto", "light")) },
+        )
+        for (seed in seeds) {
+            val prefs = FakePrefs()
+            prefs.edit().apply(seed).putString("colorScheme", "light").commit()
+            val settings = Settings(prefs)
+            prefs.flush()
+            val before = prefs.all
+            prefs.commitsFail = true
+            repeat(2) {
+                assertFalse(settings.saveAppColorScheme(Auto))
+                assertEquals(before, prefs.all)
+                assertEquals(Dark, settings.appColorScheme)
+            }
+            prefs.commitsFail = false
+            prefs.edit().putBoolean("other", true).commit()
+            prefs.crash()
+            assertEquals(before + ("other" to true), prefs.all)
+            assertTrue(settings.saveAppColorScheme(Light))
+            prefs.crash()
+            assertEquals(Light, settings.appColorScheme)
+        }
     }
 
     @Test fun missingAndMalformedValuesAreDarkUntilAnExplicitChoice() {
