@@ -5,12 +5,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.view.KeyEvent
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentDialog
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
@@ -22,6 +25,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -48,6 +53,7 @@ import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
+import io.github.yhzion.velo.fidelity.Speech
 import io.github.yhzion.velo.fidelity.publish
 import io.github.yhzion.velo.ui.FakeGlobalTabRules
 import io.github.yhzion.velo.ui.FakeRailRules
@@ -313,6 +319,151 @@ class MainWindowAppearanceTest {
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w690dp-h600dp-land-notnight-420dpi")
     fun schemeFocusStaysInRow() = schemeInset(left = false, wideRow = true, insetRow = true)
 
+    // Inspect the dialog before sending Enter. A semantics scroll or a click here would
+    // bring the target back on screen and mask a focused button below the viewport.
+    private fun Window.checkDarkVisible() {
+        val button = schemeChoice("Dark").assertIsFocused().assertIsNotSelected().fetchSemanticsNode()
+        val text = compose.onNode(hasText("Dark") and hasAnyAncestor(hasTestTag("appearance-color-scheme-options")),
+            useUnmergedTree = true).fetchSemanticsNode()
+        for (node in listOf(button, text)) {
+            val visible = node.boundsInWindow
+            assertEquals("visible height of ${node.id}", node.size.height.toFloat(), visible.height, 1f)
+            assertEquals("visible width of ${node.id}", node.size.width.toFloat(), visible.width, 1f)
+        }
+        compose.runOnIdle {
+            val view = (decorView as ViewGroup).descendants.single { it.javaClass.name.endsWith(".AndroidComposeView") }
+            val info = Speech.node(view, button.id)
+            assertTrue(info.isVisibleToUser && info.isFocused && info.isCheckable && info.isClickable)
+            assertEquals(listOf("Not selected", "Dark"), Speech.said(view, info))
+            val image = Bitmap.createBitmap(decorView.width, decorView.height, Bitmap.Config.ARGB_8888)
+            try {
+                decorView.draw(Canvas(image))
+                val label = text.boundsInWindow
+                // The focus indication tints the glyphs. Count dark ink inside the text
+                // rectangle, away from the ring and the space reserved for the check.
+                val w = label.width.toInt()
+                val h = label.height.toInt()
+                val pixels = IntArray(w * h)
+                image.getPixels(pixels, 0, w, label.left.toInt(), label.top.toInt(), w, h)
+                assertTrue("Dark label pixels", pixels.count { Color(it).luminance() < .1f } > 100)
+                val box = button.boundsInWindow
+                for (y in listOf(box.top.toInt() + 2, box.bottom.toInt() - 5)) {
+                    assertEquals("focus ring", VeloPalettes.light.sheet.focus.toArgb(), image.getPixel(box.center.x.toInt(), y))
+                }
+            } finally {
+                image.recycle()
+            }
+        }
+    }
+
+    private fun schemeViewport(font: Float, widthOnly: Boolean = false) = withSchemeKeyboard(UiSize.Large, font) { activity, sheet ->
+        val dialog = ShadowDialog.getLatestDialog()
+        val width = sheet.decorView.width
+        val height = sheet.decorView.height
+        val cfg = activity.get().resources.configuration
+        val wide = cfg.screenWidthDp
+        val high = cfg.screenHeightDp
+        fun ids() = AppColorScheme.entries.map { schemeChoice(it.name).fetchSemanticsNode().id }
+        val original = ids()
+        schemeChoice("Light").performKeyInput { pressKey(Key.DirectionRight) }
+        val dark = schemeChoice("Dark").assertIsFocused().assertIsDisplayed()
+        for (step in listOf(-1, 0, 1, 0, -1)) {
+            if (widthOnly) resize(activity, if (step == 0) wide else wide - 48, high, sheet)
+            else sheet.insets(left = if (step < 0) 126 else 0, right = if (step > 0) 126 else 0)
+            compose.waitForIdle()
+            assertSame(sheet, latest())
+            assertEquals(height, sheet.decorView.height)
+            if (!widthOnly) assertEquals(width, sheet.decorView.width)
+            assertEquals(original, ids())
+            assertEquals(step == 0, schemeChoice("Light").fetchSemanticsNode().positionInRoot.y ==
+                dark.fetchSemanticsNode().positionInRoot.y)
+            sheet.checkDarkVisible()
+        }
+        // The same Dialog receives the press and release while still narrow. Only release commits.
+        fun enter(action: Int) = compose.runOnIdle {
+            assertTrue(dialog.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_ENTER)))
+        }
+        enter(KeyEvent.ACTION_DOWN)
+        dark.assertIsFocused().assertIsNotSelected()
+        assertEquals(AppColorScheme.Light, host.settings.appColorScheme)
+        enter(KeyEvent.ACTION_UP)
+        dark.assertIsFocused().assertIsSelected().assertIsDisplayed()
+        assertEquals(AppColorScheme.Dark, host.settings.appColorScheme)
+        assertEquals(original, ids())
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w360dp-h320dp-land-notnight-420dpi")
+    fun schemeViewportWithSideBars() = schemeViewport(1f)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w393dp-h360dp-land-notnight-420dpi")
+    fun schemeViewportAtLargeText() = schemeViewport(1.5f)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeViewportAtDoubleText() = schemeViewport(2f)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeViewportOnWidthChangeAlone() = schemeViewport(2f, widthOnly = true)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w764dp-h600dp-land-notnight-420dpi")
+    fun schemeViewportWhenOnlyPartOfTheButtonFits() = schemeViewport(2f)
+
+    private fun Window.windowFocus(active: Boolean) {
+        compose.runOnIdle { Shadow.extract<ShadowViewRootImpl>(decorView.parent).callWindowFocusChanged(active) }
+        compose.runOnIdle { assertEquals(active, decorView.hasWindowFocus()) }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeViewportWaitsWhileTheSshWindowOwnsInput() = withSchemeKeyboard(UiSize.Large, 2f) { _, sheet ->
+        sheet.windowFocus(true)
+        schemeChoice("Light").performKeyInput { pressKey(Key.DirectionRight) }
+        val dark = schemeChoice("Dark").assertIsFocused().assertIsDisplayed()
+        val header = compose.onNodeWithTag("appearance-interface-header", true)
+        val before = header.fetchSemanticsNode().positionInRoot.y
+        try {
+            host.sshQuestions.handle(listOf(SshQuestion(1, "prompt", "ssh://user@example.invalid", "Over scheme")))
+            compose.onNodeWithText("Over scheme").assertExists()
+            val prompt = latest()
+            assertNotSame(sheet, prompt)
+            sheet.windowFocus(false)
+            prompt.windowFocus(true)
+            compose.runOnIdle { prompt.decorView.requestFocusFromTouch() }
+            val field = compose.onNode(hasSetTextAction()).performTouchInput { click() }.assertIsFocused()
+            prompt.insets(ime = 295)
+            sheet.insets(left = 126)
+            compose.mainClock.advanceTimeBy(1000)
+            assertSame(prompt, latest())
+            field.assertIsFocused()
+            assertTrue(dark.assertIsFocused().fetchSemanticsNode().boundsInRoot.isEmpty)
+            assertEquals(before, header.fetchSemanticsNode().positionInRoot.y)
+            assertEquals(AppColorScheme.Light, host.settings.appColorScheme)
+        } finally {
+            host.sshQuestions.handle(emptyList())
+        }
+        compose.onNodeWithText("Over scheme").assertDoesNotExist()
+        sheet.windowFocus(true)
+        sheet.checkDarkVisible()
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w412dp-h393dp-land-notnight-420dpi")
+    fun schemeViewportRespectsManualScrollUntilReflow() = withSchemeKeyboard(UiSize.Large, 2f) { _, sheet ->
+        sheet.windowFocus(true)
+        schemeChoice("Light").performKeyInput { pressKey(Key.DirectionRight) }
+        val dark = schemeChoice("Dark").assertIsFocused().assertIsDisplayed()
+        dark.performMouseInput { moveTo(center); scroll(12f) }
+        val away = dark.fetchSemanticsNode().positionInRoot
+        sheet.insets()
+        sheet.windowFocus(false)
+        sheet.windowFocus(true)
+        compose.mainClock.advanceTimeBy(3500)
+        assertFalse(sheet.decorView.isInTouchMode)
+        assertTrue(dark.assertIsFocused().fetchSemanticsNode().boundsInRoot.isEmpty)
+        assertEquals(away, dark.fetchSemanticsNode().positionInRoot)
+        sheet.insets(right = 126)
+        sheet.checkDarkVisible()
+        pickDarkWithEnter()
+    }
+
     private fun schemeFold(fontScale: Float) = withSchemeKeyboard(UiSize.Medium, fontScale) { activity, sheet ->
         val main = activity.get()
         val nav = compose.onNodeWithTag("settings-nav-column")
@@ -392,7 +543,8 @@ class MainWindowAppearanceTest {
         val main = activity.get()
         val windows = listOf(main.window) + dialogs
         compose.runOnIdle {
-            RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-land-notnight-420dpi")
+            val orientation = if (width > height) "land" else "port"
+            RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-$orientation-notnight-420dpi")
             activity.configurationChange()
             for (window in windows) Shadow.extract<ShadowViewRootImpl>(window.decorView.parent).callDispatchResized()
         }

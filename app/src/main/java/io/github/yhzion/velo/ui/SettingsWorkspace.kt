@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -31,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,8 +41,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +61,7 @@ import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
+import io.github.yhzion.velo.ui.theme.LocalOverlayCount
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.NavigationRow
 import io.github.yhzion.velo.ui.theme.SettingMenuRow
@@ -66,6 +73,8 @@ import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.rounded
 import io.github.yhzion.velo.ui.theme.saidBy
 import io.github.yhzion.velo.ui.theme.segmentRow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 
 internal const val OverviewCaption = "Arrange tab previews."
 internal const val RailCaption = "Dynamic can switch sides."
@@ -143,6 +152,7 @@ private fun InterfaceColorScheme(settings: Settings) {
 private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppColorScheme) -> Unit) {
     val choices = AppColorScheme.entries
     val targets = remember { choices.associateWith { FocusRequester() } }
+    val reveals = remember { targets.values.associateWith { BringIntoViewRequester() } }
     var focused by remember { mutableStateOf<FocusRequester?>(null) }
     // Capture before the old target receives its detach event.
     val restore = focused
@@ -158,6 +168,16 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
     val style = VeloTheme.type.segmentLabel
     val measurer = rememberTextMeasurer()
     val labels = choices.map { measurer.measure(it.name, style, softWrap = false).size }
+    val input = LocalInputModeManager.current
+    val page = LocalPageScroll.current
+    val overlays = LocalOverlayCount.current
+    // A dialog can retain its focused node when another window gets the keys.
+    // Observe losses, since the initial window state can precede the first focus dispatch.
+    val owner = LocalWindowInfo.current
+    var lostWindowFocus by remember(owner) { mutableStateOf(false) }
+    LaunchedEffect(owner) {
+        snapshotFlow { owner.isWindowFocused }.drop(1).collect { lostWindowFocus = !it }
+    }
     BoxWithConstraints(Modifier.testTag("$tag-options").selectableGroup()) {
         val row = with(density) {
             val check = space.s16.roundToPx()
@@ -165,6 +185,14 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
                 maxOf(check, labels.maxOf { it.height }), constraints.maxWidth, false,
                 VeloTheme.sizes.segmentHeight.roundToPx(), inset.roundToPx(), space.s8.roundToPx(),
                 space.s4.roundToPx(), MinTouch.roundToPx())
+        }
+        // The same focus node can move below the viewport without another focus event.
+        // Follow measured layout changes, never the scroll offset or the selected value.
+        LaunchedEffect(constraints.maxWidth, row == null, density, VeloTheme.uiSize, page?.state?.viewportSize) {
+            val target = focused ?: return@LaunchedEffect
+            if (input.inputMode != InputMode.Keyboard) return@LaunchedEffect
+            snapshotFlow { focused !== target || (!lostWindowFocus && (overlays?.open ?: 0) == 0) }.first { it }
+            if (focused === target && input.inputMode == InputMode.Keyboard) reveals.getValue(target).bringIntoView()
         }
         val shape = if (row == null) rounded(VeloTheme.radii.small) else Capsule
         @Composable
@@ -175,7 +203,7 @@ private fun SchemeOptions(tag: String, selected: AppColorScheme, onPick: (AppCol
             val face = if (row == null) Modifier.heightIn(min = MinTouch) else Modifier.height(with(density) { row.cell.toDp() })
             // Only the ripple and the face are rounded. The whole touch target takes a tap.
             val interactions = remember { MutableInteractionSource() }
-            Box(bounds.focusRequester(target)
+            Box(bounds.bringIntoViewRequester(reveals.getValue(target)).focusRequester(target)
                 .onFocusChanged {
                     if (it.isFocused) focused = target else if (focused === target) focused = null
                 }
