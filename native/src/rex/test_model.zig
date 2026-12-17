@@ -139,6 +139,66 @@ test "parseView: view_floating.json yields one Floating with the layer bounds" {
     try testing.expectEqual(@as(?model.Id, null), w.zoomed); // "zoomed_block_id": null
 }
 
+test "parseView: independent tiled and floating zoom fields and Velo's single focused zoom" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // Independent offline inputs, not observations of a server applying zoom requests.
+    // The first ID is what belongs behind the floats. Only the second reaches Window.zoomed.
+    const layers = try parseValue(a,
+        \\[{"kind":"tiled","layer_id":"base","layout":{"block_id":"t","rect":[0,0,1,1]},"blocks":[{"block_id":"t"}]},
+        \\ {"kind":"floating","layer_id":"front","bounds":[0.1,0.2,0.5,0.4],"layout":{"block_id":"f","rect":[0.1,0.2,0.5,0.4]},"blocks":[{"block_id":"f"}]}]
+    );
+    const Case = struct { tiled: ?[]const u8, focused_zoom: ?[]const u8, focus: []const u8 };
+    for ([_]Case{
+        .{ .tiled = null, .focused_zoom = null, .focus = "t" },
+        .{ .tiled = "t", .focused_zoom = "t", .focus = "t" },
+        .{ .tiled = "t", .focused_zoom = null, .focus = "f" },
+        .{ .tiled = "t", .focused_zoom = "f", .focus = "f" },
+        .{ .tiled = null, .focused_zoom = "f", .focus = "f" },
+        .{ .tiled = null, .focused_zoom = "t", .focus = "t" }, // older view
+    }) |case| {
+        const input = .{
+            .window_id = "w",
+            .focused_block_id = case.focus,
+            .tiled_zoomed_block_id = case.tiled,
+            .zoomed_block_id = case.focused_zoom,
+            .layers = layers,
+        };
+        const text = try std.json.Stringify.valueAlloc(a, .{ .session_id = "s", .windows = .{input} }, .{ .emit_null_optional_fields = false });
+        const raw = try parseValue(a, text);
+        const window = model.items(model.get(raw, "windows"))[0];
+        try testing.expectEqualDeep(case.tiled, model.str(model.get(window, "tiled_zoomed_block_id")));
+        const view = try model.parseView(a, raw);
+        const w = view.windows[0];
+        try testing.expectEqualStrings(case.focus, w.focused.?);
+        try testing.expectEqualDeep(case.focused_zoom, w.zoomed);
+        try testing.expectEqualStrings("t", w.layout.?.block);
+        try testing.expectEqualStrings("f", w.floating[0].block);
+        try testing.expectEqual([4]f64{ 0.1, 0.2, 0.5, 0.4 }, w.floating[0].bounds.?);
+        const state = try parseValue(a, try model.stateJson(a, .{
+            .status = .connected,
+            .server = "fixture",
+            .sessions = &.{},
+            .session = "s",
+            .view = &view,
+            .blocks = &.empty,
+        }));
+        const published = model.items(model.get(state, "windows"))[0];
+        try testing.expectEqualDeep(case.focused_zoom, model.str(model.get(published, "zoomed")));
+        try testing.expectEqual(@as(usize, 1), model.items(model.get(published, "floating")).len);
+    }
+    for ([_][]const u8{ "t", "f" }) |block| {
+        for ([_]bool{ false, true }) |zoom| {
+            const request = try parseValue(a, try protocol.zoomBlock(a, "s", block, zoom));
+            try expectFields(request, &.{ "session_id", "block_id", "zoom" });
+            try expectStr(request, "session_id", "s");
+            try expectStr(request, "block_id", block);
+            try testing.expect(model.boolean(model.get(request, "zoom")) == zoom);
+        }
+    }
+}
+
 test "parseView: minimized layers, split floating layers, owners, unknown values" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

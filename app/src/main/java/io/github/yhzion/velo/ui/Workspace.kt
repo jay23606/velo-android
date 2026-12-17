@@ -1855,7 +1855,7 @@ internal fun Workspace(
             // What a tap on that pane does: it leaves the pane a notification opened, then moves the focus.
             PaletteCommand(c.label, connected, description = c.description) { notification?.leave?.invoke(); conn.op("focus", "block" to c.block) }
         } + minimizedTerminals.map { block ->
-            PaletteCommand("View on This Device: ${paneName(live.blocks[block])}", connected, description = resumeLine(live.blocks[block]?.resume.orEmpty())) {
+            PaletteCommand("View on This Device: ${paneName(live.blocks[block])}", connected, description = live.blocks[block].resumeLine()) {
                 localView = block
             }
         } + window?.let { fullScreenPaneCommands(it, live) }.orEmpty().map { c ->

@@ -4,6 +4,11 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- Rex choice prompts open with the suggested filter. Enter or Go uses the latest completed edit. If the row under your finger changes, lift and tap the new choice to select it.
+- Pane lists distinguish resume candidates from programs Rex marks eligible for automatic resume. Removed candidates disappear immediately, and a failed or timed-out check clears the label.
+
 ## 2.48.0 - 2026-12-17
 
 ### Added

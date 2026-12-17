@@ -230,14 +230,14 @@ class ZoomMinimapUiTest {
         compose.onNodeWithTag("minimap-picker-cell-p0").assertContentDescriptionEquals("Pane 1 of 2, Terminal")
     }
 
-    @Test fun aPaneWhoseProgramResumesAfterARestartSaysSoInItsCell() {
+    @Test fun aCellDescribesACandidateAndAnEligibleProgramDifferently() {
         // The core keeps the program of a record (#800): a screen reader hears it after the pane's name, and after a
         // report not yet seen; a pane without a record is as it was.
-        show(blocks = this.blocks + mapOf("a" to BlockInfo(title = "claude", resume = "claude"), "c" to BlockInfo(title = "logcat", resume = "vim")))
+        show(blocks = this.blocks + mapOf("a" to BlockInfo(title = "claude", resume = "claude"), "c" to BlockInfo(title = "logcat", resume = "vim", resumeEligible = true)))
         compose.onNodeWithTag("caption-minimap").performClick()
-        compose.onNodeWithTag("minimap-picker-cell-a").assertContentDescriptionEquals("Pane 1 of 3, claude, claude resumes after a restart")
+        compose.onNodeWithTag("minimap-picker-cell-a").assertContentDescriptionEquals("Pane 1 of 3, claude, claude is a resume candidate")
         compose.onNodeWithTag("minimap-picker-cell-b").assertContentDescriptionEquals("Pane 2 of 3, build")
-        compose.onNodeWithTag("minimap-picker-cell-c").assertContentDescriptionEquals("Pane 3 of 3, logcat, Completed, vim resumes after a restart")
+        compose.onNodeWithTag("minimap-picker-cell-c").assertContentDescriptionEquals("Pane 3 of 3, logcat, Completed, vim is eligible for automatic resume")
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -265,7 +265,7 @@ class ZoomMinimapUiTest {
         assertTrue("the capsule with a record is as wide as one without: $withWidth $withoutWidth",
             abs(withWidth.value - withoutWidth.value) <= 1f)
         compose.onNodeWithTag("minimap-picker-covered-a-line", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag("minimap-picker-covered-a").assertContentDescriptionEquals("Pane 1 of 5, claude, claude resumes after a restart")
+        compose.onNodeWithTag("minimap-picker-covered-a").assertContentDescriptionEquals("Pane 1 of 5, claude, claude is a resume candidate")
         compose.onNodeWithTag("minimap-picker-minimized-n").assertContentDescriptionEquals("Pane 5 of 5, claude")
     }
 

@@ -3919,9 +3919,14 @@ fn awaitedBroken(core: *Core) ?[]const u8 {
                 const r = if (p == .lead_process) lead.process else lead.status;
                 if (!r.inflight) return "a time of a lead's read answered or given up";
             },
+            .resume_records => |serial| {
+                const entry = entryWithSerial(core, serial) orelse return "a resume timer outlived its pane";
+                if (entry.watched or entry.minimized_preview or entry.last_resume_request != id)
+                    return "a resume timer without its current shown pane";
+            },
             .lead_resume => |serial| {
                 const lead = leadWithSerial(core, serial) orelse return "a time of a read of a lead gone";
-                if (!lead.resume_refresh.inflight) return "a time of a lead's resume records read answered or given up";
+                if (!lead.resume_refresh.inflight or lead.last_resume_request != id) return "a time of a lead's resume records read answered or given up";
             },
             .lead_title => |q| {
                 const lead = leadWithSerial(core, q.serial) orelse return "a time of a title read of a lead gone";
@@ -21589,6 +21594,51 @@ fn expectPromptReply(core: *Core, comptime part: []const u8) !void {
     try expectQueued(core, reply_method, "\"payload\":{" ++ part);
 }
 
+test "Core: prefilled pick question on two clients accepts one visible id or closes on the peer's answer" {
+    // Offline, two independent cores. Replay the end on the losing link, without a server.
+    const pick =
+        \\{"kind":"pick","title":"Fruit","value":"BAN","items":[{"id":"raw","title":"Apple"},{"id":"visible","title":"Banana"},{"id":"later","title":"Plantain","subtitle":"banana family"}]}
+    ;
+    const enter =
+        \\{"op":"promptAnswered","call":"42","answer":{"ids":["visible"]}}
+    ;
+    for ([_]bool{ false, true }) |peer_first| {
+        var phone_recorder: Recorder = .{};
+        defer phone_recorder.deinit();
+        var peer_recorder: Recorder = .{};
+        defer peer_recorder.deinit();
+        const phone = try withPromptTaker(&phone_recorder, true);
+        defer phone.destroy();
+        const peer = try withPromptTaker(&peer_recorder, true);
+        defer peer.destroy();
+        defer PromptTaker.reset();
+
+        try promptRequested(phone, "42", pick);
+        // ScriptPromptPaletteTest parses this exact handoff and presses Enter.
+        try testing.expectEqualStrings(
+            \\{"call":"42","action":"p2_pick","kind":"pick","title":"Fruit","value":"BAN","multiple":false,"allowOther":false,"items":[{"id":"raw","title":"Apple","selected":false},{"id":"visible","title":"Banana","selected":false},{"id":"later","title":"Plantain","subtitle":"banana family","selected":false}]}
+        , PromptTaker.last().?);
+        try promptRequested(peer, "84", pick);
+        try testing.expectEqual(@as(usize, 2), PromptTaker.handed.items.len);
+        if (peer_first) {
+            peer.command("{\"op\":\"promptAnswered\",\"call\":\"84\",\"answer\":{\"ids\":[\"later\"]}}");
+            try expectPromptReply(peer, "\"call_id\":\"84\",\"result\":{\"ids\":[\"later\"]}");
+            try promptEnded(phone, "84", "answered");
+            try testing.expectEqual(@as(usize, 2), PromptTaker.handed.items.len);
+            try promptEnded(phone, "42", "answered");
+            try testing.expectEqualStrings("{\"call\":\"42\",\"ended\":true}", PromptTaker.last().?);
+            phone.command(enter);
+            try testing.expectEqual(@as(usize, 0), queued(phone, reply_method));
+        } else {
+            phone.command(enter);
+            try expectPromptReply(phone, "\"call_id\":\"42\",\"result\":{\"ids\":[\"visible\"]}");
+            try promptEnded(peer, "84", "answered");
+            try testing.expectEqualStrings("{\"call\":\"84\",\"ended\":true}", PromptTaker.last().?);
+        }
+        try testing.expectEqual(@as(usize, 1), queued(phone, reply_method) + queued(peer, reply_method));
+    }
+}
+
 test "Core: a pick question goes to the app, and the chosen item goes back with client.reply" {
     var recorder: Recorder = .{};
     defer recorder.deinit();
@@ -24767,6 +24817,75 @@ fn lastStateText(recorder: *Recorder) []const u8 {
     return recorder.states.items[recorder.states.items.len - 1];
 }
 
+// Synthetic schema fixture. Opaque strings in sensitive fields must never reach the app.
+const eligible_record =
+    \\{"records":[{"owner":{"pid":1,"name":"demo"},"program":"demo","reported_at":"2026-01-01T00:00:00Z","chosen":true,"trusted":true,"rule":"sample","command":["demo","SYNTHETIC_ARG"],"reported_command":["demo","SYNTHETIC_REPORT"],"env":["VAR=SYNTHETIC_ENV"],"cwd":"/SYNTHETIC_DIR"}]}
+;
+
+test "Core: resume eligibility requires a chosen trusted record on this link (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+    try answer(core, try requestId(core, resume_method, "\"block:t\""), eligible_record);
+    const approved = try blockOf(&recorder, a, term_block);
+    try testing.expectEqualStrings("demo", field(approved, "resume"));
+    try testing.expect(model.boolean(model.get(approved, "resumeEligible")) == true);
+    try testing.expect(std.mem.find(u8, lastStateText(&recorder), "SYNTHETIC_") == null);
+
+    // The same name, different trust. An older read cannot bring the eligibility back.
+    const change = resume_rules_changed;
+    try blockEvent(core, "session:a", term_block, "program_resume_changed", change);
+    try testing.expect(model.boolean(model.get(try blockOf(&recorder, a, term_block), "resumeEligible")) == false);
+    const old = try requestId(core, resume_method, "\"block:t\"");
+    try blockEvent(core, "session:a", term_block, "program_resume_changed", change);
+    try answer(core, try requestId(core, resume_method, "\"block:t\""),
+        \\{"records":[{"program":"not-picked","trusted":true},{"program":"demo","chosen":true,"untrusted_reason":"no_rule"}]}
+    );
+    try answer(core, old, eligible_record);
+    const candidate = try blockOf(&recorder, a, term_block);
+    try testing.expectEqualStrings("demo", field(candidate, "resume"));
+    try testing.expect(model.boolean(model.get(candidate, "resumeEligible")) == false);
+
+    try blockEvent(core, "session:a", term_block, "program_resume_changed", change);
+    try answer(core, try requestId(core, resume_method, "\"block:t\""), eligible_record);
+    try testing.expect(model.boolean(model.get(try blockOf(&recorder, a, term_block), "resumeEligible")) == true);
+    try reconnect(core, me);
+    try answer(core, (try pendingId(core, .creators)).?, creators_without_reset);
+    try testing.expectEqual(@as(usize, 0), queued(core, resume_method));
+    const unsupported = try blockOf(&recorder, a, term_block);
+    try testing.expect(model.get(unsupported, "resume") == null);
+    try testing.expect(model.get(unsupported, "resumeEligible") == null);
+}
+
+test "Core: a minimized resume candidate loses eligibility while rules are refreshed (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withStashed(&recorder, true);
+    defer core.destroy();
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+    try answer(core, try requestId(core, resume_method, "\"block:m\""), eligible_record);
+    try testing.expect(model.boolean(model.get(try blockOf(&recorder, a, "block:m"), "resumeEligible")) == true);
+    const change = resume_rules_changed;
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", change);
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", change);
+    try answer(core, try requestId(core, resume_method, "\"block:m\""), eligible_record);
+    const pending = try blockOf(&recorder, a, "block:m");
+    try testing.expectEqualStrings("demo", field(pending, "resume"));
+    try testing.expect(model.boolean(model.get(pending, "resumeEligible")) == false);
+    try answerError(core, try requestId(core, resume_method, "\"block:m\""), "not_found");
+    const gone = try blockOf(&recorder, a, "block:m");
+    try testing.expect(model.get(gone, "resume") == null);
+    try testing.expect(model.get(gone, "resumeEligible") == null);
+}
+
 test "Core: a pane's resume record is read from program_resume_records once the server says its terminals list them (#800)" {
     var recorder: Recorder = .{};
     defer recorder.deinit();
@@ -24828,10 +24947,10 @@ test "Core: a program_resume_changed event has the pane's resume records read ag
     try testing.expectEqualStrings("claude", field(try blockOf(&recorder, a, term_block), "resume"));
 
     // The event carries the list without each command, as the server sent a program's clear:
-    // the method is read again, and an empty list takes the line away.
+    // the empty list takes the line away before the method answers.
     try blockEvent(core, "session:a", term_block, "program_resume_changed", "{\"records\":[],\"reason\":\"clear\"}");
     try testing.expectEqual(@as(usize, 2), queuedFor(core, resume_method, term_block));
-    try testing.expectEqualStrings("claude", field(try blockOf(&recorder, a, term_block), "resume"));
+    try testing.expect(model.get(try blockOf(&recorder, a, term_block), "resume") == null);
     try answer(core, try requestId(core, resume_method, "\"block:t\""), "{\"records\":[]}");
     try testing.expect(model.get(try blockOf(&recorder, a, term_block), "resume") == null);
 
@@ -24995,6 +25114,363 @@ test "Core: a minimized pane's local view and its row say the same of its record
     try testing.expect(core.entries.get("block:m") == null);
     try testing.expect(model.get(try blockOf(&recorder, a, "block:m"), "resume") == null);
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+const resume_revoked =
+    \\{"records":[{"program":"demo","chosen":true,"untrusted_reason":"no_rule","command":["demo","SYNTHETIC_ARG"]}]}
+;
+const resume_empty = "{\"records\":[]}";
+const resume_rules_changed =
+    \\{"records":[{"program":"demo","chosen":true,"untrusted_reason":"no_rule"}],"reason":"rules_changed"}
+;
+const resume_cleared = "{\"records\":[],\"reason\":\"clear\"}";
+
+fn withResumeRow(recorder: *Recorder) !*Core {
+    const core = try withStashed(recorder, true);
+    errdefer core.destroy();
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+    return core;
+}
+
+fn rowResumeId(core: *Core) !u64 {
+    return requestId(core, resume_method, "\"block:m\"");
+}
+
+/// Check what the app receives, including absence of both fields after a clear.
+fn expectRowResume(recorder: *Recorder, expected: enum { eligible, candidate, absent }) !void {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const block = try blockOf(recorder, arena.allocator(), "block:m");
+    if (expected == .absent) {
+        try testing.expect(model.get(block, "resume") == null);
+        try testing.expect(model.get(block, "resumeEligible") == null);
+    } else {
+        try testing.expectEqualStrings("demo", field(block, "resume"));
+        try testing.expectEqual(expected == .eligible, model.boolean(model.get(block, "resumeEligible")));
+    }
+    // An intermediate snapshot must not leak the command, environment or path either.
+    recorder.lock.lock();
+    defer recorder.lock.unlock();
+    for (recorder.states.items) |state| try testing.expect(std.mem.find(u8, state, "SYNTHETIC_") == null);
+}
+
+/// A newer response on this link proves delivery. Advance the writer past the lost
+/// answer deadline, without sleeping or changing the link's liveness.
+fn expireResume(core: *Core, read: u64) !void {
+    try blockEvent(core, "session:a", term_block, "program_status_changed", "{}");
+    const later = try requestId(core, protocol.methods.terminalProgramStatus, "\"block:t\"");
+    try testing.expect(later > read);
+    try answer(core, later, "{\"programs\":[]}");
+    _ = watchAt(core, ds.nowMs(core.io) + lost_ms + 1);
+    core.lock.lock();
+    defer core.lock.unlock();
+    try testing.expect(!core.pending.contains(read));
+    try testing.expect(!core.awaited.contains(read));
+}
+
+test "Core: a lost preview refresh clears both copies even without a resume event (#800)" {
+    for ([_]bool{ false, true }) |close_first| {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withResumeRow(&recorder);
+        defer core.destroy();
+        try answer(core, try rowResumeId(core), eligible_record);
+        try blockEvent(core, "session:a", "block:m", "process_changed", "{\"generation\":2}");
+        core.minimizedPreview("block:m", &fake_window, 600, 400);
+        const read = try rowResumeId(core);
+        if (close_first) core.minimizedPreview("block:m", null, 0, 0);
+        try expectRowResume(&recorder, .eligible);
+        try expireResume(core, read);
+        try expectRowResume(&recorder, .absent);
+        try answer(core, read, resume_revoked);
+        if (!close_first) core.minimizedPreview("block:m", null, 0, 0);
+        core.requestState();
+        try expectRowResume(&recorder, .absent);
+        try testing.expectEqual(read, try rowResumeId(core));
+        try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+        try answer(core, try rowResumeId(core), eligible_record);
+        try expectRowResume(&recorder, .eligible);
+        try testing.expectEqual(0, recorder.errors.items.len);
+    }
+}
+
+test "Core: a restored pane times out its own resume read and rejects a late grant (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withResumeRow(&recorder);
+    defer core.destroy();
+    try answer(core, try rowResumeId(core), eligible_record);
+    core.minimizedPreview("block:m", &fake_window, 600, 400);
+    const preview = try rowResumeId(core);
+    try stashedUpdate(core, 2, false);
+    const shown = try rowResumeId(core);
+    try testing.expect(shown > preview);
+    try answerError(core, preview, "not_found");
+    try expectRowResume(&recorder, .eligible);
+    try expireResume(core, shown);
+    try expectRowResume(&recorder, .absent);
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+    const older = try rowResumeId(core);
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+    const fresh = try rowResumeId(core);
+    try testing.expect(fresh > older);
+    try answer(core, fresh, resume_revoked);
+    try answer(core, shown, eligible_record);
+    _ = watchAt(core, ds.nowMs(core.io) + lost_ms + 1);
+    try answerError(core, older, "not_found");
+    try expectRowResume(&recorder, .candidate);
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+    try answerError(core, try rowResumeId(core), "not_found");
+    try expectRowResume(&recorder, .absent);
+    try testing.expectEqual(0, recorder.errors.items.len);
+}
+
+test "Core: a failed minimized resume read clears a candidate and coalesces changes once (#800)" {
+    for ([_]bool{ false, true }) |timeout| {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withResumeRow(&recorder);
+        defer core.destroy();
+        try answer(core, try rowResumeId(core), eligible_record);
+        for (0..3) |_| try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+        try expectRowResume(&recorder, .candidate);
+        try testing.expectEqual(2, queuedFor(core, resume_method, "block:m"));
+        const lost = try rowResumeId(core);
+        if (timeout) try expireResume(core, lost) else try answerError(core, lost, "not_found");
+        try expectRowResume(&recorder, .absent);
+        try testing.expectEqual(3, queuedFor(core, resume_method, "block:m"));
+        try answer(core, lost, eligible_record);
+        try expectRowResume(&recorder, .absent);
+        try answer(core, try rowResumeId(core), eligible_record);
+        try expectRowResume(&recorder, .eligible);
+    }
+}
+
+test "Core: resume changes remove missing names immediately and never grant trust (#800)" {
+    for ([_]bool{ false, true }) |minimized| {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withStashed(&recorder, minimized);
+        defer core.destroy();
+        try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+        try answer(core, try rowResumeId(core), eligible_record);
+        // A clear can concern another owner. Only a method response can restore trust.
+        try blockEvent(core, "session:a", "block:m", "program_resume_changed",
+            \\{"reason":"clear","records":[{"program":"demo","chosen":true,"trusted":true}]}
+        );
+        try expectRowResume(&recorder, .candidate);
+        try answer(core, try rowResumeId(core), resume_revoked);
+        for ([_][]const u8{
+            resume_cleared,
+            "{\"reason\":\"owner_exited\",\"records\":[]}",
+            "{\"reason\":\"rules_changed\",\"records\":[]}",
+            "{\"reason\":\"owner_exited\",\"records\":[{\"program\":\"tool\",\"chosen\":true,\"trusted\":true}]}",
+        }) |snapshot| {
+            try blockEvent(core, "session:a", "block:m", "program_resume_changed", snapshot);
+            try expectRowResume(&recorder, .absent);
+            const read = try rowResumeId(core);
+            try expireResume(core, read);
+            try answer(core, read, eligible_record);
+            try expectRowResume(&recorder, .absent);
+            try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+            try answer(core, try rowResumeId(core), eligible_record);
+            try expectRowResume(&recorder, .eligible);
+        }
+    }
+}
+
+test "Core: a dropped resume change invalidates the decision and asks once (#800)" {
+    for ([_]bool{ false, true }) |minimized| {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withStashed(&recorder, minimized);
+        defer core.destroy();
+        try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+        try answer(core, try rowResumeId(core), eligible_record);
+        try droppedBlockEvent(core, "block:m", "program_resume_changed");
+        try expectRowResume(&recorder, .absent);
+        try testing.expectEqual(2, queuedFor(core, resume_method, "block:m"));
+        try answer(core, try rowResumeId(core), resume_revoked);
+        try expectRowResume(&recorder, .candidate);
+        try testing.expectEqual(2, queuedFor(core, resume_method, "block:m"));
+    }
+}
+
+test "Core: watching a pane in another session retires its resume read even if the stream survives (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try attachedToAll(&recorder, a);
+    defer core.destroy();
+    core.selectSession("session:s2");
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+    const old = try requestId(core, resume_method, "\"block:q1\"");
+    demand(core, demand_q1);
+    core.selectSession("session:s1");
+    try testing.expect(watched(core, "block:q1"));
+    try expectAwaitedHeld(core);
+    {
+        core.lock.lock();
+        defer core.lock.unlock();
+        try testing.expect(!core.pending.contains(old));
+    }
+    try blockEvent(core, "session:s2", "block:q1", "program_resume_changed", resume_rules_changed);
+    try testing.expectEqual(1, queuedFor(core, resume_method, "block:q1"));
+    core.selectSession("session:s2");
+    const fresh = try requestId(core, resume_method, "\"block:q1\"");
+    try testing.expect(fresh > old);
+    try answer(core, fresh, resume_revoked);
+    try answer(core, old, eligible_record);
+    const block = try blockOf(&recorder, a, "block:q1");
+    try testing.expectEqualStrings("demo", field(block, "resume"));
+    try testing.expectEqual(false, model.boolean(model.get(block, "resumeEligible")));
+}
+
+test "Core: minimized resume rejects a late list answer after the preview loses trust (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withResumeRow(&recorder);
+    defer core.destroy();
+    const list = try rowResumeId(core);
+    core.minimizedPreview("block:m", &fake_window, 600, 400);
+    const preview = try rowResumeId(core);
+    try testing.expect(preview != list);
+    try answer(core, preview, eligible_record);
+    try expectRowResume(&recorder, .eligible);
+
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+    try expectRowResume(&recorder, .candidate);
+    try answer(core, try rowResumeId(core), resume_revoked);
+    try answer(core, list, eligible_record);
+    try expectRowResume(&recorder, .candidate);
+    core.minimizedPreview("block:m", null, 0, 0);
+    core.requestState();
+    try expectRowResume(&recorder, .candidate);
+}
+
+test "Core: minimized resume accepts a clear after its preview closes (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withResumeRow(&recorder);
+    defer core.destroy();
+    try answer(core, try rowResumeId(core), eligible_record);
+    core.minimizedPreview("block:m", &fake_window, 600, 400);
+    try answer(core, try rowResumeId(core), eligible_record);
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_cleared);
+    const clear = try rowResumeId(core);
+    core.minimizedPreview("block:m", null, 0, 0);
+    try answer(core, clear, resume_empty);
+    try expectRowResume(&recorder, .absent);
+}
+
+test "Core: minimized resume honors the last change in either reply order after preview close (#800)" {
+    for ([_]bool{ false, true }) |reverse| {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withResumeRow(&recorder);
+        defer core.destroy();
+        try answer(core, try rowResumeId(core), eligible_record);
+        try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+        const list = try rowResumeId(core);
+        core.minimizedPreview("block:m", &fake_window, 600, 400);
+        const preview = try rowResumeId(core);
+        try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_cleared);
+        const clear = try rowResumeId(core);
+        try testing.expect(list < preview and preview < clear);
+        core.minimizedPreview("block:m", null, 0, 0);
+        try expectAwaitedHeld(core);
+        if (reverse) {
+            try answer(core, clear, resume_empty);
+            try answer(core, preview, eligible_record);
+            try answer(core, list, eligible_record);
+        } else {
+            try answer(core, list, eligible_record);
+            try answer(core, preview, eligible_record);
+            try expectRowResume(&recorder, .absent);
+            try answer(core, clear, resume_empty);
+        }
+        core.requestState();
+        try expectRowResume(&recorder, .absent);
+        try expectAwaitedHeld(core);
+    }
+}
+
+test "Core: minimized resume accepts a newer grant after close even if the old answer denies it (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withStashed(&recorder, true);
+    defer core.destroy();
+    // The preview already exists when the method becomes available. Only the row asks.
+    core.minimizedPreview("block:m", &fake_window, 600, 400);
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+    try testing.expectEqual(1, queuedFor(core, resume_method, "block:m"));
+    try answer(core, try rowResumeId(core), resume_revoked);
+    try expectRowResume(&recorder, .candidate);
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_cleared);
+    const old = try rowResumeId(core);
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+    const latest = try rowResumeId(core);
+    try testing.expect(latest != old);
+    core.minimizedPreview("block:m", null, 0, 0);
+    try answer(core, latest, eligible_record);
+    try answer(core, old, resume_empty);
+    try expectRowResume(&recorder, .eligible);
+
+    // A later unsupported read removes the decision, including the cached name.
+    core.minimizedPreview("block:m", &fake_window, 600, 400);
+    const unsupported = try rowResumeId(core);
+    core.minimizedPreview("block:m", null, 0, 0);
+    try answerError(core, unsupported, "method_not_found");
+    try expectRowResume(&recorder, .absent);
+    try expectAwaitedHeld(core);
+}
+
+test "Core: minimized resume follows a restored preview and ignores answers for its previous row (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withResumeRow(&recorder);
+    defer core.destroy();
+    core.minimizedPreview("block:m", &fake_window, 600, 400);
+    const preview = try rowResumeId(core);
+    try stashedUpdate(core, 2, false);
+    const restored = try rowResumeId(core);
+    try testing.expect(restored != preview);
+    try answer(core, restored, resume_revoked);
+    try stashedUpdate(core, 3, true);
+    try answer(core, preview, eligible_record);
+    core.requestState();
+    try expectRowResume(&recorder, .candidate);
+    try expectAwaitedHeld(core);
+}
+
+test "Core: minimized resume keeps no preview decision across a link without the capability (#800)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withResumeRow(&recorder);
+    defer core.destroy();
+    try answer(core, try rowResumeId(core), eligible_record);
+    core.minimizedPreview("block:m", &fake_window, 600, 400);
+    const old = try rowResumeId(core);
+    core.lock.lock();
+    core.linkEnded();
+    core.lock.unlock();
+    core.requestState();
+    try expectRowResume(&recorder, .absent);
+    var buf: [1024]u8 = undefined;
+    try receiveFmt(core,
+        \\{{"type":"response","id":"{d}","payload":{{"attach_all":{{"sessions":[{{"session_id":"session:a","label":"a"}}]}},
+        \\"attached_sessions":[{{"session":{{"session_id":"session:a","label":"a"}},"view":{s}}}],"data_tickets":[]}}}}
+    , .{ registerBootstrap(core), try stashedView(&buf, 2, true) });
+    try answer(core, (try pendingId(core, .creators)).?, creators_without_reset);
+    try answer(core, old, eligible_record);
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", resume_rules_changed);
+    core.minimizedPreview("block:m", null, 0, 0);
+    core.requestState();
+    try expectRowResume(&recorder, .absent);
+    try testing.expectEqual(0, queued(core, resume_method));
+    try expectAwaitedHeld(core);
 }
 
 // ------------------------------------------- upload to a shell's folder (#1057)

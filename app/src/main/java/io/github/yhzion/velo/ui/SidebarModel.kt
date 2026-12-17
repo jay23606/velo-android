@@ -63,8 +63,9 @@ data class TabRow(
      * is what the read mark reads: a report not yet seen is the lead pane's or one pane's record, never another pane's state.
      */
     val worst: TileReport? = null,
-    /** The program a restart of the pane's terminal runs again (#800); "" without a record. A pane's row alone has it. */
+    /** The server's resume candidate, on pane rows only (#800). */
     val resume: String = "",
+    val resumeEligible: Boolean = false,
     /** Display only. Neither the name nor the reply target is inferred from this ID. */
     val glyph: String? = null,
     val programs: PanePrograms = PanePrograms(),
@@ -246,7 +247,7 @@ internal fun TabInfo.activityRow(state: UiState, session: String): TabRow {
         minimized = minimized, activity = activity, ownLabel = "", shown = false, since = since,
         indicator = activityMark(hint), block = block, terminalBlocks = terminalBlocks, kind = kind,
         others = emptyList(), progress = progress, pane = false, title = "",
-        worst = state.worstPaneReport(session, this), resume = resume, glyph = glyph,
+        worst = state.worstPaneReport(session, this), resume = resume, resumeEligible = resumeEligible, glyph = glyph,
     )
 }
 
@@ -294,7 +295,7 @@ private fun TabInfo.derivedRow(session: String, shown: Boolean, pane: Boolean, o
     val name = if (nerdFontIconRuns(display).isEmpty()) display else named(::withoutNerdFontIcons)
     val mark = activityMark(hint)
     return TabRow(session, id, name, cwd, hint, program, panes, minimized, activity, own, shown,
-        since, mark, block, terminalBlocks, kind, others, progress, pane, display, worst, resume = resume, glyph = glyph, programs = programs)
+        since, mark, block, terminalBlocks, kind, others, progress, pane, display, worst, resume = resume, resumeEligible = resumeEligible, glyph = glyph, programs = programs)
 }
 
 /**
@@ -310,10 +311,16 @@ private fun TabInfo.activityMark(hint: String?): TabIndicator? =
     }
 
 /**
- * The line a pane's row says of its resume record ([BlockInfo.resume]): that the program resumes after a restart,
- * named as the record names it. Null without a record, so a pane that has none says nothing of it (#800).
+ * A server can choose an untrusted record. Neither a candidate nor eligibility guarantees a restart.
+ * All pane lists and their accessibility descriptions use the same wording (#800).
  */
-internal fun resumeLine(resume: String): String? = resume.singleLine().takeIf { it.isNotEmpty() }?.let { "$it resumes after a restart" }
+internal fun TabRow.resumeLine(): String? = resumeLine(resume, resumeEligible)
+internal fun BlockInfo?.resumeLine(): String? = this?.let { resumeLine(it.resume, it.resumeEligible) }
+
+private fun resumeLine(program: String, eligible: Boolean): String? =
+    program.singleLine().takeIf { it.isNotEmpty() }?.let {
+        if (eligible) "$it is eligible for automatic resume" else "$it is a resume candidate"
+    }
 
 /**
  * The Codex spinner in the [title] a pane reports whose program [hint] names Codex, which says Codex is at work while it
@@ -416,7 +423,8 @@ private fun BlockInfo?.asPane(tab: String, block: String?): TabInfo =
         program = this?.program.orEmpty(), title = this?.title.orEmpty(), cwd = this?.cwd.orEmpty(),
         activity = this?.activity ?: "idle", since = this?.since, statusTitle = this?.statusTitle.orEmpty(),
         kind = this?.kind, reportedIdle = this?.reportedIdle == true, titleIsLabel = this?.titleIsLabel == true, givenName = this?.givenName.orEmpty(),
-        statusSummary = this?.statusSummary.orEmpty(), progress = this?.progress, resume = this?.resume.orEmpty(), glyph = this?.glyph)
+        statusSummary = this?.statusSummary.orEmpty(), progress = this?.progress, resume = this?.resume.orEmpty(),
+        resumeEligible = this?.resumeEligible == true, glyph = this?.glyph)
 
 /**
  * What a pane whose block is [info] is called on its own, by one rule wherever one pane is named (#208): its row's

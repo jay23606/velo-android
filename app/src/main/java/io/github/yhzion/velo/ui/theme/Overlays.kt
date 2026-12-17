@@ -636,17 +636,27 @@ fun PaletteSurface(
     query: String, onQueryChange: (String) -> Unit, onGo: () -> Unit, modifier: Modifier = Modifier,
     placeholder: String = "Command Palette", focus: Boolean = false, keyFocus: (() -> Boolean)? = null, content: LazyListScope.() -> Unit,
 ) {
+    PaletteFrame(modifier, focus, keyFocus, content) { field, icon ->
+        VeloTextField(
+            query, onQueryChange, field, placeholder = placeholder, icon = icon, tagPrefix = "palette",
+            // Without an explicit action the field reports none, and Enter does nothing.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { onGo() }),
+        )
+    }
+}
+
+/** Both palette editors share the window, focus policy, icon and list. */
+@Composable
+internal fun PaletteFrame(
+    modifier: Modifier, focus: Boolean, keyFocus: (() -> Boolean)?, content: LazyListScope.() -> Unit,
+    field: @Composable (Modifier, Painter) -> Unit,
+) {
     val s = VeloTheme.sizes
     val requester = remember { FocusRequester() }
     OverlaySurface(modifier.testTag("command-palette").width(s.paletteWidth).heightIn(max = s.paletteHeight)) {
         Column(Modifier.padding(s.overlayPadding), verticalArrangement = Arrangement.spacedBy(s.menuPadding)) {
-            VeloTextField(
-                query, onQueryChange, Modifier.focusRequester(requester).then(if (keyFocus != null) Modifier.focusProperties { canFocus = keyFocus() } else Modifier),
-                placeholder = placeholder, icon = painterResource(R.drawable.ic_toolbar_command),
-                tagPrefix = "palette",
-                // Without an explicit action the field reports none, and Enter does nothing.
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { onGo() }),
-            )
+            val gate = if (keyFocus != null) Modifier.focusProperties { canFocus = keyFocus() } else Modifier
+            field(Modifier.focusRequester(requester).then(gate), painterResource(R.drawable.ic_toolbar_command))
             LazyColumn(content = content)
         }
     }

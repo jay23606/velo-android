@@ -45,13 +45,13 @@ class PaletteDescriptionTest {
     @Test fun anEnabledCommandShowsTheLineAboutItUnderItsTitle() {
         palette(
             listOf(
-                PaletteCommand("Focus Pane: Pane 2 · claude", enabled = true, description = "claude resumes after a restart") {},
+                PaletteCommand("Focus Pane: Pane 2 · claude", enabled = true, description = "claude is a resume candidate") {},
                 PaletteCommand("Focus Pane: Pane 3 · htop") {},
             ),
         )
         compose.onNodeWithText("Focus Pane: Pane 2 · claude").assertExists()
-        compose.onNodeWithText("claude resumes after a restart").assertExists()
-        compose.onAllNodesWithText("resumes after a restart", substring = true).assertCountEquals(1)
+        compose.onNodeWithText("claude is a resume candidate").assertExists()
+        compose.onAllNodesWithText("is a resume candidate", substring = true).assertCountEquals(1)
     }
 
     @Test fun aNoteIsDrawnOnlyUnderARowThatCannotBeRun() {

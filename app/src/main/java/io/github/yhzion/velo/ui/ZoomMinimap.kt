@@ -185,9 +185,9 @@ internal fun chooseZoomed(map: ZoomMap, block: String, viewLocal: (String?) -> U
 internal fun zoomPaneName(state: UiState, window: WindowInfo, block: String): String =
     window.paneRow(state, state.session.orEmpty(), block).name
 
-/** The line the picker says of [block] of [window] when its program resumes after a restart; null without a record (#800). */
+/** The line the picker says of [block] of [window] when it has a resume candidate; null without a record (#800). */
 internal fun zoomPaneResumeLine(state: UiState, window: WindowInfo, block: String): String? =
-    resumeLine(window.paneRow(state, state.session.orEmpty(), block).resume)
+    window.paneRow(state, state.session.orEmpty(), block).resumeLine()
 
 /** The caption's short line beside the minimap. */
 internal fun zoomLabel(map: ZoomMap): String = "Full Screen ${map.number}/${map.count}"
@@ -201,12 +201,12 @@ internal fun zoomMinimapState(map: ZoomMap): String? = map.cells.withIndex().fil
 
 /**
  * What a screen reader says for [cell], the [index]th of the picker's cells, its pane [name]d so: the state of a report
- * not yet seen, then [resume], the line of a program that resumes after a restart (#800), each when there is one.
+ * not yet seen, then [resume], the resume candidate line (#800), each when there is one.
  */
 internal fun zoomCellDescription(map: ZoomMap, index: Int, cell: ZoomCell, name: String, resume: String? = null): String =
     "Pane ${index + 1} of ${map.count}, $name" + cell.alert?.let { ", ${it.description}" }.orEmpty() + resume?.let { ", $it" }.orEmpty()
 
-/** The second line of a pane's cell in the picker: its number, then [resume] when its program resumes after a restart (#800). */
+/** The second line of a pane's cell in the picker: its number, then [resume] when it has a resume candidate (#800). */
 internal fun zoomCellLine(index: Int, resume: String?): String = "Pane ${index + 1}" + resume?.let { " · $it" }.orEmpty()
 
 /**
