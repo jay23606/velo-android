@@ -628,7 +628,7 @@ internal fun KeyBarShadow(
                         // The ring follows the focus both ways: a focus that leaves the node drops it, so
                         // the ring goes when Tab moves off the bar or the pane takes the focus (#809).
                         .onFocusChanged { if (it.isFocused) focus.key = cellKey else if (focus.key == cellKey) focus.key = null }
-                        .then(if (focusedKey == cellKey) Modifier.border(2.dp, VeloTheme.surface.accent) else Modifier)
+                        .then(if (focusedKey == cellKey) Modifier.border(2.dp, keyStripSurface().focus) else Modifier)
                         .focusable(enabled = enabled)
                         .onKeyEvent { event ->
                             if (enabled && event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Spacebar)) {

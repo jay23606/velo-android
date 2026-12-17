@@ -49,6 +49,7 @@ import io.github.yhzion.velo.ui.theme.ButtonKind
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.glass
 import io.github.yhzion.velo.ui.theme.GlassCapsule
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.rounded
 
@@ -490,7 +491,8 @@ private fun LayoutTree(
 internal fun Modifier.paneFrame(focused: Boolean, radius: Dp, focusMark: () -> Float = { 1f }): Modifier {
     val focusColor = VeloTheme.paneFocus
     val focusWidth = VeloTheme.sizes.paneFocus
-    val hairline = VeloTheme.colors.chrome.selected
+    // The gutters stay black. A light chrome edge would outshine the focused pane.
+    val hairline = VeloPalettes.dark.chrome.selected
     val edge = VeloTheme.sizes.edge
     return clip(rounded(radius)).background(VeloTheme.colors.backdrop.surface).drawWithContent {
         drawContent()
