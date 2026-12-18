@@ -20,9 +20,7 @@ import io.github.yhzion.velo.AppAppearance
 import io.github.yhzion.velo.AppColorScheme
 import io.github.yhzion.velo.LocalAppAppearance
 import io.github.yhzion.velo.fidelity.HostActivityRule
-import io.github.yhzion.velo.ui.icon.TabTilePlace
-import io.github.yhzion.velo.ui.icon.programIcon
-import io.github.yhzion.velo.ui.icon.tileConfiguration
+import io.github.yhzion.velo.ui.StartColors
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -68,7 +66,8 @@ class ThemeProviderTest {
         val light = VeloPalettes.light
         compose.setContent {
             VeloTheme(colors = light) {
-                VeloSurface(light.sidebar) {
+                // Start stays on the dark sidebar's colours in Light; the workspace sidebar follows the appearance (#1113).
+                VeloSurface(StartColors) {
                     Column(Modifier.background(VeloTheme.surface.surface)) {
                         AppMark(Modifier.testTag("mark").size(136.dp, 96.dp))
                         RaisedCard(Modifier.testTag("card")) { }
@@ -76,26 +75,8 @@ class ThemeProviderTest {
                 }
             }
         }
-        contains("card", light.sidebar.raised)
+        contains("card", VeloPalettes.dark.sidebar.raised)
         contains("mark", VeloPalettes.dark.chrome.accent)
-    }
-
-    @Test fun switchingTheAppKeepsTheDarkSidebarTileArtwork() {
-        var colors by mutableStateOf(VeloPalettes.dark)
-        compose.setContent {
-            VeloTheme(colors = colors) {
-                VeloSurface(colors.sidebar) {
-                    Column(Modifier.testTag("icons").background(VeloTheme.surface.surface)) {
-                        val config = tileConfiguration(TabTilePlace.Sidebar)
-                        for (id in listOf("terminal", "github", "bash")) TabTile(programIcon(id), config)
-                    }
-                }
-            }
-        }
-        fun pixels() = compose.onNodeWithTag("icons").captureToImage().toPixelMap().buffer
-        val before = pixels()
-        compose.runOnIdle { colors = VeloPalettes.light }
-        assertArrayEquals(before, pixels())
     }
 
     @Test fun lightStatesUseReadableLabelsAndAnOutlinedSliderKnob() {

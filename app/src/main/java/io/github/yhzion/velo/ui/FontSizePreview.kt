@@ -84,7 +84,8 @@ internal fun FontSizePreview(
     val failure = if (loaded?.isFailure == true) "Velo couldn't load the preview of ${font.label}." else null
     val metrics = remember(face) { face?.let(::faceMetrics) }
     val density = LocalDensity.current
-    val backdrop = VeloTheme.colors.backdrop
+    // A pane on the terminal's black, which the app's appearance never changes (#1113 moves only the backdrop).
+    val backdrop = VeloPalettes.dark.backdrop
     val sizes = VeloTheme.sizes
     val pad = panePaddingDp(settings.paneStyle)
     val shown = fontSizeValue(settings.fontSize)

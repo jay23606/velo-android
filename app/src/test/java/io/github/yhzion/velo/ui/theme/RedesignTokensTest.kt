@@ -167,10 +167,18 @@ class RedesignTokensTest {
         val light = VeloPalettes.light
         assertTrue(colors.dark && !light.dark)
         assertNotSame(ReferencePalettes.light, light)
+        // Dark's sidebar is its Settings navigation; Light's has the same colours, every role, in a group of its own (#1113).
         assertNotSame(light.sidebar, light.settingsNav)
-        assertSame(colors.backdrop, light.backdrop)
+        val roles = listOf(
+            SurfaceColors::surface, SurfaceColors::text, SurfaceColors::secondary, SurfaceColors::disabled, SurfaceColors::glass,
+            SurfaceColors::glassEdge, SurfaceColors::onGlass, SurfaceColors::glassSelected, SurfaceColors::selected,
+            SurfaceColors::divider, SurfaceColors::accent, SurfaceColors::onAccent, SurfaceColors::ok, SurfaceColors::warning,
+            SurfaceColors::danger, SurfaceColors::dangerText, SurfaceColors::onDanger, SurfaceColors::selectedEdge,
+            SurfaceColors::raised, SurfaceColors::textOnRaised, SurfaceColors::actionText, SurfaceColors::placeholder,
+            SurfaceColors::focus, SurfaceColors::fieldFocus, SurfaceColors::sliderKnob, SurfaceColors::sliderKnobEdge,
+        )
+        for (role in roles) assertEquals(role.name, role(light.settingsNav), role(light.sidebar))
         assertSame(colors.search, light.search)
-        assertEquals(colors.paneFocus, light.paneFocus)
         with(light.sheet) {
             assertEquals(Color(0xFFF0F2F6), surface)
             assertEquals(Color(0xFF171C26), text)

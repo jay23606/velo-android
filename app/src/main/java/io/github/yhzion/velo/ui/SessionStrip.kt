@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.ui.theme.VeloMenu
 import io.github.yhzion.velo.ui.theme.MenuItem as VeloMenuItem
-import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.glass
 import io.github.yhzion.velo.ui.theme.rememberTitleText
@@ -331,8 +330,8 @@ private fun SessionChipView(remote: StripRemote, chip: SessionChip, strip: Strip
     val link = if (online) copyableRexSessionLink(chip.id, remote.instance) else null
     Box(
         Modifier.testTag("strip-chip-${chip.id}").size(ChipWidth, ChipHeight).graphicsLayer { alpha = if (online) 1f else OFFLINE_ALPHA }
-            // These chips share the overview's fixed dark backdrop and ink.
-            .glass(VeloPalettes.dark.chrome, shape, VeloTheme.sizes.edge, selected = chip.current)
+            // The chip is chrome's glass under the backdrop's ink, in the appearance the backdrop follows (#1113).
+            .glass(VeloTheme.colors.chrome, shape, VeloTheme.sizes.edge, selected = chip.current)
             .then(if (chip.current) Modifier.border(2.dp, backdrop.accent, shape) else Modifier)
             // Not even a disabled click while the wheel turns: that would still be one to the screen reader.
             .then(if (touchable) Modifier.combinedClickable(enabled = online, onLongClickLabel = SessionMenuLabel, onLongClick = { menu = true }, onClick = show)

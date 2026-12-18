@@ -178,7 +178,7 @@ fun TabTile(
     contentDescription: String? = tileLabel(icon, panes), stateDescription: String? = null, byFace: Boolean = false,
     stop: Boolean = false, progress: Int? = icon.progress, attentionScale: Float = 0f,
 ) {
-    // A tile on the permanently dark workspace keeps its rim, badge and progress colours.
+    // A tile on a dark surface (the placement reads the surface's own luminance) keeps the dark rim, badge and progress colours.
     val colors = if (configuration.darkSurface) VeloPalettes.dark.sheet else VeloTheme.colors.sheet
     val unit = VeloTheme.sizes.unit.value
     val s = size.value / unit

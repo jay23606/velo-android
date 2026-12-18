@@ -999,7 +999,7 @@ class MainWindowAppearanceTest {
             val column = compose.onNodeWithTag("settings-nav-column")
             column.assertDoesNotExist()
             val sheet = latest()
-            activity.get().window.checkFrame(light.sidebar.surface, false)
+            activity.get().window.checkFrame(VeloPalettes.dark.sidebar.surface, false)
             sheet.insets(top = 60, right = 126)
             sheet.checkEdges(scrim, false, light.sheet.raised, false, left = panel, right = scrim)
             compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().performClick()
@@ -1070,19 +1070,20 @@ class MainWindowAppearanceTest {
         try {
             compose.onNodeWithTag("screen-workspace").assertExists()
             compose.onNodeWithTag("rail-pane-menu").performClick()
-            latest().checkFrame(Color.Transparent, false)
+            latest().checkFrame(Color.Transparent, true)
             compose.onNodeWithText("Copy mode").performScrollTo().performClick()
             val exit = compose.onNodeWithContentDescription("Exit copy mode").assertIsDisplayed()
             val copy = latest()
             assertTrue(copy.attributes.flags and FLAG_ALT_FOCUSABLE_IM != 0)
-            activity.get().window.checkFrame(light.backdrop.surface, false)
+            activity.get().window.checkFrame(light.backdrop.surface, true)
+            // Over the light workspace every edge takes dark icons, as the copy bar's own does (#1113).
             fun checkCopy(navigation: Boolean, colors: VeloColors = light) {
-                copy.checkEdges(Color.Transparent, false, colors.overlay.divider, navigation,
+                copy.checkEdges(Color.Transparent, !colors.dark, colors.overlay.divider, navigation,
                     left = Color.Transparent, right = Color.Transparent, bottomFill = colors.overlay.surface)
             }
             checkCopy(true)
             copy.insets(bottom = 120)
-            copy.checkFrame(Color.Transparent, false)
+            copy.checkFrame(Color.Transparent, true)
             copy.insets()
             checkCopy(true)
 
@@ -1091,24 +1092,24 @@ class MainWindowAppearanceTest {
             val prompt = latest()
             assertNotSame(copy, prompt)
             assertEquals(0, prompt.attributes.flags and FLAG_ALT_FOCUSABLE_IM)
-            prompt.checkFrame(light.scrim, false, navigation = true)
+            prompt.checkFrame(light.scrim, true)
             prompt.insets(ime = 650)
-            prompt.checkFrame(light.scrim, false, navigation = true)
+            prompt.checkFrame(light.scrim, true)
             copy.insets(ime = 650)
-            copy.checkFrame(Color.Transparent, false)
-            prompt.checkFrame(light.scrim, false)
+            copy.checkFrame(Color.Transparent, true)
+            prompt.checkFrame(light.scrim, true)
             copy.insets(ime = 4000) // Whole-window IME is ignored by screenSafeDrawing.
             checkCopy(true)
-            prompt.checkFrame(light.scrim, false, navigation = true)
+            prompt.checkFrame(light.scrim, true)
             copy.insets()
             prompt.insets()
             resize(activity, 900, 640, copy, prompt)
             checkCopy(true)
-            prompt.checkFrame(light.scrim, false, navigation = true)
+            prompt.checkFrame(light.scrim, true)
             copy.insets(left = 126)
             prompt.insets(left = 126)
-            checkCopy(false)
-            prompt.checkFrame(light.scrim, false)
+            checkCopy(true)
+            prompt.checkFrame(light.scrim, true)
             copy.insets()
             prompt.insets()
             assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Dark))
@@ -1116,16 +1117,16 @@ class MainWindowAppearanceTest {
             prompt.checkFrame(VeloPalettes.dark.scrim, false)
             assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Light))
             checkCopy(true)
-            prompt.checkFrame(light.scrim, false, navigation = true)
+            prompt.checkFrame(light.scrim, true)
 
             // Remove the lower window first. The same question now looks onto the workspace.
             exit.performClick().assertDoesNotExist()
             assertSame(prompt, latest())
             assertFalse(copy.decorView.isAttachedToWindow)
-            prompt.checkFrame(light.scrim, false)
+            prompt.checkFrame(light.scrim, true)
             host.sshQuestions.handle(emptyList())
             compose.onNodeWithText("Over Copy").assertDoesNotExist()
-            activity.get().window.checkFrame(light.backdrop.surface, false)
+            activity.get().window.checkFrame(light.backdrop.surface, true)
         } finally {
             host.sshQuestions.handle(emptyList())
             activity.pause().stop().destroy()
@@ -1142,7 +1143,7 @@ class MainWindowAppearanceTest {
             compose.onNodeWithTag("start-settings-link").performClick()
             compose.onNodeWithTag("settings-nav-workspace").assertExists()
             val sheet = latest()
-            main.window.checkEdges(light.sidebar.surface, false)
+            main.window.checkEdges(VeloPalettes.dark.sidebar.surface, false)
             sheet.checkEdges(light.sheet.surface, true)
             compose.onNodeWithTag("settings-nav-workspace").performClick()
             sheet.checkEdges(light.sheet.surface, true)
@@ -1168,7 +1169,7 @@ class MainWindowAppearanceTest {
             sheet.checkEdges(light.sheet.surface, true)
             compose.onNodeWithTag("settings-close").performClick()
             compose.onNodeWithTag("screen-settings").assertDoesNotExist()
-            main.window.checkEdges(light.sidebar.surface, false)
+            main.window.checkEdges(VeloPalettes.dark.sidebar.surface, false)
             host.sshQuestions.handle(listOf(SshQuestion(2, "prompt", "ssh://user@example.invalid", "Over Start")))
             compose.onNodeWithText("Over Start").assertExists()
             main.checkOverlay(lightBars = false).checkEdges(light.scrim, false)
@@ -1194,26 +1195,26 @@ class MainWindowAppearanceTest {
             assertEquals(AppAppearance(AppColorScheme.Auto, false), app.appearance)
             val sheet = latest()
             sheet.insets(top = 70)
-            sheet.checkEdges(light.scrim, false, light.sheet.surface, true)
+            sheet.checkEdges(light.scrim, true, light.sheet.surface, true)
             compose.onNodeWithTag("workspace-undo-close-menu").performClick()
             val menu = latest()
             assertNotSame(sheet, menu)
-            menu.checkEdges(Color.Transparent, false, Color.Transparent, true)
+            menu.checkEdges(Color.Transparent, true, Color.Transparent, true)
             sheet.insets(bottom = 90)
-            sheet.checkEdges(light.sheet.surface, true, light.scrim, false)
-            menu.checkEdges(Color.Transparent, true, Color.Transparent, false)
+            sheet.checkEdges(light.sheet.surface, true, light.scrim, true)
+            menu.checkEdges(Color.Transparent, true, Color.Transparent, true)
             sheet.insets(top = 70, bottom = 90)
-            sheet.checkEdges(light.scrim, false)
-            menu.checkEdges(Color.Transparent, false)
+            sheet.checkEdges(light.scrim, true)
+            menu.checkEdges(Color.Transparent, true)
             sheet.insets(ime = 650)
-            sheet.checkEdges(light.sheet.surface, true, light.scrim, false)
-            menu.checkEdges(Color.Transparent, true, Color.Transparent, false)
+            sheet.checkEdges(light.sheet.surface, true, light.scrim, true)
+            menu.checkEdges(Color.Transparent, true, Color.Transparent, true)
             dismissOverlay()
             sheet.insets()
             sheet.checkEdges(light.sheet.surface, true)
             compose.onNodeWithTag("settings-close").performClick()
             compose.onNodeWithTag("screen-settings").assertDoesNotExist()
-            main.window.checkEdges(light.backdrop.surface, false)
+            main.window.checkEdges(light.backdrop.surface, true)
         } finally {
             activity.pause().stop().destroy()
         }
@@ -1251,7 +1252,7 @@ class MainWindowAppearanceTest {
             sheet.checkEdges(light.sheet.surface, true, light.scrim, false)
             sheet.insets()
             sheet.checkEdges(light.sheet.surface, true)
-            activity.get().window.checkEdges(light.sidebar.surface, false)
+            activity.get().window.checkEdges(VeloPalettes.dark.sidebar.surface, false)
         } finally {
             activity.pause().stop().destroy()
         }
@@ -1302,9 +1303,10 @@ class MainWindowAppearanceTest {
                 compose.runOnIdle { conn.publish(if (notice) ready.copy(windows = emptyList()) else ready) }
                 val missing = compose.onNodeWithText("The original pane is unavailable.")
                 if (notice) missing.assertExists() else missing.assertDoesNotExist()
-                activity.get().window.checkFrame(if (notice) light.chrome.surface else light.backdrop.surface, notice)
-                sheet.checkFrame(light.scrim, notice)
-                menu.checkFrame(Color.Transparent, notice)
+                // The workspace and its notice are both light: every edge keeps dark icons (#1113).
+                activity.get().window.checkFrame(if (notice) light.chrome.surface else light.backdrop.surface, true)
+                sheet.checkFrame(light.scrim, true)
+                menu.checkFrame(Color.Transparent, true)
             }
             for (window in listOf(sheet, menu)) window.insets(top = 60, left = 126)
             checkHost(false)
@@ -1322,9 +1324,9 @@ class MainWindowAppearanceTest {
             sheet.checkEdges(light.scrim, true, light.sheet.surface, true, left = light.sheet.surface, right = light.scrim)
             menu.checkFrame(Color.Transparent, true)
             compose.runOnIdle { conn.publish(ready) }
-            activity.get().window.checkFrame(light.backdrop.surface, false)
-            sheet.checkEdges(light.scrim, false, light.sheet.surface, false, left = light.sheet.surface, right = light.scrim)
-            menu.checkFrame(Color.Transparent, false)
+            activity.get().window.checkFrame(light.backdrop.surface, true)
+            sheet.checkEdges(light.scrim, true, light.sheet.surface, true, left = light.sheet.surface, right = light.scrim)
+            menu.checkFrame(Color.Transparent, true)
         } finally {
             activity.pause().stop().destroy()
         }
@@ -1343,7 +1345,7 @@ class MainWindowAppearanceTest {
             val notice = compose.onNodeWithText("The original pane is unavailable.")
             compose.onNodeWithTag("screen-workspace").assertExists()
             assertTrue(target.isOpen(conn.state))
-            main.window.checkEdges(light.backdrop.surface, false)
+            main.window.checkEdges(light.backdrop.surface, true)
             for (missing in listOf(ready.copy(status = "disconnected"), ready.copy(windows = emptyList()))) {
                 compose.runOnIdle { conn.publish(missing) }
                 notice.assertExists()
@@ -1354,7 +1356,7 @@ class MainWindowAppearanceTest {
                 compose.runOnIdle { conn.publish(ready) }
                 compose.onNodeWithTag("screen-workspace").assertExists()
                 notice.assertDoesNotExist()
-                main.window.checkEdges(light.backdrop.surface, false)
+                main.window.checkEdges(light.backdrop.surface, true)
             }
         } finally {
             activity.pause().stop().destroy()
@@ -1451,7 +1453,7 @@ class MainWindowAppearanceTest {
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(shadows = [RemoteIcons::class])
-    fun theConnectionPopoverKeepsTheDarkWorkspaceEdgesInLight() {
+    fun theConnectionPopoverOverTheLightWorkspaceKeepsDarkIcons() {
         SplashSeen.inProcess = true
         host.addRemote("Workspace", "https://workspace.example.invalid")
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
@@ -1459,9 +1461,9 @@ class MainWindowAppearanceTest {
             val main = activity.get()
             compose.onNodeWithTag("screen-workspace").assertExists()
             compose.onNodeWithTag("rail-connection").performClick()
-            main.checkOverlay(lightBars = false).checkFrame(VeloPalettes.light.scrim, false)
+            main.checkOverlay(lightBars = true).checkFrame(VeloPalettes.light.scrim, true)
             dismissOverlay()
-            compose.runOnIdle { main.checkWindow(lightBars = false) }
+            compose.runOnIdle { main.checkWindow(lightBars = true) }
         } finally {
             activity.pause().stop().destroy()
         }

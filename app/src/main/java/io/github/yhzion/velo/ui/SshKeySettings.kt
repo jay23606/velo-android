@@ -668,7 +668,7 @@ private fun PhoneKeyCard(row: KeyRow, copied: String?, onAction: (KeyRow, KeyAct
         // Broken anywhere, as the board breaks a key; a screen reader reads the line itself, and Copy copies it.
         Text(
             breakAnywhere(row.key.publicLine),
-            Modifier.fillMaxWidth().testTag("ssh-public-key").clip(rounded(VeloTheme.radii.small)).background(VeloTheme.colors.backdrop.surface)
+            Modifier.fillMaxWidth().testTag("ssh-public-key").clip(rounded(VeloTheme.radii.small)).background(VeloPalettes.dark.backdrop.surface)
                 .padding(space.s12)
                 .clearAndSetSemantics { text = AnnotatedString(row.key.publicLine) },
             style = monoAt(12f).paragraph(1.5.em), color = VeloPalettes.dark.textOnRaised, // Always on the black key block.

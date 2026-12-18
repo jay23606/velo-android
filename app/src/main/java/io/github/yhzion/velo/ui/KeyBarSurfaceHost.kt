@@ -14,6 +14,7 @@ import android.view.SurfaceControlViewHost
 import android.view.SurfaceView
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -410,7 +411,9 @@ internal fun KeyBarSurfaceContent(state: KeyBarSurfaceState) {
             // while it overflowed the slot (#809). A larger font is not this path: fontScale is
             // not in configChanges, so a font change recreates the activity and the size starts
             // over.
-            Box(Modifier.fillMaxSize().wrapContentHeight(align = Alignment.Top, unbounded = true)) {
+            // The hosted surface is opaque: where the bar draws nothing, around its rounded strip, its own black would
+            // show. It is filled with the workspace's backdrop, which follows the appearance (#1113).
+            Box(Modifier.fillMaxSize().background(VeloTheme.colors.backdrop.surface).wrapContentHeight(align = Alignment.Top, unbounded = true)) {
                 // No armed set here (#837): the caps take the latch from [state.latched], read where
                 // each composes and draws, so a tap on a modifier recomposes the one cap and never this
                 // bar — its keys' measure and the shadow's layout with it — into the lift's frame.

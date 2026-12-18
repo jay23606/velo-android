@@ -93,10 +93,10 @@ class SettingsSurfaceTest {
         }
     }
 
-    @Test fun keyFeelTitleReadsOnTheActualBlackBand() =
+    @Test fun keyFeelTitleReadsOnTheActualBackdropBand() =
         previewText(SettingsLevel.KeyFeel, "keyboard-try-title")
 
-    @Test fun lastTwoRowWidthReadsOnTheActualBlackBand() =
+    @Test fun lastTwoRowWidthReadsOnTheActualBackdropBand() =
         previewText(SettingsLevel.KeyBar, "keyboard-grid-width-note")
 
     @Test

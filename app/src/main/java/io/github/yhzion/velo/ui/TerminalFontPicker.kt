@@ -298,7 +298,7 @@ private fun FontSample(font: TerminalFont, preview: Result<FontFamily>?, size: S
     val c = VeloPalettes.dark.sheet // The sample stays on terminal black.
     val shape = rounded(VeloTheme.radii.group)
     Column(
-        Modifier.fillMaxWidth().testTag("font-sample").clip(shape).background(VeloTheme.colors.backdrop.surface)
+        Modifier.fillMaxWidth().testTag("font-sample").clip(shape).background(VeloPalettes.dark.backdrop.surface)
             .padding(VeloTheme.space.s16),
         verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
     ) {

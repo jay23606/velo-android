@@ -21,6 +21,8 @@ OPTIONAL = (
     "focus", "fieldFocus", "sliderKnob", "sliderKnobEdge",
 )
 SURFACES = ("chrome", "overlay", "sheet", "settingsNav")
+# Self-contained in each mode file: every required role named, nothing taken from any defaults.
+WORKSPACE = ("backdrop", "sidebar")
 MATERIAL = ("overlayLight", "overlayTint")
 SPACE = ("groupStart", "groupEnd", "captionGap", "labelControlGap", "navigationInset", "detailInset")
 SIZES = ("focusRing", "segmentHeight", "searchFieldHeight")
@@ -74,20 +76,23 @@ def surface(path, values, defaults, indent):
 
 
 def palette(name, config, common):
-    header(name, config, ("overlayAnchor", "scrim") + SURFACES, MATERIAL)
+    header(name, config, ("overlayAnchor", "scrim") + WORKSPACE + SURFACES, MATERIAL)
+    workspace = [
+        f"private val {name}{key.title()} = " + surface(f"{name}.{key}", config[key], {}, "")
+        for key in WORKSPACE
+    ]
     defaults = common["defaults"] | config["defaults"]
     lines = [
         f"internal fun bundled{name.title()}(paneFocus: Color, search: SearchColors) = VeloColors(",
         f"    dark = {str(name == 'dark').lower()},",
-        "    backdrop = backdrop,",
-        "    sidebar = sidebar,",
+        *(f"    {key} = {name}{key.title()}," for key in WORKSPACE),
     ]
     for key in SURFACES:
         values = config[key]
         if key == "settingsNav" and name == "dark":
             if values != "sidebar":
                 raise ValueError('dark.settingsNav: expected the shared "sidebar"')
-            value = "sidebar"
+            value = "darkSidebar"
         else:
             value = surface(f"{name}.{key}", values, defaults, "    ")
         lines.append(f"    {key} = {value},")
@@ -95,7 +100,8 @@ def palette(name, config, common):
     for key in MATERIAL:
         lines.append(f"    {key} = {config.get(key, common[key])}f,")
     lines.append(f"    scrim = {color(name + '.scrim', config['scrim'], alpha=True)},")
-    return "\n".join([*lines, "    paneFocus = paneFocus,", "    search = search,", ")"])
+    lines = [*lines, "    paneFocus = paneFocus,", "    search = search,", ")"]
+    return "\n\n".join([*workspace, "\n".join(lines)])
 
 
 def metrics(common):
@@ -121,7 +127,7 @@ def metrics(common):
 
 
 def render(common, dark, light):
-    header("common", common, ("backdrop", "sidebar", "space", "sizes", "type") + MATERIAL)
+    header("common", common, ("space", "sizes", "type") + MATERIAL)
     return "\n\n".join([
         """// Generated from app/theme/*.toml. Edit the configuration, not this file.
 package io.github.yhzion.velo.ui.theme
@@ -130,8 +136,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp""",
         metrics(common),
-        "private val backdrop = " + surface("common.backdrop", common["backdrop"], {}, ""),
-        "private val sidebar = " + surface("common.sidebar", common["sidebar"], {}, ""),
         palette("dark", dark, common),
         palette("light", light, common),
     ]) + "\n"

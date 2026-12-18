@@ -108,7 +108,7 @@ fun VeloSurface(colors: SurfaceColors, content: @Composable () -> Unit) {
     }
 }
 
-/** Contrast follows the actual surface, including a dark sidebar in a light app. */
+/** Contrast follows the actual surface, including Start's dark sidebar in a light app. */
 internal val SurfaceColors.isLight: Boolean get() = surface.luminance() > text.luminance()
 
 /** A rounded rectangle of a radius token. */
@@ -121,10 +121,10 @@ val Capsule: Shape = RoundedCornerShape(percent = 50)
  * The Material 3 colour scheme of a surface group: what a Material component that remains
  * (a switch, a slider, a chip, a button, a snackbar) draws with on that surface. Containers
  * that hold text take the selected-row fill, not glass: text is readable on it in every group,
- * while the backdrop's glass is a mid grey that only carries a glyph.
+ * while Dark's backdrop glass is a mid grey that only carries a glyph.
  */
 fun materialColors(s: SurfaceColors, scrim: Color): ColorScheme {
-    // Material defaults belong to the backing. The workspace sidebar and backdrop stay dark in Light.
+    // Material defaults belong to the backing, whichever way the group's own surface goes.
     val base = if (s.isLight) lightColorScheme() else darkColorScheme()
     return base.copy(
         primary = s.accent, onPrimary = s.onAccent,

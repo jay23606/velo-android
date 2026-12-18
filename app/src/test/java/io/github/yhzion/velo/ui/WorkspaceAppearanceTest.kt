@@ -3,13 +3,17 @@ package io.github.yhzion.velo.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlin.math.abs
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -28,7 +32,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.core.SessionInfo
+import io.github.yhzion.velo.core.TabInfo
+import io.github.yhzion.velo.core.UiState
+import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.HostActivityRule
+import io.github.yhzion.velo.fidelity.ShadowVeloCore
+import io.github.yhzion.velo.fidelity.fakeConnection
 import io.github.yhzion.velo.ui.theme.KeyCapColors
 import io.github.yhzion.velo.ui.theme.KeyLiftBoost
 import io.github.yhzion.velo.ui.theme.UiSize
@@ -112,6 +123,87 @@ class WorkspaceAppearanceTest {
         }
     }
 
+    private fun contrast(a: Color, b: Color): Float {
+        val x = a.luminance() + 0.05f
+        val y = b.luminance() + 0.05f
+        return maxOf(x, y) / minOf(x, y)
+    }
+
+    /** #1113: the session chips over the overview are chrome's glass of the appearance, under the backdrop's ink. */
+    @Test @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aSessionChipReadsOnItsGlassInBothAppearances() {
+        val conn = fakeConnection(ApplicationProvider.getApplicationContext(), UiState(status = "connected"))
+        try {
+            lateinit var overview: OverviewState
+            val remote = StripRemote("r", "mac", active = true, connected = true, icon = "", chips = listOf(
+                SessionChip("s1", "work", 2, 0, current = true, attention = false),
+                SessionChip("s2", "play", 1, 0, current = false, attention = false),
+            ))
+            val strip = StripSource(remotes = { listOf(remote) }, showElsewhere = { _, _ -> }, rename = { _, _ -> }, close = { _, _ -> })
+            compose.setContent {
+                overview = rememberOverviewState(conn, remember { OverviewCarry() }) {}
+                VeloTheme(colors = colors) {
+                    Box(Modifier.fillMaxWidth().background(colors.backdrop.surface)) { SessionStrip(strip, overview, Modifier) }
+                }
+            }
+            compose.runOnIdle { overview.follow(1f) }
+            compose.mainClock.advanceTimeBy(700)
+            compose.waitForIdle()
+            for (palette in listOf(VeloPalettes.dark, VeloPalettes.light)) {
+                compose.runOnIdle { colors = palette }
+                for ((chip, fill, ink) in listOf(
+                    Triple("s1", palette.chrome.glassSelected, palette.backdrop.text),
+                    Triple("s2", palette.chrome.glass, palette.backdrop.secondary),
+                )) {
+                    val drawn = pixels("strip-chip-$chip")
+                    assertTrue("${palette.dark} $chip fill", fill.toArgb() in drawn)
+                    assertTrue("${palette.dark} $chip label", ink.toArgb() in drawn)
+                    assertTrue("${palette.dark} $chip label on its fill", contrast(ink, fill) >= 4.5f)
+                }
+            }
+        } finally {
+            conn.destroy()
+        }
+    }
+
+    /** #1113: the caption under the panes lies on the backdrop, so its ink is the appearance's, not Dark's. */
+    @Test fun thePaneCaptionReadsOnTheBackdropInBothAppearances() {
+        val tab = TabInfo("w", label = "build", program = "zsh", panes = 1)
+        val row = sessionGroups(UiState(status = "connected", sessions = listOf(SessionInfo("s", tabs = listOf(tab)))), false, emptySet(), false, "")
+            .single().rows.single()
+        compose.setContent {
+            VeloTheme(colors = colors) {
+                Box(Modifier.width(360.dp).background(colors.backdrop.surface)) {
+                    PaneCaption(row, connected = true, ActivityReadState(), host = "studio")
+                }
+            }
+        }
+        for (palette in listOf(VeloPalettes.dark, VeloPalettes.light)) {
+            compose.runOnIdle { colors = palette }
+            val drawn = pixels("pane-caption-title")
+            assertTrue("${palette.dark} caption ink", palette.textOnRaised.toArgb() in drawn)
+            assertTrue("${palette.dark} caption on the backdrop", contrast(palette.textOnRaised, palette.backdrop.surface) >= 4.5f)
+        }
+    }
+
+    @Test fun thePaneHandleAndGripKeepTheirInkOverTheTerminalInLight() {
+        // The pill and the grip's arc lie over the terminal, whose look does not follow the app's (#1113): in Light they
+        // keep the dark backdrop's ink ([HandleInk]), grey on a black terminal, not Light's near-black, which is lost there.
+        compose.setContent {
+            VeloTheme(colors = VeloPalettes.light) {
+                Column {
+                    Box(Modifier.testTag("handle").size(120.dp, 60.dp).background(Color.Black)) { HandleMark() }
+                    Box(Modifier.size(120.dp).background(Color.Black)) {
+                        PaneGrip("Pane 1", 12.dp, PaneGripResize({}, {}, {}, { false }, { "" }, mutableIntStateOf(0)))
+                    }
+                }
+            }
+        }
+        val ink = VeloPalettes.dark.backdrop.text.copy(alpha = HandleAlpha).compositeOver(Color.Black)
+        fun near(argb: Int) = Color(argb).let { abs(it.red - ink.red) + abs(it.green - ink.green) + abs(it.blue - ink.blue) < 0.03f }
+        for (tag in listOf("handle", "pane-grip")) assertTrue("$tag ink", pixels(tag).any(::near))
+    }
+
     @Test fun inlineFocusStaysOnTheDarkStrip() = checkFocus(hosted = false)
     @Test fun hostedFocusStaysOnTheDarkStrip() = checkFocus(hosted = true)
 
@@ -150,9 +242,14 @@ class WorkspaceAppearanceTest {
         val dark = pixels("strip")
         assertTrue(KeyCapColors.strip.toArgb() in dark)
         assertTrue(VeloPalettes.dark.chrome.focus.toArgb() in dark)
+        fun key() = target.captureToImage().toPixelMap().buffer
+        val darkKey = key()
+        assertTrue(VeloPalettes.dark.chrome.focus.toArgb() in darkKey)
         compose.runOnIdle { colors = VeloPalettes.light; state.colors = colors }
         target.assertIsFocused()
-        assertArrayEquals(dark, pixels("strip"))
+        // The backdrop around the bar follows the appearance (#1113); the strip, the key and its ring stay as they were.
+        assertTrue("the strip keeps its colour on the light backdrop", KeyCapColors.strip.toArgb() in pixels("strip"))
+        assertArrayEquals(darkKey, key())
         target.performSemanticsAction(SemanticsActions.OnClick)
         compose.runOnIdle { assertEquals(listOf("Backspace"), sent) }
     }

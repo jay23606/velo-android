@@ -38,6 +38,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import io.github.yhzion.velo.AppAppearance
+import io.github.yhzion.velo.AppColorScheme
+import io.github.yhzion.velo.LocalAppAppearance
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -431,5 +437,18 @@ class AppearancePagesTest {
         show(SettingsCategory.Terminal)
         val node = tag("appearance-font-sample").assertContentDescriptionEquals("Velo couldn't load the preview of Lost.")
         assertEquals(LiveRegionMode.Polite, node.fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
+    }
+
+    @Test fun theFontSizePreviewStaysOnTheTerminalsBlackInLight() {
+        // The preview is a pane on the terminal's black, which the app's appearance never changes (#1113).
+        compose.setContent {
+            session = rememberSettingsSession(SettingsRoute(SettingsCategory.Terminal))
+            CompositionLocalProvider(LocalAppAppearance provides AppAppearance(AppColorScheme.Light, isDark = false)) {
+                SettingsShellFrame(fake, fake, width, session)
+            }
+        }
+        val sample = tag("appearance-font-sample").captureToImage().toPixelMap().buffer
+        val fill = sample.toList().groupingBy { it }.eachCount().maxBy { it.value }.key
+        assertEquals(VeloPalettes.dark.backdrop.surface.toArgb(), fill)
     }
 }

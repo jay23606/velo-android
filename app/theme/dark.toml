@@ -55,3 +55,48 @@ accent = "#7FA6F5"
 actionText = "#9FC0FF" # accent reaches only 4.20 over blur
 danger = "#FF9994" # #FF453A reaches 2.98 over a bright terminal
 dangerText = "#FF9994"
+
+# The workspace, self-contained. The overview backdrop (L09) and the gutters between panes (L20).
+[backdrop]
+surface = "#000000"
+text = "#FFFFFF"
+secondary = "#8C8F94" # MB2, as on the sidebar
+disabled = "#5F6064"
+glass = "#777777" # L09 rail discs
+glassEdge = "#7A7A7A"
+onGlass = "#2E2E2E" # glyphs only
+glassSelected = "#9A9A9A"
+selected = "#131313"
+divider = "#2B2C30"
+accent = "#63A2F6" # MB2 activity dot
+onAccent = "#000000"
+ok = "#30D158"
+warning = "#FF9F0A"
+danger = "#FF453A"
+dangerText = "#FF6B61"
+onDanger = "#000000"
+
+# The workspace sidebar (D12, MB2), also the expanded Settings navigation (settingsNav above).
+[sidebar]
+surface = "#0B0C11"
+text = "#F3F4F9"
+secondary = "#8C8F94"
+disabled = "#5F6064"
+glass = "#24262B"
+glassEdge = "#383C42"
+onGlass = "#F3F4F9"
+glassSelected = "#3A3D44"
+selected = "#191A1F"
+divider = "#2B2C30"
+accent = "#63A2F6"
+onAccent = "#0B0C11"
+ok = "#30D158"
+warning = "#FF9F0A"
+danger = "#FF453A"
+dangerText = "#FF6B61"
+onDanger = "#0B0C11"
+selectedEdge = "#9EA2AA" # #917
+raised = "#15171D"
+textOnRaised = "#C2C3C9"
+fieldFocus = "#7FA6F5"
+sliderKnob = "#FFFFFF"

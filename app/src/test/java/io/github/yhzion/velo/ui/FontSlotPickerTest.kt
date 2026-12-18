@@ -28,7 +28,11 @@ import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.OverlayLayer
 import io.github.yhzion.velo.ui.theme.OverlayLayerBox
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,6 +66,19 @@ class FontSlotPickerTest {
         list.performScrollToIndex(0)
         compose.onNodeWithTag("font-slot-menu").performClick()
         compose.onNodeWithText(slot.label).performClick()
+    }
+
+    @Test fun theFontSampleStaysOnTheTerminalsBlackInLight() {
+        // The sample shows the font as a pane would, on the terminal's black, which the app's appearance never changes (#1113).
+        val host = FakeSettingsHost(ApplicationProvider.getApplicationContext())
+        compose.setContent {
+            VeloTheme(UiSize.Medium, colors = VeloPalettes.light) {
+                OverlayLayerBox(remember { OverlayLayer() }, Modifier.fillMaxSize()) { TerminalFontSettings(host) }
+            }
+        }
+        val sample = compose.onNodeWithTag("font-sample").captureToImage().toPixelMap().buffer
+        val fill = sample.toList().groupingBy { it }.eachCount().maxBy { it.value }.key
+        assertEquals(VeloPalettes.dark.backdrop.surface.toArgb(), fill)
     }
 
     @Test fun automaticClearsAnUnavailableFaceEvenIfItAlreadyLooksSelected() {

@@ -49,3 +49,52 @@ selected = "#C2CDDF"
 secondary = "#394354"
 accent = "#1D4B93"
 dangerText = "#992131"
+
+# The workspace follows the appearance (#1113: Rex for iOS build 1868, 7 Nov 2026), self-contained.
+# No image shows it in Light, so every value is derived from this sheet; Dark's readings (D12, MB2, L09) do not apply.
+# The sidebar is the expanded Settings navigation above, as Dark's sidebar is its settingsNav.
+[sidebar]
+surface = "#E7ECF4" # derived: settingsNav, a step below the sheet as Dark's sidebar is
+text = "#171C26" # derived: the defaults' from here down unless noted
+secondary = "#394354" # derived: settingsNav's, 4.5 on its deeper selected row
+disabled = "#8993A4"
+glass = "#FFFFFF" # derived: the Filter field, as settingsNav's search field
+glassEdge = "#BDC6D4"
+onGlass = "#171C26"
+glassSelected = "#C2CDDF"
+selected = "#C2CDDF" # derived: settingsNav's row pill, 1.35 on the surface
+divider = "#BDC6D4" # derived: settingsNav's
+accent = "#1D4B93" # derived: settingsNav's, 4.5 as text on the selected row
+onAccent = "#FFFFFF"
+ok = "#226B37"
+warning = "#954500"
+danger = "#B42332"
+dangerText = "#992131" # derived: settingsNav's
+onDanger = "#FFFFFF"
+selectedEdge = "#586272"
+raised = "#FFFFFF"
+textOnRaised = "#394354"
+placeholder = "#586272"
+focus = "#205CC1"
+sliderKnob = "#FFFFFF" # derived: the common default
+sliderKnobEdge = "#205CC1"
+
+# Around and between the panes, and behind the overview: a step below the sidebar, as Dark's black is.
+[backdrop]
+surface = "#DFE5EF" # derived: 1.13 under chrome and the panes' header (Dark's: 1.11), 1.07 under the sidebar
+text = "#171C26" # derived: the defaults'
+secondary = "#394354" # derived: the sidebar's, as in Dark
+disabled = "#8993A4" # derived: the sidebar's
+glass = "#FFFFFF" # derived: the defaults' glass, a plain card in the overview
+glassEdge = "#8993A4" # derived: the disabled ink, so a session chip's unshown tab cells show on the current chip (1.93; Dark 2.53) and on a chip (3.10)
+onGlass = "#171C26" # derived: the defaults'
+glassSelected = "#C2CDDF" # derived: the defaults'
+selected = "#C2CDDF" # derived: the sidebar's pill, 1.27 on the surface
+divider = "#BDC6D4" # derived: the sidebar's
+accent = "#1D4B93" # derived: the sidebar's, as in Dark
+onAccent = "#FFFFFF" # derived: the defaults'
+ok = "#226B37" # derived: the sidebar's
+warning = "#954500" # derived: the sidebar's
+danger = "#B42332" # derived: the sidebar's
+dangerText = "#992131" # derived: the sidebar's
+onDanger = "#FFFFFF" # derived: the defaults'

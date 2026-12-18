@@ -2,7 +2,7 @@
 
 [Settings › Interface › Appearance](settings-design.md#appearance) offers Auto, Light and Dark.
 Auto follows Android. The Light columns below record the original reference measurements.
-[light.toml](../app/theme/light.toml) defines the shipped Light palette with the shared roles in `common.toml`.
+[light.toml](../app/theme/light.toml) defines the shipped Light palette with the roles both appearances share in `common.toml`.
 
 Velo's colours, corner radii, sizes and type were read from images of Rex for iOS, and the
 redesign canvas (boards Tokens, Controls, Overlays, Tile, KeyBar, Rail and Pane) then set the
@@ -88,14 +88,41 @@ colour that differs between Dark and Light counts twice); a token whose value wa
 measured one to meet a contrast ratio counts as derived. The redesign's values are not in
 those counts; each names its board.
 
-The app has six surface groups. The workspace `backdrop` and `sidebar` stay dark.
-The `chrome`, `overlay` and `sheet` groups follow the resolved appearance.
-The expanded Settings column uses `settingsNav`. It shares the workspace sidebar in Dark
-and has its own fill and selected row in Light. Keycaps, pane focus and terminal search
-colours remain independent of the app scheme.
+The app has six surface groups, and all of them follow the resolved appearance: the workspace
+`backdrop` and `sidebar` as well as `chrome`, `overlay` and `sheet`.
+The expanded Settings column uses `settingsNav`. It is the workspace sidebar in Dark, and in
+Light a group of its own with the sidebar's colours. Keycaps and terminal search colours remain
+independent of the app scheme. The pane focus has a value for each appearance, because it is
+composited over the backdrop. The splash and the start screen keep the dark sidebar's colours in both.
 
-Ruling kept: in every image, the light ones included, the sidebar, its "Search" field and the
-overview backdrop are black or near-black (L06, L09, D12, MB2). In Light they stay so.
+Ruling since 2026-12-19 (#1113): the workspace `backdrop` and `sidebar` follow the resolved
+appearance. Source: the [Rex for iOS changelog](https://www.superlogical.com/rex/changelog?platform=ios),
+build 1868 (7 November 2026): "On iPad & iPhone Duo, the sessions drawer and the space around your
+panes now use your theme's colors and light or dark appearance instead of always being black."
+Dark keeps the values below. No image shows the light workspace, so Light's values are derived from
+the Light sheet in `light.toml`: the sidebar takes the Settings navigation's colours, as Dark's
+sidebar is that column, and the backdrop is a step below it.
+
+| Light | `surface` | `text` | `secondary` | `selected` | `glass` / `glassEdge` | `accent` | contrast held |
+|---|---|---|---|---|---|---|---|
+| `sidebar` | `#E7ECF4` | `#171C26` | `#394354` | `#C2CDDF` | `#FFFFFF` / `#BDC6D4` | `#1D4B93` | text 14.4, secondary 8.4 (6.2 on `selected`), `selected` 1.35 on the surface |
+| `backdrop` | `#DFE5EF` | `#171C26` | `#394354` | `#C2CDDF` | `#FFFFFF` / `#8993A4` | `#1D4B93` | text 13.5, secondary 7.9, 1.13 under chrome and 1.07 under the sidebar (Dark: 1.11 and 1.07); `glassEdge` 2.45 on the surface, 1.93 on the current session chip (Dark 2.53) |
+
+Light's `paneFocus` is `#1D4B93` at 70 %: over the light backdrop it reaches 3.5 against the backdrop
+and 4.7 against the terminal's default black. Dark's `#7FA6F5` at 70 % would reach 1.6 there.
+
+Marks drawn straight over the panes' surfaces keep Dark's ink in both appearances, since the
+terminal's look does not follow the app's: a fast pinch's preview outline (Dark's `paneFocus`, 4.5 on
+black; Light's would be 1.7), a pane move's place and the floating panes on a card that shows its
+panes (Dark's backdrop accent and text, 8.0 on black; Light's accent would be 2.5), the pane handle
+and grip, and the terminal-black sample blocks. On a card of glass and on the New Tab card a move's
+marks follow the appearance. The surface-hosted key bar fills its surface with the backdrop, so the
+strip's rounded corners show the backdrop in both appearances.
+
+Retired ruling, kept as a record and no longer in force: until 2026-12-19 the backdrop and the
+sidebar stayed dark in Light, because in every image, the light ones included, the sidebar, its
+"Search" field and the overview backdrop are black or near-black (L06, L09, D12, MB2). Those images
+predate build 1868.
 
 What the unit test `TokensContrastTest` holds, in both appearances and for every group, and for
 the raised card on the sheet and on the sidebar: text, secondary text and destructive text
@@ -124,10 +151,10 @@ overlays (AK `#A8AAB1`, M03 `#727271`; each moved until it reaches 4.5 over the 
 
 ### Colours
 
-**Backdrop: around the panes and behind the tab overview. One set for both appearances** (`VeloTheme.colors.backdrop`)
+**Backdrop: around the panes and behind the tab overview** (`VeloTheme.colors.backdrop`). The values below are Dark's; Light's are in the table under the ruling above.
 
-System-bar icons follow the surface at the screen edges. The splash, Start and the workspace
-use light icons in both appearances. Transparent overlays inherit the host's icon contrast.
+System-bar icons follow the surface at the screen edges: over the workspace they follow its backdrop.
+The splash and Start use light icons in both appearances. Transparent overlays inherit the host's icon contrast.
 
 | token | for | value | source |
 |---|---|---|---|
@@ -150,7 +177,7 @@ use light icons in both appearances. Transparent overlays inherit the host's ico
 | `onDanger` | Text on a [danger] fill (a destructive confirm button). | `#000000` | derived: as onAccent |
 | `selectedEdge` | Outline of a selected `ListRow`. | `#7A7A7A` | the `glassEdge`'s own: this group sets none |
 
-**Sidebar: the sidebar and its search field. Dark in both appearances** (`VeloTheme.colors.sidebar`)
+**Sidebar: the sidebar and its search field** (`VeloTheme.colors.sidebar`). The Light column is the retired reading of the light demo video (L06), kept in `ReferencePalettes`; the shipped Light sidebar is in the table under the ruling above.
 
 | token | for | Dark | source | Light | source |
 |---|---|---|---|---|---|
@@ -992,7 +1019,7 @@ These notes compare Velo's layout and surfaces with the visual references above.
 | Capsule of icons | In D12 the sidebar toggle is a separate disc to the right of the capsule; that is layout, which the sidebar screen decides. The capsule itself matches in height and radius. The capsule's order is Activity, command palette, Settings |
 | Row with a tile | The sidebar draws the catalog program icon (`TabTile`) in every tab row. |
 | Row with an icon (a remote, This Device) | Matches in size and position. The Duo's remote row has no state dot; the app's has one (it shows the connection) |
-| Selected pill | Matches in height, radius and inset. In Light the Duo's pill reads `#131313` on black, a ratio of 1.13; here it is the same value |
+| Selected pill | Matches in height, radius and inset. In the light images (L06, L09) the Duo's pill reads `#131313` on black, a ratio of 1.13; Dark keeps that value, while Light's workspace follows the appearance since #1113 (`#C2CDDF`, 1.27 on its backdrop) |
 | Section header | The Duo's "+" is a circled plus and its chevron is thinner; the text matches in size, weight and colour |
 | Search field | Height, radius, fill and rim match; the magnifier is Material's (a heavier ring) at the Duo's 24 dp. On the Duo the list scrolls under the field and shows through its glass a little (L06: a row's text is faintly visible inside the capsule); here the field's fill is opaque |
 | Pane header | Title and caption match in size. The Duo's caption has a small chevron after the session name; that is content for the header's screen |
