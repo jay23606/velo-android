@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.InputMode
@@ -66,25 +68,48 @@ class WorkspaceAppearanceTest {
         assertTrue("saver arc on light rail", colors.chrome.warning.toArgb() in light)
     }
 
-    @Test fun inactivePanesKeepTheDarkHairlineBesideTheChosenFocus() {
-        val chosen = Color(0xFF68CC94)
+    @Test fun theOutlineMovesWithInputAndStaysVisibleOnLightDarkAndMatchingTerminalFills() {
+        var target by mutableStateOf(1)
+        var fill by mutableStateOf(Color.Black)
         compose.setContent {
-            VeloTheme(colors = colors, paneHighlight = chosen) {
-                assertEquals(chosen, VeloTheme.selectedCardEdge)
-                assertEquals(chosen.copy(alpha = colors.paneFocus.alpha), VeloTheme.paneFocus)
+            VeloTheme(colors = colors) {
                 Column(Modifier.background(colors.backdrop.surface)) {
-                    for (focused in listOf(true, false)) {
-                        Box(Modifier.testTag("frame-$focused").size(140.dp, 80.dp).paneFrame(focused, 12.dp))
+                    for (pane in 1..2) {
+                        Box(Modifier.testTag("frame-$pane").size(140.dp, 80.dp).paneFrame(pane == target, 12.dp).background(fill))
                     }
                 }
             }
         }
-        val focused = pixels("frame-true")
-        val inactive = pixels("frame-false")
-        assertFalse(focused.contentEquals(inactive))
-        compose.runOnIdle { colors = VeloPalettes.light }
-        assertArrayEquals(focused, pixels("frame-true"))
-        assertArrayEquals(inactive, pixels("frame-false"))
+        fun contrast(a: Color, b: Color): Float {
+            val x = a.luminance() + 0.05f
+            val y = b.luminance() + 0.05f
+            return maxOf(x, y) / minOf(x, y)
+        }
+        for (theme in listOf(VeloPalettes.dark, VeloPalettes.light)) {
+            val backdrop = theme.backdrop.surface
+            val edge = theme.paneFocus.compositeOver(backdrop)
+            for (terminal in listOf(Color.Black, Color.White, edge)) {
+                for (block in listOf(1, 2, 0)) {
+                    compose.runOnIdle { colors = theme; fill = terminal; target = block }
+                    for (pane in 1..2) {
+                        val image = compose.onNodeWithTag("frame-$pane").captureToImage().toPixelMap()
+                        val y = image.height / 2
+                        val outer = image[1, y]
+                        val inner = image[with(compose.density) { 2.5.dp.toPx().toInt() }, y]
+                        if (pane == block) {
+                            assertEquals(edge, outer)
+                            assertEquals(backdrop, inner)
+                            assertTrue(contrast(outer, inner) >= 3f)
+                            assertTrue(maxOf(contrast(outer, terminal), contrast(inner, terminal)) >= 3f)
+                        } else {
+                            assertEquals(terminal, outer)
+                            assertEquals(terminal, inner)
+                        }
+                        assertEquals(terminal, image[image.width / 2, y])
+                    }
+                }
+            }
+        }
     }
 
     @Test fun inlineFocusStaysOnTheDarkStrip() = checkFocus(hosted = false)

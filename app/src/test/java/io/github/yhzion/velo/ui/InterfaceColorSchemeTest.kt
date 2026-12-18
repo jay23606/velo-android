@@ -109,7 +109,7 @@ class InterfaceColorSchemeTest {
     @Test fun eachChoiceReachesTheApplicationAndSurvivesStartupWithoutChangingSizeOrTerminalPreferences() {
         store.saveFontSize(17f)
         store.saveTextContrast(false)
-        store.savePaneHighlight(PaneHighlight(null, 0xF2A65A))
+        prefs.edit().putString("paneHighlight", "custom").putString("paneHighlightCustom", "#F2A65A").apply()
         show()
         selected(Dark)
         assertTrue(compose.bounds("appearance-size-row").bottom <= compose.bounds("$tag-row").top)

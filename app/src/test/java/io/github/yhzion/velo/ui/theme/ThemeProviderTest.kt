@@ -114,19 +114,18 @@ class ThemeProviderTest {
         contains("slider", sheet.sliderKnobEdge)
     }
 
-    @Test fun autoChangesOnlyItsOwnRootAndKeepsSizeAndCustomEdges() {
+    @Test fun autoChangesOnlyItsOwnRootAndUsesThePalettesEdges() {
         var night by mutableStateOf(true)
-        val custom = Color(0xFF2EA869)
         val dark = VeloPalettes.dark
         var applied: VeloColors? = null
         compose.setContent {
             CompositionLocalProvider(LocalAppAppearance provides AppAppearance(AppColorScheme.Auto, night)) {
-                VeloTheme(UiSize.Small, paneHighlight = custom) {
+                VeloTheme(UiSize.Small) {
                     val expected = if (night) dark else VeloPalettes.light
                     checkSurface(expected, expected.chrome)
                     assertEquals(UiSize.Small, VeloTheme.uiSize)
-                    assertEquals(custom.copy(alpha = dark.paneFocus.alpha), VeloTheme.paneFocus)
-                    assertEquals(custom, VeloTheme.selectedCardEdge)
+                    assertEquals(expected.paneFocus, VeloTheme.paneFocus)
+                    assertEquals(expected.backdrop.accent, VeloTheme.selectedCardEdge)
                     for (group in listOf(expected.sheet, expected.settingsNav, expected.overlay, expected.sidebar, expected.backdrop)) {
                         VeloSurface(group) { checkSurface(expected, group) }
                     }

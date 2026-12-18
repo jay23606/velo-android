@@ -131,7 +131,7 @@ internal fun InterfaceSettings(host: SettingsHost, session: SettingsSession) {
         }
         GroupHeader("Panes", Modifier.testTag("workspace-panes-header"), top = space.s16, bottom = space.s4)
         GroupCard(Modifier.testTag("workspace-panes-group")) {
-            PaneAppearance(host, session)
+            PaneAppearance(host)
             GroupDivider()
             NavigationRow(SettingsLevel.CustomizePanes.title, { session.openLevel(SettingsLevel.CustomizePanes) },
                 tag = "workspace-customize-panes")

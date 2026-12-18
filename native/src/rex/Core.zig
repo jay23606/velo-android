@@ -2170,6 +2170,8 @@ pub const Core = struct {
     /// Whether bold text is drawn in the theme's bright palette (setting `boldBright`, #908):
     /// off, always, or only in a light or a dark theme.
     bold_bright: pane.BoldBright = .off,
+    /// The phone's terminal palette. Null follows each pane's own Rex theme.
+    terminal_palette: ?pane.TerminalPalette = null,
     /// Colours for search match highlights and the active match (setting `searchColors`, #911).
     search_colors: pane.SearchColors = .{},
 
@@ -6000,6 +6002,13 @@ pub const Core = struct {
             self.bold_bright = mode;
             var it = self.entries.valueIterator();
             while (it.next()) |entry| entry.*.pane.setBoldBright(mode);
+        } else if (std.mem.eql(u8, name, "terminalPalette")) {
+            // Only an explicit empty array clears the override.
+            if (value != .array) return;
+            const items = value.array.items;
+            self.terminal_palette = if (items.len == 0) null else parseTerminalPalette(items) orelse return;
+            var it = self.entries.valueIterator();
+            while (it.next()) |entry| entry.*.pane.setTerminalPalette(self.terminal_palette);
         } else if (std.mem.eql(u8, name, "searchColors")) {
             // Colours for search match highlights and the active match (#911). Every pane draws
             // its rows again when they change; an absent object or any malformed colour keeps
@@ -6085,6 +6094,24 @@ pub const Core = struct {
             if (secs < 0 or secs > 600) return;
             self.undo_close_secs = @intCast(secs);
         }
+    }
+
+    /// Packed RGB integers in role order, then ANSI 0 through 15.
+    fn parseTerminalPalette(items: []const json.Value) ?pane.TerminalPalette {
+        var colors: [20][3]u8 = undefined;
+        if (items.len != colors.len) return null;
+        for (items, &colors) |item, *color| {
+            if (item != .integer) return null;
+            const value = std.math.cast(u24, item.integer) orelse return null;
+            color.* = .{ @truncate(value >> 16), @truncate(value >> 8), @truncate(value) };
+        }
+        return .{
+            .foreground = colors[0],
+            .background = colors[1],
+            .cursor = colors[2],
+            .selection = colors[3],
+            .ansi = colors[4..].*,
+        };
     }
 
     /// `#rrggbb` to RGB bytes; null for anything else.
@@ -10756,6 +10783,7 @@ pub const Core = struct {
         p.setPaddingPx(self.pad_px);
         p.setTextContrast(self.text_contrast);
         p.setBoldBright(self.bold_bright);
+        p.setTerminalPalette(self.terminal_palette);
         p.setSearchColors(self.search_colors);
         p.setCursorStyle(self.cursor_style, self.cursor_force);
         p.setCursorLook(self.cursor_look);

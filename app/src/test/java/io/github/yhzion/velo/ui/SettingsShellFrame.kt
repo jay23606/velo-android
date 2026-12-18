@@ -42,7 +42,7 @@ internal const val ShellHeight = 894
 internal fun SettingsShellFrame(
     host: SettingsHost, fake: FakeSettingsHost, width: Int, session: SettingsSession, layered: Boolean = true,
     onClose: () -> Unit = {}, start: SettingsRoute = SettingsRoute(), generation: Int = 0, inSheet: Boolean = false,
-    height: Int = ShellHeight, uiSize: UiSize = UiSize.Medium,
+    height: Int = ShellHeight, uiSize: UiSize = UiSize.Medium, keyboard: Int = 0,
 ) {
     val base = LocalConfiguration.current
     val config = remember(width, height) { Configuration(base).apply { screenWidthDp = width; screenHeightDp = height } }
@@ -52,8 +52,9 @@ internal fun SettingsShellFrame(
         LocalReorderRules provides FakeReorderRules(),
     ) {
         VeloTheme(uiSize) {
+            // [keyboard] dp of soft keyboard shrink the panel as `adjustResize` does; the configuration keeps the screen.
             val panel = @Composable {
-                Box(Modifier.requiredSize(width.dp, height.dp)) { SettingsPanel(host, onClose, start, generation, session) }
+                Box(Modifier.requiredSize(width.dp, (height - keyboard).dp)) { SettingsPanel(host, onClose, start, generation, session) }
             }
             when {
                 inSheet -> SettingsSheet(host, onClose, start, generation)

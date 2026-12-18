@@ -82,7 +82,7 @@ internal class SettingEntry(
     },
     choices: List<String> = emptyList(),
 ) {
-    // A complete choice ("Light") should beat a substring of another title ("Highlight color").
+    // A complete choice should beat a substring of another title.
     val words = if (choices.isEmpty()) words else words + ", " + choices.joinToString(", ")
     // A section is a heading, never an extra Back step. Skip a page's own name on its result.
     private val heading = section ?: when (level) {
@@ -137,7 +137,6 @@ private val railDynamic = Prerequisite("Shown when Rail position is Dynamic", "w
 private val tapsOn = Prerequisite("Shown when Use tap gestures is on", "keyboard-tap-gestures", Keyboard, SettingsLevel.TapGestures)
 private val soundsOn = Prerequisite("Shown when Play activity sounds is on", "notifications-sounds", Notifications)
 private val stayOn = Prerequisite("Shown when Stay connected in the background is on", "notifications-stay-connected", Notifications)
-private val customHighlight = Prerequisite("Shown when Custom is chosen", "appearance-highlight-custom", Workspace, SettingsLevel.Highlight)
 private val loggedIn = Prerequisite("Shown after you log in to Tailscale", "tailscale-node", Remotes, SettingsLevel.Device)
 private val twoRowsEdited = Prerequisite("Shown after you move a key in Two rows", "keyboard-layout", Keyboard, SettingsLevel.KeyBar)
 
@@ -199,10 +198,6 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     SettingEntry("Overview", "전체 보기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-overview", subtitle = OverviewCaption, sectionWords = "layout, 탭 사용자화, 도구 막대", words = "overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드", section = "Toolbar", subsection = "Tab behavior"),
     SettingEntry("Session on last tab closed", "마지막 탭 닫기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-last-tab", subtitle = LastTabCaption, sectionWords = "tabs & splits, 탭 사용자화, 도구 막대", words = "close tab, session, closing last tab, 탭 닫기", section = "Toolbar", subsection = "Closing tabs"),
     SettingEntry("Pane style", "패널 스타일", Workspace, tag = "appearance-pane-style", formerCategory = AppearanceWords, sectionWords = "display", words = "padding, compact, comfortable, 패널, 페인, 여백", section = "Panes"),
-    SettingEntry("Highlight color", "강조 색", Workspace, SettingsLevel.Highlight, formerCategory = AppearanceWords, sectionWords = "display, 패널", words = "accent, active pane, colour, 활성 패널, 색상, 하이라이트", section = "Panes"),
-    SettingEntry("Custom color", "사용자 지정 색", Workspace, SettingsLevel.Highlight, "appearance-highlight-picker",
-        formerCategory = AppearanceWords, sectionWords = "display, 패널", words = "custom, highlight, color picker, saturation, brightness, 사용자 지정, 색상 선택",
-        notes = listOf("Hue", "Hex", HighlightLowContrastNote), needs = until(customHighlight) { it.paneHighlight.isCustom }, section = "Panes"),
     SettingEntry("Balance splits after opening or closing", "분할 균형 맞추기", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-auto-balance", subtitle = BalanceCaption,
         sectionWords = "tabs & splits, 패널 사용자화, 분할 및 포커스", words = "split, balance, panes, 자동, 분할, 균형", section = "Panes", subsection = "Splits & focus"),
     SettingEntry("Minimized windows", "최소화된 창", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-minimized", sectionWords = "layout, 패널 사용자화, 플로팅 창", words = "capsule, corner, minimize, 캡슐, 모서리, 위치, 최소화", section = "Panes", subsection = "Floating windows"),
@@ -215,6 +210,8 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
         words = "bold, italic, bold italic, font style, face, 굵게, 기울임, 스타일", section = "Typography"),
     SettingEntry("Font size", "글꼴 크기", Terminal, tag = "appearance-font-size", words = "text size, zoom, 글자 크기", section = "Typography"),
     SettingEntry("Line height", "줄 간격", Terminal, tag = "appearance-line-height", words = "line spacing, leading, 행간", section = "Typography"),
+    SettingEntry(SettingsLevel.TerminalPalette.title, "터미널 팔레트", Terminal, SettingsLevel.TerminalPalette,
+        words = "terminal colors, colors, colour, look, looks, theme, ANSI, preset, adjust, server colors, foreground, background, cursor, selection, hex, contrast, 터미널 색상, 테마, 색", section = "Colors"),
     SettingEntry(TEXT_CONTRAST, "텍스트 대비 개선", Terminal, tag = "appearance-text-contrast", subtitle = TEXT_CONTRAST_LINE,
         words = "contrast, readability, 대비, 가독성", section = "Colors"),
     SettingEntry(BOLD_BRIGHT, "굵은 글씨에 밝은 색", Terminal, tag = "appearance-bold-bright", words = "bold, bright, theme, 굵게, 밝은 색", section = "Colors"),
@@ -348,7 +345,7 @@ private const val PathScore = 4
 private val oldPageCategories = buildMap {
     for (level in SettingsLevel.entries) {
         val categories = when (level) {
-            SettingsLevel.Highlight, SettingsLevel.Font, SettingsLevel.Cursor -> AppearanceWords
+            SettingsLevel.Font, SettingsLevel.Cursor -> AppearanceWords
             SettingsLevel.KeyBar, SettingsLevel.Macros, SettingsLevel.KeyFeel, SettingsLevel.TapGestures -> "Keyboard, 키보드"
             SettingsLevel.AlertTypes -> "Notifications, 알림"
             SettingsLevel.Device, SettingsLevel.SshKey -> RemotesWords
@@ -602,10 +599,8 @@ private fun remoteQuery(text: String, saved: List<Remote>): RemoteQuery? {
 /** The setting whose row is [tag] (the page's own, not a saved remote's); null for a tag no setting has. */
 internal fun catalogEntry(tag: String): SettingEntry? = SettingsCatalog.firstOrNull { it.tag == tag && it.perRemote == null }
 
-/** The Custom swatch is a search destination without a catalog row of its own. */
 internal fun isSettingOnPage(tag: String, category: SettingsCategory?, level: SettingsLevel?): Boolean =
-    SettingsCatalog.any { it.tag == tag && it.category == category && it.level == level } ||
-        (tag == customHighlight.tag && category == customHighlight.category && level == customHighlight.level)
+    SettingsCatalog.any { it.tag == tag && it.category == category && it.level == level }
 
 /** The page and row of the setting [tag], as the catalog places it. */
 internal fun settingRoute(tag: String): SettingsRoute {

@@ -133,7 +133,8 @@ internal enum class SettingsCategory(val title: String, val id: String, @Drawabl
  */
 internal enum class SettingsLevel(val title: String, val category: SettingsCategory) {
     CustomizeTabs("Customize tabs", SettingsCategory.Workspace), CustomizePanes("Customize panes", SettingsCategory.Workspace),
-    Highlight("Highlight color", SettingsCategory.Workspace), Font("Terminal font", SettingsCategory.Terminal),
+    Font("Terminal font", SettingsCategory.Terminal),
+    TerminalPalette("Terminal palette", SettingsCategory.Terminal),
     Cursor("Cursor", SettingsCategory.Terminal),
     KeyBar("Key bar", SettingsCategory.Keyboard), Macros("Macros", SettingsCategory.Keyboard),
     KeyFeel("Key feel & sounds", SettingsCategory.Keyboard), TapGestures("Tap gestures", SettingsCategory.Keyboard),
@@ -498,6 +499,7 @@ private fun SettingsDetail(host: SettingsHost, session: SettingsSession, scrollS
     scrollStates.SaveableStateProvider(page.key) {
         // The pages that scroll themselves take the modifier untagged; the tag travels with it for both widths (#220).
         if (page.level == SettingsLevel.Font) TerminalFontSettings(host, modifier.testTag("settings-detail"), top)
+        else if (page.level == SettingsLevel.TerminalPalette) TerminalPaletteSettings(host, modifier.testTag("settings-detail"), top)
         else if (page.licensed != null) LicenseDetail(page.licensed, open = session::openLicense, modifier = modifier.testTag("settings-detail"), host = host, top = top)
         else ScrollPage(expanded, modifier) {
             top()
@@ -537,8 +539,8 @@ private fun PageContent(host: SettingsHost, session: SettingsSession, page: Open
         SettingsLevel.CustomizeTabs -> CustomizeTabs(host.settings)
         SettingsLevel.CustomizePanes -> CustomizePanes(host)
         SettingsLevel.Cursor -> CursorSettings(host)
-        SettingsLevel.Highlight -> PaneHighlightSettings(host.settings)
-        SettingsLevel.Font, null -> when (page.category) {
+        // Font and Terminal palette scroll themselves and open from SettingsDetail; here they only keep the `when` whole.
+        SettingsLevel.Font, SettingsLevel.TerminalPalette, null -> when (page.category) {
             SettingsCategory.Terminal -> TerminalSettings(host)
             SettingsCategory.Workspace -> InterfaceSettings(host, session)
             SettingsCategory.Keyboard -> KeyboardSettings(host.settings, host.typingSounds)

@@ -502,7 +502,7 @@ internal fun TabStage(
                         }
                         CompositionLocalProvider(LocalPaneStill provides still) {
                             WindowPanes(conn, drawn, focused, gap, radius, input, preview = role == PaneRole.Preview, controls = controls, haptics = haptics, handles = handles.takeIf { controls && role == PaneRole.Shown && !showing }, returning = returning,
-                                focusMark = { 1f - overview.progress }, onFinger = { finger[0] = it }, onFocus = onFocus)
+                                focusMark = { 1f - overview.progress }, onFinger = { finger[0] = it }, onFocus = onFocus, outlineInPreview = true)
                         }
                     }
                 }

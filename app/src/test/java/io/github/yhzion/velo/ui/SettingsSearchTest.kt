@@ -61,7 +61,6 @@ class SettingsSearchTest {
         touching("크기", "interface", "Size", true)
         touching("bar", "Long", "Key bar", true)
         touching("Tailscale", "For", "Control server", true)
-        assertEquals(listOf("Custom color"), find("HighlightcolorHue", emptyList()).map { it.title })
         assertEquals(listOf("Key bar"), find("Keyboard›KeybarLong-press", emptyList()).map { it.title })
     }
 
@@ -76,7 +75,6 @@ class SettingsSearchTest {
             assertEquals("Interface › Appearance", hit.place)
         }
         assertEquals(settingRoute("appearance-size"), first("Interface › Appearance › Size").route)
-        assertEquals(SettingsLevel.Highlight, first("Highlight color").route.level)
         assertEquals("Light", first("Light", listOf(ssh.copy(label = "Light"))).title)
     }
 
@@ -102,33 +100,20 @@ class SettingsSearchTest {
         }
     }
 
-    @Test fun aFormerCategoryAndAnExactTitleBeatMatchesInTheTabPath() {
-        val query = "Appearance Custom color"
-        val hits = find(query, emptyList())
-        assertEquals("Custom color", hits.first().title)
-        assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight, setting = "appearance-highlight-custom"),
-            hits.first().route)
-        assertTrue(hits.any { it.route.setting == "appearance-icon-color" })
-        assertTrue(hits.any { it.route.setting == "appearance-shell-theme" })
-        // A partial match still follows the catalog's order.
+    @Test fun manualPaneColorsHaveNoSearchDestinationAndShellIconColorIsStillAvailable() {
+        for (query in listOf("Highlight color", "Custom color", "강조색", "사용자 지정 색", "Appearance › Highlightcolor", "Hue")) {
+            assertTrue(query, find(query, emptyList()).none {
+                it.title == "Highlight color" || it.title == "Custom color" || it.route.setting?.startsWith("appearance-highlight") == true
+            })
+        }
+        assertEquals("appearance-shell-theme", first("강조색").route.setting)
         assertEquals(listOf("Color scheme", "Show colored icons", "Shell icon color"),
             find("Appearance color", emptyList()).take(3).map { it.title })
-        settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
-        assertEquals(settingRoute("appearance-highlight-picker"), first(query).route)
-    }
-
-    @Test fun theKoreanHighlightTitleBeatsTheShellIconKeyword() {
-        val highlight = SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight)
-        for (query in listOf("Appearance 강조 색", "강조색", "외관 강조색")) {
-            val hits = find(query, emptyList())
-            assertEquals(query, highlight, hits.first().route)
-            assertTrue(query, hits.any { it.route.setting == "appearance-shell-theme" })
-        }
     }
 
     @Test fun theFormerAppearanceCategoryCanFollowTheTitleAndSpacesCanRepeat() {
         for (category in listOf("Appearance", "외관")) {
-            for ((name, title) in listOf("Custom color" to "Custom color", "강조 색" to "Highlight color", "강조색" to "Highlight color")) {
+            for ((name, title) in listOf("Pane style" to "Pane style", "패널 스타일" to "Pane style", "Shell icon color" to "Shell icon color")) {
                 val expected = find("$category $name", emptyList())
                 val spaced = name.replace(" ", "  ")
                 for (query in listOf("$name $category", "$category $spaced", "$category  $spaced", "  $spaced  $category  ")) {
@@ -154,19 +139,15 @@ class SettingsSearchTest {
         assertEquals(query, route, hit.route)
     }
 
-    @Test fun thePanesHeadingAndCustomColorOpenTheSwatchOrPickerBeforeTabIconKeywords() {
-        for (tag in listOf("appearance-highlight-custom", "appearance-highlight-picker")) {
-            if (tag == "appearance-highlight-picker") settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
-            val route = SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight, setting = tag)
-            for (saved in listOf(emptyList(), listOf(ssh, web))) {
-                for (query in listOf("Panes Custom color", "Custom  color  Panes", "Panes › Custom color",
-                    "Interface › Panes › Custom color", "Interface›Panes›Customcolor", "사용자지정색 패널")) {
-                    assertDestination(query, "Custom color", route, saved)
-                }
+    @Test fun thePanesHeadingAndPaneStyleLeadToTheInterfaceRow() {
+        val route = settingRoute("appearance-pane-style")
+        for (saved in listOf(emptyList(), listOf(ssh, web))) {
+            for (query in listOf("Panes Pane style", "Pane  style  Panes", "Panes › Pane style",
+                "Interface › Panes › Pane style", "Interface›Panes›Panestyle")) {
+                assertDestination(query, "Pane style", route, saved)
             }
         }
-        assertEquals(listOf("Show colored icons", "Shell icon color", "Custom color"),
-            find("Appearance Custom", emptyList()).map { it.title })
+        assertEquals(listOf("Show colored icons", "Shell icon color"), find("Appearance Custom", emptyList()).map { it.title })
         assertEquals("Show colored icons", first("Panes color").title)
     }
 
@@ -733,7 +714,7 @@ class SettingsSearchTest {
         val pages = mapOf(
             "Keyboard" to listOf("Key bar", "Macros", "Key feel & sounds", "Tap gestures"),
             "Notifications" to listOf("Alert types"),
-            "Appearance" to listOf("Cursor", "Font", "Highlight color", "Custom color"),
+            "Appearance" to listOf("Cursor", "Font"),
             "Remotes" to listOf("Tailscale", SSH_KEY_ROW),
             "About" to listOf("Updates", "Open source licenses"),
         )
@@ -749,7 +730,7 @@ class SettingsSearchTest {
         }
         assertEquals("Keyboard", first("Keyboard › 매크로").place)
         assertEquals("Terminal", first("Appearance › Cursor").place)
-        assertEquals("Interface › Panes", first("외관 › 강조색").place)
+        assertEquals("Interface › Panes", first("외관 › 패널 스타일").place)
         assertEquals(first("Macros"), first("키보드 › 매크로"))
         assertEquals(first("Alert types"), first("알림 › 알림 종류"))
         assertEquals(first("Font"), first("Appearance › Terminal font"))
@@ -762,7 +743,7 @@ class SettingsSearchTest {
 
     @Test fun everyOldPagePathFindsOnlyItsOwnEntriesInOrderInEitherLanguage() {
         val pages = mapOf(
-            listOf("Appearance", "외관") to listOf(SettingsLevel.Highlight, SettingsLevel.Font, SettingsLevel.Cursor),
+            listOf("Appearance", "외관") to listOf(SettingsLevel.Font, SettingsLevel.Cursor),
             listOf("Keyboard", "키보드") to listOf(SettingsLevel.KeyBar, SettingsLevel.Macros, SettingsLevel.KeyFeel, SettingsLevel.TapGestures),
             listOf("Notifications", "알림") to listOf(SettingsLevel.AlertTypes),
             listOf("Remotes", "원격") to listOf(SettingsLevel.Device, SettingsLevel.SshKey),
@@ -786,7 +767,7 @@ class SettingsSearchTest {
     }
 
     @Test fun compactOldPathsKeepTheirChildrenAndDoNotChangePlainSearch() {
-        assertEquals(listOf("Highlight color", "Custom color"), find("Appearance › Highlightcolor", emptyList()).map { it.title })
+        assertTrue(find("Appearance › Highlightcolor", emptyList()).isEmpty())
         assertEquals(listOf("Font", ImportFont, "Text style"), find("Appearance›Terminalfont", emptyList()).map { it.title })
         assertEquals(listOf(SSH_KEY_ROW, KeyPageAction.Import.label, KeyPageAction.Replace.label),
             find("원격 › SSH키", emptyList()).map { it.title })
@@ -841,7 +822,6 @@ class SettingsSearchTest {
             Triple("Keyboard", "Keybar", "Long-press" to "Key bar"),
             Triple("Keyboard", "Keybar", "This" to "Layout"),
             Triple("Keyboard", "Keybar", "Joystick" to "Joystick"),
-            Triple("Appearance", "Highlightcolor", "Hue" to "Custom color"),
             Triple("Keyboard", "Keyfeel&sounds", "Pebbles" to "Key feel"),
             Triple("Keyboard", "Keyfeel&sounds", "Your" to "Key sounds"),
             Triple("Keyboard", "Tapgestures", "Enter" to "Tap gestures"),
@@ -859,7 +839,7 @@ class SettingsSearchTest {
     }
 
     @Test fun compactOldPathsKeepTheirResultsWhileTypingAcrossAWordBoundary() {
-        val paths = listOf("Appearance" to "Highlight color", "Appearance" to "Terminal font", "Remotes" to "SSH key")
+        val paths = listOf("Appearance" to "Terminal font", "Remotes" to "SSH key")
         for ((category, title) in paths) {
             val expected = find("$category › $title", listOf(ssh, web))
             val compact = title.replace(" ", "")
@@ -1007,33 +987,21 @@ class SettingsSearchTest {
         assertEquals(SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyFeel), first("key feel & sounds").route)
     }
 
-    @Test fun theCustomHighlightPickerWaitsForCustomAndIsFoundByItsParts() {
-        val hidden = first("hue")
-        assertEquals("Custom color", hidden.title)
-        assertEquals("Shown when Custom is chosen", hidden.hint)
-        assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight, setting = "appearance-highlight-custom"), hidden.route)
-        settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
-        assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight, setting = "appearance-highlight-picker"), first("hard to see").route)
+    @Test fun theRemoteFieldsAndStatusNotesRemainSearchable() {
         assertEquals("remote-details-advanced", first("proxy username", listOf(ssh)).route.setting)
         assertEquals(CONTROL_SERVER, first("log out before").route.setting)
         assertEquals("tailscale-node", first("paused while velo").route.setting)
     }
 
-    @Test fun pendingCustomColorSearchRestoresTheSwatchOrPickerOnlyOnHighlight() {
+    @Test fun aSavedHighlightSearchFallsBackToInterfaceWithoutOpeningAnotherEditor() {
         for (tag in listOf("appearance-highlight-custom", "appearance-highlight-picker")) {
-            if (tag == "appearance-highlight-picker") settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
-            for (words in listOf("사용자 지정 색", "Custom color")) {
-                val session = SettingsSession(SettingsRoute(), 7).apply {
-                    query = words
-                    go(first(words).route)
-                }
-                val saved = with(SettingsSession.Saver) { SaverScope { true }.save(session) }!!
-                assertEquals(listOf("Workspace", "Highlight", null, null, words, 7, tag), saved)
+            for (category in listOf("Appearance", "Workspace")) {
+                val saved = arrayListOf(category, "Highlight", null, null, "Custom color", 7, tag)
                 val restored = SettingsSession.Saver.restore(saved)!!
-                assertEquals(SettingsLevel.Highlight, restored.level)
-                assertEquals(words, tag, restored.shown.tag)
-                val wrong = arrayListOf("Workspace", "CustomizePanes", null, null, words, 7, tag)
-                assertNull(SettingsSession.Saver.restore(wrong)!!.shown.tag)
+                assertEquals(SettingsCategory.Workspace, restored.category)
+                assertNull(restored.level)
+                assertNull(restored.shown.tag)
+                assertEquals("Custom color", restored.query)
             }
         }
     }

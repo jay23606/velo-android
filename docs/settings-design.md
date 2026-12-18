@@ -1,6 +1,6 @@
 # Settings design
 
-Settings lists six categories in this order, [Interface](#interface), [Terminal](#terminal), [Keyboard](#keyboard), [Notifications](#notifications), [Remote Hosts](#remote-hosts) and [General](#general). Changes apply immediately unless a dialog asks for confirmation. The measurements below describe Compose layout, not physical screen pixels. See [Design tokens](design-tokens.md) for colors, typography, and reusable components.
+Settings lists six categories in this order, [Interface](#interface), [Terminal](#terminal), [Keyboard](#keyboard), [Notifications](#notifications), [Remote Hosts](#remote-hosts) and [General](#general). Changes apply immediately unless a dialog asks for confirmation or a page offers Apply. The measurements below describe Compose layout, not physical screen pixels. See [Design tokens](design-tokens.md) for colors, typography, and reusable components.
 
 ## Panel and navigation
 
@@ -20,9 +20,9 @@ The header, detail page and single-column list use the opaque `sheet` surface. T
 
 A result or `rex://settings` link opens the destination before scrolling. `Modifier.shownSetting` brings the named row into view and briefly marks it, even on a repeat jump. A page-only jump requests the top instead. The old workspace link opens Interface. Legacy row tags follow their controls. For example, `appearance-capsule-corner` reaches Minimized windows and `appearance-keep-screen-on` reaches General › This device. An incoming link waits for open overlays. Escape dismisses the top overlay first, then clears a visible search, goes up a page, returns from a folded category to Home, or closes Settings.
 
-`SettingsSession` owns the category, level, license and remote IDs, search and pending jumps above the layout split. Its saver restores the route, query and link generation on activity recreation. The saved names `Workspace`, `Remotes` and `About` identify Interface, Remote Hosts and General. An old `Appearance` category restores to Interface. A recognized subpage takes precedence, so Terminal font and Cursor restore under Terminal while Highlight color restores under Interface.
+`SettingsSession` owns the category, level, license and remote IDs, search and pending jumps above the layout split. Its saver restores the route, query and link generation on activity recreation. The saved names `Workspace`, `Remotes` and `About` identify Interface, Remote Hosts and General. An old `Appearance` category restores to Interface. A recognized subpage takes precedence, so Terminal font and Cursor restore under Terminal. A saved Highlight color page or an old `highlight-color` link opens Interface.
 
-The same detail composition moves across the fold. The Tailscale control-server draft, for example, stays with the page. Manual navigation preserves page scroll positions. Session slots keep the Add Remote draft, custom hex text, SSH key form and update controller across page changes. The session scope lets key work and downloads continue off-page, not beyond closing Settings. Slots are not restored by the route saver.
+The same detail composition moves across the fold. The Tailscale control-server draft, for example, stays with the page. Manual navigation preserves page scroll positions. Session slots keep the Add Remote draft, SSH key form and update controller across page changes. The session scope lets key work and downloads continue off-page, not beyond closing Settings. Slots are not restored by the route saver.
 
 ## Shared controls
 
@@ -92,9 +92,9 @@ are separate from the tab artwork.
 
 ### Panes
 
-**Pane style** selects Comfortable (default) or Compact and updates pane padding. **Highlight color** and **Customize panes** each open directly from Panes. Back from either page returns to Interface.
+**Pane style** selects Comfortable (default) or Compact and updates pane padding.
 
-**Highlight color** shows the selected color and a picture of two panes, the left one with the edge. Preset swatches and the summary dot keep their original colors and gain an outline only below 3:1 contrast against the card. The swatches sit four to a row, or two or one when the labels need the space. The presets are Accent (default), Blue, Green, Yellow, Cyan, Magenta, and Text. **Custom** remembers its last color, even after a preset is selected. The saturation and brightness area, hue slider, and hex field apply changes immediately. Hex accepts six digits with or without `#`; low contrast against black produces a warning rather than rejecting the color.
+The workspace outlines the pane that takes input. Changing focus moves the outline and leaves the terminal palette and app appearance unchanged. The keyboard pane picker labels this pane “(focused)”. TalkBack identifies it as the input target and offers **Make input target** on another pane. The theme supplies the outline. Velo leaves the former Highlight color preferences in storage and ignores them.
 
 **Customize panes** groups two choices.
 
@@ -121,7 +121,13 @@ Search matches font names by case-insensitive substring; **Monospaced** and **Al
 
 ### Colors
 
-The server supplies the terminal palette for each pane. These controls affect how Velo renders terminal text. The app's [Color scheme](#appearance) is separate.
+**Terminal palette** starts at **Server colors** for new and existing installations (older stored “Remote default” entries normalize to it). Each pane keeps the latest theme received from its remote. The sample uses a generic example, labelled **Example colors**. The preview always shows the same synthetic lines, selection, cursor and ANSI swatches. It reads no terminal content.
+
+Looks are cards with a small terminal sample: **Server colors**, **Saved on this phone**, **Dark looks** and **Light looks**. Tap a look to try it on in the pinned large sample without changing panes or saved settings; **Show in use** returns to the applied look. Tap any part of the sample — text, background, cursor, selection, the colored words or the 2 × 8 ANSI strip — to adjust a copy with that role selected. In adjust, each strip color is at least 48 dp wide and tall; where eight do not fit across, such as on a phone in portrait, the strip shows four rows of four. In adjust, the selected role shows its plain-language name and ANSI name, its hex value, contrast status and suggestions: an Original swatch, three darker and three lighter shades, and the same role from other looks. Text (Foreground) below 4.5:1 against the background blocks saving with a circle mark; any other role below 3:1 shows a triangle warning and can still be saved. **Make readable** / **Make clearer** offers a one-tap suggestion. While the hex field has focus, also with the keyboard up in a short window, the role, the reason a value blocks saving or is hard to see and its suggestion stay in view above **Cancel** and **Save…**. **Save…** asks for a name (1–32 characters, unique ignoring case, no leading or trailing spaces); the same name replaces a saved look, another name adds a new one. Saved looks can be renamed or deleted (immediate, with Undo) from their **More options** menu.
+
+The eight built-in palettes (Harbor, Orchard, Ember, Eclipse, Linen, Glacier, Petal and Paper) are original Velo color sets. No Rex theme files or third-party palette assets are bundled.
+
+**Use this look** applies and persists before sending to open and future panes on all connections, then offers Undo in a snackbar and tags the previous look **Previous**. Whenever a previous look exists, the line under the sample shows a **Back to <previous look name>** link (at least 48 dp; TalkBack says “Back to <name>, the look panes used before”). It stays after closing Settings and after a restart, and applies the previous snapshot exactly like Undo: persisted first, then sent. When panes use a newer version of the same look, it reads **Back to the earlier version of <name>**. Going back keeps nothing of the look panes used until then: no previous look remains, so if that look was saved again or deleted meanwhile, the colors panes showed are gone. The snackbar's Undo stays as the immediate shortcut. In the wide layout the look's name, **Adjust colors** and **Use this look** stay in view at any window height and the sample and the lines under it scroll between them; while a snackbar shows, the stage ends above it. Editing the look in use keeps panes on the earlier version (status line, card tag and snackbar say so) until you choose **Use this look**, which applies the saved version; this holds after reopening the page, **Show in use**, Undo, or a deleted look put back with Undo. A built-in look a later release has retuned is shown the same way until you choose it again. Applying **Server colors** removes the local override. The local core setting `terminalPalette` carries foreground, background, cursor, selection and ANSI 0–15 as packed RGB integers, or an empty array to clear. Indices 16–255 keep their remote or terminal defaults. Without a local palette a pane's default background and text are 2.48.0's: black and white until both are set by the server's theme or by a program (OSC 10 and 11), and kept as they were when one is unset again (OSC 110/111 or a theme without both). Undo of a local palette returns a pane to the colors it showed before. Programs can still use explicit RGB. The app's [Color scheme](#appearance) is separate.
 
 - **Improve text contrast** is on by default. Text whose color contrasts with its cell's background by less than 4.5 to 1 (WCAG 2.2, level AA) is lightened or darkened, whichever change is smaller, until it reads. The background is unchanged, and text that already reads is drawn as the program chose it. The rule is the core's (`native/src/term/Contrast.zig`, setting `textContrast`).
 - **Bold text uses bright colors** offers Off (default), Always, In light themes and In dark themes.
@@ -324,12 +330,12 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 | Interface › Toolbar | `railPosition`, `railSwitchAction`, `railOnLeft` |
 | Interface › Toolbar › Customize tabs | `tabIconColorMode`, `shellIconTheme`, `overviewLayout`, `lastTabClose` |
 | Interface › Panes | `paneStyle` |
-| Interface › Panes › Highlight color | `paneHighlight`, `paneHighlightCustom` |
+| Retired pane colors, preserved for older versions | `paneHighlight`, `paneHighlightCustom` |
 | Interface › Panes › Customize panes | `autoBalanceSplits`, `capsuleCorner` |
 | Interface › Undo Close | `undoCloseLasts` |
 | Terminal › Typography | `fontSize`, `lineHeightScale` |
 | Terminal › Typography › Terminal font | `font`, `fontBoldFace`, `fontItalicFace`, `fontBoldItalicFace` |
-| Terminal › Colors | `textContrast`, `boldBright` |
+| Terminal › Colors | `terminalPalettesV1`, `textContrast`, `boldBright` |
 | Terminal › Cursor | `cursorStyle`, `forceCursorStyle`, `cursorThickness`, `cursorRounded`, `cursorSmooth` |
 | Terminal › Permissions | `programCopy` |
 | General › This device | `keepScreenOn` |
@@ -360,11 +366,11 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 ## Settings migration table (#1068)
 
-The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 80 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
+The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 79 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
 
 - **Baseline (93)** includes Appearance 19, Workspace 8, Keyboard 20, Notifications 20, Remotes 18 and About 8.
-- **Current catalog (94)** includes Interface 14, Terminal 14, Keyboard 20, Notifications 20, Remote Hosts 17 and General 9.
-- **Additions since baseline.** No catalog entries were added through `0ae1b91f`. Color scheme adds one Interface entry. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
+- **Current catalog (93)** includes Interface 12, Terminal 15, Keyboard 20, Notifications 20, Remote Hosts 17 and General 9.
+- **Additions since baseline.** No catalog entries were added through `0ae1b91f`. Color scheme adds one Interface entry. Terminal palette adds one Terminal entry. Highlight color and Custom color have been retired. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
 
 Each line in the third column pairs a search title with its normal jump tag or a page top. Several titles share a destination. Paths include section headings. Only the [subpages](#page-routes-and-actions-outside-the-catalog) add a Back step. The [preference keys](#preference-keys) stay in their existing stores, with `velo` as the default. Terminal choices apply across this phone's connections.
 
@@ -373,10 +379,11 @@ Each line in the third column pairs a search title with its normal jump tag or a
 | Appearance › Display | Interface › Appearance | Size → `appearance-size` | Phone, `uiSize` | #1085 |
 | New | Interface › Appearance | Color scheme → `appearance-color-scheme` | Phone, `appColorScheme` | New setting |
 | Appearance › Display | Interface › Panes | Pane style → `appearance-pane-style` | Phone and terminal padding, `paneStyle` | #1085 |
-| Appearance › Display | Interface › Panes › Highlight color | Highlight color → `Highlight` top<br>Custom color → `appearance-highlight-picker` | Phone, `paneHighlight`, `paneHighlightCustom` | #1085 |
+| Appearance › Display | Theme supplies the focused pane outline | Highlight color and Custom color retired | Phone, `paneHighlight` and `paneHighlightCustom` preserved | #1085 |
 | Appearance › Program icons | Interface › Toolbar › Customize tabs › Tab icons | Show colored icons → `appearance-icon-color`<br>Shell icon color → `appearance-shell-theme` | Phone, `tabIconColorMode`, `shellIconTheme` | #1082 |
 | Appearance › Terminal | Terminal › Typography | Font → `Font` top<br>Import font… → `font-import-button`<br>Text style → `font-slot` | Terminal faces, `font`, `fontBoldFace`, `fontItalicFace`, `fontBoldItalicFace` and imported files | #1078 |
 | Appearance › Terminal | Terminal › Typography | Font size → `appearance-font-size`<br>Line height → `appearance-line-height` | Terminal metrics, `fontSize`, `lineHeightScale` | #1078 |
+| New | Terminal › Colors | Terminal palette → `TerminalPalette` top | Phone, `terminalPalettesV1` | New setting |
 | Appearance › Terminal | Terminal › Colors | Improve text contrast → `appearance-text-contrast`<br>Bold text uses bright colors → `appearance-bold-bright` | Terminal rendering, `textContrast`, `boldBright` | #1079 |
 | Appearance › Terminal | Terminal › Cursor | Cursor → `appearance-cursor-style`<br>Cursor style → `appearance-cursor-style`<br>Force style → `appearance-force-cursor-style`<br>Thickness → `appearance-cursor-thickness`<br>Rounded corners → `appearance-cursor-rounded`<br>Smooth movement → `appearance-cursor-smooth` | Terminal rendering, `cursorStyle`, `forceCursorStyle`, `cursorThickness`, `cursorRounded`, `cursorSmooth` | #1080 |
 | Workspace › Layout | Interface › Toolbar › Customize tabs › Tab behavior | Overview → `workspace-overview` | Phone, `overviewLayout` | #1082 |
@@ -412,14 +419,14 @@ Each line in the third column pairs a search title with its normal jump tag or a
 
 ### Page routes and actions outside the catalog
 
-`SettingsLevel` has 16 values, the 14 original subpages plus Customize tabs and Customize panes. The middle column names the navigation control on the parent page. Search may jump past it to an individual row. `SettingsSession.Saver` also carries the category, license ID, remote ID, query and link generation.
+`SettingsLevel` has 16 values, including Terminal palette in place of Highlight color. The middle column names the navigation control on the parent page. Search may jump past it to an individual row. `SettingsSession.Saver` also carries the category, license ID, remote ID, query and link generation.
 
 | Level | Parent control or dynamic row | Current location and behavior |
 | --- | --- | --- |
 | `CustomizeTabs` | `workspace-customize-tabs` | Interface › Toolbar. Tab icons, Tab behavior and Closing tabs share a single page. |
 | `CustomizePanes` | `workspace-customize-panes` | Interface › Panes. Splits & focus and Floating windows share a single page. |
-| `Highlight` | `appearance-highlight` | Interface › Panes › Highlight color. Active pane swatches, preview, hue, saturation, brightness and the hex draft. |
 | `Font` | `appearance-font` | Terminal › Typography › Terminal font. Font search, filters, sample, face selection, Android file picker and imported font deletion. |
+| `TerminalPalette` | `appearance-terminal-palette` | Terminal › Colors. Local previews, custom colors, Apply and Undo. |
 | `Cursor` | `appearance-cursor` | Terminal › Cursor. The summary and the system motion override. |
 | `KeyBar` | `keyboard-key-bar-nav` | Keyboard › Bar & shortcuts › Key bar. One- and two-row editing, adding, moving and removing keys and the reset confirmation. |
 | `Macros` | `keyboard-macros-nav` | Keyboard › Bar & shortcuts › Macros. Edit or delete saved macros, add text or key combinations and reorder or remove steps. The creation row disables at the limit. |
@@ -436,14 +443,13 @@ Each line in the third column pairs a search title with its normal jump tag or a
 ### Placement exceptions and conditional destinations
 
 - **Toolbar.** Rail position and Switch action appear directly under Toolbar. Customize tabs contains the two icon menus, Row/Grid overview and last-tab policy. Undo Close also covers panes, so it belongs directly on Interface. General › This device holds the screen-on switch.
-- **Panes.** Customize panes holds only split balancing and the four minimized-window corners. Highlight color is a sibling editor. Pane style changes Comfortable/Compact spacing and Highlight color sets the active edge. Mac Pane material and Reflect highlighted edges have no Velo entry. Customize tabs and Customize panes are peer pages under Interface.
+- **Panes.** Customize panes holds only split balancing and the four minimized-window corners. Pane style changes Comfortable/Compact spacing. The theme supplies the input outline. Mac Pane material and Reflect highlighted edges have no Velo entry. Customize tabs and Customize panes are peer pages under Interface.
 - **Keyboard.** All 20 entries remain in their Android groups. The key bar and macros stay together, and Key sounds stays under Key feel & sounds. Mac Shortcuts and Developer contribute no entries.
 - **Permissions.** Terminal › Permissions contains the global program-to-phone clipboard write switch and its explanation. The switch grants no clipboard read access. Links and questions from Rex stays per remote.
 
 | Conditional search title | When the normal row is unavailable |
 | --- | --- |
 | Switch action | Jump to `workspace-rail-position` until Dynamic is selected. Without a motion sensor, Double tap rail substitutes for Shake without overwriting the saved action. |
-| Custom color | Jump to `appearance-highlight-custom` until Custom is selected. |
 | Split one row again | Jump to `keyboard-layout` until a two-row grid has been edited. Then show the two-row editor. |
 | Double tap, Triple tap | Jump to `keyboard-tap-gestures` until gestures are on. |
 | Activity sound volume | Jump to `notifications-sounds` until activity sounds are on. |

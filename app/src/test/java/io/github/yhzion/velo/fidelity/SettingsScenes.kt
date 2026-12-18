@@ -8,7 +8,6 @@ import io.github.yhzion.velo.TerminalFonts
 import io.github.yhzion.velo.ui.FakeRailShake
 import io.github.yhzion.velo.ui.FakeRailTapJudges
 import io.github.yhzion.velo.ui.LocalSshKeptReader
-import io.github.yhzion.velo.ui.PaneHighlight
 import io.github.yhzion.velo.ui.RemoteDetailsPanel
 import io.github.yhzion.velo.ui.SshKept
 import io.github.yhzion.velo.ui.rememberSettingsSession
@@ -317,11 +316,6 @@ internal val SettingsScenes: Map<String, @Composable () -> Unit> = linkedMapOf(
     "settings-interface" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace)) },
     "settings-customize-tabs" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizeTabs)) },
     "settings-customize-panes" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.CustomizePanes)) },
-    "settings-highlight" to {
-        SettingsScene(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight)) {
-            settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
-        }
-    },
     // The rail's boards (#297, #298): the rail on the right, Dynamic with its Switch action, its menu open, and the
     // menu on a device without a motion sensor, where Shake is listed but dimmed with the reason under it.
     "settings-rail-right" to { SettingsScene(SettingsRoute(SettingsCategory.Workspace)) { settings.saveRailPosition(RailPosition.Right) } },
@@ -343,6 +337,7 @@ internal val SettingsScenes: Map<String, @Composable () -> Unit> = linkedMapOf(
         }
     },
     "settings-terminal" to { SettingsScene(SettingsRoute(SettingsCategory.Terminal)) },
+    "settings-terminal-palette" to { SettingsScene(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.TerminalPalette)) },
     "settings-cursor" to { SettingsScene(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Cursor)) },
     "settings-font" to {
         SettingsScene(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font)) {

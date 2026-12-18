@@ -58,7 +58,6 @@ import io.github.yhzion.velo.ui.TerminalInputView
 import io.github.yhzion.velo.ui.metaStateIs
 import io.github.yhzion.velo.ui.movePaneDirection
 import io.github.yhzion.velo.ui.Workspace
-import io.github.yhzion.velo.ui.opaque
 import io.github.yhzion.velo.ui.theme.BackdropSource
 import io.github.yhzion.velo.ui.theme.LocalBackdropSource
 import io.github.yhzion.velo.ui.theme.LocalKeyLiftBoost
@@ -149,7 +148,7 @@ class MainActivity : ComponentActivity() {
                     LocalTabIconColorMode provides app.settings.tabIconColorMode,
                     LocalShellIconTheme provides app.settings.shellIconTheme,
                 ) {
-                    VeloTheme(size = app.settings.uiSize, paneHighlight = app.settings.paneHighlight.override?.let(::opaque)) {
+                    VeloTheme(size = app.settings.uiSize) {
                         // The Haptic feedback setting, for the library's own haptics too (#309).
                         ProvideHaptics(app.settings.haptics) {
                             key(notificationLaunches.generation) {

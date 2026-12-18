@@ -16,13 +16,11 @@ import io.github.yhzion.velo.ui.JoystickTiming
 import io.github.yhzion.velo.ui.KeyFeelPreset
 import io.github.yhzion.velo.ui.LastTabClose
 import io.github.yhzion.velo.ui.OverviewLayout
-import io.github.yhzion.velo.ui.PaneHighlight
 import io.github.yhzion.velo.ui.RailPosition
 import io.github.yhzion.velo.ui.RailSwitchAction
 import io.github.yhzion.velo.ui.SidebarFolds
 import io.github.yhzion.velo.ui.TapKey
 import io.github.yhzion.velo.ui.UndoCloseLasts
-import io.github.yhzion.velo.ui.hexOf
 import io.github.yhzion.velo.ui.icon.ShellIconTheme
 import io.github.yhzion.velo.ui.icon.TabIconColorMode
 import io.github.yhzion.velo.ui.readKeyOrder
@@ -38,6 +36,30 @@ class Settings internal constructor(
 ) {
     constructor(prefs: SharedPreferences, findFont: (String?) -> TerminalFont? = { TerminalFont.bundledFor(it) }) :
         this(prefs, TailnetControlSettings(prefs), findFont)
+
+    internal var terminalPalettes by mutableStateOf(TerminalPalettes.read(prefs))
+        private set
+
+    internal fun saveTerminalPalette(palette: TerminalPalette, editing: TerminalPalette? = null) =
+        changePalettes(terminalPalettes.saving(palette, editing))
+
+    internal fun applyTerminalPalette(palette: TerminalPalette) = changePalettes(terminalPalettes.applying(palette))
+
+    internal fun undoTerminalPalette() = changePalettes(terminalPalettes.undoing())
+    internal fun renameTerminalPalette(palette: TerminalPalette, name: String) =
+        changePalettes(terminalPalettes.renaming(palette, name))
+
+    internal fun deleteTerminalPalette(palette: TerminalPalette) =
+        changePalettes(terminalPalettes.deleting(palette))
+
+    internal fun restoreTerminalPalette(palette: TerminalPalette, index: Int) =
+        changePalettes(terminalPalettes.restoring(palette, index))
+
+    private fun changePalettes(next: TerminalPalettes?): Boolean {
+        if (next == null || !next.write(prefs)) return false
+        terminalPalettes = next
+        return true
+    }
 
     var keepScreenOn by mutableStateOf(prefs.getBoolean("keepScreenOn", false))
         private set
@@ -123,9 +145,7 @@ class Settings internal constructor(
     /** The side the rail was last moved to in [RailPosition.Dynamic], kept across restarts and fixed positions. */
     var railOnLeft by mutableStateOf(prefs.getBoolean("railOnLeft", false))
         private set
-    /** The edge of the pane that takes the keys (Appearance → Active pane), with the custom colour kept. */
-    var paneHighlight by mutableStateOf(PaneHighlight.read(prefs.getString("paneHighlight", null), prefs.getString("paneHighlightCustom", null)))
-        private set
+    // Leave the retired paneHighlight and paneHighlightCustom preferences untouched for older versions.
     /** The corner the user chose for minimized-pane capsules; null until they choose, so a changed default reaches them. */
     var capsuleCorner by mutableStateOf(CapsuleCorner.parse(prefs.getString("capsuleCorner", null)))
         private set
@@ -342,12 +362,6 @@ class Settings internal constructor(
     fun saveRailPosition(v: RailPosition) { railPosition = v; prefs.edit().putString("railPosition", v.saved).apply() }
     fun saveRailSwitchAction(v: RailSwitchAction) { railSwitchAction = v; prefs.edit().putString("railSwitchAction", v.saved).apply() }
     fun saveRailOnLeft(v: Boolean) { railOnLeft = v; prefs.edit().putBoolean("railOnLeft", v).apply() }
-    fun savePaneHighlight(v: PaneHighlight) {
-        paneHighlight = v
-        val edit = prefs.edit().putString("paneHighlight", v.saved)
-        v.custom?.let { edit.putString("paneHighlightCustom", hexOf(it)) }
-        edit.apply()
-    }
     fun saveSidebarDocked(v: Boolean) { sidebarDocked = v; prefs.edit().putBoolean("sidebarDocked", v).apply() }
     fun saveCapsuleCorner(v: CapsuleCorner) { capsuleCorner = v; prefs.edit().putString("capsuleCorner", v.saved).apply() }
     fun saveKeyBarSurface(v: Boolean) { keyBarSurface = v; prefs.edit().putString("keyBarSurface", if (v) "on" else "off").apply() }

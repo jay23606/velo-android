@@ -15,7 +15,7 @@ class SettingsSessionTest {
     }
 
     @Test fun oldEditorsKeepTheirOwnParentAndCategoryOnlyRoutesStillOpen() {
-        for (level in listOf(SettingsLevel.Font, SettingsLevel.Cursor, SettingsLevel.Highlight)) {
+        for (level in listOf(SettingsLevel.Font, SettingsLevel.Cursor)) {
             val page = restore("Appearance", level.name)
             assertEquals(level, page.level)
             assertEquals(level.category, page.category)

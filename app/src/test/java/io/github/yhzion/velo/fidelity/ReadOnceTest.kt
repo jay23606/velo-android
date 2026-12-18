@@ -16,7 +16,6 @@ import io.github.yhzion.velo.ui.LocalReorderRules
 import android.view.View
 import androidx.compose.foundation.background
 import io.github.yhzion.velo.ui.theme.VeloSegmented
-import io.github.yhzion.velo.ui.PaneHighlightSettings
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.semantics.semantics
@@ -25,11 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -48,6 +44,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
@@ -90,8 +90,7 @@ import org.robolectric.annotation.GraphicsMode
  * reader: the menu buttons (#148), and the alert rows, the key bar's keys, Compose's attachment
  * and the SSH key actions (#149), SSH details' Forget, the sidebar's tab rows (#150), and Compose's
  * draft (#174), the slider rows (#200) and the remote rows' connection (#201). The radio buttons of a segmented
- * control and the highlight swatches carry their names themselves (#203), and the swatches say their places in order
- * (#204). Each reads the AccessibilityNodeInfo tree a service gets ([Speech]).
+ * control carry their names themselves (#203). Each reads the AccessibilityNodeInfo tree a service gets ([Speech]).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -319,24 +318,6 @@ class ReadOnceTest {
         assertTrue("$value selected in the open menu, among $stops", listOf("Selected", value) in stops)
     }
 
-    // #204: the highlight colour's swatches, four to a row, say their places in reading order.
-
-    @Test fun theHighlightSwatchesSayTheirPlacesInOrder() {
-        scene("settings-interface")
-        compose.onNodeWithTag("appearance-highlight-row").performClick()
-        val swatches = listOf("Accent", "Blue", "Green", "Yellow", "Cyan", "Magenta", "Text", "Custom")
-        val group = compose.onNodeWithTag("appearance-highlight-swatches").performScrollTo().fetchSemanticsNode().id
-        val collection = compose.runOnIdle { Speech.node(view, group).collectionInfo }
-        assertEquals("one list of the swatches", listOf(1, swatches.size), listOf(collection.rowCount, collection.columnCount))
-        for ((place, name) in swatches.withIndex()) {
-            val tag = "appearance-highlight-${name.lowercase()}"
-            val id = compose.onNodeWithTag(tag).fetchSemanticsNode().id
-            val (item, said) = compose.runOnIdle { Speech.node(view, id).collectionItemInfo to Speech.saidAt(view, id) }
-            assertEquals("$name is ${place + 1} of ${swatches.size}", listOf(0, place), listOf(item.rowIndex, item.columnIndex))
-            assertTrue("$name is named, said $said", name in said)
-        }
-    }
-
     // #203: a radio button keeps its name while a header covers its words. TalkBack said "Selected, radio button, 1 of 2"
     // for a Pane style cell half under the page's header: Compose leaves out a node that a later one covers, and the
     // name was only in the cell's words. The button now carries its name, which Compose gives as a child as big as it.
@@ -353,21 +334,6 @@ class ReadOnceTest {
             }
         }
         assertHalfCoveredRadioKeepsItsName("style-Comfortable", "Comfortable") { cover = it }
-    }
-
-    @Test fun aHighlightSwatchHalfUnderAHeaderKeepsItsName() {
-        var cover by mutableStateOf(0.dp)
-        show {
-            val context = LocalContext.current
-            val settings = remember { FakeSettingsHost(context).settings }
-            VeloTheme(UiSize.Medium) {
-                Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    Column { PaneHighlightSettings(settings) }
-                    Box(Modifier.fillMaxWidth().height(cover).background(Color.Black).semantics { heading() })
-                }
-            }
-        }
-        assertHalfCoveredRadioKeepsItsName("appearance-highlight-cyan", "Cyan") { cover = it }
     }
 
     /**
@@ -387,19 +353,6 @@ class ReadOnceTest {
         val said = compose.runOnIdle { Speech.saidAt(view, radio.id) }
         assertEquals("$name said once, among $said", 1, said.count { it == name })
         assertTrue("$tag still says its state, among $said", said.any { it == "Selected" || it == "Not selected" })
-    }
-
-    // #230: the Highlight color row's value is said by the chosen swatch alone.
-
-    @Test fun theHighlightColorIsSaidOnce() {
-        scene("settings-interface")
-        compose.onNodeWithTag("appearance-highlight-row").performClick()
-        compose.onNodeWithTag("appearance-highlight-swatches").performScrollTo()
-        val stops = compose.runOnIdle { Speech.focusableNodes(view).map { it.second } }
-        assertFalse("Accent is no stop of its own, among $stops", listOf("Accent") in stops)
-        assertEquals("Accent is said once, among $stops", 1, stops.count { "Accent" in it })
-        assertTrue("the chosen swatch says it, among $stops", listOf("Selected", "Accent") in stops)
-        assertTrue("the row's name is still a stop, among $stops", listOf("Highlight color") in stops)
     }
 
     // #200: a slider row says its name and its value on the slider alone: the words beside it are no stops.
@@ -633,5 +586,134 @@ class ReadOnceTest {
         compose.onNodeWithTag("tab-tile-plain-logo", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("tab-working-plain", useUnmergedTree = true).assertExists()
         assertEquals(null, stateOf("tab-tile-plain"))
+    }
+
+    /** Unions the focus stops across pages of the palette's look list (T8-14), never trusting one viewport. */
+    private fun paletteStops(): List<Pair<Int, List<String>>> {
+        val seen = LinkedHashMap<Int, List<String>>()
+        fun collect() {
+            compose.runOnIdle { Speech.focusableNodes(view) }.forEach { (info, words) ->
+                seen[Speech.virtualId(info)] = words
+            }
+        }
+        collect()
+        var previous = -1f
+        var pages = 0
+        while (pages++ < 8) {
+            compose.onNodeWithTag("palette-scroller").performTouchInput { swipeUp() }
+            compose.waitForIdle()
+            collect()
+            val value = compose.onNodeWithTag("palette-scroller").fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange].value()
+            if (value == previous) break
+            previous = value
+        }
+        return seen.map { it.key to it.value }
+    }
+
+    @Test fun theTerminalPalettePageSaysEachChoiceAndSelectionOnce() {
+        show {
+            val context = LocalContext.current
+            val host = remember { FakeSettingsHost(context) }
+            VeloTheme(UiSize.Medium) {
+                SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal, SettingsLevel.TerminalPalette))
+            }
+        }
+        val remoteId = compose.onNodeWithTag("palette-remote").fetchSemanticsNode().id
+        val harborId = compose.onNodeWithTag("palette-harbor").fetchSemanticsNode().id
+        compose.runOnIdle {
+            assertEquals("Selected", Speech.node(view, remoteId).stateDescription?.toString())
+            assertEquals("Not selected", Speech.node(view, harborId).stateDescription?.toString())
+            assertTrue(Speech.node(view, harborId).isClickable)
+        }
+        val initial = paletteStops()
+        val allWords = initial.flatMap { it.second }
+        for (name in listOf("Server colors", "Harbor", "Orchard", "Ember", "Eclipse", "Linen", "Glacier", "Petal", "Paper")) {
+            assertTrue("$name is a stop among $allWords", allWords.any { it.contains(name) })
+        }
+        val remoteWords = initial.first { (id, _) -> id == remoteId }.second
+        val harborWords = initial.first { (id, _) -> id == harborId }.second
+        assertTrue("$remoteWords", remoteWords.any { it.contains("Server colors") })
+        assertTrue("$harborWords", harborWords.any { it.contains("Harbor") })
+        assertTrue("No stop says a thing twice, among $allWords", initial.none { Speech.saysTwice(it.second) })
+
+        compose.onNodeWithTag("palette-harbor").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("palette-remote").assertIsNotSelected()
+        compose.onNodeWithTag("palette-harbor").assertIsSelected()
+        val tryingStops = paletteStops().map { it.second }
+        val trying = tryingStops.flatten()
+        assertTrue("$trying", trying.any { it.contains("Use this look") })
+        assertTrue("No stop says a thing twice, among $trying", tryingStops.none(Speech::saysTwice))
+
+        compose.onNodeWithTag("palette-apply").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("palette-remote").assertIsNotSelected()
+        compose.onNodeWithTag("palette-harbor").assertIsSelected()
+        val undoId = compose.onNodeWithTag("palette-undo").fetchSemanticsNode().id
+        val applyId = compose.onNodeWithTag("palette-apply").fetchSemanticsNode().id
+        val (undoWords, applyWords) = compose.runOnIdle {
+            Speech.saidAt(view, undoId) to Speech.saidAt(view, applyId)
+        }
+        val undoText = undoWords.joinToString(" ")
+        assertEquals("Undo once: $undoWords", 1, Regex("\\bUndo\\b").findAll(undoText).count())
+        assertFalse(Speech.saysTwice(undoWords))
+        val applyText = applyWords.joinToString(" ")
+        assertTrue("Apply button words: $applyWords", applyText.contains("In use"))
+        assertEquals("In use once: $applyWords", 1, Regex("In use").findAll(applyText).count())
+        assertFalse(Speech.saysTwice(applyWords))
+        val applied = compose.runOnIdle { Speech.focusableNodes(view).map { it.second } }
+        assertTrue("No stop says a thing twice, among $applied", applied.none(Speech::saysTwice))
+    }
+
+    /** The adjust screen's stops (T8-14 residual): sample parts, chips, strip cells, the hex field and every swatch. */
+    @Test fun theTerminalPaletteAdjustScreenSaysEachPartChipAndSwatchOnce() {
+        show {
+            val context = LocalContext.current
+            val host = remember { FakeSettingsHost(context) }
+            VeloTheme(UiSize.Medium) {
+                SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal, SettingsLevel.TerminalPalette))
+            }
+        }
+        compose.onNodeWithTag("palette-harbor").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("palette-part-red").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("palette-adjust-title").assertExists()
+        val seen = LinkedHashMap<Int, List<String>>()
+        fun collect() = compose.runOnIdle { Speech.focusableNodes(view) }.forEach { (info, words) ->
+            seen[Speech.virtualId(info)] = words
+        }
+        collect()
+        var previous = -1f
+        var pages = 0
+        while (pages++ < 8) {
+            compose.onNodeWithTag("palette-adjust-scroll").performTouchInput { swipeUp() }
+            compose.waitForIdle()
+            collect()
+            val value = compose.onNodeWithTag("palette-adjust-scroll").fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange].value()
+            if (value == previous) break
+            previous = value
+        }
+        val stops = seen.values.toList()
+        val words = stops.flatten()
+        for (expected in listOf(
+            "Red, removed lines and errors, #FF8689, selected", "Text, normal text, #DCEAF6", "Cursor, where your typing goes",
+            "Gray, comments and dimmed text", "Red hex value", "Red, current, #FF8689, selected", "Orchard’s red, #FA9683",
+        )) {
+            assertTrue("$expected is a stop among $words", words.any { it.contains(expected) })
+        }
+        assertTrue("No stop says a thing twice, among $words", stops.none(Speech::saysTwice))
+    }
+
+    @Test fun theTerminalPaletteHeaderLinkSaysItsNameAndValueOnce() {
+        scene("settings-terminal")
+        val words = said("appearance-terminal-palette-row")
+        assertTrue("Header link words: $words", words.joinToString(" ").contains("Terminal palette"))
+        assertTrue("Header link words: $words", words.joinToString(" ").contains("Server colors"))
+        assertFalse("Header link says a thing twice: $words", Speech.saysTwice(words))
+        val id = compose.onNodeWithTag("appearance-terminal-palette-row").fetchSemanticsNode().id
+        assertTrue("Header link is clickable", compose.runOnIdle { Speech.node(view, id).isClickable })
     }
 }

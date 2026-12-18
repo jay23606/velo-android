@@ -114,7 +114,7 @@ class VeloColors(
     val overlayTint: Float,
     /** Laid over everything behind an open overlay. */
     val scrim: Color,
-    /** The edge of the pane that takes the keys. Appearance → Active pane can replace its colour, not its strength ([VeloTheme.paneFocus]). */
+    /** The edge of the pane that takes the keys, composited over the backdrop by paneFrame. */
     val paneFocus: Color,
     /** Terminal search payload (#911). App appearance changes must leave this alone. */
     val search: SearchColors,

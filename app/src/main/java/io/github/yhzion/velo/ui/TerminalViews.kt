@@ -152,6 +152,8 @@ class PaneSurfaceView(
     override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         if (preview || block.isEmpty()) return
+        // Selection follows the input target independently of a screen reader's navigation focus.
+        info.isSelected = inputTarget
         info.isClickable = true
         info.isLongClickable = true
         info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(

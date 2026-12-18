@@ -158,7 +158,7 @@ internal fun FontSizePreview(
             val grid = gridFit(paneSize.width, paneSize.height, fontPx, lineHeight, pad * density.density)
             Text(
                 "About ${grid.cols} columns × ${grid.rows} rows in the current pane",
-                Modifier.padding(top = inset).testTag("appearance-font-grid"), style = VeloTheme.type.caption, color = VeloTheme.surface.secondary,
+                Modifier.testTag("appearance-font-grid"), style = VeloTheme.type.caption, color = VeloTheme.surface.secondary,
             )
         }
     }

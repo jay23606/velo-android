@@ -127,7 +127,9 @@ class RexLinksTest {
         assertEquals(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.SshKey), rexSettingsRoute(settings("remote-hosts", "ssh-key")))
         assertEquals(SettingsRoute(SettingsCategory.About, SettingsLevel.Updates), rexSettingsRoute(settings("general", "app-version", "software-update")))
         assertEquals(SettingsRoute(SettingsCategory.About, SettingsLevel.Updates), rexSettingsRoute(settings("software-update")))
-        assertEquals(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight), rexSettingsRoute(settings("interface", "highlight-color")))
+        // Old links still reach the containing page after the editor retires.
+        assertEquals(SettingsRoute(SettingsCategory.Workspace), rexSettingsRoute(settings("interface", "highlight-color")))
+        assertEquals(SettingsRoute(SettingsCategory.Workspace), rexSettingsRoute(settings("highlight-color")))
         assertEquals(SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyBar), rexSettingsRoute(settings("keyboard", "key-bar")))
         assertEquals(SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.Macros), rexSettingsRoute(settings("keyboard", "macros")))
         assertEquals(SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyFeel), rexSettingsRoute(settings("keyboard", "key-feel")))

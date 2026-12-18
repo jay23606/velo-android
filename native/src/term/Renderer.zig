@@ -207,6 +207,9 @@ const R = struct {
     building: ?usize = null,
     /// What `buildRows` read for the frame, for building rows of it again (`buildWaiting`).
     colors: c.GhosttyRenderStateColors = std.mem.zeroes(c.GhosttyRenderStateColors),
+    /// The background and foreground 2.48.0 draws: libghostty-vt's render state pair, kept from the last
+    /// frame without a local palette (`buildRows`). Starts as the render state's initial black and white.
+    plain_pair: [2]c.GhosttyColorRgb = .{ .{ .r = 0, .g = 0, .b = 0 }, .{ .r = 255, .g = 255, .b = 255 } },
     top: i64 = 0,
     /// The scaling mode this thread's buffers go to the window with (`swapScaling`); null
     /// before its first swap.
@@ -1022,6 +1025,15 @@ fn buildFrame(r: *R) !bool {
     return true;
 }
 
+/// Whether the terminal has an effective default foreground and background (a Rex theme, a local
+/// palette or OSC 10/11): only then does libghostty-vt update the render state's own pair, which it
+/// otherwise leaves as it was.
+fn hasDefaultColors(term: c.GhosttyTerminal) bool {
+    var color: c.GhosttyColorRgb = undefined;
+    return c.ghostty_terminal_get(term, c.GHOSTTY_TERMINAL_DATA_COLOR_FOREGROUND, &color) == c.GHOSTTY_SUCCESS and
+        c.ghostty_terminal_get(term, c.GHOSTTY_TERMINAL_DATA_COLOR_BACKGROUND, &color) == c.GHOSTTY_SUCCESS;
+}
+
 /// The part of a frame that needs no window, which the host tests run. Called with the pane
 /// lock held: where the grid is on the surface, a snapshot of the terminal into `rows`, by
 /// their places, and the colors it is drawn with.
@@ -1052,6 +1064,18 @@ fn buildRows(r: *R) !c.GhosttyRenderStateColors {
 
     var colors: c.GhosttyRenderStateColors = .{ .size = @sizeOf(c.GhosttyRenderStateColors) };
     _ = c.ghostty_render_state_get(r.state, c.GHOSTTY_RENDER_STATE_DATA_COLORS, &colors);
+    // Without a local palette the pair is libghostty-vt's, as in 2.48.0: updated while both defaults
+    // are effective, and otherwise the last one, also after OSC 110/111 or a theme without both. A
+    // cleared local palette leaves its own pair in the render state, so the pair from before it is
+    // drawn until both defaults are effective again: Undo returns exactly to what the pane showed.
+    if (p.terminal_palette == null) {
+        if (hasDefaultColors(p.term)) {
+            r.plain_pair = .{ colors.background, colors.foreground };
+        } else {
+            colors.background = r.plain_pair[0];
+            colors.foreground = r.plain_pair[1];
+        }
+    }
     r.clear_rgb = .{ colors.background.r, colors.background.g, colors.background.b };
     r.colors = colors;
 
@@ -1536,27 +1560,32 @@ fn boldBrightApplies(mode: PaneMod.BoldBright, background: c.GhosttyColorRgb) bo
     };
 }
 
-/// The bright colour a bold cell's foreground takes (#908): the bright entry of the first of the
-/// theme's eight base colours whose resolved RGB equals the foreground's, or the foreground
-/// itself when none does. The comparison is on the resolved colour alone, so a truecolor or a
-/// 256-color foreground that happens to equal a base entry is remapped too, and so is
-/// default-colour text whose theme foreground equals one of the eight. The palette is the one
-/// the pane took from the theme's message; a program's later OSC 4 change is not read here.
-fn brightOf(palette: *const [256]c.GhosttyColorRgb, fg: c.GhosttyColorRgb) c.GhosttyColorRgb {
+/// The bright colour a bold cell's foreground takes (#908).
+fn brightOf(p: *const Pane, style: c.GhosttyStyleColor, fg: c.GhosttyColorRgb) c.GhosttyColorRgb {
+    if (p.terminal_palette) |*local| {
+        // Only local ANSI entries have a bright counterpart. An explicit RGB
+        // or extended index can resolve to exactly the same colour. An OSC 4
+        // override can also give a base index a new colour of its own.
+        if (style.tag != c.GHOSTTY_STYLE_COLOR_PALETTE) return fg;
+        const index = style.value.palette;
+        if (index >= 8 or !std.meta.eql(fg, PaneMod.rgb(local.ansi[index]))) return fg;
+        return PaneMod.rgb(local.ansi[index + 8]);
+    }
+    // Keep the Rex theme's original behaviour: the first base colour with this
+    // resolved RGB wins, regardless of the source of the foreground.
+    if (!p.palette_set) return fg;
     for (0..8) |i| {
-        const base = palette[i];
-        if (base.r == fg.r and base.g == fg.g and base.b == fg.b) return palette[i + 8];
+        const base = p.palette[i];
+        if (base.r == fg.r and base.g == fg.g and base.b == fg.b) return p.palette[i + 8];
     }
     return fg;
 }
 
-/// The background the theme named, or the terminal's own when the theme named none. A theme
-/// reaches a pane only through the stream's `theme` message (`Pane.setTheme`), and what it
-/// carries is what decides whether it is a light or a dark theme; the render state's background
-/// is the terminal's default, which a theme without a background leaves in place.
+/// The local background, the one Rex named, or the terminal's own.
 fn themeBackground(p: *const Pane, colors: c.GhosttyRenderStateColors) c.GhosttyColorRgb {
+    if (p.terminal_palette) |*local| return PaneMod.rgb(local.background);
     const bg = p.theme_bg orelse return colors.background;
-    return .{ .r = bg[0], .g = bg[1], .b = bg[2] };
+    return PaneMod.rgb(bg);
 }
 
 const SearchMatch = enum { none, match, active };
@@ -1619,10 +1648,17 @@ fn buildRow(r: *R, row: *Row, y: i32, screen_y: i64, colors: c.GhosttyRenderStat
         }
         const match = searchMatchAt(r.pane.search_hit, r.pane.search_hits.items, x, area_y);
         const found = match != .none;
+        const local_selection = selected and r.pane.terminal_palette != null;
+        const highlighted = found or local_selection;
         if (found) {
             const pair = searchCellColors(match == .active, r.pane.search_colors);
             bg = pair.bg;
             fg = pair.fg;
+            draw_bg = true;
+        } else if (local_selection) {
+            const local = &r.pane.terminal_palette.?;
+            bg = PaneMod.rgb(local.selection);
+            fg = PaneMod.rgb(Contrast.text(local.background, local.selection));
             draw_bg = true;
         }
         // Setting `boldBright` (#908): bold text is drawn in the theme's bright colour behind the
@@ -1630,19 +1666,19 @@ fn buildRow(r: *R, row: *Row, y: i32, screen_y: i64, colors: c.GhosttyRenderStat
         // foreground is one of the theme's eight base colours is remapped; an inverse cell draws
         // its text in what was its background, and a search hit has colours of its own. The
         // remapped colour is the one the contrast check below then lightens or darkens.
-        if (!inverse and !found and flags & c.GHOSTTY_STYLE_FLAG_BOLD != 0 and r.pane.palette_set and
+        if (!inverse and !highlighted and flags & c.GHOSTTY_STYLE_FLAG_BOLD != 0 and
             boldBrightApplies(r.pane.bold_bright, themeBackground(r.pane, colors)))
         {
-            fg = brightOf(&r.pane.palette, fg);
+            fg = brightOf(r.pane, style.fg_color, fg);
         }
         // Setting `textContrast`: text too close to its background in contrast is drawn in a
         // colour that reads (#653). Matched cells bypass this pass (#911) because `onHighlight`
         // and `onActive` already guarantee contrast against their fills.
-        if (!found and r.pane.text_contrast) {
+        if (!highlighted and r.pane.text_contrast) {
             const reads = Contrast.text(.{ fg.r, fg.g, fg.b }, .{ bg.r, bg.g, bg.b });
-            fg = .{ .r = reads[0], .g = reads[1], .b = reads[2] };
+            fg = PaneMod.rgb(reads);
         }
-        const fg_a: u8 = if (!found and flags & c.GHOSTTY_STYLE_FLAG_FAINT != 0) 140 else 255;
+        const fg_a: u8 = if (!highlighted and flags & c.GHOSTTY_STYLE_FLAG_FAINT != 0) 140 else 255;
 
         var raw: c.GhosttyCell = 0;
         _ = c.ghostty_render_state_row_cells_get(r.cells, c.GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, &raw);
@@ -2837,6 +2873,293 @@ test "text contrast: text too close to its background is drawn in a colour that 
     try std.testing.expect(try t.frame(null));
     for (0..3) |x| try std.testing.expectEqual(reads, t.glyph(x).color);
     for (Words.issue(&t)) |g| try std.testing.expectEqual(reads, g.color);
+}
+
+test "terminalPalette: recolour existing cells and cursor without changing RGB or extended colour indexes" {
+    var source: CountingSource = .{};
+    const p = try Pane.create(std.testing.allocator, .{ .ctx = &source, .rasterize = CountingSource.raster });
+    defer p.destroy();
+    p.setFontSizePx(10);
+    p.setTextContrast(false);
+    p.setBoldBright(.dark);
+    p.setTheme(.{
+        .foreground = .{ 1, 2, 3 },
+        .background = .{ 255, 254, 253 },
+        .cursor = .{ 10, 20, 30 },
+        .palette = &.{ .{ 1, .{ 120, 30, 20 } }, .{ 16, .{ 40, 50, 60 } }, .{ 255, .{ 11, 22, 33 } } },
+    });
+    // The bold indexed and RGB cells happen to match local ANSI red exactly.
+    p.write("a\x1b[31mb\x1b[1mc\x1b[38;5;16md\x1b[38;2;40;50;60me\x1b[38;5;255mf\x1b[0m");
+    var t = try TestRenderer.init(p);
+    defer t.deinit();
+    try t.build();
+    try std.testing.expectEqual([4]u8{ 120, 30, 20, 255 }, t.glyph(2).color);
+    var local: PaneMod.TerminalPalette = .{
+        .foreground = .{ 225, 226, 227 },
+        .background = .{ 11, 12, 13 },
+        .cursor = .{ 200, 220, 240 },
+        .selection = .{ 200, 205, 210 },
+        .ansi = @splat(.{ 0, 0, 0 }),
+    };
+    local.ansi[1] = .{ 40, 50, 60 };
+    local.ansi[9] = .{ 130, 140, 150 };
+    p.setTerminalPalette(local);
+    try t.build();
+    try std.testing.expectEqual(local.background, t.r.clear_rgb);
+    try std.testing.expectEqual([4]u8{ 200, 220, 240, 255 }, t.r.frame.items[t.r.frame.items.len - 1].color);
+    try std.testing.expectEqual([4]u8{ 225, 226, 227, 255 }, t.glyph(0).color);
+    try std.testing.expectEqual([4]u8{ 40, 50, 60, 255 }, t.glyph(1).color);
+    try std.testing.expectEqual([4]u8{ 130, 140, 150, 255 }, t.glyph(2).color);
+    try std.testing.expectEqual([4]u8{ 40, 50, 60, 255 }, t.glyph(3).color);
+    try std.testing.expectEqual([4]u8{ 40, 50, 60, 255 }, t.glyph(4).color);
+    try std.testing.expectEqual([4]u8{ 11, 22, 33, 255 }, t.glyph(5).color);
+
+    // An application can still redefine a palette entry with OSC 4. That explicit
+    // colour wins even in a bold cell, until the application resets it with OSC 104.
+    p.write("\x1b]4;1;rgb:aa/bb/cc\x07");
+    try t.build();
+    try std.testing.expectEqual([4]u8{ 170, 187, 204, 255 }, t.glyph(1).color);
+    try std.testing.expectEqual([4]u8{ 170, 187, 204, 255 }, t.glyph(2).color);
+    p.setTerminalPalette(null);
+    try t.build();
+    try std.testing.expectEqual([4]u8{ 170, 187, 204, 255 }, t.glyph(1).color);
+    p.write("\x1b]104;1\x07");
+    try t.build();
+    try std.testing.expectEqual([3]u8{ 255, 254, 253 }, t.r.clear_rgb);
+    try std.testing.expectEqual([4]u8{ 10, 20, 30, 255 }, t.r.frame.items[t.r.frame.items.len - 1].color);
+    try std.testing.expectEqual([4]u8{ 1, 2, 3, 255 }, t.glyph(0).color);
+    try std.testing.expectEqual([4]u8{ 120, 30, 20, 255 }, t.glyph(2).color);
+}
+
+test "terminalPalette: selection stays readable, search wins and clearing restores inversion" {
+    var source: CountingSource = .{};
+    const p = try Pane.create(std.testing.allocator, .{ .ctx = &source, .rasterize = CountingSource.raster });
+    defer p.destroy();
+    p.setFontSizePx(10);
+    p.setTextContrast(true);
+    p.setBoldBright(.dark);
+    p.setTheme(.{ .foreground = .{ 240, 245, 250 }, .background = .{ 0, 0, 0 } });
+    // The selected cells: "a", and a faint bold inverse cell in palette red. Selection
+    // keeps faint, bold-bright and text contrast off it, as the search hit bypasses contrast.
+    p.write("a\x1b[1;2;7;31mb\x1b[0mc");
+    p.selectWord(1, 2);
+    var local: PaneMod.TerminalPalette = .{
+        .foreground = .{ 200, 208, 216 },
+        .background = .{ 11, 12, 13 },
+        .cursor = .{ 255, 255, 255 },
+        .selection = .{ 210, 220, 230 },
+        .ansi = @splat(.{ 0, 0, 0 }),
+    };
+    const selection_ink = Contrast.text(local.background, local.selection);
+    try std.testing.expectEqual([3]u8{ 11, 12, 13 }, selection_ink);
+    local.ansi[1] = selection_ink;
+    local.ansi[9] = .{ 0, 0, 180 };
+    p.setTerminalPalette(local);
+    p.search_hit = .{ .start = .{ .x = 2, .y = 0 }, .end = .{ .x = 2, .y = 0 } };
+    var t = try TestRenderer.init(p);
+    defer t.deinit();
+    try t.build();
+    for (0..2) |x| {
+        try std.testing.expectEqual([4]u8{ 11, 12, 13, 255 }, t.glyph(x).color);
+        try std.testing.expectEqual([4]u8{ 210, 220, 230, 255 }, rowAt(&t.r, 0).?.bg.items[x].color);
+    }
+    try std.testing.expectEqual([4]u8{ 0x0F, 0x10, 0x15, 255 }, t.glyph(2).color);
+    p.setTerminalPalette(null);
+    try t.build();
+    try std.testing.expectEqual([4]u8{ 0, 0, 0, 255 }, t.glyph(0).color);
+    try std.testing.expectEqual([4]u8{ 240, 245, 250, 255 }, rowAt(&t.r, 0).?.bg.items[0].color);
+}
+
+test "terminalPalette: clearing with no Rex theme restores the default background, foreground and cursor" {
+    var source: CountingSource = .{};
+    const p = try Pane.create(std.testing.allocator, .{ .ctx = &source, .rasterize = CountingSource.raster });
+    defer p.destroy();
+    p.setFontSizePx(10);
+    p.setTextContrast(false);
+    p.write("a");
+    var t = try TestRenderer.init(p);
+    defer t.deinit();
+    try t.build();
+    const clear_rgb = t.r.clear_rgb;
+    const ink = t.glyph(0).color;
+    const cursor = t.r.frame.items[t.r.frame.items.len - 1].color;
+    try std.testing.expectEqual([3]u8{ 0, 0, 0 }, clear_rgb);
+    try std.testing.expectEqual([4]u8{ 255, 255, 255, 255 }, ink);
+    try std.testing.expectEqual([4]u8{ 255, 255, 255, 255 }, cursor);
+    p.setTerminalPalette(.{
+        .foreground = .{ 225, 226, 227 },
+        .background = .{ 11, 12, 13 },
+        .cursor = .{ 200, 220, 240 },
+        .selection = .{ 210, 220, 230 },
+        .ansi = @splat(.{ 0, 0, 0 }),
+    });
+    try t.build();
+    try std.testing.expectEqual([3]u8{ 11, 12, 13 }, t.r.clear_rgb);
+    try std.testing.expectEqual([4]u8{ 225, 226, 227, 255 }, t.glyph(0).color);
+    try std.testing.expectEqual([4]u8{ 200, 220, 240, 255 }, t.r.frame.items[t.r.frame.items.len - 1].color);
+    p.setTerminalPalette(null);
+    try t.build();
+    try std.testing.expectEqual(clear_rgb, t.r.clear_rgb);
+    try std.testing.expectEqual(ink, t.glyph(0).color);
+    try std.testing.expectEqual(cursor, t.r.frame.items[t.r.frame.items.len - 1].color);
+}
+
+test "terminalPalette: reverse video with no Rex theme swaps nothing without a local palette, as in 2.48.0, and swaps a local palette's defaults" {
+    var source: CountingSource = .{};
+    const p = try Pane.create(std.testing.allocator, .{ .ctx = &source, .rasterize = CountingSource.raster });
+    defer p.destroy();
+    p.setFontSizePx(10);
+    p.setTextContrast(false);
+    p.write("a\x1b[?5h");
+    var t = try TestRenderer.init(p);
+    defer t.deinit();
+    try t.build();
+    // 2.48.0: with no default colours set, reverse video (DECSCNM) leaves the initial black and white.
+    try std.testing.expectEqual([3]u8{ 0, 0, 0 }, t.r.clear_rgb);
+    try std.testing.expectEqual([4]u8{ 255, 255, 255, 255 }, t.glyph(0).color);
+    // A Rex theme with no colours applies the theme again, as a new snapshot does: still nothing to swap.
+    p.setTheme(.{});
+    try t.build();
+    try std.testing.expectEqual([3]u8{ 0, 0, 0 }, t.r.clear_rgb);
+    try std.testing.expectEqual([4]u8{ 255, 255, 255, 255 }, t.glyph(0).color);
+    // A local palette sets its defaults, so reverse video swaps them, and stops when it is reset.
+    p.setTerminalPalette(.{
+        .foreground = .{ 225, 226, 227 },
+        .background = .{ 11, 12, 13 },
+        .cursor = .{ 200, 220, 240 },
+        .selection = .{ 210, 220, 230 },
+        .ansi = @splat(.{ 0, 0, 0 }),
+    });
+    try t.build();
+    try std.testing.expectEqual([3]u8{ 225, 226, 227 }, t.r.clear_rgb);
+    try std.testing.expectEqual([4]u8{ 11, 12, 13, 255 }, t.glyph(0).color);
+    p.write("\x1b[?5l");
+    // Rows are drawn again in full here as after a find: what is measured is the colours, not when rows rebuild.
+    p.force_full = true;
+    try t.build();
+    try std.testing.expectEqual([3]u8{ 11, 12, 13 }, t.r.clear_rgb);
+    try std.testing.expectEqual([4]u8{ 225, 226, 227, 255 }, t.glyph(0).color);
+    // Cleared with reverse video on: back to 2.48.0's black and white, unswapped.
+    p.write("\x1b[?5h");
+    p.setTerminalPalette(null);
+    try t.build();
+    try std.testing.expectEqual([3]u8{ 0, 0, 0 }, t.r.clear_rgb);
+    try std.testing.expectEqual([4]u8{ 255, 255, 255, 255 }, t.glyph(0).color);
+}
+
+/// A step of the default-colour cases below: a Rex theme, the local palette set or cleared (Undo), or
+/// bytes a program writes, then the background and foreground the pane is drawn with.
+const DefaultColourStep = struct {
+    theme: ?PaneMod.Theme = null,
+    local: enum { keep, set, clear } = .keep,
+    bytes: []const u8 = "",
+    bg: [3]u8,
+    fg: [3]u8,
+};
+
+fn expectDefaultColours(case: []const u8, steps: []const DefaultColourStep) !void {
+    var source: CountingSource = .{};
+    const p = try Pane.create(std.testing.allocator, .{ .ctx = &source, .rasterize = CountingSource.raster });
+    defer p.destroy();
+    p.setFontSizePx(10);
+    p.setTextContrast(false);
+    p.write("a");
+    var t = try TestRenderer.init(p);
+    defer t.deinit();
+    for (steps, 0..) |s, i| {
+        if (s.theme) |theme| p.setTheme(theme);
+        switch (s.local) {
+            .keep => {},
+            .set => p.setTerminalPalette(.{
+                .foreground = .{ 225, 226, 227 },
+                .background = .{ 11, 12, 13 },
+                .cursor = .{ 200, 220, 240 },
+                .selection = .{ 210, 220, 230 },
+                .ansi = @splat(.{ 0, 0, 0 }),
+            }),
+            .clear => p.setTerminalPalette(null),
+        }
+        if (s.bytes.len > 0) p.write(s.bytes);
+        // Rows are drawn again in full: what is measured is the colours, not when rows rebuild.
+        p.force_full = true;
+        try t.build();
+        const ink = t.glyph(0).color;
+        const fg: [3]u8 = .{ ink[0], ink[1], ink[2] };
+        if (!std.meta.eql(s.bg, t.r.clear_rgb) or !std.meta.eql(s.fg, fg)) {
+            std.debug.print("{s}, step {d}: expected background {any} and text {any}, drew {any} and {any}\n", .{ case, i, s.bg, s.fg, t.r.clear_rgb, fg });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+test "terminalPalette: default colours without a local palette are 2.48.0's, also after OSC 110/111 or a half theme, and Undo returns to them" {
+    // Expected values without a local palette are what 2.48.0 draws for the same steps
+    // (`snapshots/base`, measured in T9e): libghostty-vt keeps its last pair while either default is unset.
+    const black = [3]u8{ 0, 0, 0 };
+    const white = [3]u8{ 255, 255, 255 };
+    const osc10 = "\x1b]10;rgb:d0/d1/d2\x07";
+    const osc11 = "\x1b]11;rgb:10/20/30\x07";
+    const prog_fg = [3]u8{ 208, 209, 210 };
+    const prog_bg = [3]u8{ 16, 32, 48 };
+    const theme_fg = [3]u8{ 1, 2, 3 };
+    const theme_bg = [3]u8{ 250, 251, 252 };
+    const local_fg = [3]u8{ 225, 226, 227 };
+    const local_bg = [3]u8{ 11, 12, 13 };
+    try expectDefaultColours("OSC 11 only", &.{
+        .{ .bg = black, .fg = white },
+        .{ .bytes = osc11, .bg = black, .fg = white },
+        .{ .local = .set, .bg = prog_bg, .fg = local_fg },
+        .{ .local = .clear, .bg = black, .fg = white },
+        .{ .bytes = "\x1b]111\x07", .bg = black, .fg = white },
+    });
+    try expectDefaultColours("OSC 10 only", &.{
+        .{ .bytes = osc10, .bg = black, .fg = white },
+        .{ .local = .set, .bg = local_bg, .fg = prog_fg },
+        .{ .local = .clear, .bg = black, .fg = white },
+        .{ .bytes = "\x1b]110\x07", .bg = black, .fg = white },
+    });
+    try expectDefaultColours("OSC 10 and 11, then reset", &.{
+        .{ .bytes = osc10 ++ osc11, .bg = prog_bg, .fg = prog_fg },
+        .{ .local = .set, .bg = prog_bg, .fg = prog_fg },
+        .{ .local = .clear, .bg = prog_bg, .fg = prog_fg },
+        .{ .bytes = "\x1b]110\x07", .bg = prog_bg, .fg = prog_fg },
+        .{ .local = .set, .bg = prog_bg, .fg = local_fg },
+        .{ .local = .clear, .bg = prog_bg, .fg = prog_fg },
+        .{ .bytes = "\x1b]111\x07", .bg = prog_bg, .fg = prog_fg },
+        .{ .bytes = osc11, .bg = prog_bg, .fg = prog_fg },
+    });
+    try expectDefaultColours("OSC 10 and 11 in reverse video, then reset", &.{
+        .{ .bytes = osc10 ++ osc11 ++ "\x1b[?5h", .bg = prog_fg, .fg = prog_bg },
+        .{ .bytes = "\x1b]110\x07", .bg = prog_fg, .fg = prog_bg },
+        .{ .local = .set, .bg = local_fg, .fg = prog_bg },
+        .{ .local = .clear, .bg = prog_fg, .fg = prog_bg },
+        .{ .bytes = "\x1b[?5l", .bg = prog_fg, .fg = prog_bg },
+    });
+    try expectDefaultColours("a Rex theme with only a foreground", &.{
+        .{ .theme = .{ .foreground = theme_fg }, .bg = black, .fg = white },
+        .{ .local = .set, .bg = local_bg, .fg = local_fg },
+        .{ .local = .clear, .bg = black, .fg = white },
+        .{ .bytes = osc11, .bg = prog_bg, .fg = theme_fg },
+        .{ .bytes = "\x1b]111\x07", .bg = prog_bg, .fg = theme_fg },
+        .{ .local = .set, .bg = local_bg, .fg = local_fg },
+        .{ .local = .clear, .bg = prog_bg, .fg = theme_fg },
+    });
+    try expectDefaultColours("a Rex theme with only a background", &.{
+        .{ .theme = .{ .background = theme_bg }, .bg = black, .fg = white },
+        .{ .bytes = osc10, .bg = theme_bg, .fg = prog_fg },
+        .{ .bytes = "\x1b]110\x07", .bg = theme_bg, .fg = prog_fg },
+        .{ .local = .set, .bg = local_bg, .fg = local_fg },
+        .{ .local = .clear, .bg = theme_bg, .fg = prog_fg },
+    });
+    try expectDefaultColours("a full Rex theme, then half a theme, then none", &.{
+        .{ .theme = .{ .foreground = theme_fg, .background = theme_bg }, .bg = theme_bg, .fg = theme_fg },
+        .{ .local = .set, .bg = local_bg, .fg = local_fg },
+        .{ .local = .clear, .bg = theme_bg, .fg = theme_fg },
+        .{ .theme = .{ .foreground = theme_fg }, .bg = theme_bg, .fg = theme_fg },
+        .{ .theme = .{}, .bg = theme_bg, .fg = theme_fg },
+        .{ .local = .set, .bg = local_bg, .fg = local_fg },
+        .{ .local = .clear, .bg = theme_bg, .fg = theme_fg },
+    });
 }
 
 test "bold bright: a bold cell in one of the theme's base colours is drawn in its bright entry, and only when the setting allows it (#908)" {
