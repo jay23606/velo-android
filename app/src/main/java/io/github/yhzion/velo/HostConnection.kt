@@ -589,6 +589,8 @@ open class HostConnection(
         pushLineHeight()
         setting("textContrast", env.settings.textContrast)
         setting(BOLD_BRIGHT_SETTING, env.settings.boldBright.saved)
+        // Always sent: the empty list clears a local palette a core still holds, so the remote default returns.
+        setting(TERMINAL_PALETTE_SETTING, env.settings.terminalPalettes.active.wire())
         pushSearchColors()
         pushCursorSetting()
         // Off until the person turns it on for this remote: the core answers every `rex open` itself until then (#546, #557).

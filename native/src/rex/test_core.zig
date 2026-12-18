@@ -3649,6 +3649,84 @@ test "Core: the bold bright setting reaches every pane, an unknown value keeps t
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }
 
+test "Core: terminalPalette follows current and future panes and clears to each pane's latest Rex theme" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const core = try withTwoTerminals(&recorder);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?.pane;
+    const second = core.entries.get("block:u").?.pane;
+    first.setTheme(.{ .foreground = .{ 12, 34, 56 } });
+    second.setTheme(.{ .foreground = .{ 78, 90, 12 } });
+    const check = struct {
+        fn foreground(p: *pane.Pane, expected: [3]u8) !void {
+            var color: vt.GhosttyColorRgb = undefined;
+            try testing.expectEqual(vt.GHOSTTY_SUCCESS, vt.ghostty_terminal_get(p.term, vt.GHOSTTY_TERMINAL_DATA_COLOR_FOREGROUND, &color));
+            try testing.expectEqual(expected, [3]u8{ color.r, color.g, color.b });
+        }
+    }.foreground;
+
+    const prefix = "{\"op\":\"setting\",\"key\":\"terminalPalette\",\"value\":";
+    const colors = "[11259375,0,16711680,16777215,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,";
+    const local = [3]u8{ 0xab, 0xcd, 0xef };
+    core.command(prefix ++ colors ++ "15]}");
+    try check(first, local);
+    try check(second, local);
+    try testing.expectEqual([3]u8{ 0, 0, 0 }, first.terminal_palette.?.background);
+    try testing.expectEqual([3]u8{ 255, 0, 0 }, first.terminal_palette.?.cursor);
+    try testing.expectEqual([3]u8{ 255, 255, 255 }, first.terminal_palette.?.selection);
+    var palette: [256]vt.GhosttyColorRgb = undefined;
+    try testing.expectEqual(vt.GHOSTTY_SUCCESS, vt.ghostty_terminal_get(first.term, vt.GHOSTTY_TERMINAL_DATA_COLOR_PALETTE, &palette));
+    for (palette[0..16], 0..) |color, i| {
+        try testing.expectEqual(vt.GhosttyColorRgb{ .r = 0, .g = 0, .b = @intCast(i) }, color);
+    }
+    var defaults: [256]vt.GhosttyColorRgb = undefined;
+    vt.ghostty_color_palette_default(&defaults);
+    for ([_]usize{ 16, 100, 255 }) |i| {
+        try testing.expectEqual(defaults[i], palette[i]);
+    }
+
+    // A reconnect replaces Ghostty twice, at READY and FINISH. The stream can still
+    // change its defaults while local colours are on screen.
+    const snapshot = try bigSnapshot(48);
+    defer testing.allocator.free(snapshot);
+    const end = try snapshotReadyEnd(snapshot);
+    var stream = ds.Consumer.init(testing.allocator, first);
+    defer stream.deinit();
+    stream.begin(1);
+    try stream.feed(snapshot[0..end]);
+    try check(first, local);
+    try stream.feed(snapshot[end..]);
+    try check(first, local);
+    try stream.feed("\x1b_rex1;1;{\"type\":\"theme\",\"foreground\":\"#010203\"}\x1b\\");
+    try check(first, local);
+    const before = paneFacts(core, term_block);
+    try testing.expect(before.scrollback > 0);
+
+    // Only [] clears. Reject the entire update even if just the last entry is invalid.
+    const generation = first.generation();
+    inline for (.{ "null", "{}", "[1]", colors ++ "-1]", colors ++ "16777216]", colors ++ "0.1]", colors ++ "\"0\"]", colors ++ "0,1]" }) |bad| {
+        core.command(prefix ++ bad ++ "}");
+    }
+    core.command(prefix ++ colors ++ "15]}");
+    try testing.expectEqual(generation, first.generation());
+    try check(first, local);
+    core.command(prefix ++ "[]}");
+    try check(first, .{ 1, 2, 3 });
+    try check(second, .{ 78, 90, 12 });
+    try testing.expectEqual(before, paneFacts(core, term_block));
+
+    core.command(prefix ++ colors ++ "15]}");
+    try answerAttach(core, try viewOfB(arena.allocator(), 3));
+    core.selectSession("session:b");
+    for ([_][]const u8{ "block:b1", "block:b2", "block:b3", "block:b4" }) |block| {
+        try check(core.entries.get(block).?.pane, local);
+    }
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
 test "Core: searchColors reaches every pane, absent or malformed values keep the stored one, and a pane made later takes it (#911)" {
     var recorder: Recorder = .{};
     defer recorder.deinit();

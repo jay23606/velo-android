@@ -492,7 +492,7 @@ class SettingsShownSettingTest {
 
     @Test fun everySearchRowCanBeReplacedWithoutRepeatingACompletedJump() {
         // Include the fallback rows as well as the normal ones. In particular Control server
-        // can move its mark to another row, and Custom color can open on the swatch.
+        // can move its mark to another row.
         val settings = Settings(FakePrefs())
         val tags = SettingsCatalog.flatMap {
             listOfNotNull(it.tag, it.needs(settings, TailnetState.Off)?.tag)
@@ -1503,7 +1503,6 @@ class SettingsShownSettingTest {
                 FakeSettingsHost(context).apply {
                     saved = listOf(web, lab)
                     settings.saveRailPosition(RailPosition.Dynamic)
-                    settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
                     settings.saveKeyBarGrid("Esc;Tab")
                     settings.saveTapGestures(true)
                     settings.saveActivitySounds(true)
@@ -1589,7 +1588,6 @@ class SettingsShownSettingTest {
             host.tailnetState = TailnetState.Off
             with(host.settings) {
                 saveRailPosition(RailPosition.Right)
-                savePaneHighlight(PaneHighlight(HighlightPreset.Accent, null))
                 saveKeyBarGrid(null)
                 saveTapGestures(false)
                 saveActivitySounds(false)
@@ -1613,11 +1611,10 @@ class SettingsShownSettingTest {
         val target = when (tag) {
             "remote-details-host-key" -> hasText("Host key") and hasAnyAncestor(hasTestTag("remote-details-security-group"))
             "remote-details-tab-starts" -> hasText("New Tab with…") and hasAnyAncestor(hasTestTag("remote-details-automation-group"))
-            "appearance-highlight-picker" -> hasTestTag("highlight-sv")
             "font-slot" -> hasTestTag("font-slot-menu")
             "keyboard-feel" -> hasTestTag("keyboard-feel-list")
             "ssh-import-key", "ssh-replace-key", "tailscale-log-out", SplitAgainRow -> hasTestTag("$tag-button")
-            "appearance-highlight-custom", "about-copy-version", "about-copy-debug", "font-import-button" -> hasTestTag(tag)
+            "about-copy-version", "about-copy-debug", "font-import-button" -> hasTestTag(tag)
             else -> when {
                 tag.endsWith("-row") -> hasTestTag(tag)
                 tag.startsWith("alert-") && !tag.endsWith("-notification") && !tag.endsWith("-sound") -> hasTestTag("$tag-title")

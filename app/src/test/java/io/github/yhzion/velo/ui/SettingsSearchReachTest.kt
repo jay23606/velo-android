@@ -36,7 +36,6 @@ import io.github.yhzion.velo.ui.SettingsLevel.AlertTypes
 import io.github.yhzion.velo.ui.SettingsLevel.Cursor
 import io.github.yhzion.velo.ui.SettingsLevel.Device
 import io.github.yhzion.velo.ui.SettingsLevel.Font
-import io.github.yhzion.velo.ui.SettingsLevel.Highlight
 import io.github.yhzion.velo.ui.SettingsLevel.KeyBar
 import io.github.yhzion.velo.ui.SettingsLevel.KeyFeel
 import io.github.yhzion.velo.ui.SettingsLevel.Licenses
@@ -138,15 +137,14 @@ class SettingsSearchReachTest {
         "Size" to route(Workspace, setting = "appearance-size"),
         "Color scheme" to route(Workspace, setting = "appearance-color-scheme"),
         "Pane style" to route(Workspace, setting = "appearance-pane-style"),
-        "Highlight color" to route(Workspace, Highlight),
         "Show colored icons" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-icon-color"),
         "Shell icon color" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-shell-theme"),
-        "Custom color" to route(Workspace, Highlight, "appearance-highlight-picker"),
         "Font" to route(Terminal, Font),
         "Import font…" to route(Terminal, Font, "font-import-button"),
         "Text style" to route(Terminal, Font, "font-slot"),
         "Font size" to route(Terminal, setting = "appearance-font-size"),
         "Line height" to route(Terminal, setting = "appearance-line-height"),
+        "Terminal palette" to route(Terminal, SettingsLevel.TerminalPalette),
         TEXT_CONTRAST to route(Terminal, setting = "appearance-text-contrast"),
         BOLD_BRIGHT to route(Terminal, setting = "appearance-bold-bright"),
         "Cursor" to route(Terminal, Cursor, "appearance-cursor-style"),
@@ -252,7 +250,6 @@ class SettingsSearchReachTest {
             settings.saveStayConnected(true)
             // Two rows of the person's own: the two rows' editor has Split one row again.
             settings.saveKeyBarGrid("A,B;C,")
-            settings.savePaneHighlight(PaneHighlight(null, 0x7FA6F5))
             // A control server of the person's own: the Control server row is on the page.
             settings.tailnetControl.select("https://hs.example")
             // Logged in to it: Log out is on the page.
@@ -261,9 +258,9 @@ class SettingsSearchReachTest {
             shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
         }
         val expected = expected()
-        assertEquals(94, expected.size)
+        assertEquals(93, expected.size)
         assertEquals(listOf("Customize tabs", "Customize panes"), SettingsNavigationEntries.map { it.title })
-        assertEquals(listOf(14, 14, 20, 20, 17, 9), SettingsCategory.entries.map { category ->
+        assertEquals(listOf(12, 15, 20, 20, 17, 9), SettingsCategory.entries.map { category ->
             SettingsCatalog.count { it.category == category }
         })
         assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.keys.sorted())
@@ -286,7 +283,6 @@ class SettingsSearchReachTest {
         }
         val waiting = mapOf(
             "Switch action" to route(Workspace, setting = "workspace-rail-position"),
-            "Custom color" to route(Workspace, Highlight, "appearance-highlight-custom"),
             SplitAgainLabel to route(Keyboard, KeyBar, "keyboard-layout"),
             "Double tap" to route(Keyboard, TapGestures, "keyboard-tap-gestures"),
             "Triple tap" to route(Keyboard, TapGestures, "keyboard-tap-gestures"),
@@ -328,6 +324,8 @@ class SettingsSearchReachTest {
         "notifications-permission-note" to "a status: what Android holds back from Velo's alerts (#921)",
         "alert-types-notices-note" to "a status: why the alert kinds' notifications cannot be changed, found by the switch it names (#921)",
         "alert-types-sounds-note" to "a status: why the alert kinds' sounds cannot be changed, found by the switch it names (#921)",
+        "palette-current-name" to "the look shown in the sample, which changes as looks are tried on",
+        "palette-hint" to "how to use the sample, which changes with the look tried on",
     )
 
     /**
@@ -338,8 +336,8 @@ class SettingsSearchReachTest {
     private val goesToPage = mapOf(
         "workspace-customize-tabs" to route(Workspace, SettingsLevel.CustomizeTabs),
         "workspace-customize-panes" to route(Workspace, SettingsLevel.CustomizePanes),
-        "appearance-highlight" to route(Workspace, Highlight),
         "appearance-font" to route(Terminal, Font),
+        "appearance-terminal-palette" to route(Terminal, SettingsLevel.TerminalPalette),
         "appearance-cursor" to route(Terminal, Cursor),
         "keyboard-key-bar-nav" to route(Keyboard, KeyBar),
         "keyboard-macros-nav" to route(Keyboard, Macros),
@@ -414,8 +412,6 @@ class SettingsSearchReachTest {
                     val destination = goesToPage.getValue(row)
                     val parent = SettingsRoute(destination.category)
                     val expectedPages = when (row) {
-                        // The editor's readout shares the navigation label, not the control.
-                        "appearance-highlight" -> setOf(parent, destination)
                         "ssh-install" -> setOf(destination)
                         else -> setOf(parent)
                     }

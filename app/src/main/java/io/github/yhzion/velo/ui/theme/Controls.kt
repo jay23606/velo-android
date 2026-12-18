@@ -147,13 +147,20 @@ fun GroupHeader(text: String, modifier: Modifier = Modifier, first: Boolean = fa
 }
 
 @Composable
-internal fun GroupHeader(text: String, modifier: Modifier, top: Dp, bottom: Dp) {
-    Text(
-        text,
-        modifier.fillMaxWidth().padding(start = VeloTheme.space.groupStart, end = VeloTheme.space.groupEnd, top = top, bottom = bottom)
-            .lineBoxOrTaller(VeloTheme.type.groupHeading).semantics { heading() },
-        style = VeloTheme.type.groupHeading, color = VeloTheme.surface.textOnRaised,
-    )
+internal fun GroupHeader(text: String, modifier: Modifier, top: Dp, bottom: Dp, trailing: (@Composable RowScope.() -> Unit)? = null) {
+    val heading: @Composable (Modifier) -> Unit = { m ->
+        Text(
+            text,
+            m.padding(start = VeloTheme.space.groupStart, end = VeloTheme.space.groupEnd, top = top, bottom = bottom)
+                .lineBoxOrTaller(VeloTheme.type.groupHeading).semantics { heading() },
+            style = VeloTheme.type.groupHeading, color = VeloTheme.surface.textOnRaised,
+        )
+    }
+    if (trailing == null) heading(modifier.fillMaxWidth())
+    else Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
+        heading(modifier)
+        trailing()
+    }
 }
 
 /** Lazy lists use the same surface as a group, rounding only the ends of the first and last chunks. */

@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -101,76 +99,6 @@ class SettingsSurfaceTest {
     @Test fun lastTwoRowWidthReadsOnTheActualBlackBand() =
         previewText(SettingsLevel.KeyBar, "keyboard-grid-width-note")
 
-    @Test fun textPresetKeepsItsFillAndOnlyNeedsAContrastingRimOnTheLightCard() {
-        val host = settings(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight))
-        val swatch = node("appearance-highlight-text")
-        val fill = opaque(HighlightPreset.Text.rgb)
-        val radius = with(compose.density) { 20.dp.roundToPx() }
-        val y = with(compose.density) { 4.dp.roundToPx() } + radius
-        for (palette in listOf(VeloPalettes.dark, VeloPalettes.light)) {
-            compose.runOnIdle { colors = palette }
-            val pixels = swatch.assertIsNotSelected().captureToImage().toPixelMap()
-            val x = pixels.width / 2
-            val card = pixels[x - radius - 6, y]
-            assertEquals(palette.sheet.raised, card)
-            assertEquals(fill, pixels[x, y])
-            val rim = (x - radius - 2..x - radius + 2).map { pixels[it, y] }
-            if (palette.dark) {
-                // Keep the old translucent white edge, with no dark outline on the bright disc.
-                val hairline = Color.White.copy(alpha = 0.18f).compositeOver(card)
-                assertTrue("Dark rim: $rim", rim.any { contrast(it, hairline) < 1.02f })
-            } else {
-                assertTrue("Text needs a visible outline: $rim", rim.any { contrast(it, card) >= 3f })
-            }
-        }
-        // The touch ripple can still tint the check and fill after Compose goes idle.
-        // Select through the same action without a press, then test touch separately below.
-        swatch.performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
-        assertEquals(HighlightPreset.Text, host.settings.paneHighlight.preset)
-        for (palette in listOf(VeloPalettes.light, VeloPalettes.dark)) {
-            compose.runOnIdle { colors = palette }
-            val pixels = swatch.captureToImage().toPixelMap()
-            val x = pixels.width / 2
-            val ring = radius + with(compose.density) { 4.dp.roundToPx() }
-            assertEquals(palette.sheet.text, pixels[x - ring, y])
-            assertEquals(fill, pixels[x - 12, y])
-            assertTrue(contrast(VeloPalettes.dark.sheet.onAccent, fill) >= 3f)
-            assertTrue("check on Text, dark=${palette.dark}", (x - 12..x + 12).any { pixels[it, y] == VeloPalettes.dark.sheet.onAccent })
-        }
-        // Blue already has a legible light check. Keep that preset even though Custom
-        // would pick dark ink for the same RGB.
-        val blue = node("appearance-highlight-blue").performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
-        val pixels = blue.captureToImage().toPixelMap()
-        val x = pixels.width / 2
-        assertEquals(opaque(HighlightPreset.Blue.rgb), pixels[x - 12, y])
-        assertTrue("check on Blue", (x - 12..x + 12).any { pixels[it, y] == VeloPalettes.dark.sheet.text })
-        swatch.performClick().assertIsSelected()
-        assertEquals(HighlightPreset.Text, host.settings.paneHighlight.preset)
-    }
-
-    @Test fun customCheckUsesTheMoreLegibleInkWithoutChangingTheChosenFill() {
-        val host = settings(SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight))
-        val swatch = node("appearance-highlight-custom")
-        val y = with(compose.density) { 4.dp.roundToPx() + 20.dp.roundToPx() }
-        val inks = listOf(VeloPalettes.dark.sheet.text, VeloPalettes.dark.sheet.onAccent)
-        for (palette in listOf(VeloPalettes.light, VeloPalettes.dark)) {
-            for (rgb in listOf(0x949494, 0x959595, 0x747474, 0x757575, 0x767676, 0x777777, HighlightPreset.Blue.rgb, 0x0000FF, 0x00FF00, 0, 0xFFFFFF)) {
-                compose.runOnIdle {
-                    colors = palette
-                    host.settings.savePaneHighlight(PaneHighlight(null, rgb))
-                }
-                val fill = opaque(rgb)
-                val expected = inks.maxBy { contrast(it, fill) }
-                val pixels = swatch.assertIsSelected().captureToImage().toPixelMap()
-                val x = pixels.width / 2
-                assertEquals(fill, pixels[x - 18, y])
-                val middle = (x - 12..x + 12).map { pixels[it, y] }
-                assertTrue("check on ${hexOf(rgb)} needs $expected: $middle", expected in middle)
-                assertTrue(contrast(expected, fill) >= 3f)
-            }
-        }
-    }
-
     @Test
     @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
     fun shellUploadUsesOverlayInkForThePaneHintAndStoppedNotice() {
@@ -199,36 +127,6 @@ class SettingsSurfaceTest {
             check("Shell pane", overlay.secondary)
             check(UPLOAD_HINT, overlay.secondary)
             check(UPLOAD_STOPPED, overlay.dangerText)
-        }
-    }
-
-    @Test fun customSummaryKeepsTheExactColourAndOutlinesOnlyLowContrastFills() {
-        val host = settings(SettingsRoute(SettingsCategory.Workspace))
-        val row = node("appearance-highlight-row")
-        for (palette in listOf(VeloPalettes.light, VeloPalettes.dark)) {
-            for (rgb in listOf(0xFFFFFF, 0x000000, 0x949494, 0x959595)) {
-                compose.runOnIdle {
-                    colors = palette
-                    host.settings.savePaneHighlight(PaneHighlight(null, rgb))
-                }
-                val value = node("appearance-highlight-value").assertTextEquals("Custom ${hexOf(rgb)}")
-                val pixels = row.captureToImage().toPixelMap()
-                // The 12dp sample follows the summary after a 12dp gap.
-                val right = value.fetchSemanticsNode().boundsInRoot.right - row.fetchSemanticsNode().boundsInRoot.left
-                val start = right.toInt() + with(compose.density) { 12.dp.roundToPx() }
-                val x = start + with(compose.density) { 6.dp.roundToPx() }
-                val y = pixels.height / 2
-                val card = pixels[start - 4, y]
-                val fill = opaque(rgb)
-                assertEquals(palette.sheet.raised, card)
-                assertEquals(fill, pixels[x, y])
-                val edge = (start..start + 3).map { pixels[it, y] }
-                if (contrast(fill, card) < 3f) {
-                    assertTrue("outline on $card: $edge", edge.any { contrast(it, card) >= 3f })
-                } else {
-                    assertTrue("no outline needed: $edge", edge.drop(1).all { it == fill })
-                }
-            }
         }
     }
 

@@ -4,6 +4,14 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- In Settings > Terminal palette, try looks on a sample, tap any color in it to change it, save, rename or delete your own looks, and apply a look with Undo or go back to the previous one later.
+
+### Changed
+
+- Only the pane that takes input now has a focus outline, drawn in the app’s color scheme. The manual highlight color picker has been removed.
+
 ## 2.48.0 - 2026-12-18
 
 ### Added

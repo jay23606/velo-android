@@ -112,6 +112,7 @@ private val areas: Map<String, SettingsRoute> = mapOf(
     "terminal" to SettingsRoute(SettingsCategory.Terminal),
     "interface" to SettingsRoute(SettingsCategory.Workspace),
     "workspace" to SettingsRoute(SettingsCategory.Workspace),
+    "highlightcolor" to SettingsRoute(SettingsCategory.Workspace), // Retired editor, now its parent page.
     "keyboard" to SettingsRoute(SettingsCategory.Keyboard),
     "notifications" to SettingsRoute(SettingsCategory.Notifications),
     "remotehosts" to SettingsRoute(SettingsCategory.Remotes),
@@ -124,7 +125,6 @@ private val pages: Map<String, SettingsRoute> = mapOf(
     "cursor" to settingRoute("appearance-cursor-style"),
     "terminalfont" to SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font),
     "typography" to SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Font),
-    "highlightcolor" to SettingsRoute(SettingsCategory.Workspace, SettingsLevel.Highlight),
     "keybar" to SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyBar),
     "macros" to SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.Macros),
     "keyfeel" to SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyFeel),

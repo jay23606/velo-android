@@ -31,9 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import android.provider.Settings.Global
 import android.view.KeyEvent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -116,6 +114,8 @@ class AppearancePagesTest {
         beside("appearance-pane-style")
         beside("workspace-rail-position")
         uncut("workspace-undo-close-menu", listOf(fake.settings.undoCloseLasts.label))
+        tag("appearance-highlight-row").assertDoesNotExist()
+        compose.onNodeWithText("Highlight color").assertDoesNotExist()
         tag("workspace-overview-row").assertDoesNotExist()
         tag("workspace-minimized-row").assertDoesNotExist()
         tag("workspace-keep-screen-on-row").assertDoesNotExist()
@@ -269,7 +269,9 @@ class AppearancePagesTest {
         val sample = compose.textLayout("appearance-font-lines")
         assertEquals(2, sample.lineCount)
         assertFalse(sample.hasVisualOverflow)
-        assertTrue(tag("terminal-content").getUnclippedBoundsInRoot().height <= 720.dp)
+        val height = tag("terminal-content").getUnclippedBoundsInRoot().height
+        println("Terminal 393dp Medium at max spacing: $height")
+        assertTrue("Terminal at max spacing: $height", height <= 720.dp)
     }
 
     @Test fun theExistingPaneStylePushesPaddingAndAllFourCornersRemainLocal() {
@@ -422,48 +424,6 @@ class AppearancePagesTest {
         tag("appearance-cursor-smooth-row").pressEscape()
         tag("appearance-cursor-row").assertIsDisplayed()
         tag("settings-page-title").assertTextEquals("Terminal")
-    }
-
-    @Test fun anUnfinishedHexSurvivesFoldingAndLeavingAndBlackIsAnnounced() {
-        show()
-        tag("appearance-highlight-row").performClick()
-        tag("appearance-highlight-custom").performClick()
-        val hex = compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("highlight-hex-field")))
-        hex.performTextReplacement("#000000")
-        assertEquals(LiveRegionMode.Polite, compose.onNodeWithText(HighlightLowContrastNote).fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
-        hex.performTextReplacement("#AB")
-        width = UnfoldedWidth
-        hex.assertTextContains("#AB")
-        compose.runOnIdle { session.select(SettingsCategory.Workspace) }
-        compose.runOnIdle { session.openLevel(SettingsLevel.Highlight) }
-        width = FoldedWidth
-        hex.assertTextContains("#AB")
-        assertEquals(0, fake.settings.paneHighlight.rgb)
-    }
-
-    @Test fun aVerticalDragChangesOnlyTheColourInsideTheSquareAndOnlyScrollsOutsideIt() {
-        fake.settings.savePaneHighlight(PaneHighlight(null, 0xFF0000))
-        val scroll = androidx.compose.foundation.ScrollState(0)
-        compose.setContent {
-            VeloTheme(UiSize.Medium) {
-                Box(Modifier.size(393.dp, 340.dp)) {
-                    Column(Modifier.verticalScroll(scroll)) { PaneHighlightSettings(fake.settings) }
-                }
-            }
-        }
-        val square = tag("highlight-sv").performScrollTo()
-        val bounds = square.getUnclippedBoundsInRoot()
-        val hue = compose.onNodeWithContentDescription("Hue").getUnclippedBoundsInRoot()
-        assertEquals(bounds.left, hue.left)
-        assertEquals(bounds.right, hue.right)
-        val before = scroll.value
-        square.performTouchInput { swipe(Offset(centerX, height * .9f), Offset(centerX, height * .1f)) }
-        assertEquals(before, scroll.value)
-        val picked = fake.settings.paneHighlight.rgb
-        assertNotEquals(0xFF0000, picked)
-        square.performTouchInput { swipe(Offset(-15f, height * .9f), Offset(-15f, height * .1f)) }
-        assertEquals(picked, fake.settings.paneHighlight.rgb)
-        assertTrue(scroll.value > before)
     }
 
     @Test fun aFailedFontPreviewSaysWhyInsteadOfAnnouncingASample() {

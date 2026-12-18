@@ -205,15 +205,12 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         }
         fun back() = compose.onNodeWithTag("settings-back").performClick()
         ordered("workspace-rail-position-label", "workspace-rail-switch-action-menu", "workspace-customize-tabs-row",
-            "appearance-pane-style-label", "appearance-highlight-row", "workspace-customize-panes-row", "workspace-undo-close-menu")
+            "appearance-pane-style-label", "workspace-customize-panes-row", "workspace-undo-close-menu")
         assertHidden(view, mapOf("workspace-rail-switch-action-label" to "Switch action"))
 
         compose.onNodeWithTag("workspace-customize-tabs-row").performClick()
         ordered("appearance-icons-header", "appearance-icon-color-menu", "appearance-shell-theme-menu",
             "workspace-overview-label", "workspace-last-tab-label")
-        back()
-        compose.onNodeWithTag("appearance-highlight-row").performClick()
-        assertHidden(view, mapOf("appearance-highlight-value" to "Accent"))
         back()
         compose.onNodeWithTag("workspace-customize-panes-row").performClick()
         ordered("workspace-splits-header", "workspace-auto-balance-row", "workspace-floating-header", "workspace-minimized-menu")
@@ -235,7 +232,7 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
             "interface" to "Interface", "terminal" to "Terminal", "keyboard" to "Keyboard",
             "customize-tabs" to "Customize tabs", "customize-panes" to "Customize panes",
             "notif" to "Notifications", "remotes" to "Remote Hosts", "about" to "General",
-            "highlight" to "Highlight color", "cursor" to "Cursor", "font" to "Terminal font",
+            "cursor" to "Cursor", "font" to "Terminal font", "terminal-palette" to "Terminal palette",
             "keybar" to "Key bar", "keyboard-one-row" to "Key bar", "macros" to "Macros",
             "keyfeel" to "Key feel & sounds", "tap-gestures" to "Tap gestures", "alert-types" to "Alert types",
             "alerts" to "Alert types", "remote-details" to "studio-mac", "tailscale" to "Tailscale",
@@ -397,7 +394,7 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         fun page(title: String) = compose.onNodeWithTag("settings-page-title", true).assertTextEquals(title).assertIsDisplayed()
         val rows = mapOf(
             SettingsLevel.CustomizeTabs to "workspace-customize-tabs", SettingsLevel.CustomizePanes to "workspace-customize-panes",
-            SettingsLevel.Highlight to "appearance-highlight", SettingsLevel.Font to "appearance-font",
+            SettingsLevel.Font to "appearance-font", SettingsLevel.TerminalPalette to "appearance-terminal-palette",
             SettingsLevel.Cursor to "appearance-cursor", SettingsLevel.KeyBar to "keyboard-key-bar-nav",
             SettingsLevel.Macros to "keyboard-macros-nav", SettingsLevel.KeyFeel to "keyboard-key-feel-nav",
             SettingsLevel.TapGestures to "keyboard-tap-gestures-nav", SettingsLevel.AlertTypes to "notifications-alert-types-nav",

@@ -111,12 +111,11 @@ terminals, and a terminal can show any colour, so its surface is tested as the f
 really draws (`VeloColors.overlayOver`) over each of 729 colours, the corners of the colour
 cube among them. The same test holds the other way: red,
 green and blue behind an overlay must give fills 15 % of a channel apart or more, so that the
-blur can be seen. The focus border, `paneFocus`, composited over the terminal's default background
-(black, the renderer's clear colour before a palette arrives), reaches 3 against that background and
-against the backdrop's surface. [Interface › Panes › Highlight color](settings-design.md#panes) changes the colour of `paneFocus`
-but not its strength (`VeloTheme.paneFocus`, `ui/PaneHighlight.kt`); every preset there reaches 3
-on black at that strength (`PaneHighlightTest`), and a custom colour below it gets a note, not a
-refusal. The overview's selected edge follows the same choice (`VeloTheme.selectedCardEdge`).
+blur can be seen. Only the input pane has an outline. `paneFrame` composites the theme's
+`paneFocus` over the backdrop and draws this 2 dp edge with a 1 dp inner strip of the backdrop.
+The two strokes contrast by at least 3:1 even when the terminal matches the focus colour.
+`WorkspaceAppearanceTest` checks both appearances with light, dark and matching terminal fills.
+The overview uses the backdrop accent for its selected card (`VeloTheme.selectedCardEdge`).
 
 Three measured values were moved to pass, and are marked derived for it: the secondary text of
 dark chrome (PK reads `#85888D`, 4.15 on glass; the sidebar's `#8C8F94` is used), the secondary
@@ -258,8 +257,7 @@ The expanded navigation column has a `#E7ECF4` fill.
 
 The Settings categories use 20dp monochrome line icons. The open category takes the
 navigation column's `selected` fill, its `text` ink and a single end chevron. The other category
-icons and labels use `textOnRaised`. Colors still identify status, updates, and user
-choices such as the pane highlight.
+icons and labels use `textOnRaised`. Colors still identify status and updates.
 
 ### Velo keycaps (`KeyCapColors`, `KeyCapShape`), the same in both appearances
 
@@ -714,7 +712,7 @@ dp follow the mappings above.
 `ui/theme/Theme.kt`.
 
 ```kotlin
-@Composable fun VeloTheme(size: UiSize = UiSize.Large, paneHighlight: Color? = null,
+@Composable fun VeloTheme(size: UiSize = UiSize.Large,
     colors: VeloColors = LocalAppAppearance.current.palette, content: @Composable () -> Unit)
 object VeloTheme { colors: VeloColors; surface: SurfaceColors; radii: VeloRadii; sizes: VeloSizes; type: VeloType; space: VeloSpace; uiSize: UiSize; fun medium(value: Dp): Dp }
 @Composable fun VeloSurface(colors: SurfaceColors, content: @Composable () -> Unit)

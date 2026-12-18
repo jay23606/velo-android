@@ -762,9 +762,10 @@ class MainWindowAppearanceTest {
     // The session accepts the link before the row sees it. Stop on the first frame
     // with the new request on Dark itself. After a wheel scroll, wait until the
     // button has come back into view but the row is still moving.
+    // 2× text keeps the shortened Interface page tall enough for the wheel scroll to move Dark out of view.
     @OptIn(ExperimentalComposeUiApi::class)
     private fun pendingSchemeLinkAcrossFold(width: Int, wheel: Boolean = false) =
-        withSchemeKeyboard(UiSize.Medium, if (wheel) 1.5f else 1f, tabToDark = true) { activity, sheet ->
+        withSchemeKeyboard(UiSize.Medium, if (wheel) 2f else 1f, tabToDark = true) { activity, sheet ->
             val dark = schemeChoice("Dark")
             val id = dark.fetchSemanticsNode().id
             fun locals() = ReflectionHelpers.callInstanceMethod<CompositionLocalMap>(
@@ -1047,7 +1048,8 @@ class MainWindowAppearanceTest {
             assertSame(menu, latest())
             dismissOverlay()
             sheet.insets()
-            sheet.checkEdges(panel, true, light.sheet.raised, true, left = panel, right = panel)
+            // Compact full-screen sheet: its surface reaches the bottom edge after the Highlight row retired.
+            sheet.checkEdges(panel, true, panel, true, left = panel, right = panel)
         } finally {
             activity.pause().stop().destroy()
         }
@@ -1316,11 +1318,12 @@ class MainWindowAppearanceTest {
             compose.onNodeWithTag("settings-nav-column").assertDoesNotExist()
             for (window in listOf(sheet, menu)) window.insets(top = 60, right = 126)
             activity.get().window.checkFrame(light.chrome.surface, true)
-            sheet.checkEdges(light.scrim, true, light.sheet.raised, true, left = light.sheet.surface, right = light.scrim)
+            // Compact full-screen sheet at the reduced height: sheet surface at left/bottom, scrim at top/right.
+            sheet.checkEdges(light.scrim, true, light.sheet.surface, true, left = light.sheet.surface, right = light.scrim)
             menu.checkFrame(Color.Transparent, true)
             compose.runOnIdle { conn.publish(ready) }
             activity.get().window.checkFrame(light.backdrop.surface, false)
-            sheet.checkEdges(light.scrim, false, light.sheet.raised, false, left = light.sheet.surface, right = light.scrim)
+            sheet.checkEdges(light.scrim, false, light.sheet.surface, false, left = light.sheet.surface, right = light.scrim)
             menu.checkFrame(Color.Transparent, false)
         } finally {
             activity.pause().stop().destroy()

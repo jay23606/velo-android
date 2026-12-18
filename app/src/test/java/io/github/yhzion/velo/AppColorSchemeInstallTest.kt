@@ -12,6 +12,10 @@ import io.github.yhzion.velo.AppColorScheme.Dark
 import io.github.yhzion.velo.AppColorScheme.Light
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
+import io.github.yhzion.velo.core.ConnectionEnds
+import io.github.yhzion.velo.ui.FakeRailRules
+import io.github.yhzion.velo.ui.FakeRailShake
+import io.github.yhzion.velo.ui.FakeRailTapJudges
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -282,6 +286,39 @@ class AppColorSchemeInstallTest {
 
     @Test
     @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun aRestartedCoreGetsOnlyTheAppliedColorsRegardlessOfShellMode() {
+        val selection = terminalPresets.first()
+        assertTrue(Settings(prefs).applyTerminalPalette(selection))
+        val settings = Settings(prefs)
+        val env = CoreEnv(emptyArray(), 1f, 1f, GlyphRasterizer(context.assets), settings, HostStore(prefs))
+        val commands = ShadowVeloCore.commands
+        commands.clear()
+        val connection = HostConnection("https://test.invalid", env, initiallyParked = false, waitForNode = true,
+            onConnectivityChanged = {})
+        try {
+            val setting = """{"op":"setting","key":"terminalPalette","value":${selection.wire()}}"""
+            assertEquals(listOf(setting), commands.filter { "terminalPalette" in it })
+            for (choice in AppColorScheme.entries) {
+                commands.clear()
+                assertTrue(settings.saveAppColorScheme(choice))
+                assertTrue(commands.isEmpty())
+                connection.pushSettings()
+                assertEquals(listOf(setting), commands.filter { "terminalPalette" in it })
+            }
+            // Returning to the remote default sends the empty clear even after a local palette was applied.
+            assertTrue(settings.applyTerminalPalette(TerminalPalette.Remote))
+            commands.clear()
+            connection.pushSettings()
+            assertEquals(listOf("""{"op":"setting","key":"terminalPalette","value":[]}"""),
+                commands.filter { "terminalPalette" in it })
+        } finally {
+            connection.destroy()
+            commands.clear()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
     fun savingAChoiceSendsNothingAndLeavesTheTerminalSettingsIdentical() {
         prefs.edit().putString("boldBright", "light").putString("cursorStyle", "bar").commit()
         val settings = Settings(prefs)
@@ -304,6 +341,38 @@ class AppColorSchemeInstallTest {
         } finally {
             connection.destroy()
             commands.clear()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun applyingAndUndoingTheTerminalPaletteReachesEveryConnectedCore() {
+        val app = AppController(context, FakeRailRules(), FakeRailTapJudges()::make, FakeRailShake(), FakeKeySoundCore())
+        try {
+            app.addRemote("one", "https://palette-one.example.ts.net")
+            app.addRemote("two", "https://palette-two.example.ts.net")
+            val cores = ShadowVeloCore.starts.toList().takeLast(2)
+            assertEquals(2, cores.distinct().size)
+            val selection = terminalPresets.first()
+            assertTrue(app.settings.applyTerminalPalette(selection))
+            ShadowVeloCore.commandsByCore.clear()
+            app.setting(TERMINAL_PALETTE_SETTING, app.settings.terminalPalettes.active.wire())
+            val applied = """{"op":"setting","key":"terminalPalette","value":${selection.wire()}}"""
+            for (core in cores) {
+                assertEquals(applied, ShadowVeloCore.commandsByCore[core].orEmpty().single { "terminalPalette" in it })
+            }
+            assertTrue(app.settings.undoTerminalPalette())
+            ShadowVeloCore.commandsByCore.clear()
+            app.setting(TERMINAL_PALETTE_SETTING, app.settings.terminalPalettes.active.wire())
+            for (core in cores) {
+                assertEquals("""{"op":"setting","key":"terminalPalette","value":[]}""",
+                    ShadowVeloCore.commandsByCore[core].orEmpty().single { "terminalPalette" in it })
+            }
+        } finally {
+            app.destroy()
+            ShadowVeloCore.commandsByCore.clear()
+            ConnectionEnds.forget("https://palette-one.example.ts.net")
+            ConnectionEnds.forget("https://palette-two.example.ts.net")
         }
     }
 }

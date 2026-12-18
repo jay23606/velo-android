@@ -135,7 +135,7 @@ class SettingsShellTest {
         Rect(it.left.value, it.top.value, it.right.value, it.bottom.value)
     }
     private fun pageScroll() = compose.onNode(
-        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasTestTag(if (session.level == SettingsLevel.Highlight) "appearance-highlight-swatches" else "workspace-content")),
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasTestTag(if (session.level == SettingsLevel.CustomizeTabs) "customize-tabs-content" else "workspace-content")),
     )
     private fun scrolled() = pageScroll().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
@@ -521,26 +521,30 @@ class SettingsShellTest {
 
     @Test fun aPageFoundBySearchOpensAtItsTopWhileMovingByHandKeepsWhereItWas() {
         show(UnfoldedWidth, SettingsRoute(), scale = 2f)
-        compose.searchInput().performTextInput("highlight")
+        compose.searchInput().performTextInput("Terminal palette")
         compose.waitForIdle()
-        val hit = compose.onNodeWithTag("settings-search-hit-highlight-color")
+        val hit = compose.onNodeWithTag("settings-search-hit-terminal-palette")
         hit.performClick()
-        title().assertTextEquals("Highlight color")
-        compose.onNodeWithTag("appearance-highlight-custom").performClick()
-        pageScroll().performScrollToNode(hasTestTag("highlight-hex-field"))
+        title().assertTextEquals("Terminal palette")
+        val paletteScroll = compose.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                hasAnyDescendant(hasTestTag("palette-remote")),
+        )
+        fun scrolled() = paletteScroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        paletteScroll.performScrollToNode(hasTestTag("palette-paper"))
         compose.waitForIdle()
         val down = scrolled()
         assertTrue(down > 0f)
 
         compose.runOnIdle { session.select(SettingsCategory.Keyboard) }
-        compose.runOnIdle { session.openLevel(SettingsLevel.Highlight) }
+        compose.runOnIdle { session.openLevel(SettingsLevel.TerminalPalette) }
         compose.waitForIdle()
         assertEquals("opened by hand: where it was", down, scrolled(), 1f)
         hit.performClick()
         compose.waitForIdle()
         assertEquals("found again while open: its top", 0f, scrolled(), 0.5f)
 
-        pageScroll().performScrollToNode(hasTestTag("highlight-hex-field"))
+        paletteScroll.performScrollToNode(hasTestTag("palette-paper"))
         compose.runOnIdle { session.select(SettingsCategory.Keyboard) }
         hit.performClick()
         compose.waitForIdle()

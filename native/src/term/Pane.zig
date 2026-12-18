@@ -84,6 +84,15 @@ pub const Theme = struct {
     palette: []const struct { u8, [3]u8 } = &.{},
 };
 
+/// Local terminal defaults. Rex still owns the rest of the 256-colour palette.
+pub const TerminalPalette = struct {
+    foreground: [3]u8,
+    background: [3]u8,
+    cursor: [3]u8,
+    selection: [3]u8,
+    ansi: [16][3]u8,
+};
+
 /// A cursor shape the person can choose (Appearance › Cursor style, setting `cursor`).
 pub const CursorStyle = enum {
     block,
@@ -163,7 +172,7 @@ pub const Lock = struct {
 /// Bionic from API 30 (Velo's minSdk), glibc from 2.30. Zig's `std.c` does not declare it.
 extern "c" fn pthread_cond_clockwait(noalias cond: *std.c.pthread_cond_t, noalias mutex: *std.c.pthread_mutex_t, clock: std.c.clockid_t, noalias abstime: *const std.c.timespec) std.c.E;
 
-fn rgb(v: [3]u8) c.GhosttyColorRgb {
+pub fn rgb(v: [3]u8) c.GhosttyColorRgb {
     return .{ .r = v[0], .g = v[1], .b = v[2] };
 }
 
@@ -688,12 +697,14 @@ pub const Pane = struct {
     /// The cursor's thickness, corners and gliding besides its shape (Appearance › Cursor, #906).
     cursor_look: CursorLook = .{},
 
-    /// Theme as last set by Core (re-applied after a snapshot restore).
+    /// Keep the latest Rex theme even while the local palette is active. A new
+    /// snapshot needs both to reapply the defaults to the replacement terminal.
     theme_fg: ?[3]u8 = null,
     theme_bg: ?[3]u8 = null,
     theme_cursor: ?[3]u8 = null,
     palette: [256]c.GhosttyColorRgb = undefined,
     palette_set: bool = false,
+    terminal_palette: ?TerminalPalette = null,
 
     /// Server cell size in px from Rex `resize` (0 when unknown).
     server_cell_w: u32 = 0,
@@ -995,6 +1006,16 @@ pub const Pane = struct {
         self.bump();
     }
 
+    pub fn setTerminalPalette(self: *Pane, local: ?TerminalPalette) void {
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (std.meta.eql(self.terminal_palette, local)) return;
+        self.terminal_palette = local;
+        self.applyThemeLocked();
+        self.force_full = true;
+        self.bump();
+    }
+
     /// Replace the local preview and revoke its display permission under the same lock: no
     /// render frame may read a new syllable using the previous syllable's permission.
     /// Returns whether the input changed. The remote write never uses this bounded buffer.
@@ -1041,7 +1062,13 @@ pub const Pane = struct {
 
     fn applyThemeLocked(self: *Pane) void {
         const opts = [3]c_int{ c.GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, c.GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, c.GHOSTTY_TERMINAL_OPT_COLOR_CURSOR };
-        const vals = [3]?[3]u8{ self.theme_fg, self.theme_bg, self.theme_cursor };
+        // Without a local palette the Rex theme's defaults, unset where the theme has none, as in
+        // 2.48.0. Where a default is unset the renderer draws libghostty-vt's last pair as 2.48.0
+        // did, and after a local palette is cleared the pair from before it (`Renderer.buildRows`).
+        const vals: [3]?[3]u8 = if (self.terminal_palette) |*local|
+            .{ local.foreground, local.background, local.cursor }
+        else
+            .{ self.theme_fg, self.theme_bg, self.theme_cursor };
         for (opts, vals) |o, v| {
             var col: c.GhosttyColorRgb = undefined;
             const p: ?*const anyopaque = if (v) |x| blk: {
@@ -1050,7 +1077,16 @@ pub const Pane = struct {
             } else null;
             _ = c.ghostty_terminal_set(self.term, @intCast(o), p);
         }
-        _ = c.ghostty_terminal_set(self.term, c.GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, if (self.palette_set) @ptrCast(&self.palette) else null);
+        if (self.terminal_palette) |*local| {
+            // Change Ghostty's defaults in place. Program-set colours, scrollback,
+            // active selection and the original per-pane Rex palette stay intact.
+            var merged: [256]c.GhosttyColorRgb = undefined;
+            if (self.palette_set) merged = self.palette else c.ghostty_color_palette_default(&merged);
+            for (local.ansi, 0..) |color, i| merged[i] = rgb(color);
+            _ = c.ghostty_terminal_set(self.term, c.GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, &merged);
+        } else {
+            _ = c.ghostty_terminal_set(self.term, c.GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, if (self.palette_set) @ptrCast(&self.palette) else null);
+        }
     }
 
     /// OSC 0/2 title, or null. Copies into `buf`.

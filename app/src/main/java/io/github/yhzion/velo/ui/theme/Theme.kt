@@ -12,7 +12,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -34,8 +33,6 @@ private val LocalSizes = staticCompositionLocalOf { VeloSizes() }
 private val LocalType = staticCompositionLocalOf { VeloType() }
 private val LocalSpace = staticCompositionLocalOf { VeloSpace() }
 private val LocalUiSize = staticCompositionLocalOf { UiSize.Large }
-/** The colour chosen for the focused pane's edge (Appearance → Active pane), or null for the palette's. Not static: only its readers recompose when it changes. */
-private val LocalPaneHighlight = compositionLocalOf<Color?> { null }
 
 /** The tokens, as the screens read them. */
 object VeloTheme {
@@ -56,23 +53,22 @@ object VeloTheme {
     @Composable @ReadOnlyComposable
     fun medium(value: Dp): Dp = mediumAt(LocalUiSize.current, value)
 
-    /** The edge of the pane that takes the keys, and its split handles: the chosen colour at the palette's strength. */
-    val paneFocus: Color @Composable get() = LocalPaneHighlight.current?.copy(alpha = colors.paneFocus.alpha) ?: colors.paneFocus
+    /** The edge of the pane that takes the keys and its split handles. */
+    val paneFocus: Color @Composable @ReadOnlyComposable get() = colors.paneFocus
 
-    /** The selected tab's edge in the overview, which the focused pane's edge turns into: the chosen colour, else the backdrop's accent. */
-    val selectedCardEdge: Color @Composable get() = LocalPaneHighlight.current ?: colors.backdrop.accent
+    /** The selected tab's edge in the overview. */
+    val selectedCardEdge: Color @Composable @ReadOnlyComposable get() = colors.backdrop.accent
 }
 
 /**
  * Provides [colors] at the chosen [size]. The application supplies its resolved appearance.
  * A detached composition can pass its caller's palette explicitly. Unconfigured roots start dark.
  * Material components inside pick them up through a colour scheme, a typography and
- * shapes made from the tokens. [paneHighlight], when set, replaces the palette's colour of
- * the focused pane's edge ([VeloTheme.paneFocus], [VeloTheme.selectedCardEdge]).
+ * shapes made from the tokens.
  */
 @Composable
 fun VeloTheme(
-    size: UiSize = UiSize.Large, paneHighlight: Color? = null,
+    size: UiSize = UiSize.Large,
     colors: VeloColors = LocalAppAppearance.current.palette, content: @Composable () -> Unit,
 ) {
     val sizes = remember(size) { veloSizes(size) }
@@ -81,7 +77,7 @@ fun VeloTheme(
     val radii = remember(size) { veloRadii(size) }
     val space = remember(size) { veloSpace(size) }
     CompositionLocalProvider(
-        LocalSizes provides sizes, LocalType provides type, LocalRadii provides radii, LocalPaneHighlight provides paneHighlight,
+        LocalSizes provides sizes, LocalType provides type, LocalRadii provides radii,
         LocalSpace provides space, LocalUiSize provides size, LocalColors provides colors,
     ) {
         VeloSurface(colors.chrome, content)

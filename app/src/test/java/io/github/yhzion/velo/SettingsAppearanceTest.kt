@@ -1,7 +1,5 @@
 package io.github.yhzion.velo
 
-import io.github.yhzion.velo.ui.HighlightPreset
-import io.github.yhzion.velo.ui.PaneHighlight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,12 +13,22 @@ class SettingsAppearanceTest {
         assertTrue(Settings(prefs).keepScreenOn)
     }
 
-    @Test fun thePaneHighlightIsRestoredWithItsCustomColour() {
+    @Test fun retiredPaneColorsStayUntouchedAcrossSettingsChangesAndRestart() {
         val prefs = FakePrefs()
-        assertEquals(PaneHighlight.Default, Settings(prefs).paneHighlight)
-        Settings(prefs).savePaneHighlight(PaneHighlight(null, 0xF2A65A))
-        Settings(prefs).savePaneHighlight(PaneHighlight(HighlightPreset.Cyan, 0xF2A65A))
-        assertEquals(PaneHighlight(HighlightPreset.Cyan, 0xF2A65A), Settings(prefs).paneHighlight)
+        prefs.edit().putString("paneHighlight", "custom").putString("paneHighlightCustom", "#f2A65a").commit()
+        val settings = Settings(prefs)
+        val saved = prefs.all
+        settings.saveTextContrast(false)
+        prefs.flush()
+        prefs.crash()
+        assertFalse(Settings(prefs).textContrast)
+        assertEquals(saved, prefs.all - "textContrast")
+
+        // A key of the wrong type would throw if startup still tried to read the retired string.
+        prefs.edit().putInt("paneHighlight", 3).putInt("paneHighlightCustom", 4).commit()
+        val untouched = prefs.all
+        assertFalse(Settings(prefs).textContrast)
+        assertEquals(untouched, prefs.all)
     }
 
     @Test fun improveTextContrastIsOnByDefaultAndStaysAsThePersonLeftIt() {
