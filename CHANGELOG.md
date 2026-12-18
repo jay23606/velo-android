@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.49.0 - 2026-12-19
+
 ### Added
 
 - In Settings > Terminal palette, try looks on a sample, tap any color in it to change it, save, rename or delete your own looks, and apply a look with Undo or go back to the previous one later.
