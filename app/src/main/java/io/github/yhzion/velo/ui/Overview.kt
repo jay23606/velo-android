@@ -96,6 +96,7 @@ import io.github.yhzion.velo.ui.theme.tileBox
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.glass
 import io.github.yhzion.velo.ui.theme.rounded
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
@@ -193,6 +194,13 @@ internal fun rememberOverviewState(
 }
 
 /**
+ * The outline of a fast pinch's preview (#140). It is drawn over the panes' surfaces, not composited over the backdrop as
+ * [paneFrame] draws the focus border, and the terminal's look never follows the app's (#1113): so it keeps the dark
+ * appearance's pane focus in both appearances. Light's own, made for its light backdrop, reads 1.73 on a black terminal.
+ */
+internal val PreviewEdge get() = VeloPalettes.dark.paneFocus
+
+/**
  * The pane area: every tab of the session, each one a container that [overview] moves and
  * scales as a whole. The panes are the same views in the workspace and in the overview; only
  * the tab that fills the pane area has shown panes ([tabRoles]). Without [controls] no split draws
@@ -241,8 +249,9 @@ internal fun TabStage(
     val backdrop = VeloTheme.colors.backdrop
     // The selected tab's edge takes the colour of the focused pane's edge, which it turns into.
     val selectedEdge = VeloTheme.selectedCardEdge
-    // A fast pinch's preview: the pane's outline in the focused pane's colour, and the rest under the app's scrim.
-    val previewEdge = VeloTheme.paneFocus
+    // A fast pinch's preview: the pane's outline in the focused pane's colour over the terminal ([PreviewEdge]), and the
+    // rest under the app's scrim.
+    val previewEdge = PreviewEdge
     val scrim = VeloTheme.colors.scrim
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // The geometry of a pane's move (`native/src/rex/PaneMove.zig`): read in composition for the pinch's preview.

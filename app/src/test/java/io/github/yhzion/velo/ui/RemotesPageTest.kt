@@ -79,6 +79,10 @@ import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.VeloPalettes
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -828,6 +832,21 @@ class RemotesPageTest {
     private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     private fun assertNear(message: String, expected: Dp, actual: Dp) = assertTrue("$message: $expected expected, $actual found", abs(expected.value - actual.value) < 0.6f)
+
+    @Test fun thePhoneKeyStaysOnItsBlackBlockInLight() {
+        // The public key is set as the terminal shows it, light ink on black, whatever the app's appearance (#1113).
+        val secrets = keySecrets().apply { importKey(keyFile(1), null) }
+        compose.setContent {
+            CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
+                VeloTheme(UiSize.Medium, colors = VeloPalettes.light) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) { SshKeySettings(secrets) }
+                }
+            }
+        }
+        val key = compose.onNodeWithTag("ssh-public-key", useUnmergedTree = true).performScrollTo().captureToImage().toPixelMap().buffer
+        val fill = key.toList().groupingBy { it }.eachCount().maxBy { it.value }.key
+        assertEquals(VeloPalettes.dark.backdrop.surface.toArgb(), fill)
+    }
 
     @Test fun anEmptyCopyNoteAddsNoSpaceUnderThePhoneKeysButtonsOrBesideAnAddress() {
         val secrets = keySecrets().apply { importKey(keyFile(1), null) }

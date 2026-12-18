@@ -54,7 +54,7 @@ The [concentric corner guidance](https://developer.apple.com/videos/play/wwdc202
 
 **Size** changes interface typography and spacing. The [terminal font size](#typography) has its own control.
 
-**Color scheme** offers Auto, Light and Dark. Auto follows Android's current light or dark appearance. Choosing Auto clears Velo's app override on Android 12 and later. Light and Dark keep the chosen appearance as the system changes. The workspace backdrop and sidebar stay dark. Keycaps retain their colors. Terminal colors and search highlights are independent of this setting.
+**Color scheme** offers Auto, Light and Dark. Auto follows Android's current light or dark appearance. Choosing Auto clears Velo's app override on Android 12 and later. Light and Dark keep the chosen appearance as the system changes. The workspace sidebar, the space between and around the panes and the overview backdrop follow the chosen appearance too, as they do in Rex for iOS since build 1868 (7 November 2026, #1113); until then Velo kept them dark in Light. The splash and the start screen stay dark. Keycaps retain their colors. Terminal colors and search highlights are independent of this setting.
 
 Velo keeps the saved choice across updates and restores. A fresh install starts on Auto, including a new Android user or work profile that installs an existing package. If no choice is saved, Velo keeps Dark when it detects an upgrade, finds previous Velo data or cannot verify the installation times. The retired `colorScheme` key does not select a mode.
 

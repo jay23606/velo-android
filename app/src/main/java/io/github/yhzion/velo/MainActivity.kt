@@ -46,6 +46,7 @@ import io.github.yhzion.velo.ui.settingsStart
 import io.github.yhzion.velo.ui.OpeningView
 import io.github.yhzion.velo.ui.Splash
 import io.github.yhzion.velo.ui.SplashSeen
+import io.github.yhzion.velo.ui.StartColors
 import io.github.yhzion.velo.ui.StartOpening
 import io.github.yhzion.velo.ui.StartOpeningDelayMs
 import io.github.yhzion.velo.ui.StartOpeningSaver
@@ -241,12 +242,13 @@ class MainActivity : ComponentActivity() {
         val openingView = openingView(opening != null && conn != null, connected = conn?.connected == true,
             failed = conn?.failure != null, slow = openingSlow)
         // The transparent bars look onto the screen, not the IME resize fill. The branded
-        // splash, Start and the workspace stay dark even in Light. Dialogs own their windows.
+        // splash and Start stay dark even in Light; the workspace follows the appearance (#1113).
+        // Dialogs own their windows.
         val colors = VeloTheme.colors
         val edges = when {
             splash -> VeloPalettes.dark.sidebar
             notice || paired != null || pairing || tailscale -> colors.chrome
-            conn == null || openingView != OpeningView.None -> colors.sidebar
+            conn == null || openingView != OpeningView.None -> StartColors
             gate?.showWorkspaceNotice == true -> colors.chrome
             else -> colors.backdrop
         }

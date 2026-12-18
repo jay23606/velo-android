@@ -253,12 +253,12 @@ private fun LayoutRow(layout: KeyBarLayout, used: KeyBarLayout, varies: Boolean,
     }
 }
 
-/** The bar's preview on the panes' black ([KeyBarBand]); [bar] draws the bar, rounded as the panes' cards are. */
+/** The bar's preview on the panes' backdrop ([KeyBarBand]); [bar] draws the bar, rounded as the panes' cards are. */
 @Composable
 private fun KeyBarPreviewBox(s: Settings, bar: @Composable (radius: Dp) -> Unit) = KeyBarBand(s, "keyboard-key-bar-preview") { bar(it) }
 
 /**
- * A band of the panes' black for a key bar in a group, from border to border, with a line over and under it and 12
+ * A band of the panes' backdrop for a key bar in a group, from border to border, with a line over and under it and 12
  * around what it holds, [spacing] between two things in it. [content] gets the radius the panes' cards have, for the bar.
  */
 @Composable
@@ -425,7 +425,7 @@ private fun EditorHint(words: String, last: Boolean = true) {
 }
 
 /**
- * The editor of one layout of the key bar, around its [preview]: the preview on the panes' black, the [hint] under
+ * The editor of one layout of the key bar, around its [preview]: the preview on the panes' backdrop, the [hint] under
  * it, and the keys that can be on the bar, those [onBar] ticked, a tap on one given to [onTap]. A long press lifts a
  * key of the preview or of the list ([drag], with [board] for the layout); while a key of the bar is held off the bar
  * the list is the remove zone, and letting go over it takes the key off. A second finger, Back, a lost touch or a

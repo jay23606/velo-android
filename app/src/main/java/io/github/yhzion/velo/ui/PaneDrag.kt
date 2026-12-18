@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
@@ -99,7 +100,9 @@ import io.github.yhzion.velo.core.WindowInfo
 import io.github.yhzion.velo.ui.theme.ButtonKind
 import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.CloseButton
+import io.github.yhzion.velo.ui.theme.SurfaceColors
 import io.github.yhzion.velo.ui.theme.VeloButton
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.glass
 import io.github.yhzion.velo.ui.theme.rounded
@@ -580,8 +583,8 @@ internal val EdgeBand = 48.dp
 internal val EdgeStep = 12.dp
 
 /** How faint the other floating panes are during a move, how strong the highlight's fill is, and a New Tab card that takes no pane. */
-private const val FloatingAlpha = 0.3f
-private const val HighlightAlpha = 0.3f
+internal const val FloatingAlpha = 0.3f
+internal const val HighlightAlpha = 0.3f
 private const val DisabledAlpha = 0.4f
 private val HighlightStroke = 2.dp
 private val SwapDisc = 40.dp
@@ -664,7 +667,7 @@ internal fun PaneMoveOverlay(
     Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
         PlaceOutlines(overview, moves, move, stage, cards, windows, roles, radius, name)
         NewTabCard(overview, moves, stage, cards.size, newTabNote(source, move.block), radius)
-        Highlight(overview, moves, stage, radius)
+        Highlight(overview, moves, stage, cards, roles, radius)
         if (move.pick) PickNodes(overview, moves, move, source, stage, cards, name, tabName)
         // No strip stands over the grid in a move's overview: its room hides the cards scrolled under the capsule, and
         // their places, as the strip does outside a move.
@@ -685,7 +688,7 @@ private fun PlaceOutlines(
     overview: OverviewState, moves: PaneMoves, move: PaneMoveSession, stage: Stage, cards: List<WindowInfo>,
     windows: List<WindowInfo>, roles: List<PaneRole>, radius: Dp, name: (String) -> String,
 ) {
-    val colors = VeloTheme.colors.backdrop
+    val appearance = VeloTheme.colors.backdrop
     val sizes = VeloTheme.sizes
     val measurer = rememberTextMeasurer()
     val style = VeloTheme.type.caption
@@ -694,35 +697,59 @@ private fun PlaceOutlines(
         if (p <= 0f) return@drawBehind
         val edge = sizes.edge.toPx()
         val inset = sizes.gapCompact.toPx()
-        fun DrawScope.label(text: String, box: CardBox, alpha: Float) {
+        fun DrawScope.label(text: String, box: CardBox, alpha: Float, ink: Color) {
             val width = (box.right - box.left - 2 * inset).toInt()
             if (width <= 0) return
             val laid = measurer.measure(text, style, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = width))
             if (laid.size.height > box.bottom - box.top) return
-            drawText(laid, colors.text, Offset((box.left + box.right - laid.size.width) / 2, (box.top + box.bottom - laid.size.height) / 2), alpha)
+            drawText(laid, ink, Offset((box.left + box.right - laid.size.width) / 2, (box.top + box.bottom - laid.size.height) / 2), alpha)
         }
         for ((index, window) in cards.withIndex()) {
             val card = cardBox(index, overview.drawnAnchor, p, overview.scroll, stage)
             // Only the cards in the pane area, on both axes: a grid's cards scrolled out above and below draw nothing.
             if (!inView(card, stage)) continue
             val corner = CornerRadius(radius.toPx() * (card.right - card.left) / stage.width)
-            if (roles.getOrElse(index) { PaneRole.Detached } == PaneRole.Detached) {
+            val role = roles.getOrElse(index) { PaneRole.Detached }
+            val colors = moveMarks(appearance, keepsSurface(role, window))
+            if (role == PaneRole.Detached) {
                 for (rect in moves.rules.paneRects(window, stage.width, stage.height, moves.gap(), moves.rtl())) {
                     val box = onStage(rect, card, stage)
                     drawRoundRect(colors.glassEdge.copy(alpha = p), box.topLeft, box.size, corner, Stroke(edge))
-                    label(name(rect.block), box, p)
+                    label(name(rect.block), box, p, colors.text)
                 }
             }
             val original = windows.firstOrNull { it.id == window.id } ?: continue
-            sourceCardNote(original, move.block, move.sourceTab)?.let { label(it, card, p) }
+            sourceCardNote(original, move.block, move.sourceTab)?.let { label(it, card, p, colors.text) }
             for (rect in floatOutlines(original, move.block, stage.width, stage.height, moves.gap(), moves.rtl(), moves.rules)) {
                 val box = onStage(rect, card, stage)
                 drawRoundRect(colors.surface.copy(alpha = FloatingAlpha * p), box.topLeft, box.size, corner)
                 drawRoundRect(colors.glassEdge.copy(alpha = FloatingAlpha * p), box.topLeft, box.size, corner, Stroke(edge))
-                label(name(rect.block), box, FloatingAlpha * p)
+                label(name(rect.block), box, FloatingAlpha * p, colors.text)
             }
         }
     })
+}
+
+/**
+ * The ink of a pane move's marks on a card, from the appearance's [backdrop] (#1113). A card that [keepsSurface] shows its
+ * panes' terminals, whose look never follows the app's, so its marks keep the dark backdrop's, as the pane handle's
+ * [HandleInk] does; a card of plain glass and the New Tab card follow the appearance, and so do their marks.
+ */
+internal fun moveMarks(backdrop: SurfaceColors, keepsSurface: Boolean): SurfaceColors =
+    if (keepsSurface) VeloPalettes.dark.backdrop else backdrop
+
+/** Whether the card of [window], whose panes are in [role], shows their surfaces as [TabStage] draws it: else it is plain glass. */
+internal fun keepsSurface(role: PaneRole, window: WindowInfo): Boolean = role != PaneRole.Detached && tabBlocks(window).isNotEmpty()
+
+/** Whether the card a move's [place] is on shows its panes' surfaces ([keepsSurface]): the New Tab card shows none. */
+private fun keepsSurface(place: MovePlace, cards: List<WindowInfo>, roles: List<PaneRole>): Boolean {
+    val tab = when (place) {
+        is MovePlace.Beside -> place.tab
+        is MovePlace.Swap -> place.tab
+        MovePlace.NewTab -> return false
+    }
+    val index = cards.indexOfFirst { it.id == tab }
+    return index >= 0 && keepsSurface(roles.getOrElse(index) { PaneRole.Detached }, cards[index])
 }
 
 /**
@@ -803,12 +830,14 @@ private fun NewTabCard(overview: OverviewState, moves: PaneMoves, stage: Stage, 
  * outlines the whole pane and shows the swap symbol in its middle; the New Tab card is filled as a half is.
  */
 @Composable
-private fun Highlight(overview: OverviewState, moves: PaneMoves, stage: Stage, radius: Dp) {
-    val colors = VeloTheme.colors.backdrop
+private fun Highlight(overview: OverviewState, moves: PaneMoves, stage: Stage, cards: List<WindowInfo>, roles: List<PaneRole>, radius: Dp) {
+    val appearance = VeloTheme.colors.backdrop
     val swap = rememberVectorPainter(Icons.Default.SwapHoriz)
     val glyph = VeloTheme.sizes.icon
     Spacer(Modifier.fillMaxSize().drawBehind {
         val target = moves.target() ?: return@drawBehind
+        // Over a card that shows its panes the terminal's ink, on glass and on the New Tab card the appearance's.
+        val colors = moveMarks(appearance, keepsSurface(target.place, cards, roles))
         val box = target.box
         val stroke = HighlightStroke.toPx()
         val corner = CornerRadius(radius.toPx() * tabTransform(0, 0, overview.progress, 0f, stage).scale)

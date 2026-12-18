@@ -1,5 +1,8 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.ui.FloatingAlpha
+import io.github.yhzion.velo.ui.PreviewEdge
+import io.github.yhzion.velo.ui.moveMarks
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import org.junit.Assert.assertEquals
@@ -218,12 +221,88 @@ class TokensContrastTest {
         }
     }
 
-    @Test fun theWorkspaceSidebarAndTheBackdropStayDark() {
-        // Measured: in every image of Rex for iOS, the light ones included, they are black or near-black.
-        // Its text is light: the Duo's own reads #D5DDE4 in the light clip, a luminance of 0.71.
-        for ((appearance, colors) in appearances) for (c in listOf(colors.sidebar, colors.backdrop)) {
-            assertTrue(appearance, luminance(c.surface) < 0.01 && luminance(c.text) > 0.6)
+    @Test fun theWorkspaceSidebarAndTheBackdropFollowTheAppearance() {
+        // #1113: since Rex for iOS build 1868 (7 Nov 2026) the sessions drawer and the space around the panes take
+        // the light or dark appearance. Dark keeps its black and near-black; Light is light with dark text.
+        for ((name, colors) in production) for ((group, c) in listOf("sidebar" to colors.sidebar, "backdrop" to colors.backdrop)) {
+            val (fill, ink) = luminance(c.surface) to luminance(c.text)
+            assertTrue("$name $group: %.3f under %.3f".format(fill, ink), if (colors.dark) fill < 0.01 && ink > 0.6 else fill > 0.6 && ink < 0.05)
         }
+        assertEquals(Color(0xFF000000), VeloPalettes.dark.backdrop.surface)
+        assertEquals(Color(0xFF0B0C11), VeloPalettes.dark.sidebar.surface)
+        // The earlier reading of the light demo video (L06, L09), black there too, stays with the reference only.
+        for (c in listOf(ReferencePalettes.light.sidebar, ReferencePalettes.light.backdrop)) assertTrue(luminance(c.surface) < 0.01)
+    }
+
+    @Test fun theBackdropStandsApartFromThePanesAndTheSidebar() {
+        // Dark's black is 1.11 under chrome (the pane header, the rail) and 1.07 under the sidebar; Light keeps the steps.
+        for ((name, colors) in production) {
+            val panes = contrast(colors.backdrop.surface, colors.chrome.surface)
+            val sidebar = contrast(colors.backdrop.surface, colors.sidebar.surface)
+            assertTrue("$name backdrop under chrome %.3f".format(panes), panes >= 1.1)
+            assertTrue("$name backdrop under the sidebar %.3f".format(sidebar), sidebar >= 1.05)
+        }
+    }
+
+    @Test fun theOverviewChipsAndThePaneCaptionReadOnTheirFills() {
+        // Pairs outside the groups: a session chip is chrome's glass under the backdrop's ink (SessionStrip), and the
+        // caption under the panes is the appearance's textOnRaised on the backdrop (PaneCaption).
+        for ((name, colors) in production) {
+            val chip = colors.chrome
+            val ink = colors.backdrop
+            for (p in listOf(
+                Pair("chip label", "chip", ink.secondary, chip.glass),
+                Pair("current chip label", "current chip", ink.text, chip.glassSelected),
+                Pair("caption", "backdrop", colors.textOnRaised, ink.surface),
+            )) assertTrue("$name ${p.what} on ${p.on} %.2f".format(contrast(p.fg, p.bg)), contrast(p.fg, p.bg) >= 4.5)
+            for (fill in listOf(chip.glass, chip.glassSelected)) {
+                assertTrue("$name chip accent %.2f".format(contrast(ink.accent, fill)), contrast(ink.accent, fill) >= 3.0)
+            }
+            // The cells of the tabs a chip does not show are the backdrop's glass edge, on a chip and on the current one:
+            // dim, as disabled text may be, and still there (Dark 3.44 and 2.53).
+            for ((on, fill) in listOf("chip" to chip.glass, "current chip" to chip.glassSelected)) {
+                val cell = contrast(ink.glassEdge, fill)
+                assertTrue("$name unshown tab cell on $on %.2f".format(cell), cell >= 1.8)
+            }
+        }
+    }
+
+    @Test fun aPaneMovesMarksReadOnTheCardTheyAreDrawnOn() {
+        // A pane move (PaneDrag) outlines the place under the finger in the accent and draws the floating panes faint, in
+        // place, over each card. A card that shows its panes shows the terminal, whose default background (black, see
+        // below) does not follow the appearance; a card of plain glass and the New Tab card follow it.
+        val terminal = Color(0xFF000000)
+        val darkFloating = floatingPlace(moveMarks(VeloPalettes.dark.backdrop, keepsSurface = true), terminal)
+        val failures = buildList {
+            for ((name, colors) in production) {
+                val onPanes = moveMarks(colors.backdrop, keepsSurface = true)
+                val place = contrast(onPanes.accent, terminal)
+                if (place < 3.0) add("$name place on the terminal is %.2f".format(place))
+                // Faint, not gone: the name on its veil reads 2.46 over the terminal, the same in both appearances.
+                val (veil, label) = floatingPlace(onPanes, terminal)
+                if (veil to label != darkFloating) add("$name floating pane's name on the terminal is %.2f".format(contrast(label, veil)))
+                // A card of glass and the New Tab card, on the backdrop, keep the appearance's own ink.
+                val onGlass = moveMarks(colors.backdrop, keepsSurface = false)
+                if (onGlass !== colors.backdrop) add("$name marks on glass are not the appearance's")
+                val newTab = contrast(onGlass.accent, colors.backdrop.surface)
+                if (newTab < 3.0) add("$name place on the New Tab card is %.2f".format(newTab))
+            }
+            // Light's own ink reads on its white glass card (8.47 and 17.07), where Dark's accent would read 2.6. Dark's
+            // grey glass card is as it was before #1113.
+            val light = VeloPalettes.light.backdrop
+            val onLightGlass = moveMarks(light, keepsSurface = false)
+            val glassPlace = contrast(onLightGlass.accent, light.glass)
+            if (glassPlace < 3.0) add("light place on a glass card is %.2f".format(glassPlace))
+            val glassName = contrast(onLightGlass.text, light.glass)
+            if (glassName < 4.5) add("light outline name on a glass card is %.2f".format(glassName))
+        }
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    /** A floating pane's faint place over [under]: its veil, and its name on the veil, at the move's [FloatingAlpha]. */
+    private fun floatingPlace(marks: SurfaceColors, under: Color): kotlin.Pair<Color, Color> {
+        val veil = marks.surface.copy(alpha = FloatingAlpha).compositeOver(under)
+        return veil to marks.text.copy(alpha = FloatingAlpha).compositeOver(veil)
     }
 
     @Test fun theWholeSettingsPanelAndChromeFollowOneAppearance() {
@@ -280,10 +359,10 @@ class TokensContrastTest {
     }
 
     @Test fun theFocusBorderReachesThreeOnTheWorkspaceInBothAppearances() {
-        // The border is the only mark of the pane that takes the keys. It is drawn over the terminal at
-        // the pane's edge, next to the backdrop, so its composite is held against both. The terminal's
-        // default background is the renderer's clear colour before a palette arrives: black, `clear_rgb`
-        // in native/src/term/Renderer.zig (a palette the server sends replaces it; a light one is not covered).
+        // The border is the only mark of the pane that takes the keys. paneFrame composites it over the backdrop and
+        // draws it at the pane's edge, beside the gutter and over a strip of the backdrop, so it is held against the
+        // backdrop and against the terminal's default background: the renderer's clear colour before a palette
+        // arrives, black, `clear_rgb` in native/src/term/Renderer.zig (a palette the server sends replaces it).
         val terminalDefaultBackground = Color(0xFF000000)
         fun over(top: Color, under: Color) = Color(
             top.red * top.alpha + under.red * (1 - top.alpha),
@@ -292,12 +371,16 @@ class TokensContrastTest {
         )
         val failures = buildList {
             for ((appearance, colors) in appearances) {
-                val border = over(colors.paneFocus, terminalDefaultBackground)
+                val border = over(colors.paneFocus, colors.backdrop.surface)
                 for ((on, surface) in listOf("backdrop surface" to colors.backdrop.surface, "terminal default background" to terminalDefaultBackground)) {
                     val ratio = contrast(border, surface)
                     if (ratio < 3.0) add("$appearance: paneFocus on $on is %.2f".format(ratio))
                 }
             }
+            // A fast pinch's preview (Overview) draws its outline over the panes' surfaces, not composited over the
+            // backdrop, in either appearance: as it is, at its own strength, on the terminal's default background.
+            val preview = contrast(over(PreviewEdge, terminalDefaultBackground), terminalDefaultBackground)
+            if (preview < 3.0) add("pinch preview outline on terminal default background is %.2f".format(preview))
         }
         assertEquals(emptyList<String>(), failures)
     }

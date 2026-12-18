@@ -43,7 +43,9 @@ class ThemeConfigTest(unittest.TestCase):
             self.reject(name, "defaults.surface", "#112233")
             self.reject(name, "defaults", None, [])
         self.reject("common", "type.body", 500)
-        self.reject("common", "sidebar.unknown", "#ABCDEF")
+        self.reject("light", "sidebar.unknown", "#ABCDEF")
+        self.reject("common", "sidebar", {})
+        self.reject("common", "backdrop", {})
         self.reject("light", "sheet.search", {})
         self.reject("dark", "overlay.onGlasss", "#000000")
         self.reject("light", "space", {"groupStart": "s2"})
@@ -52,11 +54,14 @@ class ThemeConfigTest(unittest.TestCase):
         self.reject("dark", "settingsNav", "sheet", {"surface": "#0B0C11"})
 
     def test_required_roles_cannot_disappear(self):
-        self.reject("common", "backdrop", None)
-        self.reject("common", "sidebar.ok", None)
         self.reject("common", "space.detailInset", None)
         self.reject("common", "overlayTint", None)
         for name in ("dark", "light"):
+            self.reject(name, "backdrop", None)
+            self.reject(name, "sidebar.ok", None)
+            # Self-contained: the mode's defaults name text, and they may not fill it in.
+            self.reject(name, "backdrop.text", None)
+            self.reject(name, "sidebar.text", None)
             self.reject(name, "overlayAnchor", None)
             self.reject(name, "scrim", None)
             self.reject(name, "settingsNav", None)

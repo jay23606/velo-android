@@ -37,7 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.rounded
 
 /**
@@ -119,6 +119,11 @@ internal val HandlePill = DpSize(32.dp, 4.dp)
 /** How far down a pane's top edge the handle's touch target reaches; what a row of capsules at a top corner stays below. */
 internal val PaneHandleStrip = HandleTop + HandleTarget.height
 internal const val HandleAlpha = 0.45f
+/**
+ * The ink of the handle's pill and the grip's arc, which lie over the terminal: the dark backdrop's text in both
+ * appearances, as the terminal's look never follows the app's (#1113 lets the backdrop itself follow it).
+ */
+internal val HandleInk get() = VeloPalettes.dark.backdrop.text
 
 /**
  * The handle near the top of a pane: a tap opens the pane's menu and a long press starts moving it.
@@ -178,7 +183,7 @@ internal fun BoxScope.PaneHandle(
 
 @Composable
 private fun HandlePillMark() {
-    Box(Modifier.size(HandlePill).background(VeloTheme.colors.backdrop.text.copy(alpha = HandleAlpha), rounded(HandlePill.height / 2)))
+    Box(Modifier.size(HandlePill).background(HandleInk.copy(alpha = HandleAlpha), rounded(HandlePill.height / 2)))
 }
 
 /** The handle's pill alone, where [PaneHandle] draws it, with no touch and no name: on the picture of a pane torn off its layout ([TornPanes]). */

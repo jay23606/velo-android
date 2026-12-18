@@ -153,8 +153,11 @@ class VeloColors(
 
 object VeloPalettes {
     // The TOML in app/theme supplies the surface roles. Keep the pane outline and the
-    // terminal's #911 search payload outside the appearance configuration.
-    private val paneFocus = Color(0xB37FA6F5) // chrome accent at the existing 70% strength
+    // terminal's #911 search payload outside the appearance configuration. The outline is
+    // composited over the appearance's backdrop (paneFrame), so each appearance has its own.
+    private val darkPaneFocus = Color(0xB37FA6F5) // chrome accent at the existing 70% strength
+    // derived (#1113): the light sidebar's accent at Dark's 70 %; Light's #205CC1 reaches only 2.93 over the light backdrop.
+    private val lightPaneFocus = Color(0xB31D4B93)
     private val search = SearchColors(
         highlight = Color(0xFF8A6D1F), // #911 design sheet: dark search.highlight
         onHighlight = Color(0xFFF5F8FE), // #911 design sheet: dark search.onHighlight
@@ -162,8 +165,8 @@ object VeloPalettes {
         onActive = Color(0xFF0F1015), // #911 design sheet: dark search.onActive
     )
 
-    val dark = bundledDark(paneFocus, search)
-    val light = bundledLight(paneFocus, search)
+    val dark = bundledDark(darkPaneFocus, search)
+    val light = bundledLight(lightPaneFocus, search)
 }
 
 /** Historical iOS comparison data for contrast and program icon tests. Keep out of production paths. */

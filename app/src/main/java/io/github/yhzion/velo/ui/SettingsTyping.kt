@@ -245,7 +245,7 @@ private fun KeyFeelList(chosen: KeyFeelPreset, dimmed: Boolean, onPick: (KeyFeel
 }
 
 /**
- * The Try your key feel bar (board SetTyping): the workspace's key bar with [TryKeys] on the panes' black. Every press, release,
+ * The Try your key feel bar (board SetTyping): the workspace's key bar with [TryKeys] on the panes' backdrop. Every press, release,
  * latch and repeat is seen, felt ([feel]) and heard ([sounds]) as on the workspace, from the same moments
  * ([KeyStrokes]); nothing is sent to a terminal. Ctrl latches, and lets go where the next key would have used it; a
  * double tap locks it until it is tapped again ([BarModifiers], #654). The sounds are kept ready while the bar is here.

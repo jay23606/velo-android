@@ -1171,7 +1171,7 @@ internal fun GridEditorPreview(
                 for (part in past) part.place(barWidth, -reach)
             }
         }
-        // The strip scrolls on the panes' black: its ends fade into that.
+        // The strip scrolls on the panes' backdrop: its ends fade into that.
         ScrollFades(board.scroll, VeloTheme.colors.backdrop.surface)
     }
 }

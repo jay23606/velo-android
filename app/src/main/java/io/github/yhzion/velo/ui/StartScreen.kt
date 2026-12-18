@@ -72,7 +72,9 @@ import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.RaisedCard
 import io.github.yhzion.velo.ui.theme.Status
 import io.github.yhzion.velo.ui.theme.StatusMark
+import io.github.yhzion.velo.ui.theme.SurfaceColors
 import io.github.yhzion.velo.ui.theme.VeloButton
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloSurface
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.saidElsewhere
@@ -561,13 +563,19 @@ private fun paragraph(size: Float, height: Float = 1.5f): TextStyle {
     )
 }
 
-/** The start screen for [model], laid out for the window ([startLayout]) on the sidebar's colours (StartKit board). */
+/**
+ * Start's colours: the dark sidebar's in both appearances, as the StartKit board draws it and the branded splash
+ * before it is (#1113 lets the workspace sidebar follow the appearance, not this screen). Its system-bar edges too.
+ */
+internal val StartColors: SurfaceColors get() = VeloPalettes.dark.sidebar
+
+/** The start screen for [model], laid out for the window ([startLayout]) on [StartColors] (StartKit board). */
 @Composable
 fun StartScreenBody(model: StartCardModel, onAddByQr: () -> Unit, onSettings: () -> Unit, settingsBadge: Boolean = false) {
     val current = startStepNumber(model.step, opening = model.opening != null)
     // Where the card's heading names the step the steps list says the number alone; where it says something else, the number and the name (#761).
     val namedByTheHeading = headingNamesTheStep(model.step, model.waitingFor, model.opening)
-    VeloSurface(VeloTheme.colors.sidebar) {
+    VeloSurface(StartColors) {
         BoxWithConstraints(Modifier.fillMaxSize().testTag("screen-start").background(VeloTheme.surface.surface)
             .windowInsetsPadding(WindowInsets.screenSafeDrawing)) {
             val layout = startLayout(maxWidth.value)

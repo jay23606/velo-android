@@ -11,6 +11,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Changed
 
 - Only the pane that takes input now has a focus outline, drawn in the app’s color scheme. The manual highlight color picker has been removed.
+- In Light, the sidebar and the space around and between the panes, including behind the overview, are now light too, as in Rex. Dark is unchanged.
 
 ## 2.48.0 - 2026-12-18
 

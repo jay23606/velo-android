@@ -2,6 +2,7 @@ package io.github.yhzion.velo.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +87,23 @@ class KeyBarSurfaceContentTest {
         compose.runOnIdle { assertEquals(VeloPalettes.dark, read); state.colors = VeloPalettes.light }
         compose.runOnIdle { assertEquals(VeloPalettes.light, read); state.colors = VeloPalettes.dark }
         compose.runOnIdle { assertEquals(VeloPalettes.dark, read) }
+    }
+
+    @Test fun theHostedSurfaceShowsTheBackdropAroundTheRoundedStrip() {
+        // The hosted SurfaceView is opaque: where the bar draws nothing, at the strip's rounded corners and below it, its
+        // own black would show on a light backdrop. The hosted root is the caller's backdrop, in both appearances (#1113).
+        val state = KeyBarSurfaceState().apply { keys = listOf("Esc"); boost = KeyLiftBoost.None }
+        compose.setContent {
+            CompositionLocalProvider(LocalKeyLayoutRules provides FakeKeyLayoutRules(groups = BoardKeyGroups)) {
+                Box(Modifier.size(360.dp, 120.dp).testTag("hosted")) { KeyBarSurfaceContent(state) }
+            }
+        }
+        for (palette in listOf(VeloPalettes.dark, VeloPalettes.light)) {
+            compose.runOnIdle { state.colors = palette }
+            val image = compose.onNodeWithTag("hosted").captureToImage().toPixelMap()
+            assertEquals("corner", palette.backdrop.surface, image[0, 0])
+            assertEquals("under the bar", palette.backdrop.surface, image[image.width / 2, image.height - 1])
+        }
     }
 
     @Test fun aPaletteChangeKeepsTheLatchedCapAndSendsOnce() {

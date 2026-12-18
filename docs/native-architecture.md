@@ -305,7 +305,7 @@ a preview: moving a card into view alone does not grant it ownership of the term
 
 ## Design
 
-The workspace has a black background, rounded pane cards, and a vertical rail (`WorkspaceRail` in
+The workspace has a backdrop in the app's appearance (black in Dark), rounded pane cards, and a vertical rail (`WorkspaceRail` in
 `ui/Rail.kt`) placed at the right edge by default or at the left edge according to
 [Interface › Toolbar › Rail position](settings-design.md#toolbar) (Left, Right or Dynamic). Per-pane
 actions are available from the “…” button and from the pane's long-press menu. See [Design tokens](design-tokens.md).
