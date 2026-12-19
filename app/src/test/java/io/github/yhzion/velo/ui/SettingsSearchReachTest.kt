@@ -199,7 +199,7 @@ class SettingsSearchReachTest {
         KeyPageAction.Import.label to route(Remotes, SshKey, "ssh-import-key"),
         KeyPageAction.Replace.label to route(Remotes, SshKey, "ssh-replace-key"),
         AddRemoteCommand to route(Remotes, setting = "remotes-add-remote-row"),
-        REMOTE_PROGRAM_COPY to route(Terminal, setting = "remotes-program-copy"),
+        REMOTE_PROGRAM_COPY to route(Remotes, setting = "remotes-program-copy"),
         REMOTE_OPEN_LINKS to route(Remotes, RemoteDetails, "remote-details-open-links"),
         TAB_STARTS_TITLE to route(Remotes, RemoteDetails, "remote-details-tab-starts"),
         "Proxy" to route(Remotes, RemoteDetails, "remote-details-advanced"),
@@ -260,7 +260,7 @@ class SettingsSearchReachTest {
         val expected = expected()
         assertEquals(93, expected.size)
         assertEquals(listOf("Customize tabs", "Customize panes"), SettingsNavigationEntries.map { it.title })
-        assertEquals(listOf(12, 15, 20, 20, 17, 9), SettingsCategory.entries.map { category ->
+        assertEquals(listOf(12, 14, 20, 20, 18, 9), SettingsCategory.entries.map { category ->
             SettingsCatalog.count { it.category == category }
         })
         assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.keys.sorted())

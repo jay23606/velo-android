@@ -26,7 +26,7 @@ class SettingsSearchTest {
         assertEquals(SettingsRoute(SettingsCategory.Workspace, setting = "workspace-undo-close"), first("undo").route)
         assertEquals("Undo Close lasts", first("undo").title)
         assertEquals(SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyBar, setting = "keyboard-joystick-delay"), first("joystick").route)
-        assertEquals(SettingsRoute(SettingsCategory.Terminal, setting = "remotes-program-copy"), first("clipboard").route)
+        assertEquals(SettingsRoute(SettingsCategory.Remotes, setting = "remotes-program-copy"), first("clipboard").route)
         assertEquals("Cursor", first("cursor").title)
         assertEquals(SettingsRoute(SettingsCategory.Terminal, SettingsLevel.Cursor, setting = "appearance-cursor-style"), first("cursor").route)
         assertEquals(SettingsRoute(SettingsCategory.Remotes, SettingsLevel.RemoteDetails, setting = "remote-details-advanced", remoteId = "r1"),

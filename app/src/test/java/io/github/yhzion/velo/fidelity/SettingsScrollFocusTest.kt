@@ -219,7 +219,8 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         if (width == ScanWidth.Phone) repeat(2) { back() }
         compose.onNodeWithTag("settings-nav-terminal").performClick()
         ordered("appearance-terminal-header", "appearance-font-row", "appearance-font-size-slider", "appearance-line-height-slider",
-            "appearance-text-contrast-row", "appearance-bold-bright-menu", "appearance-cursor-row", "remotes-program-copy-row")
+            "terminal-colors-header", "appearance-terminal-palette-row", "appearance-text-contrast-row", "appearance-bold-bright-menu",
+            "terminal-cursor-header", "appearance-cursor-row")
         assertHidden(view, mapOf("appearance-font-size-label" to "Font size", "appearance-font-size-value" to "13"))
     }
 
@@ -354,7 +355,9 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         assertTrue("$label beside $menu", label.right <= menu.left && label.bottom > menu.top && menu.bottom > label.top)
         checkPage("workspace-content", "workspace-undo-group")
         scene = "settings-terminal"
-        checkPage("terminal-content", "remotes-program-copy-note")
+        checkPage("terminal-content", "terminal-cursor-group")
+        scene = "settings-remotes"
+        checkPage("remotes-content", "remotes-program-copy-note")
         scene = "settings-customize-tabs"
         // The icon controls keep their original budget for one header and two menu rows.
         val icons = bounds("appearance-icons-group").bottom - bounds("appearance-icons-header").top

@@ -4,6 +4,11 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- Settings › Terminal uses the same headings and spacing as the other pages: Terminal palette is a row under Colors, and Cursor has its own group.
+- Programs may copy to this phone moves back to Settings › Remote Hosts, under Permissions after your saved remotes.
+
 ## 2.49.1 - 2026-12-19
 
 ### Changed

@@ -3071,7 +3071,7 @@ A program that copies with OSC 52 (tmux, Neovim, Codex, Claude Code) makes the s
 above about 48 KB. `Core.handleBlockEvent` takes it for a pane of the selected session; the
 rules for reading a copy are `PaneEvents.ClipboardRead`.
 
-- [Terminal › Permissions › Programs may copy to this phone](settings-design.md#permissions)
+- [Remote Hosts › Permissions › Programs may copy to this phone](settings-design.md#permissions)
   saves `programCopy` for all connections. It defaults to off. When enabled, only the
   visible, focused pane of the active tab can write the phone's clipboard. Previews, minimized
   panes and hidden panes are excluded. Copies from any other pane, tab or session leave even

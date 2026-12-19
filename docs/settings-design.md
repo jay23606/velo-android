@@ -107,6 +107,8 @@ The workspace outlines the pane that takes input. Changing focus moves the outli
 
 ## Terminal
 
+Terminal has three groups, **Typography**, **Colors** and **Cursor**, each a heading over its card with the same spacing as the other categories. **Font**, **Terminal palette** and **Cursor** are rows of their cards that open their own pages.
+
 ### Typography
 
 **Font** shows the current family and opens **Terminal font**. **Font size** accepts integers 8–24, with a default of 13. The slider saves the value as it moves and sends the final size to the terminal at the end of the gesture. The preview chooses a sample that fits in two lines at the actual cell size, leaving the next slider in place as line height changes.
@@ -121,7 +123,7 @@ Search matches font names by case-insensitive substring; **Monospaced** and **Al
 
 ### Colors
 
-**Terminal palette** starts at **Server colors** for new and existing installations (older stored “Remote default” entries normalize to it). Each pane keeps the latest theme received from its remote. The sample uses a generic example, labelled **Example colors**. The preview always shows the same synthetic lines, selection, cursor and ANSI swatches. It reads no terminal content.
+**Terminal palette** is the first row of the Colors card and shows the look panes use. It starts at **Server colors** for new and existing installations (older stored “Remote default” entries normalize to it). Each pane keeps the latest theme received from its remote. The sample uses a generic example, labelled **Example colors**. The preview always shows the same synthetic lines, selection, cursor and ANSI swatches. It reads no terminal content.
 
 Looks are cards with a small terminal sample: **Server colors**, **Saved on this phone**, **Dark looks** and **Light looks**. Tap a look to try it on in the pinned large sample without changing panes or saved settings; **Show in use** returns to the applied look. Tap any part of the sample — text, background, cursor, selection, the colored words or the 2 × 8 ANSI strip — to adjust a copy with that role selected. In adjust, each strip color is at least 48 dp wide and tall; where eight do not fit across, such as on a phone in portrait, the strip shows four rows of four. In adjust, the selected role shows its plain-language name and ANSI name, its hex value, contrast status and suggestions: an Original swatch, three darker and three lighter shades, and the same role from other looks. Text (Foreground) below 4.5:1 against the background blocks saving with a circle mark; any other role below 3:1 shows a triangle warning and can still be saved. **Make readable** / **Make clearer** offers a one-tap suggestion. While the hex field has focus, also with the keyboard up in a short window, the role, the reason a value blocks saving or is hard to see and its suggestion stay in view above **Cancel** and **Save…**. **Save…** asks for a name (1–32 characters, unique ignoring case, no leading or trailing spaces); the same name replaces a saved look, another name adds a new one. Saved looks can be renamed or deleted (immediate, with Undo) from their **More options** menu.
 
@@ -134,16 +136,10 @@ The eight built-in palettes (Harbor, Orchard, Ember, Eclipse, Linen, Glacier, Pe
 
 ### Cursor
 
-Tap the **Cursor** summary between Colors and Permissions to open the editor (#906).
+The **Cursor** group's row shows the current style and opens the editor (#906).
 
 - **Cursor style** picks Block (default), Bar, or Underline: the cursor's shape where a program asks for none. A program that asks for a shape, like Vim's insert bar, still gets it unless **Force style** (off by default) is on. A change shows in every pane on the next frame.
 - **Thickness** sets a fraction of the cell or leaves it at Default. **Rounded corners** starts off. **Smooth movement** starts on; Reduce Motion suppresses the glide without erasing that choice. The page observes the system animator scale and sends the effective cursor setting again when it changes.
-
-### Permissions
-
-**Programs may copy to this phone** is off by default. This switch applies to all connections and allows writes to the phone clipboard only. On, a program that copies in the pane on screen and focused, such as tmux or Neovim with OSC 52, puts the text on the phone's clipboard (`clipboard_written`, rules in `native/src/rex/PaneEvents.zig`). A copy in another pane, tab, session or remote changes nothing, not even a large copy of the focused pane that is still being read, and a large copy is written only when it was read to its end. Velo writes nothing while it is not in front, such as under another app or a system dialog. Android 13 and later show their own notice of the copy.
-
-Each saved remote has its own **Links and questions from Rex** switch under [Remote Hosts › Saved](#saved) › Details › Automation.
 
 ## Keyboard
 
@@ -281,6 +277,12 @@ Tap a saved row or choose **Details** (**SSH details** for an SSH remote). The p
 - **Links and questions from Rex** (the saved remote's switch, in its **Details**, #557) is off by default for each remote. On, the `rex open` command on that remote opens `http` and `https` links on the phone (`client.url.open`, rules in `native/src/rex/UrlOpen.zig`), as a tap on a link in the terminal does: in the browser, or in the app the phone uses for that link, such as a store page. Every other link is refused, and so are a link-local address (`169.254.x.x`, `fe80::`) and a link with a character that turns the direction of text. A localhost link goes through the same **Forward port N?** question as a tap on one in the terminal, and only for the remote on screen. A `file:` link of the remote, as `rex open report.pdf` sends it, downloads the file as a tap on such a link does and opens the copy in the app the phone uses for its type; a `mailto:` link opens the mail app as written. Each asks first, because another app comes to the front for a link the person did not tap (#791); the file needs the remote on screen, as a forward does, and asks again before an app package, as a tap does. One link opens in three seconds for a remote, and a request that comes sooner is refused. On, a Rex action that calls `rex.ui.pick` or `rex.ui.input` also shows its question in the command palette (`native/src/rex/Prompt.zig`); it takes no key until the person touches it. On too, a Rex action shows one of this remote's sessions on the phone, as a tap in the sidebar does, and opens or closes the keyboard of the terminal on screen (`native/src/rex/Actions.zig`, #803); marks or mutes one of its tabs as the tab menu's items do, steps back and forward through the places visited on the phone and scrolls the pane on screen as the palette's commands do, starts a tab with a saved shell, and disconnects a saved host, on this phone or another, as Disconnect does (#804). Off, Velo answers this remote's requests and questions as not supported. A remote saved while the one switch of #546 was on keeps it on; the one switch is gone.
   - Limits: the rules read the link and ask no name server. A private address (`10.x`, `172.16.x` to `172.31.x`, `192.168.x`) opens as a web link without a question, and so does a name that DNS resolves to the phone's own loopback, such as `127.0.0.1.nip.io`. A page cannot read what such a link returns, but the request is made.
 
+### Permissions
+
+**Programs may copy to this phone** is off by default. This switch applies to all connections and allows writes to the phone clipboard only. On, a program that copies in the pane on screen and focused, such as tmux or Neovim with OSC 52, puts the text on the phone's clipboard (`clipboard_written`, rules in `native/src/rex/PaneEvents.zig`). A copy in another pane, tab, session or remote changes nothing, not even a large copy of the focused pane that is still being read, and a large copy is written only when it was read to its end. Velo writes nothing while it is not in front, such as under another app or a system dialog. Android 13 and later show their own notice of the copy.
+
+The group comes after **Saved**. Each saved remote has its own **Links and questions from Rex** switch in its Details › Automation. Velo 2.47 to 2.49 showed this group under Terminal (#1081); search still finds it by that place.
+
 ## General
 
 ### App version
@@ -337,7 +339,6 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 | Terminal › Typography › Terminal font | `font`, `fontBoldFace`, `fontItalicFace`, `fontBoldItalicFace` |
 | Terminal › Colors | `terminalPalettesV1`, `textContrast`, `boldBright` |
 | Terminal › Cursor | `cursorStyle`, `forceCursorStyle`, `cursorThickness`, `cursorRounded`, `cursorSmooth` |
-| Terminal › Permissions | `programCopy` |
 | General › This device | `keepScreenOn` |
 | Sidebar state | `sidebarDocked`, `foldedRemotes`, `foldedSessions` |
 | Keyboard › Bar & shortcuts | `keyBar`, `keyBarOrdered`, `keyBarGrid`, `twoRowWidth`, `keyBarSurface` (absent for device default, otherwise `on` or `off`), `keyMacros` (JSON) |
@@ -351,6 +352,7 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 | Pane alert state | `paneSubscriptions`, `activityRoutes` |
 | Remote Hosts › This device › Tailscale | `tailnet`, `tailnetSendLogs`, `tailnetName`, `deviceIcon`, `tailnetRan`, `tailnetControlUrl`, `tailnetControlLocked` (initially inherited from `tailnetRan`), `tailnetMagicDnsSuffix`, `tailnetJoined` |
 | Remote Hosts › Saved | `remotes`, `active`, `openLinks:<id>`, `tabStarts:<id>`, `sshRoute:<login>` |
+| Remote Hosts › Permissions | `programCopy` |
 | Connection and activity state | `pairingRemoteId`, `token:<host>`, `session:<host>`, `activityRead:<host>`, `manualUnread:<host>`, `mutedTabs:<host>` |
 | Debug only | `debugFencePrefix` |
 
@@ -369,7 +371,7 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 79 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
 
 - **Baseline (93)** includes Appearance 19, Workspace 8, Keyboard 20, Notifications 20, Remotes 18 and About 8.
-- **Current catalog (93)** includes Interface 12, Terminal 15, Keyboard 20, Notifications 20, Remote Hosts 17 and General 9.
+- **Current catalog (93)** includes Interface 12, Terminal 14, Keyboard 20, Notifications 20, Remote Hosts 18 and General 9.
 - **Additions since baseline.** No catalog entries were added through `0ae1b91f`. Color scheme adds one Interface entry. Terminal palette adds one Terminal entry. Highlight color and Custom color have been retired. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
 
 Each line in the third column pairs a search title with its normal jump tag or a page top. Several titles share a destination. Paths include section headings. Only the [subpages](#page-routes-and-actions-outside-the-catalog) add a Back step. The [preference keys](#preference-keys) stay in their existing stores, with `velo` as the default. Terminal choices apply across this phone's connections.
@@ -413,7 +415,7 @@ Each line in the third column pairs a search title with its normal jump tag or a
 | Remotes › Saved | Remote Hosts › Saved | Links and questions from Rex → `remote-details-open-links`<br>New Tab with → `remote-details-tab-starts` | Per saved ID, `openLinks:<id>`, `tabStarts:<id>` | #1087 |
 | Remotes › Saved | Remote Hosts › Saved | Proxy → `remote-details-advanced`<br>Add jump host → `remote-details-advanced`<br>Jump hosts → `remote-details-advanced` | Per SSH login, `sshRoute:<login>` | #1087 |
 | Remotes › Saved | Remote Hosts › Saved | Host key → `remote-details-host-key` | Per SSH host and port, `velo-ssh` key `ssh:hostkey:<hostPort>` | #1087 |
-| Remotes › Remote control | Terminal › Permissions | Programs may copy to this phone → `remotes-program-copy` | All remotes, `programCopy` (off by default, writes only) | #1081 |
+| Remotes › Remote control | Remote Hosts › Permissions | Programs may copy to this phone → `remotes-program-copy` | All remotes, `programCopy` (off by default, writes only) | #1081, #1150 |
 | About | General › App version › Updates | Updates → `Updates` top<br>Check for updates automatically → `updates-auto-check`<br>Notify me about updates → `updates-notify`<br>Channel → `updates-channel` | Phone, `app_updates` keys `automatic`, `enabled`, `channel` and release state | #1086 |
 | About | General › About | Open source licenses → `Licenses` top<br>Source code on GitHub → `about-source`<br>Copy version info → `about-copy-version`<br>Copy debug info → `about-copy-debug` | Bundled notices, browser and redacted reports, no preference | #1086 |
 
@@ -445,7 +447,7 @@ Each line in the third column pairs a search title with its normal jump tag or a
 - **Toolbar.** Rail position and Switch action appear directly under Toolbar. Customize tabs contains the two icon menus, Row/Grid overview and last-tab policy. Undo Close also covers panes, so it belongs directly on Interface. General › This device holds the screen-on switch.
 - **Panes.** Customize panes holds only split balancing and the four minimized-window corners. Pane style changes Comfortable/Compact spacing. The theme supplies the input outline. Mac Pane material and Reflect highlighted edges have no Velo entry. Customize tabs and Customize panes are peer pages under Interface.
 - **Keyboard.** All 20 entries remain in their Android groups. The key bar and macros stay together, and Key sounds stays under Key feel & sounds. Mac Shortcuts and Developer contribute no entries.
-- **Permissions.** Terminal › Permissions contains the global program-to-phone clipboard write switch and its explanation. The switch grants no clipboard read access. Links and questions from Rex stays per remote.
+- **Permissions.** Remote Hosts › Permissions, after Saved, contains the global program-to-phone clipboard write switch and its explanation. The switch grants no clipboard read access. Links and questions from Rex stays per remote. M1 placed it under Terminal (#1081); #1150 returned it so that Terminal keeps the shared group spacing within its page budget.
 
 | Conditional search title | When the normal row is unavailable |
 | --- | --- |

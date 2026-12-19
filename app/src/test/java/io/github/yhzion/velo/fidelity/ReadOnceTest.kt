@@ -707,13 +707,13 @@ class ReadOnceTest {
         assertTrue("No stop says a thing twice, among $words", stops.none(Speech::saysTwice))
     }
 
-    @Test fun theTerminalPaletteHeaderLinkSaysItsNameAndValueOnce() {
+    @Test fun theTerminalPaletteRowSaysItsNameAndValueOnce() {
         scene("settings-terminal")
         val words = said("appearance-terminal-palette-row")
-        assertTrue("Header link words: $words", words.joinToString(" ").contains("Terminal palette"))
-        assertTrue("Header link words: $words", words.joinToString(" ").contains("Server colors"))
-        assertFalse("Header link says a thing twice: $words", Speech.saysTwice(words))
+        assertTrue("Palette row words: $words", words.joinToString(" ").contains("Terminal palette"))
+        assertTrue("Palette row words: $words", words.joinToString(" ").contains("Server colors"))
+        assertFalse("Palette row says a thing twice: $words", Speech.saysTwice(words))
         val id = compose.onNodeWithTag("appearance-terminal-palette-row").fetchSemanticsNode().id
-        assertTrue("Header link is clickable", compose.runOnIdle { Speech.node(view, id).isClickable })
+        assertTrue("Palette row is clickable", compose.runOnIdle { Speech.node(view, id).isClickable })
     }
 }

@@ -82,9 +82,11 @@ class SettingsSessionTest {
             assertEquals("lab", page.remoteId)
             assertNull(page.shown.tag)
         }
-        val list = restore(null, null, "remotes-program-copy")
+        // A row of another category is stale on Remote Hosts; the clipboard switch is Remote Hosts' own row (#1150).
+        val list = restore(null, null, "appearance-text-contrast")
         assertEquals(SettingsCategory.Remotes, list.category)
         assertNull(list.shown.tag)
+        assertEquals("remotes-program-copy", restore(null, null, "remotes-program-copy").shown.tag)
     }
 
     @Test fun savedNamesAreIndependentOfLabels() {
