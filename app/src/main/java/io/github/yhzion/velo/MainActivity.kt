@@ -71,8 +71,7 @@ import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.isLight
-import io.github.yhzion.velo.ui.theme.palette
-import io.github.yhzion.velo.ui.theme.withTerminalLook
+import io.github.yhzion.velo.ui.theme.rootColors
 import io.github.yhzion.velo.updates.AutoUpdateCheck
 import io.github.yhzion.velo.updates.UpdateInstallation
 import io.github.yhzion.velo.updates.updateInstallation
@@ -130,7 +129,7 @@ class MainActivity : ComponentActivity() {
         SplashSeen.inProcess = true
 
         val root = FrameLayout(this)
-        val initial = velo.appearance.palette
+        val initial = velo.appearance.rootColors(app.settings)
         applyWindowColors(root, initial, lightBars = !splash && initial.chrome.isLight)
         // Ask at capture time: switching remote, tab or overview replaces the attached pane views.
         // Compose adds a view to its owner when it is made, so a pane docked by a split comes after
@@ -144,10 +143,12 @@ class MainActivity : ComponentActivity() {
                 HoldWindowInsets()
                 val keepScreenOn = app.settings.keepScreenOn
                 SideEffect { root.keepScreenOn = keepScreenOn }
-                // The marks over the panes take their ink from the terminal look of the appearance's slot, and change with it (#1153, #1116).
+                // The marks over the panes take their ink from the terminal look of the appearance's slot, and with Tint with
+                // theme on so do the workspace surfaces (#1153, #1115, #1116). Both change with it.
                 val appearance = velo.appearance
                 val look = app.settings.terminalPalettes.activeFor(appearance)
-                val colors = remember(appearance, look) { appearance.palette.withTerminalLook(look) }
+                val tint = app.settings.tintWithTheme
+                val colors = remember(appearance, look, tint) { appearance.rootColors(look, tint) }
                 CompositionLocalProvider(
                     LocalAppAppearance provides appearance,
                     LocalBackdropSource provides backdrop, LocalKeyLiftBoost provides NativeKeyLiftBoost,

@@ -136,6 +136,7 @@ class SettingsSearchReachTest {
     private fun expected(): List<Pair<String, SettingsRoute>> = listOf(
         "Size" to route(Workspace, setting = "appearance-size"),
         "Color scheme" to route(Workspace, setting = "appearance-color-scheme"),
+        "Tint with theme" to route(Workspace, setting = "appearance-tint-with-theme"),
         "Pane style" to route(Workspace, setting = "appearance-pane-style"),
         "Show colored icons" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-icon-color"),
         "Shell icon color" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-shell-theme"),
@@ -260,9 +261,9 @@ class SettingsSearchReachTest {
             shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
         }
         val expected = expected()
-        assertEquals(95, expected.size)
+        assertEquals(96, expected.size)
         assertEquals(listOf("Customize tabs", "Customize panes"), SettingsNavigationEntries.map { it.title })
-        assertEquals(listOf(14, 14, 20, 20, 18, 9), SettingsCategory.entries.map { category ->
+        assertEquals(listOf(15, 14, 20, 20, 18, 9), SettingsCategory.entries.map { category ->
             SettingsCatalog.count { it.category == category }
         })
         assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.map { it.first }.sorted())

@@ -107,8 +107,9 @@ class SettingsSearchTest {
             })
         }
         assertEquals("appearance-shell-theme", first("강조색").route.setting)
-        assertEquals(listOf("Color scheme", "Show colored icons", "Shell icon color"),
-            find("Appearance color", emptyList()).take(3).map { it.title })
+        // Tint with theme is found too: its Server-colors note names the colors it does not take (#1115).
+        assertEquals(listOf("Color scheme", "Tint with theme", "Show colored icons", "Shell icon color"),
+            find("Appearance color", emptyList()).take(4).map { it.title })
     }
 
     @Test fun theFormerAppearanceCategoryCanFollowTheTitleAndSpacesCanRepeat() {

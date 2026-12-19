@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.toOffset
 import io.github.yhzion.velo.AppColorScheme
 import io.github.yhzion.velo.LocalAppAppearance
 import io.github.yhzion.velo.Settings
+import io.github.yhzion.velo.TerminalPalette
 import io.github.yhzion.velo.VeloApplication
 import io.github.yhzion.velo.ui.icon.ShellIconTheme
 import io.github.yhzion.velo.ui.icon.TabIconColorMode
@@ -97,6 +98,9 @@ internal const val RailCaption = "Dynamic can switch sides."
 internal const val SwitchCaption = "What moves the rail to the other side."
 internal const val LastTabCaption = "Keep leaves it open. Close asks first."
 internal const val BalanceCaption = "Only for changes on this phone."
+internal const val TintCaption = "The sidebar and the workspace surfaces take the look’s tint."
+// Not "does not apply": space-free search would read "not apply" as "tap" and find this row for the key bar's taps.
+internal const val TintServerColorsNote = "Tint has no effect while this appearance uses Server colors."
 
 /** Keep a workspace setting's explanation with its title in both layouts. */
 @Composable
@@ -119,6 +123,8 @@ internal fun InterfaceSettings(host: SettingsHost, session: SettingsSession) {
             InterfaceSize(s)
             GroupDivider()
             InterfaceColorScheme(s)
+            GroupDivider()
+            InterfaceTint(s)
         }
         GroupHeader("Toolbar", Modifier.testTag("workspace-layout-header"))
         GroupCard(Modifier.testTag("workspace-layout-group")) {
@@ -166,6 +172,17 @@ private fun InterfaceColorScheme(settings: Settings) {
             }
         }
     }
+}
+
+/**
+ * Tint with theme (#1115): with the switch on, the workspace surfaces take the colors of the terminal look of the
+ * appearance's slot. Server colors has no colors to give, so while that appearance uses it the row says so.
+ */
+@Composable
+private fun InterfaceTint(settings: Settings) {
+    val server = settings.terminalPalettes.slot(LocalAppAppearance.current).active == TerminalPalette.Remote
+    SwitchRow("Tint with theme", settings.tintWithTheme, settings::saveTintWithTheme,
+        subtitle = if (server) TintServerColorsNote else TintCaption, tag = "appearance-tint-with-theme", subtitleLine = CaptionLine)
 }
 
 /** The nodes survive a page jump. Their right to scroll the page and finish a key press does not. */

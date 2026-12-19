@@ -21,10 +21,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import io.github.yhzion.velo.AppAppearance
 import io.github.yhzion.velo.LocalAppAppearance
+import io.github.yhzion.velo.Settings
+import io.github.yhzion.velo.TerminalPalette
 
 /** The same resolved choice supplies the Android window and its Compose root. */
 internal val AppAppearance.palette: VeloColors
     get() = if (isDark) VeloPalettes.dark else VeloPalettes.light
+
+/**
+ * The palette of the root under the look of the appearance's slot: the marks over the panes take their ink from it
+ * (#1153), and with Tint with theme on, the workspace surfaces take its colours (#1115).
+ */
+internal fun AppAppearance.rootColors(settings: Settings): VeloColors =
+    rootColors(settings.terminalPalettes.activeFor(this), settings.tintWithTheme)
+
+internal fun AppAppearance.rootColors(look: TerminalPalette, tint: Boolean): VeloColors {
+    val colors = palette.withTerminalLook(look)
+    return if (tint) colors.withTint(look) else colors
+}
 
 private val LocalColors = staticCompositionLocalOf { VeloPalettes.dark }
 private val LocalSurface = staticCompositionLocalOf { VeloPalettes.dark.chrome }

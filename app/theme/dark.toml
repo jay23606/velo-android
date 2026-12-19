@@ -61,6 +61,7 @@ dangerText = "#FF9994"
 surface = "#000000"
 text = "#FFFFFF"
 secondary = "#8C8F94" # MB2, as on the sidebar
+textOnRaised = "#C2C3C9" # derived: the sheet's raised text, which the pane caption drew until it read this group's own (#1115)
 disabled = "#5F6064"
 glass = "#777777" # L09 rail discs
 glassEdge = "#7A7A7A"

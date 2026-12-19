@@ -66,7 +66,7 @@ class AppAppearanceTest {
         installed(100)
         assertTrue(prefs.all.isEmpty())
         start()
-        assertEquals(mapOf("appColorScheme" to "auto"), prefs.all)
+        assertEquals(mapOf("appColorScheme" to "auto", TINT_WITH_THEME to true), prefs.all)
         val settings = Settings(prefs, Tailnet.controlSettings(prefs), TerminalFont::bundledFor)
         assertTrue(prefs.contains("tailnetControlLocked"))
         assertEquals(Auto, settings.appColorScheme)
@@ -96,7 +96,8 @@ class AppAppearanceTest {
         assertEquals(Auto, startWith(local).appearance.scheme)
         assertEquals(MODE_NIGHT_AUTO, appMode)
         local.crash()
-        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to "auto"), local.all)
+        // The retry is this installation's own fresh start: Tint with theme comes with it (#1115).
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to "auto", TINT_WITH_THEME to true), local.all)
     }
 
     @Test fun choosingTheFallbackExplicitlyMustSaveItBeforeReportingSuccess() {

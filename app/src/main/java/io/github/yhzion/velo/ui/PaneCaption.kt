@@ -58,9 +58,10 @@ internal fun PaneCaption(
         else -> 0.dp
     }
     fun titled(name: String?) = listOf(host, name.orEmpty()).filter(String::isNotEmpty).joinToString(" · ")
+    // The ink of the surface it sits on. The palette's own alias is the sheet's, which a tint leaves alone (#1115).
     TabCaption(
         tile, activity, titled(row?.name),
-        VeloTheme.colors.textOnRaised, VeloTheme.type.caption.naturalLines(), tag = "pane-caption", hidden = hidden,
+        VeloTheme.surface.textOnRaised, VeloTheme.type.caption.naturalLines(), tag = "pane-caption", hidden = hidden,
         modifier = modifier.then(if (hidden) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier)
             .then(if (hidden) Modifier else Modifier.testTag("pane-caption")).fillMaxWidth().heightIn(min = least)
             .padding(horizontal = VeloTheme.medium(8.dp)),

@@ -80,6 +80,7 @@ import io.github.yhzion.velo.ui.theme.LocalShownSetting
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
+import io.github.yhzion.velo.ui.theme.rootColors
 import io.github.yhzion.velo.updates.UpdateSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -175,6 +176,41 @@ class MainWindowAppearanceTest {
             activity.get().onBackPressedDispatcher.onBackPressed()
             compose.onNodeWithTag("start-intro").assertExists()
             check(lightBars = false)
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    /** #1115: with Tint with theme on and a look in the appearance's slot, the window takes the tinted chrome; off, the standard one. */
+    @Test fun tintWithThemeColorsTheWindowFromTheLookOfTheAppearancesSlot() {
+        SplashSeen.inProcess = true
+        val settings = host.settings
+        assertTrue(settings.applyTerminalPalette(PaletteSlot.Light, terminalPresets.single { it.id == "linen" }))
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+        fun fill() = compose.runOnIdle { (activity.get().window.decorView.background as ColorDrawable).color }
+        val standard = VeloPalettes.light.chrome.surface.toArgb()
+        val appearance = AppAppearance(AppColorScheme.Light, isDark = false)
+        try {
+            compose.onNodeWithTag("start-intro").assertExists()
+            // Off, the look of the slot reaches the marks over the panes and nothing else.
+            assertEquals(standard, fill())
+            settings.saveTintWithTheme(true)
+            val tinted = appearance.rootColors(settings).chrome.surface.toArgb()
+            assertTrue("the tint changes the chrome: $tinted", tinted != standard)
+            assertEquals(tinted, fill())
+            // The other appearance's slot is not the one resolved now.
+            assertTrue(settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.id == "harbor" }))
+            assertEquals(tinted, fill())
+            settings.saveTintWithTheme(false)
+            assertEquals(standard, fill())
+            // A cold start with the tint on holds the tinted chrome before composition has idled (#1115).
+            settings.saveTintWithTheme(true)
+            val opened = Robolectric.buildActivity(MainActivity::class.java).create()
+            try {
+                assertEquals(tinted, compose.runOnIdle { (opened.get().window.decorView.background as ColorDrawable).color })
+            } finally {
+                opened.destroy()
+            }
         } finally {
             activity.pause().stop().destroy()
         }
@@ -1148,15 +1184,17 @@ class MainWindowAppearanceTest {
             compose.onNodeWithTag("settings-nav-workspace").assertExists()
             val sheet = latest()
             main.window.checkEdges(VeloPalettes.dark.sidebar.surface, false)
-            sheet.checkEdges(light.sheet.surface, true)
+            // The Interface page is longer since Tint with theme (#1115): its cards can pass under the middle of the bottom edge.
+            sheet.checkEdges(light.sheet.surface, true, bottomX = 0)
             compose.onNodeWithTag("settings-nav-workspace").performClick()
-            sheet.checkEdges(light.sheet.surface, true)
+            sheet.checkEdges(light.sheet.surface, true, bottomX = 0)
             compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().performClick()
             val menu = latest()
             assertNotSame(sheet, menu)
             menu.checkEdges(Color.Transparent, true)
             assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Dark))
-            sheet.checkEdges(VeloPalettes.dark.sheet.surface, false)
+            // The longer Interface page leaves a card under the middle of the bottom edge (#1115): read the page's margin.
+            sheet.checkEdges(VeloPalettes.dark.sheet.surface, false, bottomX = 0)
             menu.checkEdges(Color.Transparent, false)
             assertTrue(app.selectAppColorScheme(host.settings, AppColorScheme.Light))
             menu.checkEdges(Color.Transparent, true)
@@ -1170,7 +1208,7 @@ class MainWindowAppearanceTest {
             compose.onNodeWithText("Over menu").assertDoesNotExist()
             menu.checkEdges(Color.Transparent, true)
             dismissOverlay(openMenu)
-            sheet.checkEdges(light.sheet.surface, true)
+            sheet.checkEdges(light.sheet.surface, true, bottomX = 0)
             compose.onNodeWithTag("settings-close").performClick()
             compose.onNodeWithTag("screen-settings").assertDoesNotExist()
             main.window.checkEdges(VeloPalettes.dark.sidebar.surface, false)

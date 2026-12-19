@@ -13,9 +13,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.HostConnection
+import io.github.yhzion.velo.PaletteSlot
 import io.github.yhzion.velo.TerminalFont
 import io.github.yhzion.velo.cellLineHeight
 import io.github.yhzion.velo.effectiveLineHeight
+import io.github.yhzion.velo.terminalPresets
 import kotlin.math.ceil
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule
@@ -89,7 +91,8 @@ class AppearancePagesTest {
         val last = tag(endTag).getUnclippedBoundsInRoot().bottom
         assertEquals("$page bottom margin", 24f, (content.bottom - last).value, .5f)
         println("$page at 393dp Medium: ${content.height}")
-        val limit = if (page == "workspace") 960.dp else 720.dp
+        // 960 until Tint with theme added its row to the Appearance card (#1115).
+        val limit = if (page == "workspace") 1030.dp else 720.dp
         assertTrue("$page $content", content.height <= limit)
     }
 
@@ -451,6 +454,28 @@ class AppearancePagesTest {
         tag("workspace-overview-new-session-chip-row").assertIsOn()
         assertEquals(true, fake.settings.overviewNewSessionChip)
         assertTrue(pushes.isEmpty())
+    }
+
+    /** #1115: the switch saves on this phone alone, and names the appearance whose slot has no look to take colors from. */
+    @Test fun tintWithThemeSavesLocallyAndNamesServerColors() {
+        show()
+        val settings = fake.settings
+        assertEquals(false, settings.tintWithTheme)
+        val row = "appearance-tint-with-theme-row"
+        tag(row).performScrollTo().assertIsOff()
+        tag("appearance-tint-with-theme-label").assertTextEquals("Tint with theme")
+        // A new installation has Server colors in both slots: the look has no colors to give.
+        tag("appearance-tint-with-theme-caption").assertTextEquals(TintServerColorsNote)
+        tag(row).performClick().assertIsOn()
+        assertEquals(true, settings.tintWithTheme)
+        assertTrue(pushes.isEmpty())
+        // The row follows the slot of the appearance the app resolves to now: Dark, as a composition without one starts.
+        assertTrue(settings.applyTerminalPalette(PaletteSlot.Light, terminalPresets.single { it.id == "linen" }))
+        tag("appearance-tint-with-theme-caption").assertTextEquals(TintServerColorsNote)
+        assertTrue(settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.id == "eclipse" }))
+        tag("appearance-tint-with-theme-caption").assertTextEquals(TintCaption)
+        assertTrue(settings.undoTerminalPalette(PaletteSlot.Dark))
+        tag("appearance-tint-with-theme-caption").assertTextEquals(TintServerColorsNote)
     }
     @Test fun openingCursorSendsNothingAndChangingMotionPushesTheEffectiveSwitch() {
         val resolver = fake.context.contentResolver
