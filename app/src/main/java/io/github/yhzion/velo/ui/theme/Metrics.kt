@@ -418,20 +418,10 @@ internal fun TextStyle.onPixels(density: Density): TextStyle {
 }
 
 /**
- * As tall as one line of [style], as the browser sets it. Android never makes a line shorter
- * than the font's own (25.8 at 22 sp, where the board's is 25), so a heading or a title that
- * stacks with others is held to its line; its glyphs may reach a fraction past it.
- */
-@Composable
-fun Modifier.lineBox(style: TextStyle): Modifier {
-    val density = LocalDensity.current
-    return if (!style.lineHeight.isSp) this else height(with(density) { style.lineHeight.toDp() })
-}
-
-/**
- * [lineBox] for a text that may wrap (a long title, a line at large text): one line is held to
- * the browser's line as there, and more lines take the height they need, so they push what is
- * under them down instead of drawing over it.
+ * As tall as one line of [style] as the browser sets it, and taller when a text wraps (a long title, a line at large
+ * text): Android never makes a line shorter than the font's own (25.8 at 22 sp, where the board's is 25), so one line
+ * is held to its line while more lines take the height they need and push what is under them down instead of drawing
+ * over it.
  */
 @Composable
 fun Modifier.lineBoxOrTaller(style: TextStyle): Modifier {

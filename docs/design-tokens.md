@@ -496,7 +496,7 @@ as near the boards' as whole pixels allow.
 | `TextStyle.paragraph(height)` | A paragraph's line on a whole pixel, centred in it without Compose's trim, so that its leading splits as CSS splits it. |
 | `textAt(size, weight)` | A style of a size the scale does not name (14, 12.5), scaled with the Size setting, on the browser's line of Roboto. |
 | `monoAt(size, weight)` | The same in JetBrains Mono (`rememberMono`), on the browser's line of that face (ascent 1020, descent 300 of 1000 units): 17 at 13, 20 at 15. Keys, addresses, fingerprints and license texts use it. |
-| `Modifier.lineBox(style)` | Holds a title or a heading to its style's line: Android never makes a line shorter than the font's own (25.8 at 22 sp, where the board's is 25). |
+| `Modifier.lineBoxOrTaller(style)` | Holds a one-line title or heading to its style's line and lets a wrapped one take the height it needs: Android never makes a line shorter than the font's own (25.8 at 22 sp, where the board's is 25). |
 | `hairline()` | Inset group dividers and the ring of a selected list row: `edge` on whole pixels, rounded down, as the browser paints a 1 px border (2 px at 420 dpi). |
 
 ### The Size setting (`UiSize`)
