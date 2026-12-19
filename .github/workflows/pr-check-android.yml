@@ -127,6 +127,23 @@ jobs:
       # A new key starts from the newest older cache and saves the result under itself, but only
       # a cache saved with the same path list restores: the first runs after #214, which dropped
       # ~/.m2/repository, start empty.
+      # The runners keep one Gradle home between jobs and share it (docs/releasing.md#release-runner),
+      # so the archive is unpacked only on a host that has no dependency cache yet. Unpacked over a
+      # cache in use, it replaced Gradle's index files (metadata-2.*/module-metadata.bin and
+      # modules-2.lock among them) under every Gradle process running at the time: what a release
+      # run had resolved online was gone before its offline signing step, and v2.49.3-edge.1 failed
+      # three times on "No cached version of lint-gradle available for offline mode" (#1164).
+      # Where the host has a cache the step only looks the key up, which still tells the save step
+      # below whether this key needs a cache.
+      - name: Look for the host's dependency cache
+        id: host-deps
+        run: |
+          if [ -n "$(ls -A "$HOME/.gradle/caches/modules-2/files-2.1" 2>/dev/null)" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Restore the dependency cache
         id: restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -135,6 +152,7 @@ jobs:
           key: gradle-deps-${{ runner.os }}-gradle-9.6.0-${{ hashFiles('*.gradle.kts', 'app/*.gradle.kts', 'gradle.properties', 'gradle/**') }}
           restore-keys: |
             gradle-deps-${{ runner.os }}-
+          lookup-only: ${{ steps.host-deps.outputs.present == 'true' }}
 
       # The JVM unit tests do not load the native libraries. zigCore and tailscale cross-compile
       # libvelocore.so and libtailscale.so for the APK (with zig, Go and the NDK), which is most of
