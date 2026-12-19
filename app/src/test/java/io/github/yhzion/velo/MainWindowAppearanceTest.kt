@@ -203,6 +203,14 @@ class MainWindowAppearanceTest {
             assertEquals(tinted, fill())
             settings.saveTintWithTheme(false)
             assertEquals(standard, fill())
+            // A cold start with the tint on holds the tinted chrome before composition has idled (#1115).
+            settings.saveTintWithTheme(true)
+            val opened = Robolectric.buildActivity(MainActivity::class.java).create()
+            try {
+                assertEquals(tinted, compose.runOnIdle { (opened.get().window.decorView.background as ColorDrawable).color })
+            } finally {
+                opened.destroy()
+            }
         } finally {
             activity.pause().stop().destroy()
         }

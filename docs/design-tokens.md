@@ -152,40 +152,48 @@ terminal search payload and `markOnTerminal` stay as they are, and the keycaps k
 where a fresh install started the app and off after an update, so an existing installation's screen does not change
 unasked, and it follows the appearance the app resolves to now: the other appearance's slot is not consulted.
 
-The fills (`surface`, `selected`, `glass`, `glassSelected`, `raised`, `divider`) and the hairline edges (`glassEdge`,
-`selectedEdge`, `sliderKnobEdge`) keep the lightness they have in the standard Light or Dark palette, so the steps
-between surfaces stay (the backdrop a step below the sidebar, both below the pane header), and take the hue and chroma
-of the look's Background, lowered only where sRGB has no room for them:
-a near-black backdrop stays black and a white glass stays white. `text` and `onGlass` are the look's Foreground. The
-accent is the look's Cursor: a look has no accent role, and the Cursor is the one colour besides the ANSI set every
-look names as its own highlight. `onAccent` is the look's Foreground or Background, whichever lets the accent stay
-nearest its own lightness while both read. `focus` and `fieldFocus` are the accent. Every other ink keeps its standard
-colour (`secondary`, `disabled`, the state colours, `dangerText`), and a role a group leaves to another (`textOnRaised`,
-`actionText`, `placeholder`, `sliderKnob`) follows it here too. Two places that read the sheet's ink over the workspace
-now read the surface they sit on, so a tint reaches them: the pane caption (`backdrop.textOnRaised`, which Dark's
-palette now names as the sheet's raised text, so the screen is as before with the tint off) and the minimap's alert
-dots (the chrome glass's own state colours).
+The fills (`surface`, `selected`, `glass`, `glassSelected`, `raised`) and the hairline edges (`glassEdge`, `selectedEdge`)
+keep the lightness they have in the standard Light or Dark palette, so the steps between surfaces stay (the backdrop a
+step below the sidebar, both below the pane header), and take the hue and chroma of the look's Background, lowered only
+where sRGB has no room for them: a near-black backdrop stays black and a white glass stays white. The `divider` takes
+the look's hue and chroma at its standard lightness and is then moved in lightness until it reaches 1.2:1 against the
+surface, the selected row and the raised card. `sliderKnobEdge` keeps its lightness where a group names its own edge
+(Light); where a group leaves it to the knob (Dark), it follows `sliderKnob`.
+
+`text` and `onGlass` are the look's Foreground. The accent is the look's Cursor: a look has no accent role, and the
+Cursor is the one colour besides the ANSI set every look names as its own highlight. `onAccent` is the look's Foreground
+or Background, whichever lets the accent stay nearest its own lightness while both read. `focus` and `fieldFocus` are
+the accent. Every other ink keeps its standard colour (`secondary`, `disabled`, the state colours, `dangerText`), and a
+role a group leaves to another (`textOnRaised`, `actionText`, `placeholder`, `sliderKnob`, `sliderKnobEdge`) follows it
+here too. One place that read the sheet's ink over the workspace now reads the surface it sits on, so a tint reaches
+it: the pane caption (`backdrop.textOnRaised`, which Dark's palette now names as the sheet's raised text, so the screen
+is as before with the tint off).
 
 A colour that would not read is moved in lightness only (OKLCH, two thousandths at a time, as far as black or white)
 until it reads where it is drawn, measured on the byte a screen holds: `text` 4.5:1 on the surface, the selected row
-and the raised card, and `onGlass` on the glass and its selected cell; the accent 4.5:1 as text on the surface and
-the selected row (the pane caption, the activity reason) and 3:1 as a mark on the raised card and the glass; the
-state colours 3:1 on the surface, the selected row, the raised card and the glass; `onAccent` and `onDanger` 4.5:1
-on their fills; dividers at least 1.2:1 against the surface, the selected row and the raised card. `text` and the
-inks that keep their own colour move toward black under a light look and toward white under a dark one, the way the
-look's own text does; a divider and the accent move to the nearer side that reads, or the one that comes nearest;
-`onAccent` and `onDanger` move away from their fill; `disabled` is not moved at all. The backdrop's
-glass (the overview's rail discs) carries glyphs only, so nothing is asked of text there and its `onGlass` keeps its
-standard colour. `paneFocus` is the accent at 70 % over the backdrop, strengthened until it reaches 3:1 there.
-Server colors in the slot has nothing to take, so the standard Light or Dark tokens stay and the row says
-"Tint has no effect while this appearance uses Server colors." `TintTest` holds these floors for the four groups
-under the eight built-in looks and four saved ones, and that a light look leaves the workspace light and a dark
-one dark.
+and the raised card, and `onGlass` on the glass and its selected cell; `secondary` 4.5:1 on the surface, the selected
+row, the raised card and the glass; `dangerText` 4.5:1 on the surface, the selected row and the raised card;
+`textOnRaised` 4.5:1 on the raised card; `placeholder` 4.5:1 on the glass; the accent 4.5:1 as text on the surface, the
+selected row and the activity reason's well (the text colour at 7 % over the row) and 3:1 as a mark on the raised card,
+the glass and its selected cell; `actionText` 4.5:1 on the surface, the selected row, the raised card, the glass and
+its selected cell (it is the accent moved until it reads as an unfilled button's label, where the accent itself only
+clears marks); the state colours 3:1 on the surface, the selected row, the raised card and the glass; `onAccent` and
+`onDanger` 4.5:1 on their fills; dividers at least 1.2:1 against the surface, the selected row and the raised card.
+`text` and the inks that keep their own colour move toward black under a light look and toward white under a dark one,
+the way the look's own text does; a divider and the accent move to the nearer side that reads, or the one that comes
+nearest; `onAccent` and `onDanger` move away from their fill; `disabled` is not moved at all. The backdrop's glass (the
+overview's rail discs) carries glyphs only, so nothing is asked of text or marks there and its `onGlass` keeps its
+standard colour. `paneFocus` is whichever of chrome's and sidebar's accent reads better over the backdrop, at 70 % and
+strengthened, never past opaque, until it reaches 3:1 there. Server colors in the slot has nothing to take, so the
+standard Light or Dark tokens stay and the row says "Tint has no effect while this appearance uses Server colors."
+`TintTest` holds these floors for the four groups under the eight built-in looks and four saved ones, and that a light
+look leaves the workspace light and a dark one dark.
 
-Under the built-in looks with the switch on, measured by `TintTest`: Linen gives Light a `sidebar` surface of `#F3EBDD`
-and a `chrome` surface of `#F9F1E3` with the text `#392F28` and the accent `#8D4324`; Harbor gives Dark a `sidebar`
-surface of `#020D1B` and a `chrome` surface of `#05111F` with the text `#DCEAF6` and the accent `#7DF4DA`; Paper leaves
-the fills grey (`#ECECEC` for the `sidebar`) and every dark look leaves the backdrop black.
+Under the built-in looks with the switch on, measured by `TintTest.theBuiltInLooksMeasureAsDocumented`: Linen gives Light
+a `backdrop` surface of `#ECE4D6`, a `sidebar` surface of `#F3EBDD` and a `chrome` surface of `#F9F1E3`, with the text
+`#392F28`, the chrome accent `#8D4324` and the sidebar accent `#833A1B`; Harbor gives Dark a `sidebar` surface of
+`#020D1B` and a `chrome` surface of `#05111F` with the text `#DCEAF6` and the accent `#7DF4DA`; Paper leaves the fills
+grey (`#ECECEC` for the `sidebar`) and every dark look leaves the backdrop black.
 
 What the unit test `TokensContrastTest` holds, in both appearances and for every group, and for
 the raised card on the sheet and on the sidebar: text, secondary text and destructive text
@@ -343,7 +351,7 @@ The expanded navigation column has a `#E7ECF4` fill.
 | `scrim` | Laid over everything behind an open overlay. | `#000000` at 45 % | Tokens and Overlays boards (AK against PK read 40 %) | `#000000` at 23 % | M03 against M01: the pane behind the menu is dimmed by black at 23 % |
 | `raised` | A card that stands out of the sheet or the start screen. | `#15171D` | Tokens board "raised", the one value the redesign adds | `#FFFFFF` | derived: a step lighter than chrome |
 | `textOnRaised` | A paragraph in a card or a dialog. | `#C2C3C9` | Tokens board "textOnRaised", the overlay's secondary | `#3C3C40` | derived |
-| `paneFocus` | The edge of the pane that takes the keys. With Tint with theme on, both are the accent at 70 % over the backdrop, strengthened until it reaches 3:1 there (Tint with theme, above). | `#7FA6F5` at 70 % | derived: chrome's accent at 70 %, the strength the app uses today | `#1D4B93` at 70 % | derived (#1113): the light sidebar's accent at Dark's strength; chrome's #205CC1 reaches only 2.93 over the light backdrop |
+| `paneFocus` | The edge of the pane that takes the keys. With Tint with theme on, whichever of chrome's and sidebar's accent reads better over the backdrop, at 70 %, strengthened (never past opaque) until it reaches 3:1 there (Tint with theme, above). | `#7FA6F5` at 70 % | derived: chrome's accent at 70 %, the strength the app uses today | `#1D4B93` at 70 % | derived (#1113): the light sidebar's accent at Dark's strength; chrome's #205CC1 reaches only 2.93 over the light backdrop |
 | `markOnTerminal` | The pane handle's pill, the corner grip's arc and a torn pane's pill, drawn over the terminal (#1153). | the applied terminal look's Foreground at 55 % | derived: as strong as it takes to reach 3:1 on the look's Background; under Server colors `#FFFFFF` at 55 %, the backdrop's text | the applied terminal look's Foreground at 55 % | derived: the same; under Server colors `#171C26` at 55 %, the backdrop's text |
 
 The Settings categories use 20dp monochrome line icons. The open category takes the

@@ -13,11 +13,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.HostConnection
+import io.github.yhzion.velo.PaletteSlot
 import io.github.yhzion.velo.TerminalFont
 import io.github.yhzion.velo.cellLineHeight
-import io.github.yhzion.velo.PaletteSlot
-import io.github.yhzion.velo.terminalPresets
 import io.github.yhzion.velo.effectiveLineHeight
+import io.github.yhzion.velo.terminalPresets
 import kotlin.math.ceil
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
 import io.github.yhzion.velo.fidelity.HostActivityRule

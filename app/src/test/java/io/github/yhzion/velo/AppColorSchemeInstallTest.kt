@@ -78,6 +78,19 @@ class AppColorSchemeInstallTest {
         assertFalse(Settings(prefs).tintWithTheme)
     }
 
+    /** #1115: a tint the person turned off while the first write was pending is not turned back on by the retry. */
+    @Test fun anExplicitTintOffSurvivesTheFreshInstallRetry() {
+        installed(100, 100)
+        val local = FakePrefs().apply { commitsFail = true }
+        val profile = profileWith(local)
+        assertEquals(Dark, AppColorScheme.initialize(profile))
+        local.commitsFail = false
+        Settings(local).saveTintWithTheme(false)
+        assertEquals(Auto, AppColorScheme.initialize(profile))
+        local.crash()
+        assertFalse(Settings(local).tintWithTheme)
+    }
+
     @Test fun aNewProfileInstalledAfterThePackageUpdateKeepsAutoOnRestart() {
         installed(200, 100)
         val local = FakePrefs()

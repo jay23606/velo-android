@@ -50,6 +50,8 @@ import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.PaneAddress
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.TailnetState
+import io.github.yhzion.velo.TerminalPalette
+import io.github.yhzion.velo.TerminalRole
 import io.github.yhzion.velo.core.BlockInfo
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.Remote
@@ -471,13 +473,13 @@ private fun AttachmentScene() = VeloTheme(UiSize.Medium) {
 
 /** The panes of the shown tab as the boards split them, each a card with the Pane board's sample text. */
 @Composable
-internal fun ColumnScope.ScenePanes(shape: Shape, threePanes: Boolean, docked: Boolean) {
+internal fun ColumnScope.ScenePanes(shape: Shape, threePanes: Boolean, docked: Boolean, inks: ((Color) -> Color)? = null) {
     val gap = VeloTheme.sizes.gap
     val radius = VeloTheme.radii.pane
     @Composable
     fun Pane(n: Int, variant: List<List<Seg>>, focused: Boolean, fontSize: Float, modifier: Modifier) {
         Column(modifier.testTag("pane-$n").paneFrame(focused, radius).padding(12.dp)) {
-            PaneText(variant, fontSize, Modifier.testTag("pane-$n-text"))
+            PaneText(variant, fontSize, Modifier.testTag("pane-$n-text"), inks)
         }
     }
     if (!threePanes) {
@@ -595,19 +597,35 @@ private val LogLines = listOf(
  * (tools/fidelity/exceptions.json); drawn alike, it keeps the whole-screen comparison to the rest.
  */
 @Composable
-internal fun PaneText(lines: List<List<Seg>>, fontSize: Float, modifier: Modifier) {
+internal fun PaneText(lines: List<List<Seg>>, fontSize: Float, modifier: Modifier, inks: ((Color) -> Color)? = null) {
     val text = buildAnnotatedString {
         lines.forEachIndexed { i, line ->
             if (i > 0) append('\n')
             append("\n" + " ".repeat(8))
-            for (seg in line) withStyle(SpanStyle(color = seg.color, fontWeight = if (seg.bold) FontWeight.SemiBold else null, background = seg.back ?: Color.Unspecified)) {
+            for (seg in line) withStyle(SpanStyle(color = inks?.invoke(seg.color) ?: seg.color, fontWeight = if (seg.bold) FontWeight.SemiBold else null, background = seg.back?.let { inks?.invoke(it) ?: it } ?: Color.Unspecified)) {
                 append(seg.text)
             }
             append("\n" + " ".repeat(6))
         }
     }
-    Text(text, modifier, style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSize.sp, lineHeight = 1.55.em, color = Ink),
+    Text(text, modifier, style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSize.sp, lineHeight = 1.55.em, color = inks?.invoke(Ink) ?: Ink),
         softWrap = false, maxLines = Int.MAX_VALUE)
+}
+
+/**
+ * The sample text's dark inks mapped onto the roles of [look] (#1115), so a capture with a look applied shows the sample
+ * terminal in the look's own colours. Server colors has no colours: the sample keeps its dark inks.
+ */
+internal fun terminalInks(look: TerminalPalette): (Color) -> Color {
+    if (look.colors.size != TerminalRole.entries.size) return { it }
+    fun role(role: TerminalRole) = Color(0xFF000000.toInt() or look[role])
+    val inks = mapOf(
+        Ink to role(TerminalRole.Foreground), Dim to role(TerminalRole.BrightBlack), Blue to role(TerminalRole.Blue),
+        Green to role(TerminalRole.Green), Yellow to role(TerminalRole.Yellow), Red to role(TerminalRole.Red),
+        Purple to role(TerminalRole.Magenta), Orange to role(TerminalRole.BrightRed), Rule to role(TerminalRole.BrightBlack),
+        Color.Black to role(TerminalRole.Background),
+    )
+    return { inks[it] ?: it }
 }
 
 private val NoActions = SidebarActions(

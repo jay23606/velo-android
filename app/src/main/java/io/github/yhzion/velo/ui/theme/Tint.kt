@@ -5,13 +5,13 @@ import androidx.compose.ui.graphics.toArgb
 import io.github.yhzion.velo.TerminalPalette
 import io.github.yhzion.velo.TerminalRole
 import io.github.yhzion.velo.terminalContrast
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cbrt
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -190,8 +190,10 @@ private class Tint(look: TerminalPalette) {
         val text = reading(ink, inkSide, textFloors(listOf(surface, selected, raised))).argb
         val onGlass = if (glassText) reading(ink, inkSide, textFloors(onGlassGrounds)).argb else base.onGlass.toArgb()
         val secondary = reading(own(base.secondary), inkSide, textFloors(behind)).argb
-        // Read as text too where a group writes in it: the pane caption on chrome, the activity reason on the sidebar.
-        val accentFloors = textFloors(listOf(surface, selected)) + markFloors(listOf(raised) + onGlassGrounds)
+        // The activity reason sits in a well of the text colour at 7 % over the row (ActivityRows): the accent reads there too.
+        val wells = listOf(markOver(text, surface, ActivityWellAlpha), markOver(text, selected, ActivityWellAlpha))
+        // Read as text too where a group writes in it: the zoom label on the backdrop, the activity reason on the sidebar.
+        val accentFloors = textFloors(listOf(surface, selected) + wells) + markFloors(listOf(raised) + onGlassGrounds)
         // The look's own text or ground sits on the accent: the one that lets the accent stay nearest its own lightness
         // while it reads there, as the thumb of a toggle or the glyph of a segment that is on must.
         var accentFit: Reading? = null
@@ -199,8 +201,8 @@ private class Tint(look: TerminalPalette) {
         for (on in listOf(foreground, background)) {
             val candidate = nearest(accent, accentFloors + Floor(on, TintTextFloor))
             val best = accentFit
-            fun farther() = abs(candidate.lightness - accent.lightness) < abs(best!!.lightness - accent.lightness)
-            if (best == null || (candidate.reads && !best.reads) || (candidate.reads == best.reads && farther())) {
+            fun nearer() = abs(candidate.lightness - accent.lightness) < abs(best!!.lightness - accent.lightness)
+            if (best == null || (candidate.reads && !best.reads) || (candidate.reads == best.reads && nearer())) {
                 accentFit = candidate
                 onAccentInk = on
             }
@@ -214,7 +216,9 @@ private class Tint(look: TerminalPalette) {
         val danger = state(base.danger)
         val onDanger = reading(own(base.onDanger), away(own(base.onDanger), danger), textFloors(listOf(danger))).argb
         val dangerText = reading(own(base.dangerText), inkSide, textFloors(listOf(surface, selected, raised))).argb
-        // A role the base group leaves to another follows it here too; one it names keeps its own colour.
+        // An unfilled action's label sits on every surface a button can be drawn on, glass included (PaneArea's Reconnect),
+        // so it is the accent moved in lightness until it reads as text there, where the accent itself only clears marks.
+        val buttonGrounds = textFloors(listOf(surface, selected, raised) + onGlassGrounds)
         val knob = if (base.sliderKnob == base.onAccent) Color(onAccent) else base.sliderKnob
         return SurfaceColors(
             surface = Color(surface),
@@ -238,10 +242,10 @@ private class Tint(look: TerminalPalette) {
             raised = Color(raised),
             textOnRaised = if (base.textOnRaised == base.secondary) Color(secondary)
                 else Color(reading(own(base.textOnRaised), inkSide, textFloors(listOf(raised))).argb),
-            actionText = if (base.actionText == base.accent) Color(accentRgb)
-                else Color(reading(own(base.actionText), inkSide, textFloors(listOf(surface, selected))).argb),
-            placeholder = if (!glassText || base.placeholder == base.secondary) Color(secondary)
-                else Color(reading(own(base.placeholder), inkSide, textFloors(listOf(glass))).argb),
+            actionText = if (base.actionText == base.accent) Color(reading(accentRgb.toOklch(), inkSide, buttonGrounds).argb)
+                else Color(reading(own(base.actionText), inkSide, buttonGrounds).argb),
+            placeholder = if (base.placeholder == base.secondary) Color(secondary)
+                else Color(reading(own(base.placeholder), inkSide, if (glassText) textFloors(listOf(glass)) else emptyList()).argb),
             focus = Color(accentRgb),
             fieldFocus = Color(accentRgb),
             sliderKnob = knob,
@@ -251,6 +255,8 @@ private class Tint(look: TerminalPalette) {
 }
 
 private const val PaneFocusAlpha = 0.70f
+/** The strength of the text colour in the well behind an activity row's reason (ActivityRows). */
+private const val ActivityWellAlpha = 0.07f
 
 /**
  * [VeloColors] with Tint with theme on, under the terminal look of the appearance's slot (#1115): the workspace groups

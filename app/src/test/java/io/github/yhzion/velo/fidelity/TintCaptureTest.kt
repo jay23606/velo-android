@@ -114,7 +114,7 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
             WorkspaceFrame(
                 basis, SidebarPlace.Beside, panes, conn, down = false, paneMenu = false, overviewOpen = false,
                 page = RailPage(1, 4), railOnLeft = RightRail.onLeft,
-                paneArea = { ScenePanes(basis.shape, basis.threePanes, docked = true) },
+                paneArea = { ScenePanes(basis.shape, basis.threePanes, docked = true, inks = terminalInks(fake.settings.terminalPalettes.activeFor(appearance))) },
                 caption = { modifier ->
                     PaneCaption(tabOf(basis.state, Agents, basis.shown), connected = true, basis.readState,
                         host = basis.state.server, modifier = modifier)

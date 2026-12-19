@@ -96,6 +96,14 @@ class TintTest {
             need("textOnRaised", c.textOnRaised, c.raised, TintTextFloor)
             need("onAccent", c.onAccent, c.accent, TintTextFloor)
             need("onDanger", c.onDanger, c.danger, TintTextFloor)
+            // The activity reason sits in a well of the text colour at 7 % over the row (ActivityRows.kt:227).
+            for (row in listOf(c.surface, c.selected)) {
+                need("accent in the reason well", c.accent, Color(0xFF000000.toInt() or markOver(c.text.toArgb(), row.toArgb(), 0.07f)), TintTextFloor)
+            }
+            // An unfilled action's label is text on every surface a button is drawn on, glass included (PaneArea's Reconnect).
+            for (fill in listOf(c.surface, c.selected, c.raised) + if (name != "backdrop") listOf(c.glass, c.glassSelected) else emptyList()) {
+                need("actionText", c.actionText, fill, TintTextFloor)
+            }
             // The pane caption and the activity reason are written in the accent.
             need("accent as text", c.accent, c.surface, TintTextFloor)
             need("accent as text", c.accent, c.selected, TintTextFloor)
@@ -191,8 +199,9 @@ class TintTest {
                 assertEquals("${look.name} $name text", opaque(look[TerminalRole.Foreground]), group(tinted, name).text)
                 val cursor = opaque(look[TerminalRole.Cursor])
                 val c = group(tinted, name)
+                val wells = listOf(c.surface, c.selected).map { Color(0xFF000000.toInt() or markOver(c.text.toArgb(), it.toArgb(), 0.07f)) }
                 // Moved only where the look's own cursor would not read as the text some groups write in the accent.
-                if (contrast(cursor, c.surface) >= TintTextFloor && contrast(cursor, c.selected) >= TintTextFloor) {
+                if ((listOf(c.surface, c.selected) + wells).all { contrast(cursor, it) >= TintTextFloor }) {
                     assertEquals("${look.name} $name accent", cursor, c.accent)
                 } else {
                     assertTrue("${look.name} $name accent moved", cursor != c.accent)
@@ -235,7 +244,8 @@ class TintTest {
             val text = worst(c.text, listOf(c.surface, c.selected, c.raised).map { it to TintTextFloor })
             assertTrue("$name text reads $text", text >= 1 && text < 1.06)
             val onGlass = if (name != "backdrop") listOf(c.glass to TintMarkFloor, c.glassSelected to TintMarkFloor) else emptyList()
-            val accent = worst(c.accent, listOf(c.surface to TintTextFloor, c.selected to TintTextFloor, c.raised to TintMarkFloor) + onGlass)
+            val wells = listOf(c.surface, c.selected).map { Color(0xFF000000.toInt() or markOver(c.text.toArgb(), it.toArgb(), 0.07f)) to TintTextFloor }
+            val accent = worst(c.accent, listOf(c.surface to TintTextFloor, c.selected to TintTextFloor, c.raised to TintMarkFloor) + wells + onGlass)
             assertTrue("$name accent reads $accent", accent >= 1 && accent < 1.06)
             // Hue and chroma stay: only the lightness moved, toward white under a dark look.
             assertTrue("${c.text}", c.text.toArgb().toOklch().lightness >= 0x767676.toOklch().lightness)
@@ -251,7 +261,8 @@ class TintTest {
         // The Light chrome takes its action label from the accent, its hint from the secondary and its knob from what
         // sits on the accent; the text on its raised card is a colour of its own, and reads as it is.
         val chrome = tinted.chrome
-        assertEquals(chrome.accent, chrome.actionText)
+        // The unfilled action's label is the accent itself only where the accent already reads on the glass it buttons sit on.
+        assertEquals(listOf(chrome.glass, chrome.glassSelected).all { contrast(chrome.accent, it) >= TintTextFloor }, chrome.actionText == chrome.accent)
         assertEquals(VeloPalettes.light.chrome.textOnRaised, chrome.textOnRaised)
         assertEquals(chrome.secondary, chrome.placeholder)
         assertEquals(chrome.onAccent, chrome.sliderKnob)
@@ -285,6 +296,25 @@ class TintTest {
         assertFalse(plain.sidebar == tinted.sidebar)
     }
 
+
+    /** The numbers docs/design-tokens.md quotes are the ones the derivation gives, byte for byte. */
+    @Test fun theBuiltInLooksMeasureAsDocumented() {
+        val linen = VeloPalettes.light.withTint(look("linen"))
+        assertEquals(0xFFECE4D6.toInt(), linen.backdrop.surface.toArgb())
+        assertEquals(0xFFF3EBDD.toInt(), linen.sidebar.surface.toArgb())
+        assertEquals(0xFFF9F1E3.toInt(), linen.chrome.surface.toArgb())
+        assertEquals(0xFF392F28.toInt(), linen.chrome.text.toArgb())
+        assertEquals(0xFF8D4324.toInt(), linen.chrome.accent.toArgb())
+        assertEquals(0xFF833A1B.toInt(), linen.sidebar.accent.toArgb())
+        assertEquals(0xFF8B4122.toInt(), linen.chrome.actionText.toArgb())
+        val harbor = VeloPalettes.dark.withTint(look("harbor"))
+        assertEquals(0xFF000000.toInt(), harbor.backdrop.surface.toArgb())
+        assertEquals(0xFF020D1B.toInt(), harbor.sidebar.surface.toArgb())
+        assertEquals(0xFF05111F.toInt(), harbor.chrome.surface.toArgb())
+        assertEquals(0xFFDCEAF6.toInt(), harbor.chrome.text.toArgb())
+        assertEquals(0xFF7DF4DA.toInt(), harbor.chrome.accent.toArgb())
+        assertEquals(0xFFECECEC.toInt(), VeloPalettes.light.withTint(look("paper")).sidebar.surface.toArgb())
+    }
     @Test fun serverColorsLeavesThePaletteAsItIs() {
         assertSame(VeloPalettes.light, VeloPalettes.light.withTint(TerminalPalette.Remote))
         assertSame(VeloPalettes.dark, VeloPalettes.dark.withTint(TerminalPalette.Remote))
@@ -293,5 +323,16 @@ class TintTest {
     @Test fun aLightLookKeepsTheWorkspaceLightAndADarkOneDark() {
         for (look in lightLooks) for (name in groups) assertTrue("${look.name} $name", group(VeloPalettes.light.withTint(look), name).isLight)
         for (look in darkLooks) for (name in groups) assertFalse("${look.name} $name", group(VeloPalettes.dark.withTint(look), name).isLight)
+    }
+
+    /** The focused pane's outline takes one of the look's accents; the untinted outlines equal no built-in cursor. */
+    @Test fun thePaneFocusOutlineFollowsTheLooksAccent() {
+        for (look in lightLooks + darkLooks) {
+            val tinted = base(look).withTint(look)
+            val outline = tinted.paneFocus.copy(alpha = 1f)
+            assertTrue("${look.name} paneFocus", outline == tinted.chrome.accent || outline == tinted.sidebar.accent)
+            assertTrue("${look.name} paneFocus alpha ${tinted.paneFocus.alpha}", tinted.paneFocus.alpha >= 0.70f)
+            assertTrue("${look.name} moves the outline off the untinted ink", tinted.paneFocus != base(look).paneFocus)
+        }
     }
 }

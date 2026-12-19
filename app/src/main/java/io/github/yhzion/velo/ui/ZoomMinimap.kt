@@ -331,7 +331,7 @@ internal fun ZoomMinimap(
     LaunchedEffect(enabled) { if (!enabled) openFor = null }
     var at by remember { mutableStateOf<IntRect?>(null) }
     val shape = rounded(unit * 6 * height / MiniHeight)
-    // The dots take this glass's own state colours: under a tint they are the look's, not the sheet's (#1115).
+    val sheet = VeloTheme.colors.sheet
     // The pane chrome's glass, on any surface: the backdrop's mid-grey glass, made for a dark glyph, sinks the
     // secondary lines (1.38:1) and the accent cell (1.70:1); on the chrome's dark glass they stand at 4.6 and 5.8.
     val glass = VeloTheme.colors.chrome
@@ -411,7 +411,7 @@ internal fun ZoomMinimap(
                 for (cell in map.cells) {
                     val r = cell.rect
                     if (r.width * size.width <= 2 * edge || r.height * size.height <= 2 * edge) continue
-                    val tint = cell.alert?.let(::tileDot)?.let { dotTint(it, glass.accent, glass.warning, glass.danger) } ?: continue
+                    val tint = cell.alert?.let(::tileDot)?.let { dotTint(it, sheet.accent, sheet.warning, sheet.danger) } ?: continue
                     // At the cell's upper end corner, ringed in the minimap's glass.
                     val x = if (rtl) r.left * size.width + dot / 2 else r.right * size.width - dot / 2
                     val center = Offset(x, r.top * size.height + dot / 2)
