@@ -610,10 +610,13 @@ open class HostConnection(
 
     /**
      * The palette of the slot of the app's resolved appearance ([CoreEnv.isDark], #1116): an empty list, for Server colors,
-     * clears a local palette a core still holds, so the remote default returns.
+     * clears a local palette a core still holds, so the remote default returns. Each slot's look goes first, so that the
+     * core knows a block that kept a look of this phone's from before, as the other appearance's (#1158).
      */
-    fun pushTerminalPalette() =
+    fun pushTerminalPalette() {
+        setting(TERMINAL_LOOKS_SETTING, env.settings.terminalPalettes.looksWire())
         setting(TERMINAL_PALETTE_SETTING, env.settings.terminalPalettes.activeFor(env.isDark).wire())
+    }
 
     /**
      * The cursor's shape, Force style, thickness, corners and smooth movement (#652, #906). Sent on connect and again

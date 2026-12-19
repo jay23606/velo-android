@@ -18,9 +18,12 @@ test "theme rules: the palette goes to an owned block once its stream said what 
     try testing.expectEqual(rules.Action.none, s.action(true, false, 1, false));
     // Another palette is.
     try testing.expectEqual(rules.Action.palette, s.action(true, true, 2, false));
+    // A link that dropped may have lost it: the same palette goes again.
+    s.linkLost();
+    try testing.expectEqual(rules.Action.palette, s.action(true, true, 1, false));
 }
 
-test "theme rules: a block this client owns again is asked again, and a theme that may be its own is sent back until it was" {
+test "theme rules: a block this client owns again is asked again, and a theme that may be its own is sent back once until answered" {
     var s: rules.State = .{ .told = 3 };
     try testing.expectEqual(rules.Action.none, s.action(true, true, 3, false));
     s.lost();
@@ -31,7 +34,24 @@ test "theme rules: a block this client owns again is asked again, and a theme th
     try testing.expectEqual(rules.Action.restore, s.action(true, true, null, true));
     try testing.expectEqual(rules.Action.restore, s.action(false, false, null, true));
     try testing.expectEqual(rules.Action.none, s.action(true, true, null, false));
-    // Rex's theme sent back leaves nothing asked for: the same palette would be told again.
-    s.restored();
+    // Sent: not again while its answer is on its way, and another request's answer is not its.
+    s.restoreQueued(40);
+    try testing.expectEqual(rules.Action.none, s.action(true, true, null, true));
+    try testing.expect(!s.restored(39));
+    try testing.expectEqual(rules.Action.none, s.action(true, true, null, true));
+    // Its answer leaves nothing asked for: the same palette would be told again.
+    try testing.expect(s.restored(40));
     try testing.expectEqual(rules.Action.palette, s.action(true, true, 3, false));
+}
+
+test "theme rules: a palette told after a restore makes the restore's answer count for nothing, and a dropped link sends it again" {
+    var s: rules.State = .{};
+    s.restoreQueued(7);
+    s.toldPalette(2);
+    try testing.expect(!s.restored(7));
+    try testing.expectEqual(@as(?u32, 2), s.told);
+    // A restore lost with the link goes again on the next one.
+    s.restoreQueued(9);
+    s.linkLost();
+    try testing.expectEqual(rules.Action.restore, s.action(true, true, null, true));
 }

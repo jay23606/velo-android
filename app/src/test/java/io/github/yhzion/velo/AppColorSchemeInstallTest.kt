@@ -321,6 +321,9 @@ class AppColorSchemeInstallTest {
             connection.pushTerminalPalette()
             assertEquals(listOf("""{"op":"setting","key":"terminalPalette","value":${paper.wire()}}"""),
                 commands.filter { "terminalPalette" in it })
+            // Both slots' looks go first, Light then Dark: a block may hold the other one from before (#1158).
+            assertEquals("""{"op":"setting","key":"terminalLooks","value":[${paper.wire()},${selection.wire()}]}""",
+                commands.first())
             commands.clear()
             env.isDark = true
             connection.pushSettings()
