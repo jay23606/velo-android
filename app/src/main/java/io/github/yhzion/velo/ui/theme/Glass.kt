@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RenderEffect
@@ -53,13 +52,15 @@ import kotlin.math.roundToInt
 //    picture comes from Backdrop.kt; the blur is done by the app's own renderer.
 
 /**
- * In-window glass of the surface this is on: its fill ([selected]: the fill of a selected cell)
- * and its edge, clipped to [shape].
+ * In-window glass of the surface this is on. A [selected] button gets the selected fill and
+ * solid selected edge instead of the ordinary gradient rim.
  */
 @Composable
 fun Modifier.glass(shape: Shape = Capsule, selected: Boolean = false): Modifier {
     val c = VeloTheme.surface
-    return glass(c, shape, VeloTheme.sizes.edge, selected)
+    val edge = VeloTheme.sizes.edge
+    return if (selected) clip(shape).background(c.glassSelected).border(edge, c.selectedEdge, shape)
+    else glass(c, shape, edge)
 }
 
 /**
@@ -77,8 +78,7 @@ fun Modifier.glassControl(shape: Shape = Capsule, ring: Color? = null): Modifier
 
 /** [glass] with the colours and the edge width given, for callers outside a composition's read of the theme. */
 fun Modifier.glass(colors: SurfaceColors, shape: Shape, edge: Dp, selected: Boolean = false): Modifier =
-    clip(shape).background(if (selected) colors.glassSelected else colors.glass)
-        .border(edge, if (selected) SolidColor(colors.selectedEdge) else glassEdge(colors), shape)
+    clip(shape).background(if (selected) colors.glassSelected else colors.glass).border(edge, glassEdge(colors), shape)
 
 /**
  * The edge of glass: on dark glass the Duo lights the rim at the top and the bottom and leaves

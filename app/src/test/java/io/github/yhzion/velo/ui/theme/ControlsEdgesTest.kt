@@ -58,11 +58,11 @@ class ControlsEdgesTest {
 
     private val sheet = VeloPalettes.dark.sheet
 
-    /** [content] on the sheet's colours over [under]: what a control with no fill of its own lets show. */
-    private fun show(under: Color = sheet.surface, content: @Composable () -> Unit) {
+    /** [content] on [surface] over [under]: what a control with no fill of its own lets show. */
+    private fun show(under: Color = sheet.surface, surface: SurfaceColors = sheet, content: @Composable () -> Unit) {
         compose.setContent {
             VeloTheme(UiSize.Medium) {
-                VeloSurface(VeloTheme.colors.sheet) {
+                VeloSurface(surface) {
                     Column(Modifier.fillMaxSize().background(under).padding(24.dp)) { content() }
                 }
             }
@@ -216,18 +216,19 @@ class ControlsEdgesTest {
         assertEquals(sheet.surface, other[8, other.height / 2])
     }
 
-    /** #1188: a selected glass button (rail Sidebar, current session chip) draws the selected-edge ring. */
+    /** The rail uses chrome, not the settings sheet. */
     @Test fun aSelectedGlassButtonDrawsTheSelectedEdgeRing() {
-        show {
+        val chrome = VeloPalettes.dark.chrome
+        show(under = chrome.surface, surface = chrome) {
             GlassIconButton(Icons.Default.MoreHoriz, "Chosen", {}, Modifier.testTag("chosen"), selected = true)
             GlassIconButton(Icons.Default.MoreHoriz, "Other", {}, Modifier.testTag("other"))
         }
         val chosen = pixels("chosen")
         val other = pixels("other")
         val mid = chosen.height / 2
-        assertEquals("the ring around a selected glass button", sheet.selectedEdge, chosen[1, mid])
-        assertEquals("the selected fill inside the ring", sheet.glassSelected, chosen[8, mid])
-        assertTrue("no selected ring on an unselected glass button", sheet.selectedEdge != other[1, other.height / 2])
-        assertEquals(sheet.glass, other[8, other.height / 2])
+        assertEquals("the ring around a selected glass button", chrome.selectedEdge, chosen[1, mid])
+        assertEquals("the selected fill inside the ring", chrome.glassSelected, chosen[8, mid])
+        assertTrue("no selected ring on an unselected glass button", chrome.selectedEdge != other[1, other.height / 2])
+        assertEquals(chrome.glass, other[8, other.height / 2])
     }
 }
