@@ -43,6 +43,9 @@ pub const Owner = struct {
     /// on a failure that retrying cannot fix (an ssh dial would start a new login and
     /// ask the user again). The stream then waits as after a failed attempt. Null: always.
     may_dial: ?*const fn (ctx: *anyopaque) bool = null,
+    /// The stream said its first `resize` since its snapshot, once per snapshot: the theme Rex
+    /// had for the block was announced with it (#1158). Null: not told.
+    opened: ?*const fn (ctx: *anyopaque) void = null,
 };
 
 /// Reconnect delay for a host that keeps failing to connect: 1 s, 2 s, 4 s and 8 s, then as
@@ -238,6 +241,7 @@ pub const Consumer = struct {
                 .background = t.background,
                 .cursor = t.cursor,
                 .palette = t.palette,
+                .scheme = t.scheme,
             }),
             .child_exited => {},
         }
@@ -369,6 +373,8 @@ pub const DataStream = struct {
         /// REJECT `busy`s in a row, counted apart from `attempt`: the host answers a busy one, so
         /// neither kind of try lengthens the other's gap (#801).
         busy_attempt: u32 = 0,
+        /// `opened` was told for the stream's current snapshot.
+        opened: bool = false,
     };
 
     const Outcome = enum { finished, retry_soon, retry_backoff, retry_busy };
@@ -519,6 +525,7 @@ pub const DataStream = struct {
                 if (!resuming) {
                     st.nonce = w.nonce;
                     st.consumer.begin(w.nonce);
+                    st.opened = false;
                     self.restored.store(false, .release);
                 } else if (st.consumer.restored) {
                     // The server goes on with the stream the pane holds. A program that waits for the person
@@ -562,6 +569,7 @@ pub const DataStream = struct {
                 self.markLive();
                 self.pollTitle(st);
             }
+            self.noteOpen(st);
         }
     }
 
@@ -589,6 +597,14 @@ pub const DataStream = struct {
         self.lock.lock();
         defer self.lock.unlock();
         if (self.dialing == conn) self.dialing = null;
+    }
+
+    /// Tell the owner once per snapshot that the stream said its first `resize` (#1158): the
+    /// theme Rex had for the block came with it, or every color is built in.
+    fn noteOpen(self: *DataStream, st: *State) void {
+        if (st.opened or !self.pane.streamOpen()) return;
+        st.opened = true;
+        if (self.owner.opened) |tell| tell(self.owner.ctx);
     }
 
     fn pollTitle(self: *DataStream, st: *State) void {

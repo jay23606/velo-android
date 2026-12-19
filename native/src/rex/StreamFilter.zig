@@ -6,13 +6,15 @@ const std = @import("std");
 const json = std.json;
 const Allocator = std.mem.Allocator;
 const model = @import("model.zig");
+const pane = @import("pane");
 
 pub const PaletteEntry = struct { u8, [3]u8 }; // (index, rgb)
 
 pub const RexMessage = union(enum) {
     resize: struct { cols: u16, rows: u16, cell_w_px: u32, cell_h_px: u32 },
-    /// `palette` is valid only during the `message` callback.
-    theme: struct { foreground: ?[3]u8, background: ?[3]u8, cursor: ?[3]u8, palette: []const PaletteEntry },
+    /// `palette` is valid only during the `message` callback. `scheme` is what programs in the
+    /// terminal can ask for, and null when the terminal decides from `background` (#1158).
+    theme: struct { foreground: ?[3]u8, background: ?[3]u8, cursor: ?[3]u8, palette: []const PaletteEntry, scheme: ?pane.Scheme },
     child_exited: i32,
 };
 
@@ -185,6 +187,7 @@ pub const StreamFilter = struct {
                 .background = parseColor(model.str(model.get(root, "background")) orelse ""),
                 .cursor = parseColor(model.str(model.get(root, "cursor")) orelse ""),
                 .palette = self.palette[0..n],
+                .scheme = std.meta.stringToEnum(pane.Scheme, model.str(model.get(root, "scheme")) orelse ""),
             } };
         }
 

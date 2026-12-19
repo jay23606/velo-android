@@ -5,6 +5,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("c");
 const Keys = @import("Keys.zig");
+const Contrast = @import("Contrast.zig");
 
 pub const is_android = builtin.abi.isAndroid();
 const Renderer = if (is_android) @import("Renderer.zig") else void;
@@ -76,12 +77,22 @@ pub const GlyphSource = struct {
     }
 };
 
+/// Whether a theme is for light or dark surroundings: what programs in the terminal can ask
+/// for (the `scheme` of Rex's `theme` message, #1158).
+pub const Scheme = enum { light, dark };
+
+/// A change to one of the 256 palette colors: its index and its RGB.
+pub const PaletteChange = struct { u8, [3]u8 };
+
 pub const Theme = struct {
     foreground: ?[3]u8 = null,
     background: ?[3]u8 = null,
     cursor: ?[3]u8 = null,
     /// (index, rgb) overrides of the 256-color palette.
-    palette: []const struct { u8, [3]u8 } = &.{},
+    palette: []const PaletteChange = &.{},
+    /// Whether the theme is for light or dark surroundings; null when the terminal decides
+    /// from `background` (#1158).
+    scheme: ?Scheme = null,
 };
 
 /// Local terminal defaults. Rex still owns the rest of the 256-colour palette.
@@ -91,6 +102,61 @@ pub const TerminalPalette = struct {
     cursor: [3]u8,
     selection: [3]u8,
     ansi: [16][3]u8,
+
+    /// Whether the palette is for light or dark surroundings, as the app's `isLight` counts it
+    /// (#1158): light when its background is the lighter of its two default colors by WCAG
+    /// relative luminance.
+    pub fn scheme(self: TerminalPalette) Scheme {
+        return if (Contrast.luminance(self.background) > Contrast.luminance(self.foreground)) .light else .dark;
+    }
+};
+
+/// How many palettes asked for a block are watched for on its stream, the latest (#1158): one
+/// sent just before another comes back after it.
+const sent_themes_max = 8;
+
+/// The colors of a terminal palette as this client asks Rex for them with
+/// `com.superlogical.terminal.set_theme`, and as the server then sends them back to every
+/// client of the block (#1158).
+pub const SentTheme = struct {
+    foreground: [3]u8,
+    background: [3]u8,
+    cursor: [3]u8,
+    ansi: [16][3]u8,
+    scheme: Scheme,
+
+    fn of(palette: TerminalPalette) SentTheme {
+        return .{
+            .foreground = palette.foreground,
+            .background = palette.background,
+            .cursor = palette.cursor,
+            .ansi = palette.ansi,
+            .scheme = palette.scheme(),
+        };
+    }
+
+    /// Whether a `theme` message says these colors and no others.
+    fn saidBy(self: SentTheme, theme: Theme) bool {
+        if (!std.meta.eql(theme.foreground, @as(?[3]u8, self.foreground))) return false;
+        if (!std.meta.eql(theme.background, @as(?[3]u8, self.background))) return false;
+        if (!std.meta.eql(theme.cursor, @as(?[3]u8, self.cursor))) return false;
+        if (theme.scheme != self.scheme) return false;
+        if (theme.palette.len != self.ansi.len) return false;
+        for (theme.palette, self.ansi, 0..) |change, color, index| {
+            if (@as(usize, change[0]) != index or !std.meta.eql(change[1], color)) return false;
+        }
+        return true;
+    }
+};
+
+/// What Rex announced for the block last, as `rexTheme` copies it out (#1158): the first `n` of
+/// the changes the caller lent hold its palette changes.
+pub const RexTheme = struct {
+    foreground: ?[3]u8 = null,
+    background: ?[3]u8 = null,
+    cursor: ?[3]u8 = null,
+    scheme: ?Scheme = null,
+    n: usize = 0,
 };
 
 /// A cursor shape the person can choose (Appearance › Cursor style, setting `cursor`).
@@ -698,13 +764,34 @@ pub const Pane = struct {
     cursor_look: CursorLook = .{},
 
     /// Keep the latest Rex theme even while the local palette is active. A new
-    /// snapshot needs both to reapply the defaults to the replacement terminal.
+    /// snapshot needs both to reapply the defaults to the replacement terminal. A theme
+    /// message that says the colors this client asked the server for is not kept (#1158).
     theme_fg: ?[3]u8 = null,
     theme_bg: ?[3]u8 = null,
     theme_cursor: ?[3]u8 = null,
     palette: [256]c.GhosttyColorRgb = undefined,
     palette_set: bool = false,
     terminal_palette: ?TerminalPalette = null,
+    /// The scheme of that theme and its palette changes as Rex announced them (the first
+    /// `theme_changes_len`): what clearing the local palette sends back (#1158). `palette`
+    /// holds the changes over the defaults instead.
+    theme_scheme: ?Scheme = null,
+    theme_changes: [256]PaletteChange = undefined,
+    theme_changes_len: usize = 0,
+    /// The palettes this client asked the server for since it last sent Rex's theme back for
+    /// the block, the oldest first and at most `sent_themes_max` (#1158). A `theme` message that
+    /// says one of them, or the local palette, is the server sending this client's colors back:
+    /// no Rex theme.
+    theme_sent: [sent_themes_max]SentTheme = undefined,
+    theme_sent_len: usize = 0,
+    /// The server stores a theme this client sent for the block (#1158): from a palette sent,
+    /// or said back on the stream, until Rex's theme is sent back. While it is true, clearing
+    /// the local palette sends Rex's theme back.
+    theme_ours: bool = false,
+    /// The block's stream said its first `resize` since the pane's last snapshot (#1158). Rex
+    /// announces the theme it had for the block right after it, unless every color is built
+    /// in: only from then on is it known what clearing the local palette sends back.
+    stream_open: bool = false,
 
     /// Server cell size in px from Rex `resize` (0 when unknown).
     server_cell_w: u32 = 0,
@@ -830,11 +917,13 @@ pub const Pane = struct {
 
     // ---------------------------------------------------------------- stream
 
-    /// A new HELLO abandons any cursor reveal pending for the previous stream.
+    /// A new HELLO abandons any cursor reveal pending for the previous stream, and starts the
+    /// block's theme over: the new stream says again what Rex had for it (#1158).
     pub fn beginSnapshot(self: *Pane) void {
         self.lock.lock();
         defer self.lock.unlock();
         self.reveal_ready_cursor = false;
+        self.stream_open = false;
     }
 
     /// READY contains the renderable screen; history follows on the same stream.
@@ -941,11 +1030,13 @@ pub const Pane = struct {
         return self.thread_tag[0..self.thread_tag_len];
     }
 
-    /// Server terminal size from Rex `resize`.
+    /// Server terminal size from Rex `resize`. The first after a snapshot says the stream is
+    /// past it: the theme Rex had for the block came with it, or every color is built in (#1158).
     pub fn resize(self: *Pane, cols: u16, rows: u16, cell_w_px: u32, cell_h_px: u32) void {
         if (cols == 0 or rows == 0) return;
         self.lock.lock();
         defer self.lock.unlock();
+        self.stream_open = true;
         self.server_cell_w = cell_w_px;
         self.server_cell_h = cell_h_px;
         _ = c.ghostty_terminal_resize(self.term, cols, rows, @max(cell_w_px, 1), @max(cell_h_px, 1));
@@ -957,6 +1048,14 @@ pub const Pane = struct {
         } else {
             self.syncSearchLocked(true);
         }
+    }
+
+    /// The block's stream said its first `resize` since the pane's last snapshot (#1158): what
+    /// Rex had for the block was announced by then, or every color is built in.
+    pub fn streamOpen(self: *Pane) bool {
+        self.lock.lock();
+        defer self.lock.unlock();
+        return self.stream_open;
     }
 
     /// The cursor shape a program that asks for none gets, and whether it stays when the
@@ -993,17 +1092,89 @@ pub const Pane = struct {
         return if (self.cursor_force) self.cursor_style else asked;
     }
 
+    /// The stream's `theme` message: the terminal's default colors as the server has them.
+    /// The pane draws with them while no local palette is set, and clearing the palette sends
+    /// them back (#1158). The palette slice is valid only during this call.
     pub fn setTheme(self: *Pane, theme: Theme) void {
         self.lock.lock();
         defer self.lock.unlock();
+        // The server tells every client of the block the colors this client asked for. They say
+        // nothing about what Rex had for the block, so they are not its Rex theme. They do say
+        // the server stores them for this client (#1158).
+        if (self.isOwnThemeLocked(theme)) {
+            self.theme_ours = true;
+            return;
+        }
+        // Another client's theme, or Rex's own: it is what the block shows from now on. Whether
+        // the server stores a theme of this client's for the block is not its business.
         self.theme_fg = theme.foreground;
         self.theme_bg = theme.background;
         self.theme_cursor = theme.cursor;
+        self.theme_scheme = theme.scheme;
+        const n = @min(theme.palette.len, self.theme_changes.len);
+        @memcpy(self.theme_changes[0..n], theme.palette[0..n]);
+        self.theme_changes_len = n;
         c.ghostty_color_palette_default(&self.palette);
         for (theme.palette) |e| self.palette[e[0]] = rgb(e[1]);
         self.palette_set = theme.palette.len > 0;
         self.applyThemeLocked();
         self.bump();
+    }
+
+    /// Whether a `theme` message says a palette of this client's whole: the local palette, or
+    /// one this client asked the server for since it last sent Rex's theme back, which the
+    /// server then sends back to every client (#1158). Called with the lock held.
+    fn isOwnThemeLocked(self: *const Pane, theme: Theme) bool {
+        if (self.terminal_palette) |local| if (SentTheme.of(local).saidBy(theme)) return true;
+        for (self.theme_sent[0..self.theme_sent_len]) |sent| if (sent.saidBy(theme)) return true;
+        return false;
+    }
+
+    /// This client asked the server for the local palette (#1158): the server stores it for
+    /// this client from now on, and its echo on the stream is this client's own.
+    pub fn noteThemeSent(self: *Pane, palette: TerminalPalette) void {
+        self.lock.lock();
+        defer self.lock.unlock();
+        // The oldest makes room: it is the one least likely to come back late.
+        if (self.theme_sent_len == self.theme_sent.len) {
+            std.mem.copyForwards(SentTheme, self.theme_sent[0 .. self.theme_sent.len - 1], self.theme_sent[1..]);
+            self.theme_sent_len -= 1;
+        }
+        self.theme_sent[self.theme_sent_len] = SentTheme.of(palette);
+        self.theme_sent_len += 1;
+        self.theme_ours = true;
+    }
+
+    /// This client sent Rex's theme back for the block (#1158): the server stores nothing of
+    /// this client's for it any more, and nothing sent before is watched for on its stream.
+    pub fn noteThemeRestored(self: *Pane) void {
+        self.lock.lock();
+        defer self.lock.unlock();
+        self.theme_ours = false;
+        self.theme_sent_len = 0;
+    }
+
+    /// The server stores a theme this client sent for the block (#1158).
+    pub fn themeIsOurs(self: *Pane) bool {
+        self.lock.lock();
+        defer self.lock.unlock();
+        return self.theme_ours;
+    }
+
+    /// What Rex announced for the block last (#1158), to send it back: its palette changes are
+    /// copied into `changes`, as many as it holds.
+    pub fn rexTheme(self: *Pane, changes: []PaletteChange) RexTheme {
+        self.lock.lock();
+        defer self.lock.unlock();
+        const n = @min(changes.len, self.theme_changes_len);
+        @memcpy(changes[0..n], self.theme_changes[0..n]);
+        return .{
+            .foreground = self.theme_fg,
+            .background = self.theme_bg,
+            .cursor = self.theme_cursor,
+            .scheme = self.theme_scheme,
+            .n = n,
+        };
     }
 
     pub fn setTerminalPalette(self: *Pane, local: ?TerminalPalette) void {

@@ -1515,6 +1515,21 @@ class TerminalPaletteSettingsTest {
         assertEquals(listOf(wire(terminalPresets.single { it.name == "Ember" }.colors), wire(emptyList())), h.pushes)
     }
 
+    @Test fun aNoteUnderTheListSaysProgramsWithTheirOwnBackgroundKeepTheirColorsForEveryLook() {
+        val note = "Programs that set their own background, like btop with its theme background on, keep their colors."
+        val h = host()
+        compose.openPalettes(fake, h)
+        // While the shown slot holds Server colors, it is under the note about them.
+        compose.drawn("palette-program-note").assertTextEquals(note)
+        assertTrue("the note is under the Server colors note", compose.laidOut("palette-program-note").top >= compose.laidOut("palette-server-note").bottom)
+        // A slot that holds a Velo look shows it too, under the list's looks.
+        compose.tapScrolled("palette-ember")
+        compose.tap("palette-apply")
+        compose.drawn("palette-server-note").assertDoesNotExist()
+        compose.drawn("palette-program-note").assertTextEquals(note)
+        assertTrue("the note is under the list's looks", compose.laidOut("palette-program-note").top >= compose.laidOut("palette-section-dark").bottom)
+    }
+
     @Test fun useThisLookBackToAndUndoActOnTheShownSlotAndOnlyTheAppsOwnSlotReachesThePanes() {
         val h = host()
         compose.openPalettes(fake, h)

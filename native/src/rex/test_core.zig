@@ -1801,9 +1801,11 @@ test "DataStream: no dial while the owner's control connection is stopped" {
 const TicketOwner = struct {
     lock: pane.Lock = .{},
     exited: bool = false,
+    /// How often the stream said its first `resize` since a snapshot (#1158).
+    opened: std.atomic.Value(u32) = .init(0),
 
     fn owner(self: *TicketOwner) ds.Owner {
-        return .{ .ctx = self, .ticket = ticket, .title = title, .exited = onExited };
+        return .{ .ctx = self, .ticket = ticket, .title = title, .exited = onExited, .opened = onOpened };
     }
 
     fn ticket(_: *anyopaque, buf: *[ds.max_ticket_len]u8) ds.Ticket {
@@ -1820,6 +1822,20 @@ const TicketOwner = struct {
         self.exited = true;
     }
 
+    fn onOpened(ctx: *anyopaque) void {
+        const self: *TicketOwner = @ptrCast(@alignCast(ctx));
+        _ = self.opened.fetchAdd(1, .release);
+    }
+
+    /// Wait up to `ms` for the stream to have said its first `resize` since a snapshot `n` times.
+    fn waitOpened(self: *TicketOwner, n: u32, ms: u32) !void {
+        var waited: u32 = 0;
+        while (self.opened.load(.acquire) < n) : (waited += 5) {
+            if (waited >= ms) return error.Timeout;
+            try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+        }
+    }
+
     fn waitExited(self: *TicketOwner, ms: u32) !void {
         var waited: u32 = 0;
         while (true) : (waited += 5) {
@@ -1832,6 +1848,58 @@ const TicketOwner = struct {
         }
     }
 };
+
+// #1158: what Rex had for a block follows the stream's first `resize` after its snapshot, so
+// only then is the owner told that the stream is past the snapshot.
+test "DataStream: a snapshot alone is not told to the owner as open, however often it comes (#1158)" {
+    const snapshot = try markedSnapshot(1, "welcome");
+    defer testing.allocator.free(snapshot);
+    var fake: SshFake = .{ .mode = .serve_data_always, .data = snapshot };
+    defer fake.finish();
+    var owner: TicketOwner = .{};
+    const p = try pane.Pane.create(testing.allocator, no_glyphs);
+    defer p.destroy();
+    const stream = try ds.DataStream.start(testing.allocator, testing.io, "ssh://me@h", fake.net(), p, own_ticket, owner.owner());
+    defer {
+        stream.stop();
+        owner.waitExited(5000) catch {};
+        stream.destroy();
+    }
+    // The snapshot is in the pane, and no `resize` said the stream is past it.
+    for (0..1000) |_| {
+        if (stream.isRestored()) break;
+        try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+    }
+    try testing.expect(stream.isRestored());
+    try std.Io.sleep(testing.io, .fromMilliseconds(200), .awake);
+    try testing.expectEqual(@as(u32, 0), owner.opened.load(.acquire));
+    try testing.expect(!p.streamOpen());
+}
+
+test "DataStream: the owner is told once that the stream said its first resize after its snapshot (#1158)" {
+    const snapshot = try markedSnapshot(1, "welcome");
+    defer testing.allocator.free(snapshot);
+    // `serveDataWelcome` welcomes the stream with nonce 7.
+    const data = try std.mem.concat(testing.allocator, u8, &.{ snapshot, "\x1b_rex1;7;{\"type\":\"resize\",\"cols\":80,\"rows\":24}\x1b\\" });
+    defer testing.allocator.free(data);
+    // The same stream goes on later with another message, a second `resize` included.
+    var fake: SshFake = .{ .mode = .serve_data, .served = 1, .data = data, .idle_ms = 200, .late_data = "\x1b_rex1;7;{\"type\":\"resize\",\"cols\":100,\"rows\":30}\x1b\\" };
+    defer fake.finish();
+    var owner: TicketOwner = .{};
+    const p = try pane.Pane.create(testing.allocator, no_glyphs);
+    defer p.destroy();
+    const stream = try ds.DataStream.start(testing.allocator, testing.io, "ssh://me@h", fake.net(), p, own_ticket, owner.owner());
+    defer {
+        stream.stop();
+        owner.waitExited(5000) catch {};
+        stream.destroy();
+    }
+    try owner.waitOpened(1, 5000);
+    try testing.expect(p.streamOpen());
+    // Well after the late message: it told nothing more.
+    try std.Io.sleep(testing.io, .fromMilliseconds(600), .awake);
+    try testing.expectEqual(@as(u32, 1), owner.opened.load(.acquire));
+}
 
 // #801: a stream that delivered data ends the run of failures. A close that asks for a new
 // stream then waits the first gap, not the gap the failures before it had earned.
@@ -3724,6 +3792,544 @@ test "Core: terminalPalette follows current and future panes and clears to each 
     for ([_][]const u8{ "block:b1", "block:b2", "block:b3", "block:b4" }) |block| {
         try check(core.entries.get(block).?.pane, local);
     }
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+// --------------------------------------------------------- terminal theme (#1158)
+
+const set_theme = protocol.methods.terminalSetTheme;
+
+/// What a server answers whose terminal gives its blocks `set_theme` (the shape of
+/// 1.0.2-snapshot.3443's `block_creator.list`, shortened).
+const creators_with_theme =
+    \\{"creators":[{"name":"com.superlogical.fs","title":"Files","api":{"events":{},"methods":{"download_begin":{}}}},
+    \\{"name":"com.superlogical.terminal","title":"Terminal","api":{"events":{},"methods":{"title":{},"set_theme":{"description":"Replace the terminal's default colors."}}}}]}
+;
+
+/// ANSI color `i` of the palettes below as `#00000i`, the `palette` of their `set_theme`.
+const ansi_args = "\"palette\":[\"0=#000000\",\"1=#000001\",\"2=#000002\",\"3=#000003\",\"4=#000004\",\"5=#000005\",\"6=#000006\",\"7=#000007\",\"8=#000008\",\"9=#000009\",\"10=#00000a\",\"11=#00000b\",\"12=#00000c\",\"13=#00000d\",\"14=#00000e\",\"15=#00000f\"]";
+/// The colors of the phone's palette: foreground `#abcdef` on `#000000`, cursor `#ff0000`.
+/// Dark, by its background. `palette_args` is what its `set_theme` carries, `palette_body` what
+/// the server then announces.
+const palette_body = "\"foreground\":\"#abcdef\",\"background\":\"#000000\",\"cursor\":\"#ff0000\"," ++ ansi_args ++ ",\"scheme\":\"dark\"";
+const palette_args = "{" ++ palette_body ++ "}";
+const palette_setting = "{\"op\":\"setting\",\"key\":\"terminalPalette\",\"value\":[11259375,0,16711680,16777215,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}";
+/// The same ANSI colors as a palette for light surroundings: `#1f2328` on `#fef7ea`.
+const light_body = "\"foreground\":\"#1f2328\",\"background\":\"#fef7ea\",\"cursor\":\"#ffffff\"," ++ ansi_args ++ ",\"scheme\":\"light\"";
+const light_args = "{" ++ light_body ++ "}";
+const light_setting = "{\"op\":\"setting\",\"key\":\"terminalPalette\",\"value\":[" ++ std.fmt.comptimePrint("{d},{d},16777215,0", .{ 0x1f2328, 0xfef7ea }) ++ ",0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}";
+const clear_setting = "{\"op\":\"setting\",\"key\":\"terminalPalette\",\"value\":[]}";
+/// A theme another client asked Rex for: what Rex had for a block before this client's own.
+const theme_body = "\"foreground\":\"#ddeeff\",\"background\":\"#112233\",\"cursor\":\"#80a4c2\",\"palette\":[\"1=#ef5350\",\"16=#000001\"],\"scheme\":\"dark\"";
+const theme_args = "{" ++ theme_body ++ "}";
+
+/// The first `resize` of a stream, right after its snapshot.
+const stream_resize = "\x1b_rex1;1;{\"type\":\"resize\",\"cols\":80,\"rows\":24,\"cell_width_px\":8,\"cell_height_px\":16,\"owner\":\"client:me\"}\x1b\\";
+/// Rex announces a theme on a stream: another client's (`stream_theme`), or this client's own
+/// after its `set_theme` (`stream_palette`, `stream_light`), which it sends to every client of
+/// the block. `stream_built_in` says every color is built in again.
+const stream_theme = "\x1b_rex1;1;{\"type\":\"theme\"," ++ theme_body ++ "}\x1b\\";
+const stream_palette = "\x1b_rex1;1;{\"type\":\"theme\"," ++ palette_body ++ "}\x1b\\";
+const stream_light = "\x1b_rex1;1;{\"type\":\"theme\"," ++ light_body ++ "}\x1b\\";
+const stream_built_in = "\x1b_rex1;1;{\"type\":\"theme\"}\x1b\\";
+
+/// A block's stream as the entries' own (`DataStream.Consumer` on its pane): opened with a
+/// snapshot, then fed what the server sends after it. The messages carry nonce 1.
+const BlockStream = struct {
+    consumer: ds.Consumer,
+
+    fn open(p: *pane.Pane) !BlockStream {
+        const snapshot = try markedSnapshot(1, "stream");
+        defer testing.allocator.free(snapshot);
+        var self: BlockStream = .{ .consumer = ds.Consumer.init(testing.allocator, p) };
+        errdefer self.consumer.deinit();
+        self.consumer.begin(1);
+        try self.consumer.feed(snapshot);
+        return self;
+    }
+
+    fn deinit(self: *BlockStream) void {
+        self.consumer.deinit();
+    }
+
+    fn say(self: *BlockStream, bytes: []const u8) !void {
+        try self.consumer.feed(bytes);
+    }
+};
+
+/// The last queued request for `method` that names `block`; null when there is none. Caller frees.
+fn lastQueuedFor(core: *Core, method: []const u8, block: []const u8) !?[]u8 {
+    core.lock.lock();
+    defer core.lock.unlock();
+    var method_buf: [64]u8 = undefined;
+    var block_buf: [64]u8 = undefined;
+    const wanted_method = std.fmt.bufPrint(&method_buf, "\"method\":\"{s}\"", .{method}) catch unreachable;
+    const wanted_block = std.fmt.bufPrint(&block_buf, "\"{s}\"", .{block}) catch unreachable;
+    var i = core.outbox.items.len;
+    while (i > 0) {
+        i -= 1;
+        const text = core.outbox.items[i];
+        if (std.mem.find(u8, text, wanted_method) != null and std.mem.find(u8, text, wanted_block) != null) {
+            return try testing.allocator.dupe(u8, text);
+        }
+    }
+    return null;
+}
+
+/// The pane's stream tells Core that it said its first `resize` since its snapshot, as
+/// `DataStream` does then (#1158). A test feeds the pane's stream itself, so it says so too.
+fn streamToldOpen(core: *Core, block: []const u8) void {
+    const stream = core.entries.get(block).?.stream.?;
+    stream.owner.opened.?(stream.owner.ctx);
+}
+
+/// The last queued `set_theme` for `block` of `session` carries exactly `args`.
+fn expectThemeArgs(core: *Core, session: []const u8, block: []const u8, args: []const u8) !void {
+    const text = (try lastQueuedFor(core, set_theme, block)) orelse return error.NoThemeRequest;
+    defer testing.allocator.free(text);
+    var buf: [1024]u8 = undefined;
+    const want = try std.fmt.bufPrint(&buf, "\"method\":\"{s}\",\"payload\":{c}\"session_id\":\"{s}\",\"block_id\":\"{s}\",\"args\":{s}{c}{c}", .{ set_theme, '{', session, block, args, '}', '}' });
+    if (!std.mem.endsWith(u8, text, want)) {
+        std.debug.print("set_theme request\n  {s}\ndoes not end with\n  {s}\n", .{ text, want });
+        return error.TestExpectedEqual;
+    }
+}
+
+/// The default foreground the pane's terminal draws with.
+fn expectPaneForeground(p: *pane.Pane, expected: [3]u8) !void {
+    var color: vt.GhosttyColorRgb = undefined;
+    try testing.expectEqual(vt.GHOSTTY_SUCCESS, vt.ghostty_terminal_get(p.term, vt.GHOSTTY_TERMINAL_DATA_COLOR_FOREGROUND, &color));
+    try testing.expectEqual(expected, [3]u8{ color.r, color.g, color.b });
+}
+
+test "Core: the terminal palette is told to the server for each block this client owns once its stream said what Rex had, as its colors and scheme (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const core = try withTwoTerminals(&recorder);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    const second = core.entries.get(other_block).?;
+
+    core.command(palette_setting);
+    var stream_of_first = try BlockStream.open(first.pane);
+    defer stream_of_first.deinit();
+    // The block is owned and its stream is past its snapshot, but did not say its size yet:
+    // what Rex had for the block is not known, and the palette would replace it on the
+    // server before it was heard.
+    streamToldOpen(core, term_block);
+    try testing.expectEqual(@as(usize, 0), queued(core, set_theme));
+    try stream_of_first.say(stream_resize);
+    // Said now, and still not until the server's creators say its terminals have the method.
+    streamToldOpen(core, term_block);
+    try testing.expectEqual(@as(usize, 0), queued(core, set_theme));
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    try expectThemeArgs(core, "session:a", term_block, palette_args);
+    try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, set_theme, other_block));
+
+    // The other block is owned too, but its stream did not say yet what Rex had for it. Once
+    // it did, the same palette goes for it, and each pane goes on drawing the palette.
+    var stream_of_second = try BlockStream.open(second.pane);
+    defer stream_of_second.deinit();
+    streamToldOpen(core, other_block);
+    try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+    try stream_of_second.say(stream_resize);
+    streamToldOpen(core, other_block);
+    try expectThemeArgs(core, "session:a", other_block, palette_args);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    try expectPaneForeground(first.pane, .{ 0xab, 0xcd, 0xef });
+
+    // The palette sent again is not told again. Another is told to both blocks; a light one says `light`.
+    core.command(palette_setting);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    core.command(light_setting);
+    try expectThemeArgs(core, "session:a", term_block, light_args);
+    try expectThemeArgs(core, "session:a", other_block, light_args);
+    try testing.expectEqual(@as(usize, 4), queued(core, set_theme));
+
+    // A pane made after all that is told when it first owns its block and its stream said what Rex had.
+    try answerAttach(core, try viewOfB(arena.allocator(), 3));
+    core.selectSession("session:b");
+    try sessionEvent(core, "session:b", "block_owner_changed", "{\"block_id\":\"block:b1\",\"owner\":\"" ++ me ++ "\",\"reason\":\"take\"}");
+    var stream_of_late = try BlockStream.open(core.entries.get("block:b1").?.pane);
+    defer stream_of_late.deinit();
+    streamToldOpen(core, "block:b1");
+    try testing.expectEqual(@as(usize, 4), queued(core, set_theme));
+    try stream_of_late.say(stream_resize);
+    streamToldOpen(core, "block:b1");
+    try expectThemeArgs(core, "session:b", "block:b1", light_args);
+    try testing.expectEqual(@as(usize, 5), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: a block another client owns is told the palette when a view or an event makes this client its owner or its take is answered, and again once the owner changed (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, other);
+    defer core.destroy();
+    core.command(palette_setting);
+    var stream = try BlockStream.open(core.entries.get(term_block).?.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize);
+    streamToldOpen(core, term_block);
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    // The server shows its owner's colors, and keeps this client's for when it owns the block.
+    try testing.expectEqual(@as(usize, 0), queued(core, set_theme));
+
+    // A view that names this client the owner tells the palette.
+    core.receive("{\"type\":\"event\",\"seq\":43,\"payload\":{\"type\":\"session_event\",\"payload\":{\"session_id\":\"session:a\",\"event\":{\"type\":\"session_view_changed\",\"payload\":{\"revision\":2}}}}}");
+    var buf: [1024]u8 = undefined;
+    try receiveFmt(core, "{{\"type\":\"response\",\"id\":\"{d}\",\"payload\":{s}}}", .{ (try pendingId(core, .view)).?, try sizeView(&buf, 2, me) });
+    try expectThemeArgs(core, "session:a", term_block, palette_args);
+    try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+
+    // The desktop takes the block and gives it back: the server showed the desktop's colors
+    // in between, so the palette is told again, once, though it did not change.
+    try ownerChanged(core, other);
+    try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+    try ownerChanged(core, me);
+    try ownerChanged(core, me);
+    try expectThemeArgs(core, "session:a", term_block, palette_args);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+
+    // The desktop takes it again: another palette is not told while it is the owner...
+    try ownerChanged(core, other);
+    core.command(light_setting);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    // ...and is told when a take of this client is answered: nothing until then, the current palette then.
+    core.command("{\"op\":\"touch\",\"block\":\"" ++ term_block ++ "\"}");
+    try testing.expectEqual(@as(usize, 1), queued(core, own_block));
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    try answerTake(core, me);
+    try expectThemeArgs(core, "session:a", term_block, light_args);
+    try testing.expectEqual(@as(usize, 3), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: clearing the palette tells the server the theme Rex announced for each block, or no colors where none did; this client's own echo is no Rex theme (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTwoTerminals(&recorder);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    const second = core.entries.get(other_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+
+    // What Rex had for the blocks, on their streams before this client's palette: a theme for
+    // the first; for the second every color is built in, which is announced by nothing.
+    var stream_of_first = try BlockStream.open(first.pane);
+    defer stream_of_first.deinit();
+    try stream_of_first.say(stream_resize ++ stream_theme);
+    streamToldOpen(core, term_block);
+    var stream_of_second = try BlockStream.open(second.pane);
+    defer stream_of_second.deinit();
+    try stream_of_second.say(stream_resize);
+    streamToldOpen(core, other_block);
+    core.command(palette_setting);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+
+    // The server sends this client's colors to every client of a block. They are its own:
+    // nothing is sent for them, and they are not what the panes draw with once the palette is cleared.
+    try stream_of_first.say(stream_palette);
+    try stream_of_second.say(stream_palette);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    var changes: [256]pane.PaletteChange = undefined;
+    try testing.expectEqual([3]u8{ 0xdd, 0xee, 0xff }, first.pane.rexTheme(&changes).foreground.?);
+
+    // Cleared: the first block gets Rex's theme back as it was announced, scheme and palette
+    // changes included; the second no colors, the built-in ones.
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, theme_args);
+    try expectThemeArgs(core, "session:a", other_block, "{}");
+    try testing.expectEqual(@as(usize, 4), queued(core, set_theme));
+    // The panes draw what the server has: the theme Rex announced, and the terminal's own colors where it announced none.
+    try expectPaneForeground(first.pane, .{ 0xdd, 0xee, 0xff });
+    const none = second.pane.rexTheme(&changes);
+    try testing.expect(none.foreground == null and none.background == null and none.cursor == null);
+    try testing.expect(none.scheme == null and none.n == 0);
+    const announced_theme = first.pane.rexTheme(&changes);
+    try testing.expectEqual([3]u8{ 0x11, 0x22, 0x33 }, announced_theme.background.?);
+    try testing.expectEqual([3]u8{ 0x80, 0xa4, 0xc2 }, announced_theme.cursor.?);
+    try testing.expectEqual(pane.Scheme.dark, announced_theme.scheme.?);
+    try testing.expectEqual(@as(usize, 2), announced_theme.n);
+    try testing.expectEqual(pane.PaletteChange{ 1, .{ 0xef, 0x53, 0x50 } }, changes[0]);
+    try testing.expectEqual(pane.PaletteChange{ 16, .{ 0x00, 0x00, 0x01 } }, changes[1]);
+
+    // Told once: the owner is said to be this client again, and nothing more is sent for the cleared palette.
+    try ownerChanged(core, me);
+    try testing.expectEqual(@as(usize, 4), queued(core, set_theme));
+
+    // Nothing of this client's is left on the server: the themes Rex announces now send nothing.
+    try stream_of_first.say(stream_theme);
+    try stream_of_second.say(stream_built_in);
+    try testing.expectEqual(@as(usize, 4), queued(core, set_theme));
+
+    // Another palette, and cleared again: Rex's theme goes back once more, the echo in between notwithstanding.
+    core.command(light_setting);
+    try testing.expectEqual(@as(usize, 6), queued(core, set_theme));
+    try stream_of_first.say(stream_light);
+    try stream_of_second.say(stream_light);
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, theme_args);
+    try expectThemeArgs(core, "session:a", other_block, "{}");
+    try testing.expectEqual(@as(usize, 8), queued(core, set_theme));
+
+    // Another client's theme on a block while this client's palette is on is what Rex has for
+    // the block. The server still stores this client's palette for it, so clearing the palette
+    // sends that theme back, and the pane draws it.
+    core.command(light_setting);
+    try testing.expectEqual(@as(usize, 10), queued(core, set_theme));
+    try stream_of_first.say(stream_theme);
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, theme_args);
+    try expectThemeArgs(core, "session:a", other_block, "{}");
+    try testing.expectEqual(@as(usize, 12), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 6), queuedFor(core, set_theme, term_block));
+    try expectPaneForeground(first.pane, .{ 0xdd, 0xee, 0xff });
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: a server whose terminals lack set_theme is told nothing (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTwoTerminals(&recorder);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_reset);
+    core.command(palette_setting);
+    var stream_of_first = try BlockStream.open(first.pane);
+    defer stream_of_first.deinit();
+    try stream_of_first.say(stream_resize);
+    streamToldOpen(core, term_block);
+    // The panes draw the palette all the same.
+    try expectPaneForeground(first.pane, .{ 0xab, 0xcd, 0xef });
+    core.command(clear_setting);
+    try testing.expectEqual(@as(usize, 0), queued(core, set_theme));
+}
+
+test "Core: a server that refuses set_theme is told no more on that connection and nothing is shown, while the panes keep the palette; any other error is not shown either (#1158)" {
+    for ([_][]const u8{ "method_not_found", "revision_too_low" }) |code| {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withTwoTerminals(&recorder);
+        defer core.destroy();
+        const first = core.entries.get(term_block).?;
+        try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+        core.command(palette_setting);
+        var stream_of_first = try BlockStream.open(first.pane);
+        defer stream_of_first.deinit();
+        try stream_of_first.say(stream_resize);
+        streamToldOpen(core, term_block);
+        try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+
+        try answerError(core, try requestId(core, set_theme, term_block), code);
+        core.lock.lock();
+        const offered = core.theme_offered;
+        core.lock.unlock();
+        try testing.expect(!offered);
+        // Nothing more for another palette, for a block whose stream says so now, or for clearing it.
+        core.command(light_setting);
+        var stream_of_second = try BlockStream.open(core.entries.get(other_block).?.pane);
+        defer stream_of_second.deinit();
+        try stream_of_second.say(stream_resize);
+        streamToldOpen(core, other_block);
+        try expectPaneForeground(first.pane, .{ 0x1f, 0x23, 0x28 });
+        core.command(clear_setting);
+        try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+        try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+    }
+    {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withTwoTerminals(&recorder);
+        defer core.destroy();
+        const first = core.entries.get(term_block).?;
+        try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+        core.command(palette_setting);
+        var stream_of_first = try BlockStream.open(first.pane);
+        defer stream_of_first.deinit();
+        try stream_of_first.say(stream_resize);
+        streamToldOpen(core, term_block);
+        try answerError(core, try requestId(core, set_theme, term_block), "conflict");
+        // Nothing is shown and nothing is sent again for the same palette; the next palette is told as before.
+        core.command(palette_setting);
+        try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+        core.lock.lock();
+        const offered = core.theme_offered;
+        core.lock.unlock();
+        try testing.expect(offered);
+        core.command(light_setting);
+        try expectThemeArgs(core, "session:a", term_block, light_args);
+        try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+    }
+}
+
+test "Core: a new pane whose stream announces the applied palette records no Rex theme, and clearing the palette asks for the built-in colors (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, other);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    core.command(palette_setting);
+    // The block kept this client's palette from an earlier pane of it. The new pane's stream
+    // says that palette first; then this client takes the block.
+    var stream = try BlockStream.open(first.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize ++ stream_palette);
+    streamToldOpen(core, term_block);
+    try testing.expectEqual(@as(usize, 0), queued(core, set_theme));
+    core.paneSurface(term_block, &fake_window, 1000, 600);
+    try answerTake(core, me);
+    try expectThemeArgs(core, "session:a", term_block, palette_args);
+    try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+
+    // Server colors. Rex had no theme of its own for the block: nothing is sent back for it,
+    // and the pane draws the terminal's own colors, not the palette it was shown with.
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, "{}");
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    var changes: [256]pane.PaletteChange = undefined;
+    const none = first.pane.rexTheme(&changes);
+    try testing.expect(none.foreground == null and none.background == null and none.cursor == null and none.n == 0);
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: two palettes told within one round trip are both this client's own when their echoes come, and clearing restores the theme Rex announced before them (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    var stream = try BlockStream.open(first.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize ++ stream_theme);
+    streamToldOpen(core, term_block);
+    core.command(palette_setting);
+    core.command(light_setting);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    // The server sends both back now, the first palette's first.
+    try stream.say(stream_palette ++ stream_light);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, theme_args);
+    try testing.expectEqual(@as(usize, 3), queued(core, set_theme));
+    var changes: [256]pane.PaletteChange = undefined;
+    const record = first.pane.rexTheme(&changes);
+    try testing.expectEqual([3]u8{ 0xdd, 0xee, 0xff }, record.foreground.?);
+    try testing.expectEqual([3]u8{ 0x11, 0x22, 0x33 }, record.background.?);
+    try testing.expectEqual(@as(usize, 2), record.n);
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: the theme Rex had goes back for a block this client does not own once the server stored this client's palette for it (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    var stream = try BlockStream.open(core.entries.get(term_block).?.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize);
+    streamToldOpen(core, term_block);
+    core.command(palette_setting);
+    try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+    // The desktop takes the block with a theme of its own: that is what Rex has for it now,
+    // and the server still stores this client's palette for when this client owns it again.
+    try stream.say(stream_theme);
+    try ownerChanged(core, other);
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, theme_args);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: a palette cleared at once is sent back once; a late echo of it is recorded, and the restore's own announcement corrects the record (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    var stream = try BlockStream.open(first.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize ++ stream_theme);
+    streamToldOpen(core, term_block);
+    core.command(palette_setting);
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, theme_args);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+
+    // The palette's echo was already on its way. Nothing sent before the restore is watched
+    // for any more, so it is recorded, as what the block shows until the restore applies.
+    try stream.say(stream_palette);
+    var changes: [256]pane.PaletteChange = undefined;
+    try testing.expectEqual([3]u8{ 0xab, 0xcd, 0xef }, first.pane.rexTheme(&changes).foreground.?);
+    // Then the server says the restored theme, which is what the block has.
+    try stream.say(stream_theme);
+    const record = first.pane.rexTheme(&changes);
+    try testing.expectEqual([3]u8{ 0xdd, 0xee, 0xff }, record.foreground.?);
+    try testing.expectEqual(@as(usize, 2), record.n);
+    // And nothing is the server storing this client's palette any more: no second restore.
+    try ownerChanged(core, me);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: a theme that shares a palette's three default colors and nothing else is another client's, and is recorded whole (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    var stream = try BlockStream.open(first.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize);
+    streamToldOpen(core, term_block);
+    core.command(light_setting);
+    // The server says the light palette back.
+    try stream.say(stream_light);
+
+    // Another client's theme with the same three defaults, but dark and with one palette
+    // change of its own: that is what Rex has for the block now.
+    const foreign = "\x1b_rex1;1;{\"type\":\"theme\",\"foreground\":\"#1f2328\",\"background\":\"#fef7ea\",\"cursor\":\"#ffffff\",\"palette\":[\"1=#ef5350\"],\"scheme\":\"dark\"}\x1b\\";
+    try stream.say(foreign);
+    var changes: [256]pane.PaletteChange = undefined;
+    const record = first.pane.rexTheme(&changes);
+    try testing.expectEqual([3]u8{ 0xfe, 0xf7, 0xea }, record.background.?);
+    try testing.expectEqual(pane.Scheme.dark, record.scheme.?);
+    try testing.expectEqual(@as(usize, 1), record.n);
+    try testing.expectEqual(pane.PaletteChange{ 1, .{ 0xef, 0x53, 0x50 } }, changes[0]);
+
+    // Clearing the palette sends that theme back, as it was announced.
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, "{\"foreground\":\"#1f2328\",\"background\":\"#fef7ea\",\"cursor\":\"#ffffff\",\"palette\":[\"1=#ef5350\"],\"scheme\":\"dark\"}");
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: a pane that was shown its own palette on the stream and never sent it asks for the built-in colors once the palette is cleared (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, other);
+    defer core.destroy();
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    core.command(palette_setting);
+    var stream = try BlockStream.open(core.entries.get(term_block).?.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize ++ stream_palette);
+    streamToldOpen(core, term_block);
+    // Not this client's block: nothing was ever sent for it. The stream saying its palette is
+    // the server storing it for this client all the same.
+    try testing.expectEqual(@as(usize, 0), queued(core, set_theme));
+    core.command(clear_setting);
+    try expectThemeArgs(core, "session:a", term_block, "{}");
+    try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }
 

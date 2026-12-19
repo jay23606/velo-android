@@ -19,6 +19,7 @@ const protocol = @import("protocol.zig");
 const tokens_mod = @import("Tokens.zig");
 const ds = @import("DataStream.zig");
 const size_rules = @import("SizeRules.zig");
+const theme_rules = @import("ThemeRules.zig");
 const balance = @import("Balance.zig");
 const float_move = @import("FloatMove.zig");
 const float_resize = @import("FloatResize.zig");
@@ -578,6 +579,8 @@ const Entry = struct {
     surface_h: u32 = 0,
     /// When this client takes the block and which size it asked for.
     size: size_rules.State = .{},
+    /// What this client told the server about the block's colors, and when again (#1158).
+    theme: theme_rules.State = .{},
 };
 
 /// What the core knows of a session it does not show: its view, read again when a
@@ -962,6 +965,8 @@ const Pending = union(enum) {
     clear_terminal,
     /// `com.superlogical.terminal.reset`: a server without the method has no Reset Terminal (#647).
     reset_terminal,
+    /// `com.superlogical.terminal.set_theme`, the colors of a block (#1158). Only a refusal matters.
+    set_theme,
     /// Entry serial: `com.superlogical.terminal.input_mode`, for the pane's composition.
     input_mode: u64,
     /// Entry serial: `com.superlogical.terminal.process`, for the pane's composition.
@@ -1886,6 +1891,10 @@ pub const Core = struct {
     /// (`block_creator.list`, #800): a pane's resume records are asked while it does, on this
     /// connection, and a server without the method is asked none.
     resume_records_offered: bool = false,
+    /// The server's terminal creator gives its blocks `set_theme` (`block_creator.list`, #1158):
+    /// the blocks this client owns are told the phone's terminal palette while it does, on this
+    /// connection.
+    theme_offered: bool = false,
     /// A bootstrap succeeded for this server: later failures are `reconnecting`.
     ever_connected: bool = false,
     /// The epoch whose connection stopped on a failure retrying cannot fix
@@ -2172,6 +2181,9 @@ pub const Core = struct {
     bold_bright: pane.BoldBright = .off,
     /// The phone's terminal palette. Null follows each pane's own Rex theme.
     terminal_palette: ?pane.TerminalPalette = null,
+    /// Counts the changes of the terminal palette (#1158): what a block was last told is
+    /// compared with it.
+    palette_generation: u32 = 0,
     /// Colours for search match highlights and the active match (setting `searchColors`, #911).
     search_colors: pane.SearchColors = .{},
 
@@ -6006,9 +6018,15 @@ pub const Core = struct {
             // Only an explicit empty array clears the override.
             if (value != .array) return;
             const items = value.array.items;
-            self.terminal_palette = if (items.len == 0) null else parseTerminalPalette(items) orelse return;
+            const next = if (items.len == 0) null else parseTerminalPalette(items) orelse return;
             var it = self.entries.valueIterator();
-            while (it.next()) |entry| entry.*.pane.setTerminalPalette(self.terminal_palette);
+            while (it.next()) |entry| entry.*.pane.setTerminalPalette(next);
+            if (std.meta.eql(self.terminal_palette, next)) return;
+            self.terminal_palette = next;
+            self.palette_generation +%= 1;
+            // Every block is told the new colors, or the theme Rex had for it again (#1158).
+            it = self.entries.valueIterator();
+            while (it.next()) |entry| self.syncTheme(entry.*);
         } else if (std.mem.eql(u8, name, "searchColors")) {
             // Colours for search match highlights and the active match (#911). Every pane draws
             // its rows again when they change; an absent object or any malformed colour keeps
@@ -6698,6 +6716,7 @@ pub const Core = struct {
         self.can_clear_terminal = false;
         self.can_reset_terminal = false;
         self.resume_records_offered = false;
+        self.theme_offered = false;
         self.fs_upload_offered = false;
         self.can_upload_to_shell_folder = false;
         self.forgetAllFloating();
@@ -7708,9 +7727,10 @@ pub const Core = struct {
                 const clear = err == null and protocol.terminalHasMethod(payload orelse .null, "clear");
                 const reset = err == null and protocol.terminalHasMethod(payload orelse .null, "reset");
                 const offered = err == null and protocol.terminalHasMethod(payload orelse .null, "program_resume_records");
+                const theme = err == null and protocol.terminalHasMethod(payload orelse .null, "set_theme");
                 self.fs_upload_offered = err == null and protocol.fsUploadOffered(payload orelse .null);
                 self.refreshShellUploadLocked();
-                if (self.can_clear_terminal == clear and self.can_reset_terminal == reset and self.resume_records_offered == offered) return;
+                if (self.can_clear_terminal == clear and self.can_reset_terminal == reset and self.resume_records_offered == offered and self.theme_offered == theme) return;
                 const drawn = self.can_clear_terminal != clear or self.can_reset_terminal != reset;
                 self.can_clear_terminal = clear;
                 self.can_reset_terminal = reset;
@@ -7718,6 +7738,10 @@ pub const Core = struct {
                 const newly_listed = offered and !self.resume_records_offered;
                 self.resume_records_offered = offered;
                 if (newly_listed) self.requestAllResume();
+                // It can come first and make them owned too: they are told the palette now (#1158).
+                const newly_told = theme and !self.theme_offered;
+                self.theme_offered = theme;
+                if (newly_told) self.syncAllThemes();
                 if (drawn) self.dirty = true;
             },
             // The pane follows the stream, not the reply. Retire only the unsupported command.
@@ -7732,6 +7756,12 @@ pub const Core = struct {
                     return;
                 }
                 if (!std.mem.eql(u8, e.code, "not_found")) self.noteResponseError(e);
+            },
+            // The colors are not something the user asked for: a server without the method, or
+            // too old for the request, is asked no more on this connection, and nothing is shown (#1158).
+            .set_theme => {
+                const e = err orelse return;
+                if (std.mem.eql(u8, e.code, "method_not_found") or std.mem.eql(u8, e.code, "revision_too_low")) self.theme_offered = false;
             },
             .input_mode => |serial| {
                 const entry = self.entryBySerial(serial) orelse return;
@@ -7816,6 +7846,7 @@ pub const Core = struct {
                 }
                 // A pane shown again while this take was in flight still wants its own.
                 self.sizeStep(entry, .answered);
+                self.syncTheme(entry);
             },
             .resize => |serial| {
                 if (err == null) return;
@@ -8084,6 +8115,7 @@ pub const Core = struct {
         self.can_clear_terminal = false;
         self.can_reset_terminal = false;
         self.resume_records_offered = false;
+        self.theme_offered = false;
         self.fs_upload_offered = false;
         self.can_upload_to_shell_folder = false;
         _ = self.sendRequest(protocol.methods.listCreators, &.{}, .creators);
@@ -8183,6 +8215,7 @@ pub const Core = struct {
             .block_owner_changed => if (mine) {
                 const entry = self.shownEntry(model.str(model.get(payload, "block_id")) orelse return) orelse return;
                 entry.size.owned = self.isMe(model.str(model.get(payload, "owner")));
+                self.syncTheme(entry);
             },
             .block_event => {
                 if (session) |s| self.receivePaneEvent(s, payload);
@@ -9991,7 +10024,10 @@ pub const Core = struct {
         // so that its first surface takes it; the view `adopt` asks for names the owners.
         if (source == .adopted) {
             var made = self.entries.valueIterator();
-            while (made.next()) |entry| entry.*.size.owned = false;
+            while (made.next()) |entry| {
+                entry.*.size.owned = false;
+                entry.*.theme.lost();
+            }
         }
         // Its panes know its blocks from here on.
         self.dropFollow(view.session);
@@ -10000,6 +10036,7 @@ pub const Core = struct {
         while (entries.next()) |entry| {
             const buffered = reattached and entry.*.input.items.len > 0;
             self.sizeStep(entry.*, if (buffered) .used else .online);
+            self.syncTheme(entry.*);
             if (buffered) self.flushInput(entry.*);
         }
         if (self.want_revision > view.revision or (reattached and self.view_again)) self.requestView();
@@ -10729,6 +10766,7 @@ pub const Core = struct {
         // Its block was given up with the session's other panes (`disownPanes`): shown
         // again, it is taken and sized as a pane made then.
         entry.size.givenUp();
+        entry.theme.lost();
         // Its take on the way counts for nothing: its answer is no answer to the take of a
         // show again.
         var it = self.pending.iterator();
@@ -10838,6 +10876,7 @@ pub const Core = struct {
             .title = streamTitle,
             .exited = streamExited,
             .may_dial = streamMayDial,
+            .opened = streamOpened,
         }) catch return;
         self.live_streams += 1;
     }
@@ -10940,7 +10979,10 @@ pub const Core = struct {
         self.gpa.free(self.client_id);
         self.client_id = copy;
         var it = self.entries.valueIterator();
-        while (it.next()) |entry| entry.*.size.owned = false;
+        while (it.next()) |entry| {
+            entry.*.size.owned = false;
+            entry.*.theme.lost();
+        }
     }
 
     fn canTransferWindow(self: *const Core) bool {
@@ -10986,6 +11028,62 @@ pub const Core = struct {
                 false;
             if (!sent) entry.size.asked = null;
         }
+    }
+
+    // ----------------------------------------------------------- terminal theme
+
+    /// `syncTheme` for every block.
+    fn syncAllThemes(self: *Core) void {
+        var it = self.entries.valueIterator();
+        while (it.next()) |entry| self.syncTheme(entry.*);
+    }
+
+    /// Tell the server the colors of `entry`'s block, as far as this client may now (#1158):
+    /// the phone's terminal palette while this client owns the block, and with no palette the
+    /// theme Rex had before this client's own, whether or not this client owns the block (the
+    /// server keeps it for this client). Called with `lock` held, by everything that can
+    /// change the answer: the setting, the block's owner, what the server offers and what the
+    /// block's stream said about the block.
+    fn syncTheme(self: *Core, entry: *Entry) void {
+        if (!self.theme_offered or entry.minimized_preview or entry.watched) return;
+        if (!(self.ready and !self.resume_pending) or self.selected == null) return;
+        // The block follows its owner's colors: what this client asked for it is not what the
+        // server shows now. The palette is asked for again when this client owns it once more.
+        const owned = entry.size.owned;
+        if (!owned) entry.theme.lost();
+        const session = self.selected.?;
+        const gpa = self.gpa;
+        const palette: ?u32 = if (self.terminal_palette == null) null else self.palette_generation;
+        switch (entry.theme.action(owned, entry.pane.streamOpen(), palette, entry.pane.themeIsOurs())) {
+            .none => {},
+            .palette => {
+                const local = self.terminal_palette.?;
+                var changes: [local.ansi.len]protocol.PaletteChange = undefined;
+                for (&changes, local.ansi, 0..) |*change, color, index| change.* = .{ @intCast(index), color };
+                const args = protocol.themeArgs(gpa, local.foreground, local.background, local.cursor, &changes, local.scheme() == .light) catch return;
+                if (!self.sendSetTheme(session, entry.id, args)) return;
+                entry.theme.toldPalette(self.palette_generation);
+                entry.pane.noteThemeSent(local);
+            },
+            .restore => {
+                var changes: [256]protocol.PaletteChange = undefined;
+                const record = entry.pane.rexTheme(&changes);
+                const light = if (record.scheme) |scheme| scheme == .light else null;
+                const args = protocol.themeArgs(gpa, record.foreground, record.background, record.cursor, changes[0..record.n], light) catch return;
+                if (!self.sendSetTheme(session, entry.id, args)) return;
+                // Owned or not: the server keeps it for this client, and shows it when the block is this client's.
+                entry.theme.restored();
+                entry.pane.noteThemeRestored();
+            },
+        }
+    }
+
+    /// Queue `com.superlogical.terminal.set_theme` for `block` with `args`, which is freed here.
+    /// Whether it was queued.
+    fn sendSetTheme(self: *Core, session: []const u8, block: []const u8, args: []u8) bool {
+        defer self.gpa.free(args);
+        const payload = protocol.terminalSetTheme(self.gpa, session, block, args) catch return false;
+        return self.sendRequest(protocol.methods.terminalSetTheme, payload, .set_theme);
     }
 
     // ------------------------------------------- data stream callbacks (its thread)
@@ -11035,6 +11133,16 @@ pub const Core = struct {
         self.lock.lock();
         defer self.lock.unlock();
         return self.stopped != self.epoch;
+    }
+
+    /// The stream of the entry's block said its first `resize` since its snapshot: from now on
+    /// what Rex had for the block is known, and this client's own theme may be sent (#1158).
+    fn streamOpened(ctx: *anyopaque) void {
+        const entry: *Entry = @ptrCast(@alignCast(ctx));
+        const self = entry.core;
+        self.lock.lock();
+        defer self.release();
+        if (!entry.removed) self.syncTheme(entry);
     }
 
     fn streamTitle(ctx: *anyopaque, title: []const u8) void {

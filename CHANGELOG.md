@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- Programs that ask the terminal for its colors, such as omp, now get the applied Terminal palette instead of the server's dark theme.
+
 ## 2.49.3 - 2026-12-19
 
 ### Added

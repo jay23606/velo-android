@@ -330,6 +330,7 @@ class SettingsSearchReachTest {
         "palette-current-name" to "the look shown in the sample, which changes as looks are tried on",
         "palette-hint" to "how to use the sample, which changes with the look tried on",
         "palette-server-note" to "what Server colors is, which may not match the appearance shown (#1116)",
+        "palette-program-note" to "that programs with a background of their own keep their colors, which names btop (#1158)",
     )
 
     /**
