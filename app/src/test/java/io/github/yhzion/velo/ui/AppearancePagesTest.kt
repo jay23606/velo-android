@@ -456,7 +456,7 @@ class AppearancePagesTest {
         assertTrue(pushes.isEmpty())
     }
 
-    /** #1115, #1188: the switch saves on this phone alone, is disabled while the appearance uses Server colors, and names why. */
+    /** #1115, #1188: the switch saves on this phone alone, is disabled and shows off while the appearance uses Server colors, and names why. */
     @Test fun tintWithThemeSavesLocallyAndNamesServerColors() {
         show()
         val settings = fake.settings
@@ -471,15 +471,17 @@ class AppearancePagesTest {
         // The row follows the slot of the appearance the app resolves to now: Dark, as a composition without one starts.
         assertTrue(settings.applyTerminalPalette(PaletteSlot.Light, terminalPresets.single { it.id == "linen" }))
         tag("appearance-tint-with-theme-caption").assertTextEquals(TintServerColorsNote)
-        tag(row).assertIsNotEnabled()
+        tag(row).assertIsOff().assertIsNotEnabled()
         assertTrue(settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.id == "eclipse" }))
         tag("appearance-tint-with-theme-caption").assertTextEquals(TintCaption)
-        tag(row).performClick().assertIsOn()
+        tag(row).performClick().assertIsOn().assertIsEnabled()
         assertEquals(true, settings.tintWithTheme)
         assertTrue(pushes.isEmpty())
         assertTrue(settings.undoTerminalPalette(PaletteSlot.Dark))
         tag("appearance-tint-with-theme-caption").assertTextEquals(TintServerColorsNote)
-        tag(row).assertIsNotEnabled()
+        // The saved choice stays on, but the disabled switch shows what applies now: off, as Server colors has nothing to tint.
+        tag(row).assertIsOff().assertIsNotEnabled()
+        assertEquals(true, settings.tintWithTheme)
     }
     @Test fun openingCursorSendsNothingAndChangingMotionPushesTheEffectiveSwitch() {
         val resolver = fake.context.contentResolver

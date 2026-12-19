@@ -330,6 +330,8 @@ fun SettingRow(
 fun SwitchRow(
     label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier,
     subtitle: String? = null, enabled: Boolean = true,
+    /** A disabled row whose explanation must still be read: the subtitle keeps the enabled colour while the label stays dimmed (#1188). */
+    readableWhenDisabled: Boolean = false,
     /** Names the parts for tests: `<tag>-row`, `-label`, `-caption` (the subtitle) and `-switch`. */
     tag: String? = null,
     /** A subtitle of more than a line: set at 1.4 of its size, 12 above and below the row's words (Notifications' Stay connected). */
@@ -338,6 +340,7 @@ fun SwitchRow(
     subtitleLine: TextUnit = TextUnit.Unspecified,
 ) {
     val c = VeloTheme.surface
+    val readable = enabled || readableWhenDisabled
     val type = VeloTheme.type
     val padding = when {
         subtitle == null -> 6.dp
@@ -356,7 +359,7 @@ fun SwitchRow(
                 Text(label, tagged(tag, "label"), style = type.body, color = if (enabled) c.text else c.disabled)
                 if (subtitle != null) Text(subtitle, tagged(tag, "caption"),
                     style = if (paragraph) type.caption.paragraph(1.4.em) else if (subtitleLine != TextUnit.Unspecified) type.caption.paragraph(subtitleLine) else type.caption,
-                    color = if (enabled) c.secondary else c.disabled)
+                    color = if (readable) c.secondary else c.disabled)
             }
         },
         value = { VeloSwitch(checked, tagged(tag, "switch"), enabled = enabled) },
