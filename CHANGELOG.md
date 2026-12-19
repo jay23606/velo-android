@@ -4,6 +4,11 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- Settings › Interface and Open source licenses use the same heading spacing as the other pages.
+- The Tailscale switches and the sidebar's This Device row keep a full-size tap target at every size, and the connection state is centered in its row.
+
 ## 2.49.2 - 2026-12-19
 
 ### Changed

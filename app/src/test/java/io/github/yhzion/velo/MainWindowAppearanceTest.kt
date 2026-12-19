@@ -194,10 +194,13 @@ class MainWindowAppearanceTest {
         overlay
     }
 
-    /** Inspect this window alone, including alpha where the window underneath shows through. */
+    /**
+     * Inspect this window alone, including alpha where the window underneath shows through. [bottomX] is where the
+     * bottom edge is read, the middle unless given: a scrolling page's own content can pass under the middle.
+     */
     private fun Window.checkEdges(
         top: Color, status: Boolean, bottom: Color = top, navigation: Boolean = status,
-        left: Color? = null, right: Color? = null, bottomFill: Color? = null,
+        left: Color? = null, right: Color? = null, bottomFill: Color? = null, bottomX: Int? = null,
     ) {
         compose.runOnIdle {
             val view = decorView
@@ -206,7 +209,7 @@ class MainWindowAppearanceTest {
             try {
                 view.draw(Canvas(image))
                 assertEquals("top pixel", top.toArgb(), image.getPixel(view.width / 2, 0))
-                assertEquals("bottom pixel", bottom.toArgb(), image.getPixel(view.width / 2, view.height - 1))
+                assertEquals("bottom pixel", bottom.toArgb(), image.getPixel(bottomX ?: (view.width / 2), view.height - 1))
                 if (left != null) assertEquals("left pixel", left.toArgb(), image.getPixel(0, view.height / 2))
                 if (right != null) assertEquals("right pixel", right.toArgb(), image.getPixel(view.width - 1, view.height / 2))
                 if (bottomFill != null) for (x in 1..3) {
@@ -1048,8 +1051,9 @@ class MainWindowAppearanceTest {
             assertSame(menu, latest())
             dismissOverlay()
             sheet.insets()
-            // Compact full-screen sheet: its surface reaches the bottom edge after the Highlight row retired.
-            sheet.checkEdges(panel, true, panel, true, left = panel, right = panel)
+            // Compact full-screen sheet: its surface reaches the bottom edge after the Highlight row retired. Read it in the
+            // sheet's start gutter: the Interface page scrolls, and a group card can pass under the middle.
+            sheet.checkEdges(panel, true, panel, true, left = panel, right = panel, bottomX = 0)
         } finally {
             activity.pause().stop().destroy()
         }
@@ -1320,12 +1324,13 @@ class MainWindowAppearanceTest {
             compose.onNodeWithTag("settings-nav-column").assertDoesNotExist()
             for (window in listOf(sheet, menu)) window.insets(top = 60, right = 126)
             activity.get().window.checkFrame(light.chrome.surface, true)
-            // Compact full-screen sheet at the reduced height: sheet surface at left/bottom, scrim at top/right.
-            sheet.checkEdges(light.scrim, true, light.sheet.surface, true, left = light.sheet.surface, right = light.scrim)
+            // Compact full-screen sheet at the reduced height: sheet surface at left/bottom, scrim at top/right. The bottom is
+            // read in the sheet's start gutter, clear of the scrolling page's cards.
+            sheet.checkEdges(light.scrim, true, light.sheet.surface, true, left = light.sheet.surface, right = light.scrim, bottomX = 0)
             menu.checkFrame(Color.Transparent, true)
             compose.runOnIdle { conn.publish(ready) }
             activity.get().window.checkFrame(light.backdrop.surface, true)
-            sheet.checkEdges(light.scrim, true, light.sheet.surface, true, left = light.sheet.surface, right = light.scrim)
+            sheet.checkEdges(light.scrim, true, light.sheet.surface, true, left = light.sheet.surface, right = light.scrim, bottomX = 0)
             menu.checkFrame(Color.Transparent, true)
         } finally {
             activity.pause().stop().destroy()
