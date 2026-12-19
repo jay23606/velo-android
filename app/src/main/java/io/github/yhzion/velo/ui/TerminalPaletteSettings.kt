@@ -876,13 +876,13 @@ private fun PinnedColumn(
 private fun SlotControl(slot: PaletteSlot, palettes: io.github.yhzion.velo.TerminalPalettes, onPick: (PaletteSlot) -> Unit) {
     VeloSegmented(PaletteSlot.entries, slot, { it.name }, Modifier.fillMaxWidth().testTag("palette-slots"),
         optionTag = { "palette-slot-${it.name.lowercase()}" }, stretch = true, onPick = onPick)
-    // The segments take equal shares of the row, so each look's name sits under its own; a screen reader is told which
-    // appearance it is the look of.
+    // The segments take equal shares of the row, so each look's name sits under its own. A screen reader hears the other
+    // slot's look with its appearance; the shown slot's look it hears once, from the stage's heading.
     Row(Modifier.fillMaxWidth().padding(top = VeloTheme.space.s4, bottom = VeloTheme.space.s10)) {
         for (choice in PaletteSlot.entries) {
             val look = palettes.activeFor(choice)
             Text(look.name, Modifier.weight(1f).testTag("palette-slot-look-${choice.name.lowercase()}")
-                .semantics { contentDescription = "${choice.name}: ${look.name}" },
+                .then(if (choice == slot) Modifier.clearAndSetSemantics {} else Modifier.semantics { contentDescription = "${choice.name}: ${look.name}" }),
                 style = VeloTheme.type.caption, color = VeloTheme.surface.secondary, textAlign = TextAlign.Center)
         }
     }

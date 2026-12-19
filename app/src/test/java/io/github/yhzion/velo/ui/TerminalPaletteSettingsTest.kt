@@ -1463,7 +1463,9 @@ class TerminalPaletteSettingsTest {
         compose.openPalettes(fake, h)
         compose.segment("dark").assertIsSelected()
         compose.segment("light").assertIsNotSelected()
-        compose.drawn("palette-slot-look-dark").assertTextEquals("Harbor").assertContentDescriptionEquals("Dark: Harbor")
+        // The shown slot's look is said once, by the stage's heading; its caption under the segment is silent.
+        val shownCaption = compose.drawn("palette-slot-look-dark").fetchSemanticsNode().config
+        assertFalse(shownCaption.contains(SemanticsProperties.Text) || shownCaption.contains(SemanticsProperties.ContentDescription))
         compose.drawn("palette-slot-look-light").assertTextEquals("Paper").assertContentDescriptionEquals("Light: Paper")
         compose.drawn("palette-section-default").assertExists()
         compose.drawn("palette-section-dark").assertExists()
