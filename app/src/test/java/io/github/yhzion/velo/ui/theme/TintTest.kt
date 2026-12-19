@@ -278,6 +278,9 @@ class TintTest {
         assertEquals(plain.scrim, tinted.scrim)
         assertEquals(plain.search, tinted.search)
         assertEquals(plain.markOnTerminal, tinted.markOnTerminal)
+        // The backdrop's rail discs carry glyphs only: their ink, and the secondary beside them, stay the palette's own.
+        assertEquals(plain.backdrop.onGlass, tinted.backdrop.onGlass)
+        assertEquals(plain.backdrop.secondary, tinted.backdrop.secondary)
         assertTrue(tinted.dark)
         assertFalse(plain.sidebar == tinted.sidebar)
     }
