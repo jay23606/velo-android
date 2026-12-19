@@ -280,6 +280,7 @@ private fun ConnectionPart(connection: TailnetConnection, hideLockedOutWarning: 
         Column(
             Modifier.groupBleed().testTag("tailscale-connection-step").fillMaxWidth().heightIn(min = VeloTheme.sizes.row).groupInset()
                 .padding(vertical = VeloTheme.space.s6).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(cantConnect?.let { "Can't connect" } ?: connection.step.text, Modifier.fillMaxWidth().testTag("tailscale-connection-step-text"),
                 style = VeloTheme.type.body, color = if (cantConnect != null) c.dangerText else c.text)
@@ -538,7 +539,8 @@ internal fun sendLogsNote(nodeOn: Boolean, logsOn: Boolean): String = when {
 private fun CardSwitch(on: Boolean, onChange: (Boolean) -> Unit, label: String, caption: String, tag: String, marks: String? = null) {
     val c = VeloTheme.surface
     Row(
-        Modifier.shownSetting(tag).shownSetting(marks, tag).fillMaxWidth().testTag("$tag-row").toggleable(on, role = Role.Switch, onValueChange = onChange),
+        Modifier.shownSetting(tag).shownSetting(marks, tag).fillMaxWidth().testTag("$tag-row").toggleable(on, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = VeloTheme.sizes.row.coerceAtLeast(MinTouch)).padding(vertical = VeloTheme.space.s6),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s14),
     ) {
         // The words are as wide as the wider of them, as the board sets them.
