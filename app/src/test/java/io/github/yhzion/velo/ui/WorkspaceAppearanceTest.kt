@@ -33,6 +33,8 @@ import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.TerminalRole
+import io.github.yhzion.velo.terminalPresets
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
 import io.github.yhzion.velo.core.UiState
@@ -45,6 +47,7 @@ import io.github.yhzion.velo.ui.theme.KeyLiftBoost
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.withTerminalLook
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -186,22 +189,37 @@ class WorkspaceAppearanceTest {
         }
     }
 
-    @Test fun thePaneHandleAndGripKeepTheirInkOverTheTerminalInLight() {
-        // The pill and the grip's arc lie over the terminal, whose look does not follow the app's (#1113): in Light they
-        // keep the dark backdrop's ink ([HandleInk]), grey on a black terminal, not Light's near-black, which is lost there.
+    /** #1153: the handle's pill and the grip's arc take their ink from the applied terminal look, so they read over a light look in Light as over a dark one in Dark. */
+    @Test fun thePaneHandleAndGripReadOverALightAndADarkTerminalLook() {
+        var terminal by mutableStateOf(Color.Black)
         compose.setContent {
-            VeloTheme(colors = VeloPalettes.light) {
+            VeloTheme(colors = colors) {
                 Column {
-                    Box(Modifier.testTag("handle").size(120.dp, 60.dp).background(Color.Black)) { HandleMark() }
-                    Box(Modifier.size(120.dp).background(Color.Black)) {
+                    Box(Modifier.testTag("handle").size(120.dp, 60.dp).background(terminal)) { HandleMark() }
+                    Box(Modifier.size(120.dp).background(terminal)) {
                         PaneGrip("Pane 1", 12.dp, PaneGripResize({}, {}, {}, { false }, { "" }, mutableIntStateOf(0)))
                     }
                 }
             }
         }
-        val ink = VeloPalettes.dark.backdrop.text.copy(alpha = HandleAlpha).compositeOver(Color.Black)
-        fun near(argb: Int) = Color(argb).let { abs(it.red - ink.red) + abs(it.green - ink.green) + abs(it.blue - ink.blue) < 0.03f }
-        for (tag in listOf("handle", "pane-grip")) assertTrue("$tag ink", pixels(tag).any(::near))
+        for ((appearance, name) in listOf(VeloPalettes.light to "Paper", VeloPalettes.dark to "Eclipse")) {
+            val look = terminalPresets.single { it.name == name }
+            val background = Color(look[TerminalRole.Background] or (0xFF shl 24))
+            compose.runOnIdle { colors = appearance.withTerminalLook(look); terminal = background }
+            for (tag in listOf("handle", "pane-grip")) {
+                val drawn = strongest(tag, background)
+                assertTrue("$tag over $name reads %.2f".format(contrast(drawn, background)), contrast(drawn, background) >= 3f)
+                // The look's text at the strength the role gives it, not the opaque text.
+                val ink = colors.markOnTerminal.compositeOver(background)
+                assertTrue("$tag over $name draws the role", abs(drawn.red - ink.red) + abs(drawn.green - ink.green) + abs(drawn.blue - ink.blue) < 0.05f)
+            }
+        }
+    }
+
+    /** The pixel of [tag] furthest from [background]: the mark at its full strength, inside the softness of its edge. */
+    private fun strongest(tag: String, background: Color): Color {
+        fun apart(argb: Int) = Color(argb).let { abs(it.red - background.red) + abs(it.green - background.green) + abs(it.blue - background.blue) }
+        return Color(pixels(tag).maxByOrNull(::apart)!!)
     }
 
     @Test fun inlineFocusStaysOnTheDarkStrip() = checkFocus(hosted = false)

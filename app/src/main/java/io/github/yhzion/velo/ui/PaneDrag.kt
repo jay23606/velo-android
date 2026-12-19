@@ -732,8 +732,8 @@ private fun PlaceOutlines(
 
 /**
  * The ink of a pane move's marks on a card, from the appearance's [backdrop] (#1113). A card that [keepsSurface] shows its
- * panes' terminals, whose look never follows the app's, so its marks keep the dark backdrop's, as the pane handle's
- * [HandleInk] does; a card of plain glass and the New Tab card follow the appearance, and so do their marks.
+ * panes' terminals, whose look never follows the app's, so its marks keep the dark backdrop's; the pane handle's mark takes
+ * the applied terminal look's colours instead (#1153). A card of plain glass and the New Tab card follow the appearance, and so do their marks.
  */
 internal fun moveMarks(backdrop: SurfaceColors, keepsSurface: Boolean): SurfaceColors =
     if (keepsSurface) VeloPalettes.dark.backdrop else backdrop

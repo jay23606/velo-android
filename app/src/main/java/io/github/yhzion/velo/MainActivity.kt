@@ -72,6 +72,7 @@ import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.isLight
 import io.github.yhzion.velo.ui.theme.palette
+import io.github.yhzion.velo.ui.theme.withTerminalLook
 import io.github.yhzion.velo.updates.AutoUpdateCheck
 import io.github.yhzion.velo.updates.UpdateInstallation
 import io.github.yhzion.velo.updates.updateInstallation
@@ -143,13 +144,17 @@ class MainActivity : ComponentActivity() {
                 HoldWindowInsets()
                 val keepScreenOn = app.settings.keepScreenOn
                 SideEffect { root.keepScreenOn = keepScreenOn }
+                // The marks over the panes take their ink from the applied terminal look, and change with it (#1153).
+                val appearance = velo.appearance
+                val look = app.settings.terminalPalettes.active
+                val colors = remember(appearance, look) { appearance.palette.withTerminalLook(look) }
                 CompositionLocalProvider(
-                    LocalAppAppearance provides velo.appearance,
+                    LocalAppAppearance provides appearance,
                     LocalBackdropSource provides backdrop, LocalKeyLiftBoost provides NativeKeyLiftBoost,
                     LocalTabIconColorMode provides app.settings.tabIconColorMode,
                     LocalShellIconTheme provides app.settings.shellIconTheme,
                 ) {
-                    VeloTheme(size = app.settings.uiSize) {
+                    VeloTheme(size = app.settings.uiSize, colors = colors) {
                         // The Haptic feedback setting, for the library's own haptics too (#309).
                         ProvideHaptics(app.settings.haptics) {
                             key(notificationLaunches.generation) {

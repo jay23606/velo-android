@@ -111,13 +111,27 @@ sidebar is that column, and the backdrop is a step below it.
 Light's `paneFocus` is `#1D4B93` at 70 %: over the light backdrop it reaches 3.5 against the backdrop
 and 4.7 against the terminal's default black. Dark's `#7FA6F5` at 70 % would reach 1.6 there.
 
-Marks drawn straight over the panes' surfaces keep Dark's ink in both appearances, since the
-terminal's look does not follow the app's: a fast pinch's preview outline (Dark's `paneFocus`, 4.5 on
-black; Light's would be 1.7), a pane move's place and the floating panes on a card that shows its
-panes (Dark's backdrop accent and text, 8.0 on black; Light's accent would be 2.5), the pane handle
-and grip, and the terminal-black sample blocks. On a card of glass and on the New Tab card a move's
-marks follow the appearance. The surface-hosted key bar fills its surface with the backdrop, so the
-strip's rounded corners show the backdrop in both appearances.
+The pane handle's pill, the corner grip's arc and a torn pane's pill take their ink from the applied
+terminal look (`markOnTerminal`, #1153): the look's Foreground over its Background at 0.55, which
+reaches 3.23 to 3.95 on the built-in light looks and 5.12 to 6.26 on the dark ones. A look whose mark
+would read under 3:1 there is strengthened a hundredth at a time, as far as it takes and never past
+opaque, so a saved look with faint text still shows its handle. The grip draws at full strength while
+a finger is on it, and the role changes as soon as another look is applied in Settings.
+
+Limitation, Server colors: there the host chooses the terminal's colours and the app cannot read
+them, so the mark is the appearance's own backdrop text at 0.55. It reads on a terminal of the app's
+family (Dark: 6.25 on black; Light: 3.85 on white) and is lost on one of the other family (Dark:
+1.00 on white; Light: 1.10 on black). This stays until each color scheme is paired with a look of its
+family (#1115, #1116), which is the default path; until then a person on Server colors who sees no
+handle has a terminal of the other family under it.
+
+The other marks drawn straight over the panes' surfaces keep Dark's ink in both appearances, since
+the terminal's look does not follow the app's: a fast pinch's preview outline (Dark's `paneFocus`,
+4.5 on black; Light's would be 1.7), a pane move's place and the floating panes on a card that shows
+its panes (Dark's backdrop accent and text, 8.0 on black; Light's accent would be 2.5), and the
+terminal-black sample blocks. On a card of glass and on the New Tab card a move's marks follow the
+appearance. The surface-hosted key bar fills its surface with the backdrop, so the strip's rounded
+corners show the backdrop in both appearances.
 
 Retired ruling, kept as a record and no longer in force: until 2026-12-19 the backdrop and the
 sidebar stayed dark in Light, because in every image, the light ones included, the sidebar, its
@@ -281,6 +295,7 @@ The expanded navigation column has a `#E7ECF4` fill.
 | `raised` | A card that stands out of the sheet or the start screen. | `#15171D` | Tokens board "raised", the one value the redesign adds | `#FFFFFF` | derived: a step lighter than chrome |
 | `textOnRaised` | A paragraph in a card or a dialog. | `#C2C3C9` | Tokens board "textOnRaised", the overlay's secondary | `#3C3C40` | derived |
 | `paneFocus` | The edge of the pane that takes the keys. | `#7FA6F5` at 70 % | derived: chrome's accent at 70 %, the strength the app uses today | `#63A2F6` at 70 % | derived: the backdrop's accent at 70 %, as Dark's strength; chrome's #336FB1 reads 2.46 on black |
+| `markOnTerminal` | The pane handle's pill, the corner grip's arc and a torn pane's pill, drawn over the terminal (#1153). | the applied terminal look's Foreground at 55 % | derived: as strong as it takes to reach 3:1 on the look's Background; under Server colors `#FFFFFF` at 55 %, the backdrop's text | the applied terminal look's Foreground at 55 % | derived: the same; under Server colors `#171C26` at 55 %, the backdrop's text |
 
 The Settings categories use 20dp monochrome line icons. The open category takes the
 navigation column's `selected` fill, its `text` ink and a single end chevron. The other category
