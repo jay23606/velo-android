@@ -5,7 +5,6 @@ import io.github.yhzion.velo.TerminalRole
 import io.github.yhzion.velo.terminalContrast
 import io.github.yhzion.velo.terminalPresets
 import io.github.yhzion.velo.ui.FloatingAlpha
-import io.github.yhzion.velo.ui.PreviewEdge
 import io.github.yhzion.velo.ui.moveMarks
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -273,31 +272,32 @@ class TokensContrastTest {
 
     @Test fun aPaneMovesMarksReadOnTheCardTheyAreDrawnOn() {
         // A pane move (PaneDrag) outlines the place under the finger in the accent and draws the floating panes faint, in
-        // place, over each card. A card that shows its panes shows the terminal, whose default background (black, see
-        // below) does not follow the appearance; a card of plain glass and the New Tab card follow it.
+        // place, over each card. A card that shows its panes shows the terminal; with no look applied (Server colors,
+        // #1174) its marks keep the standard Dark backdrop over the terminal's default background (black, see below), and
+        // a card of plain glass and the New Tab card follow the appearance.
         val terminal = Color(0xFF000000)
-        val darkFloating = floatingPlace(moveMarks(VeloPalettes.dark.backdrop, keepsSurface = true), terminal)
+        val darkFloating = floatingPlace(moveMarks(VeloPalettes.dark, keepsSurface = true), terminal)
         val failures = buildList {
             for ((name, colors) in production) {
-                val onPanes = moveMarks(colors.backdrop, keepsSurface = true)
+                val onPanes = moveMarks(colors, keepsSurface = true)
                 val place = contrast(onPanes.accent, terminal)
                 if (place < 3.0) add("$name place on the terminal is %.2f".format(place))
                 // Faint, not gone: the name on its veil reads 2.46 over the terminal, the same in both appearances.
                 val (veil, label) = floatingPlace(onPanes, terminal)
                 if (veil to label != darkFloating) add("$name floating pane's name on the terminal is %.2f".format(contrast(label, veil)))
                 // A card of glass and the New Tab card, on the backdrop, keep the appearance's own ink.
-                val onGlass = moveMarks(colors.backdrop, keepsSurface = false)
+                val onGlass = moveMarks(colors, keepsSurface = false)
                 if (onGlass !== colors.backdrop) add("$name marks on glass are not the appearance's")
                 val newTab = contrast(onGlass.accent, colors.backdrop.surface)
                 if (newTab < 3.0) add("$name place on the New Tab card is %.2f".format(newTab))
             }
             // Light's own ink reads on its white glass card (8.47 and 17.07), where Dark's accent would read 2.6. Dark's
             // grey glass card is as it was before #1113.
-            val light = VeloPalettes.light.backdrop
+            val light = VeloPalettes.light
             val onLightGlass = moveMarks(light, keepsSurface = false)
-            val glassPlace = contrast(onLightGlass.accent, light.glass)
+            val glassPlace = contrast(onLightGlass.accent, light.backdrop.glass)
             if (glassPlace < 3.0) add("light place on a glass card is %.2f".format(glassPlace))
-            val glassName = contrast(onLightGlass.text, light.glass)
+            val glassName = contrast(onLightGlass.text, light.backdrop.glass)
             if (glassName < 4.5) add("light outline name on a glass card is %.2f".format(glassName))
         }
         assertEquals(emptyList<String>(), failures)
@@ -412,9 +412,11 @@ class TokensContrastTest {
                 }
             }
             // A fast pinch's preview (Overview) draws its outline over the panes' surfaces, not composited over the
-            // backdrop, in either appearance: as it is, at its own strength, on the terminal's default background.
-            val preview = contrast(over(PreviewEdge, terminalDefaultBackground), terminalDefaultBackground)
-            if (preview < 3.0) add("pinch preview outline on terminal default background is %.2f".format(preview))
+            // backdrop. With no look applied (Server colors, #1174) it is the standard Dark outline in either appearance.
+            for ((appearance, colors) in appearances) {
+                val preview = contrast(over(colors.previewEdge, terminalDefaultBackground), terminalDefaultBackground)
+                if (preview < 3.0) add("$appearance pinch preview outline on terminal default background is %.2f".format(preview))
+            }
         }
         assertEquals(emptyList<String>(), failures)
     }

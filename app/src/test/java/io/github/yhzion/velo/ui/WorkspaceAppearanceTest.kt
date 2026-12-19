@@ -34,6 +34,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.TerminalRole
+import io.github.yhzion.velo.AppAppearance
+import io.github.yhzion.velo.AppColorScheme
+import io.github.yhzion.velo.TerminalPalette
 import io.github.yhzion.velo.terminalPresets
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
@@ -49,6 +52,7 @@ import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.keyRing
+import io.github.yhzion.velo.ui.theme.rootColors
 import io.github.yhzion.velo.ui.theme.withTerminalLook
 import org.junit.Assert.*
 import org.junit.Rule
@@ -216,6 +220,93 @@ class WorkspaceAppearanceTest {
                 assertTrue("$tag over $name draws the role", abs(drawn.red - ink.red) + abs(drawn.green - ink.green) + abs(drawn.blue - ink.blue) < 0.05f)
             }
         }
+    }
+
+    /**
+     * #1174: the fast pinch's preview outline and a pane move's place on a card that shows its panes take their ink
+     * from the root palette under the applied look, read against the look's Background: the outline and the move's
+     * accent and outline reach 3:1 as marks, its label 4.5:1 on the look, and its swap glyph 4.5:1 on the accent. On
+     * the built-in looks the palette's own inks already read there and come through unchanged; three more looks make
+     * the floors bind. Under Server colors the host's terminal background is unknown, so both keep the Dark marks.
+     */
+    @Test fun theMarksOverPanesReadOnEveryLookAndKeepTheDarkMarksUnderServerColors() {
+        val eclipse = terminalPresets.single { it.name == "Eclipse" }
+        fun withLook(name: String, background: Int, foreground: Int) = TerminalPalette(name, eclipse.colors.toMutableList().also {
+            it[TerminalRole.Background.ordinal] = background
+            it[TerminalRole.Foreground.ordinal] = foreground
+        })
+        // Mid: Dark's outline (2.16) and accent (2.68) miss 3:1, so the outline moves in lightness at opaque.
+        val mid = withLook("Mid", 0x595959, 0xE6E6E6)
+        // Step: Dark's outline misses 3:1 at 70 % but reaches it opaque, so only its alpha is raised.
+        val step = withLook("Step", 0x454545, 0xFFFFFF)
+        // Dim (light, 5.03:1): Light's own text reads 4.17 on it, so the label is moved darker.
+        val dim = withLook("Dim", 0x7C7C7C, 0x000000)
+        val builtIns = terminalPresets.filter { it.colors.size == TerminalRole.entries.size }
+        val looks = builtIns + listOf(mid, step, dim)
+        val failures = buildList {
+            for (tint in listOf(false, true)) for (look in looks) {
+                val what = "${look.name} tint=$tint"
+                val appearance = AppAppearance(if (look.isLight) AppColorScheme.Light else AppColorScheme.Dark, isDark = !look.isLight)
+                val background = Color(look[TerminalRole.Background] or (0xFF shl 24))
+                val shown = appearance.rootColors(look, tint)
+                if (shown.terminalMarks == null) {
+                    add("$what: no marks over the panes")
+                    continue
+                }
+                // Read through the consumers' own entry points: the palette's previewEdge and moveMarks(keepsSurface = true).
+                val edge = shown.previewEdge
+                val move = moveMarks(shown, keepsSurface = true)
+                val preview = contrast(edge.compositeOver(background), background)
+                if (preview < 3f) add("$what: preview outline %.2f on the look".format(preview))
+                for ((name, ink, least) in listOf(
+                    Triple("accent", move.accent, 3f), Triple("outline", move.glassEdge, 3f), Triple("label", move.text, 4.5f),
+                )) {
+                    val ratio = contrast(ink, background)
+                    if (ratio < least) add("$what: move $name %.2f on the look".format(ratio))
+                }
+                val glyph = contrast(move.onAccent, move.accent)
+                if (glyph < 4.5f) add("$what: swap glyph %.2f on its accent".format(glyph))
+                if (look in builtIns) {
+                    if (edge != shown.paneFocus) add("$what: the outline is not the palette's paneFocus")
+                    if (move.accent != shown.backdrop.accent) add("$what: the accent is not the backdrop's")
+                    if (move.text != shown.backdrop.text) add("$what: the label is not the backdrop's text")
+                }
+            }
+            // Step: the outline keeps Dark's colour and stops its alpha between 70 % and opaque.
+            val stepGround = Color(step[TerminalRole.Background] or (0xFF shl 24))
+            val stepped = AppAppearance(AppColorScheme.Dark, isDark = true).rootColors(step, tint = false).previewEdge
+            if (stepped.alpha <= 0.70f || stepped.alpha >= 1f) add("the step look's outline alpha %.2f is not between 0.70 and 1".format(stepped.alpha))
+            if (stepped.copy(alpha = 1f) != VeloPalettes.dark.paneFocus.copy(alpha = 1f)) add("the step look moved the outline's colour")
+            if (contrast(stepped.compositeOver(stepGround), stepGround) < 3f) add("the step look's outline reads under 3")
+            // Mid: the premises, then the outline and accent moved off Dark's.
+            val midGround = Color(mid[TerminalRole.Background] or (0xFF shl 24))
+            val midOutline = contrast(VeloPalettes.dark.paneFocus.compositeOver(midGround), midGround)
+            if (midOutline >= 3f) add("the premise: Dark's outline reads %.2f on the mid look".format(midOutline))
+            val midAccent = contrast(VeloPalettes.dark.backdrop.accent, midGround)
+            if (midAccent >= 3f) add("the premise: Dark's accent reads %.2f on the mid look".format(midAccent))
+            // Dim: the premise, then the label moved darker off Light's text.
+            val dimGround = Color(dim[TerminalRole.Background] or (0xFF shl 24))
+            val dimOriginal = contrast(VeloPalettes.light.backdrop.text, dimGround)
+            if (dimOriginal >= 4.5f) add("the premise: Light's text reads %.2f on the dim look".format(dimOriginal))
+            val dimColors = AppAppearance(AppColorScheme.Light, isDark = false).rootColors(dim, tint = false)
+            if (moveMarks(dimColors, keepsSurface = true).text == VeloPalettes.light.backdrop.text) add("the dim look keeps Light's text")
+            // Server colors: the host's terminal background is unknown, so both keep the standard Dark marks.
+            for (scheme in listOf(AppColorScheme.Dark, AppColorScheme.Light)) {
+                val colors = AppAppearance(scheme, isDark = scheme == AppColorScheme.Dark).rootColors(TerminalPalette.Remote, true)
+                if (colors.terminalMarks != null) add("$scheme under Server colors has marks for a look")
+                if (colors.previewEdge != VeloPalettes.dark.paneFocus) add("$scheme under Server colors preview is not the Dark outline")
+                if (colors.moveOnTerminal !== VeloPalettes.dark.backdrop) add("$scheme under Server colors move is not the Dark backdrop")
+            }
+            // A light look moves the Light appearance's marks off Dark's: Dark's outline reads under 3 on Paper.
+            val paper = terminalPresets.single { it.name == "Paper" }
+            val light = AppAppearance(AppColorScheme.Light, isDark = false).rootColors(paper, tint = false)
+            val ground = Color(paper[TerminalRole.Background] or (0xFF shl 24))
+            val darkOutline = contrast(VeloPalettes.dark.paneFocus.compositeOver(ground), ground)
+            if (darkOutline >= 3f) add("the premise: Dark's outline reads %.2f on Paper".format(darkOutline))
+            if (light.previewEdge == VeloPalettes.dark.paneFocus) add("Light with Paper keeps Dark's outline")
+            if (light.moveOnTerminal === VeloPalettes.dark.backdrop) add("Light with Paper keeps the Dark backdrop")
+        }
+        assertEquals(emptyList<String>(), failures)
     }
 
     /** The pixel of [tag] furthest from [background]: the mark at its full strength, inside the softness of its edge. */

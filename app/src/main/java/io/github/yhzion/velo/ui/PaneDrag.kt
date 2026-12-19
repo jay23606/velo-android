@@ -102,7 +102,7 @@ import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.CloseButton
 import io.github.yhzion.velo.ui.theme.SurfaceColors
 import io.github.yhzion.velo.ui.theme.VeloButton
-import io.github.yhzion.velo.ui.theme.VeloPalettes
+import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.glass
 import io.github.yhzion.velo.ui.theme.rounded
@@ -688,7 +688,7 @@ private fun PlaceOutlines(
     overview: OverviewState, moves: PaneMoves, move: PaneMoveSession, stage: Stage, cards: List<WindowInfo>,
     windows: List<WindowInfo>, roles: List<PaneRole>, radius: Dp, name: (String) -> String,
 ) {
-    val appearance = VeloTheme.colors.backdrop
+    val appearance = VeloTheme.colors
     val sizes = VeloTheme.sizes
     val measurer = rememberTextMeasurer()
     val style = VeloTheme.type.caption
@@ -731,12 +731,13 @@ private fun PlaceOutlines(
 }
 
 /**
- * The ink of a pane move's marks on a card, from the appearance's [backdrop] (#1113). A card that [keepsSurface] shows its
- * panes' terminals, whose look never follows the app's, so its marks keep the dark backdrop's; the pane handle's mark takes
- * the applied terminal look's colours instead (#1153). A card of plain glass and the New Tab card follow the appearance, and so do their marks.
+ * The ink of a pane move's marks. A card that [keepsSurface] shows its panes' terminals, so its marks take the palette
+ * of the marks over the terminal ([VeloColors.moveOnTerminal], #1174: read against the applied look's background, and
+ * the standard Dark backdrop under Server colors, #1113). A card of plain glass and the New Tab card follow the
+ * appearance's [backdrop][VeloColors.backdrop], and so do their marks.
  */
-internal fun moveMarks(backdrop: SurfaceColors, keepsSurface: Boolean): SurfaceColors =
-    if (keepsSurface) VeloPalettes.dark.backdrop else backdrop
+internal fun moveMarks(colors: VeloColors, keepsSurface: Boolean): SurfaceColors =
+    if (keepsSurface) colors.moveOnTerminal else colors.backdrop
 
 /** Whether the card of [window], whose panes are in [role], shows their surfaces as [TabStage] draws it: else it is plain glass. */
 internal fun keepsSurface(role: PaneRole, window: WindowInfo): Boolean = role != PaneRole.Detached && tabBlocks(window).isNotEmpty()
@@ -831,7 +832,7 @@ private fun NewTabCard(overview: OverviewState, moves: PaneMoves, stage: Stage, 
  */
 @Composable
 private fun Highlight(overview: OverviewState, moves: PaneMoves, stage: Stage, cards: List<WindowInfo>, roles: List<PaneRole>, radius: Dp) {
-    val appearance = VeloTheme.colors.backdrop
+    val appearance = VeloTheme.colors
     val swap = rememberVectorPainter(Icons.Default.SwapHoriz)
     val glyph = VeloTheme.sizes.icon
     Spacer(Modifier.fillMaxSize().drawBehind {

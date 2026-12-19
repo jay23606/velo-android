@@ -30,14 +30,15 @@ internal val AppAppearance.palette: VeloColors
 
 /**
  * The palette of the root under the look of the appearance's slot: the marks over the panes take their ink from it
- * (#1153), and with Tint with theme on, the workspace surfaces take its colours (#1115).
+ * (#1153, #1174), and with Tint with theme on, the workspace surfaces take its colours (#1115).
  */
 internal fun AppAppearance.rootColors(settings: Settings): VeloColors =
     rootColors(settings.terminalPalettes.activeFor(this), settings.tintWithTheme)
 
 internal fun AppAppearance.rootColors(look: TerminalPalette, tint: Boolean): VeloColors {
     val colors = palette.withTerminalLook(look)
-    return if (tint) colors.withTint(look) else colors
+    val shown = if (tint) colors.withTint(look) else colors
+    return shown.withTerminalMarks(look)
 }
 
 private val LocalColors = staticCompositionLocalOf { VeloPalettes.dark }
