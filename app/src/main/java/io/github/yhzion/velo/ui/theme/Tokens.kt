@@ -295,9 +295,4 @@ object KeyCapColors {
      * "edit marks"): the outline of a lifted key, the dashes of the place it lands in and of the place it left.
      */
     val mark = Color(0xFF7FA6F5)
-
-    /** The strip the caps stand on. */
-    val strip = Color(0xFF111214)
-    /** The hairline around the strip. */
-    val stripEdge = Color(0xFF26272B)
 }

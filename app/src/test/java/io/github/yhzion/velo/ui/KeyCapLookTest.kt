@@ -48,6 +48,7 @@ import io.github.yhzion.velo.ui.theme.KeyReleaseMillis
 import io.github.yhzion.velo.ui.theme.KeyTouch
 import io.github.yhzion.velo.ui.theme.ShownTap
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.keyCapBody
@@ -84,6 +85,7 @@ class KeyCapLookTest {
 
     private data class Shown(
         val keys: List<String>, val width: Dp, val armed: Set<String>, val upright: Boolean, val size: UiSize, val fontScale: Float, val enabled: Boolean,
+        val colors: VeloColors,
     )
 
     private var shown by mutableStateOf<Shown?>(null)
@@ -92,15 +94,15 @@ class KeyCapLookTest {
     /** Draws the bar anew: a test sets its content once, so each call replaces what the one content shows. */
     private fun show(
         keys: List<String>, width: Dp, armed: Set<String> = emptySet(), upright: Boolean = false, size: UiSize = UiSize.Medium,
-        fontScale: Float = 1f, enabled: Boolean = true,
+        fontScale: Float = 1f, enabled: Boolean = true, colors: VeloColors = VeloPalettes.dark,
     ) {
-        shown = Shown(keys, width, armed, upright, size, fontScale, enabled)
+        shown = Shown(keys, width, armed, upright, size, fontScale, enabled, colors)
         if (!composed) compose.setContent {
             val now = shown ?: return@setContent
             key(now) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, now.fontScale)) {
                     WithBoardKeyRules {
-                        VeloTheme(now.size) {
+                        VeloTheme(now.size, colors = now.colors) {
                             KeyBar(now.keys, now.armed, Modifier.width(now.width), enabled = now.enabled, upright = now.upright,
                                 onTouch = { key, touch -> touches += key to touch }) { key, repeat -> sent += key to repeat }
                         }
@@ -255,7 +257,7 @@ class KeyCapLookTest {
         show(keys, 500.dp)
         val live = keys.associateWith { pixels(it) }
         show(keys, 500.dp, armed = setOf("Ctrl"), enabled = false)
-        val strip = KeyCapColors.strip
+        val strip = VeloPalettes.dark.chrome.surface
         assertEquals(0.4f, KeyCapColors.pausedAlpha, 0f)
         for (name in keys) {
             // Against the same cap drawn live and not armed: every pixel is that cap at two fifths over the strip, its skirt,
@@ -669,12 +671,30 @@ class KeyCapLookTest {
         assertEquals(listOf("Esc" to false), sent)
     }
 
-    @Test fun theStripIsNearBlackWithAHairlineAroundIt() {
-        show(listOf("Esc", "Tab"), 300.dp)
-        val map = compose.onNodeWithTag("key-bar").captureToImage().toPixelMap()
-        // The hairline at the middle of the left edge, and the fill between the strip's edge and the first cap, under the top's shadow.
-        assertNear("hairline", KeyCapColors.stripEdge, map[1, map.height / 2], 3f)
-        assertNear("fill", KeyCapColors.strip, map[px(3.5f), map.height / 2], 3f)
+    /** #1157: the strip is the chrome surface, in either appearance, with a hairline of its divider around it. */
+    @Test fun theStripIsTheChromeSurfaceWithAHairlineOfItsDivider() {
+        for (colors in listOf(VeloPalettes.dark, VeloPalettes.light)) {
+            show(listOf("Esc", "Tab"), 300.dp, colors = colors)
+            val map = compose.onNodeWithTag("key-bar").captureToImage().toPixelMap()
+            // The hairline at the middle of the left edge, and the fill between the strip's edge and the first cap, beneath the top's shadow.
+            assertNear("dark ${colors.dark}: hairline", colors.chrome.divider, map[1, map.height / 2], 3f)
+            assertNear("dark ${colors.dark}: fill", colors.chrome.surface, map[px(3.5f), map.height / 2], 3f)
+        }
+    }
+
+    /** #1157: the shadow inside the strip's top is the Caps board's on the dark strip and a shade on a light one, no deeper than its hairline. */
+    @Test fun theShadowInsideALightStripsTopIsAShade() {
+        for (colors in listOf(VeloPalettes.dark, VeloPalettes.light)) {
+            show(listOf("Esc", "Tab"), 300.dp, colors = colors)
+            val strip = compose.onNodeWithTag("key-bar")
+            val map = strip.captureToImage().toPixelMap()
+            val fill = colors.chrome.surface
+            // The strip's top row in the gap between its two caps, where nothing stands on it.
+            val x = with(compose.density) { (cap("Esc").getBoundsInRoot().right + 3.dp - strip.getBoundsInRoot().left).toPx() }.toInt()
+            val depth = apart(map[x, 0], fill)
+            val hairline = apart(colors.chrome.divider, fill)
+            assertTrue("dark ${colors.dark}: the top row $depth of 255 under the fill, against the hairline's $hairline", depth in 3f..hairline)
+        }
     }
 
     @Test fun theGrainIsTheCanvasTileWithACellOfHalfADp() {
@@ -732,7 +752,7 @@ class KeyCapLookTest {
             val unit = with(LocalDensity.current) { VeloTheme.medium(1.dp).toPx() }
             VeloTheme(UiSize.Medium) {
                 // Compare translucent shadows on the strip they actually sit on, independent of the launch window.
-                Row(Modifier.background(KeyCapColors.strip), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Row(Modifier.background(VeloPalettes.dark.chrome.surface), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     // Room around each cap for the shadow its skirt throws on the strip; the two far enough apart that neither draws in the other's room.
                     Box(Modifier.size(84.dp, 68.dp).testTag("image")) { Box(Modifier.size(60.dp, 44.dp).keyCapBody(tone, unit, 7, null, { depth }, { darken })) }
                     // The same cap a ten-thousandth from that look: drawn from its primitives, to the same pixels.

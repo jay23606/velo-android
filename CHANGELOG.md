@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- In Light, the strip under the key bar's keys is light like the rest of the app instead of a dark band; the keyboard focus ring stays visible on it.
+
 ## 2.49.3 - 2026-12-19
 
 ### Fixed
