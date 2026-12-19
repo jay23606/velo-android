@@ -1,6 +1,6 @@
 ---
 name: velo-open-issue-impl-census
-description: "Census of yhzion/velo-android open issues that are already implemented: deterministic PR/branch mapping first, scout pool against origin/main, 3-lens adversarial validation, controller direct re-check, then close with evidence and reason."
+description: "Census of yhzion/velo-android open issues that are already implemented: deterministic PR/branch classification, then the shared issue-audit protocol (scout pool, 3-lens adversarial validation, controller re-check, evidence-backed close)."
 x-omp-provenance:
   generator: manage_skill
   created: 2026-12-06T14:11:28.460Z
@@ -15,7 +15,7 @@ x-omp-provenance:
 
 ## When to use
 
-Use for questions like "are any open yhzion/velo-android issues already implemented?" or when deciding whether an open issue can be closed as implemented. This skill owns deterministic PR/branch classification and the implemented-feature census. For stale/KEEP decision policy, decision artifacts, gradle canary runs, and rebase-conflict handling, see `velo-issue-staleness-audit-3lens`. Both share one spine: `origin/main` fixed, per-issue scouts, a 3-lens adversarial pass, controller direct re-verification, and evidence-backed close — do not invent a separate variant.
+Use for questions like "are any open yhzion/velo-android issues already implemented?" or when deciding whether an open issue can be closed as implemented. This skill owns deterministic PR/branch classification and the implemented-feature census; it applies the shared issue-audit protocol in `velo-issue-staleness-audit-3lens` (§1 baseline, §2 scouts, §3 3-lens pass and controller re-verification, §4 close contract) rather than maintaining a separate variant. Stale/KEEP policy, decision artifacts, gradle canary runs, and rebase-conflict handling live in that skill.
 
 ## Procedure
 
@@ -23,18 +23,16 @@ Use for questions like "are any open yhzion/velo-android issues already implemen
    - `gh issue list --state open --limit 200`, and `gh pr list --state open` / `--state merged`; map issue numbers by `headRefName` (branch convention `<type>/NNN-slug`, where type is `feat`, `fix`, `chore`, or `release`).
    - Open PR exists = "implemented, unmerged". Only a local branch exists with no remote/PR = "implemented locally only".
    - Judge local branches with the four evidences (ancestor, `git cherry`, tree equality, shortstat) of the `merged-branch-worktree-census` skill (`/home/feel_so_good/.omp/agent/managed-skills/merged-branch-worktree-census`).
-2. **Remaining issues go to a scout pool.** Batch 4-8 issues per area with `workpool("scout", ...)`. Each scout reads the issue body (`issue://N` or `gh`) and greps only tracked files at `origin/main`. Verdict vocabulary: implemented / partially implemented / not implemented / unresolved / needs device verification. Evidence is `file:symbol`. Read-only fence.
-3. **Adversarial 3-lens pool attacks the drafts.**
-   - Lens 1 (evidence revalidation): pick heavy "not implemented" verdicts and confirm the cited `file:symbol` exists.
-   - Lens 2 (false negatives): search all refs with `git log --all --grep`, `gh pr list --state all` bodies, and synonym/alias sweeps (e.g. bell→OSC 777/9, end-pull→overscroll/rearm) for missed implementations.
-   - Lens 3 (false positives): check "implemented" verdicts against the issue's Done-when criteria plus a PR diff spot check.
-4. **The controller directly re-verifies key claims** (`git grep`, `sed -n`) and then produces the final table.
-5. **Close candidates with an evidence comment.** Implemented/fixed → `--reason completed`; removed/intended behavior → `--reason "not planned"`.
+2. **Remaining issues go to a scout pool.** Batch 4-8 issues per area with `workpool("scout", ...)`. Each scout follows the shared read-only scout contract in `velo-issue-staleness-audit-3lens` §2: read the issue body (`issue://N` or `gh`), grep only tracked files at `origin/main`, return `file:symbol` evidence. Census verdict vocabulary: implemented / partially implemented / not implemented / unresolved / needs device verification.
+3. **Run the shared 3-lens adversarial pass and close contract** from `velo-issue-staleness-audit-3lens` §3–§4 with these census-specific checks:
+   - Evidence revalidation: pick heavy "not implemented" verdicts and confirm the cited `file:symbol` exists.
+   - False negatives: search all refs with `git log --all --grep`, `gh pr list --state all` bodies, and synonym/alias sweeps (e.g. bell→OSC 777/9, end-pull→overscroll/rearm) for missed implementations.
+   - False positives: check "implemented" verdicts against the issue's Done-when criteria plus a PR diff spot check.
+4. **The controller directly re-verifies key claims** (`git grep`, `sed -n`), produces the final table, and closes candidates through the shared close contract.
 
 ## Traps
 
 - A PR body without a `closes #N` reference does not close the issue on merge; close manually after merge.
-- `gh issue close --reason` takes `"not planned"` (with a space), not `not_planned`.
 - Parallel sessions share `~/yhzion/velo-wt`: branch tips and worktree dirty state move by the minute. Just before deleting or judging, re-check tip, ancestry, and holders (`/proc/*/cwd`). Preserve worktrees with uncommitted feature work. Full cleanup goes through `velo-wt-merged-residue-cleanup`.
 - Substring false positives: `bell` matches `labelled`; a hex SHA matches `63[0-5]`-style regexes. Use `git grep -w` or confirm context.
 - Some scout agents have shell/git blocked: instruct them up front to fall back to `grep`/`read` tools and `issue://` URLs.

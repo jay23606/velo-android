@@ -1,6 +1,6 @@
 ---
 name: velo-followup-rally-review-loop
-description: "Drive yhzion/velo-android follow-up issues as a parallel rally over the campaign tooling: worktrees, runtime-resolved builders, scoped gates in parallel with workpool reviews, fix rounds, ship.sh fast-forward merges, CI flake attribution, and a pointer to the stable-release owner."
+description: "Run follow-up issue rallies on the shared velo campaign infrastructure: follow-up ledger, scoped gates, measured traps, and the release hand-off pointer."
 x-omp-provenance:
   generator: learn
   created: 2026-12-10T15:28:29.229Z
@@ -13,22 +13,15 @@ x-omp-provenance:
 
 # velo-android follow-up rally loop
 
-Use when one or more yhzion/velo-android follow-up issues must go from brief to merged and closed in one session. The shared campaign setup, one-leaf loop, review dispatch, and ship contract live in `velo-epic-rally-campaign-infra`; read that skill first and apply it here. Release hand-off is owned by `velo-android-direct-stable-release` (stable) and `velo-android-edge-release-publish` (edge), with `docs/releasing.md` as the release contract.
+Use when one or more yhzion/velo-android follow-up issues must go from brief to merged and closed in one session. The shared campaign setup, one-leaf loop, review dispatch, and ship contract are owned by `velo-epic-rally-campaign-infra`; read that skill and `reviews/REVIEW-WORKPOOL.md` first and apply them here. Release hand-off is owned by `velo-android-direct-stable-release` (stable) and `velo-android-edge-release-publish` (edge), with `docs/releasing.md` as the release contract.
 
-## Setup
+## Follow-up conventions
 
-1. Worktrees from `origin/main` per leaf (split by file ownership): `git worktree add ~/yhzion/velo-wt/<n>-<slug> -b <type>/<n>-<slug> origin/main`.
-2. Ledger: `~/yhzion/velo-campaign-629/LEDGER-followups.md`. All gate, ship, brief, and review paths are hard-coded to `~/yhzion/velo-campaign-629`; reuse them rather than copying the infrastructure.
-3. Each leaf: brief `reviews/<n>/ask-build-1.md` where the controller decides every open design point; builders read `open-issues/HANDBOOK.md` and end with PR + `1-pr.md`, `1.diff`, `specific-1.md`.
-
-## Lanes
-
-- Run builders in parallel when their files do not overlap. Resolve builder and reviewer models at runtime (`omp models find`, `ocx models live`): frontier models are slower but more autonomous; cheap on-prem models are faster for fix rounds. Active project agents in `.omp/agents/`: `bunker-fast-builder`, `velo-ds-builder`, `bunker-fast-scout`, `velo-bf-reviewer`.
-- **Review ‖ gate**: start the review workpool item the moment the head is pushed and run the gate at the same time (see `reviews/REVIEW-WORKPOOL.md` and `velo-epic-rally-campaign-infra`). There is no queue file, flock, or `review-queue.sh` in current use; the legacy scripts under `reviews/bin/legacy-2026-12-13/` are reference only. The controller chooses the reviewer kind (`bunker-fast-scout` default).
+- Ledger: `~/yhzion/velo-campaign-629/LEDGER-followups.md`. Gate, ship, brief, and review paths are hard-coded to `~/yhzion/velo-campaign-629`; reuse them rather than copying the infrastructure.
+- Worktrees and per-leaf briefs follow `velo-epic-rally-campaign-infra`: `reviews/<n>/ask-build-1.md` with every open design point decided by the controller; builders read `open-issues/HANDBOOK.md` and end with the PR plus `1-pr.md`, `1.diff`, `specific-1.md`.
+- Run builders in parallel only when their files do not overlap. Resolve builder/reviewer models at runtime (`omp models find`, `ocx models live`); active project agents in `.omp/agents/` are `bunker-fast-builder`, `velo-ds-builder`, `bunker-fast-scout`, `velo-bf-reviewer`.
 - Scoped gates for fix rounds: `bash ~/yhzion/velo-campaign-629/gate.sh <wt> classes <Class>…`; Zig: `bash ~/yhzion/velo-campaign-629/gate.sh <wt> zig`. `gate.sh` hard-codes `~/yhzion/velo-campaign-629` and exports `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`.
-- Fix rounds: `reviews/<n>/ask-fix-r2.md` etc. quoting the review verbatim; after each round a fresh review item on the new head (rounds 1, 2, 3, ...).
-- Ship: `bash ~/yhzion/velo-campaign-629/open-issues/bin/ship.sh <pr> <wt> <branch> <issue> <reviews-lines.md> <close.md> [<epic>:<epic.md>]` — writes the `## Reviews` section, merges main, waits for CI, fast-forwards, closes the issue, and removes the worktree and branch. Use a timeout of 300 s or more (`ship.sh` runs bring-main, CI wait, and ff-merge).
-- Worktree cleanup for anything `ship.sh` did not remove: `velo-wt-merged-residue-cleanup`.
+- `ship.sh` runs bring-main, CI wait, and ff-merge; use a timeout of 300 s or more. Worktree cleanup for anything `ship.sh` did not remove goes through `velo-wt-merged-residue-cleanup`.
 
 ## Measured traps
 

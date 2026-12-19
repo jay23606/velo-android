@@ -1,6 +1,6 @@
 ---
 name: velo-issue-staleness-audit-3lens
-description: "Stale-issue audit for yhzion/velo-android: pin origin/main, parallel per-issue scouts, 3-lens adversarial review (code facts, runtime effect, cost/risk), per-class gradle canary with JDK 25, evidence-backed close with reopen conditions."
+description: "Shared open-issue audit protocol for yhzion/velo-android (origin/main baseline, scout contract, 3-lens adversarial review, controller re-verification, evidence-backed close) plus stale/KEEP decision policy, JDK 25 gradle canary, and rebase-conflict handling."
 x-omp-provenance:
   generator: learn
   created: 2026-12-08T02:02:53.257Z
@@ -13,7 +13,7 @@ x-omp-provenance:
 
 # velo-android issue staleness audit and handling
 
-This skill owns the stale/KEEP decision policy, decision artifacts, canary runs, and rebase-conflict handling. For deterministic PR/branch mapping and the "already implemented" feature census, use `velo-open-issue-impl-census`. Both skills share one spine: `origin/main` fixed, per-issue scouts, a 3-lens adversarial pass, controller direct re-verification, and evidence-backed `gh issue close`.
+This skill owns the shared issue-audit protocol: baseline on `origin/main`, scout contract, 3-lens adversarial pass, controller direct re-verification, and evidence-backed close. It also owns the stale/KEEP decision policy, decision artifacts, gradle canary runs, and rebase-conflict handling. For deterministic PR/branch mapping and the "already implemented" feature census, use `velo-open-issue-impl-census`, which applies this protocol.
 
 ## 1. Baseline
 
@@ -33,12 +33,13 @@ This skill owns the stale/KEEP decision policy, decision artifacts, canary runs,
 - B runtime effect: run the named tests or cross-check merged-PR searches.
 - C cost/risk: owner-waiting misclassification, close risk, repository ownership, reopen conditions.
 - The lenses judge the whole verdict; paste the original EVIDENCE/FALSIFIER strings into the verdict document.
+- Controller direct re-verification: before the final table or close, re-check the key claims with `git grep`/`sed -n` from `origin/main`.
 
 ## 4. Verdict vocabulary and close
 
 - Use `CLOSE_STALE` instead of `SUPERSEDED` when the replacement itself is CLOSED.
 - An owner decision comment or an unmerged draft PR means KEEP. If only a stop condition is met (measurement only), do not silently close: leave it open as owner-decision-pending and state the reopen conditions in the comment.
-- Close comment: baseline sha, GONE proof, residue, reopen conditions. Run `gh issue close <n> --comment …` (add `--reason completed` or `--reason "not planned"` where appropriate; see `velo-open-issue-impl-census`).
+- Close contract: baseline sha, GONE proof, residue, reopen conditions. Run `gh issue close <n> --comment …` with `--reason completed` for implemented/fixed or `--reason "not planned"` (with a space) for removed/intended behavior. `velo-open-issue-impl-census` applies the same contract.
 
 ## 5. Canary runs
 
