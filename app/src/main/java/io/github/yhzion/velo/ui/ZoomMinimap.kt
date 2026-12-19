@@ -331,7 +331,7 @@ internal fun ZoomMinimap(
     LaunchedEffect(enabled) { if (!enabled) openFor = null }
     var at by remember { mutableStateOf<IntRect?>(null) }
     val shape = rounded(unit * 6 * height / MiniHeight)
-    val sheet = VeloTheme.colors.sheet
+    val sheet = VeloTheme.standardSheet
     // The pane chrome's glass, on any surface: the backdrop's mid-grey glass, made for a dark glyph, sinks the
     // secondary lines (1.38:1) and the accent cell (1.70:1); on the chrome's dark glass they stand at 4.6 and 5.8.
     val glass = VeloTheme.colors.chrome
@@ -475,7 +475,7 @@ private fun ColumnScope.ZoomPicker(
     map: ZoomMap, mapW: Float, mapH: Float, least: Float, name: (String) -> String, resumes: (String) -> String? = { null }, onPick: (String) -> Unit,
 ) {
     val c = VeloTheme.surface
-    val sheet = VeloTheme.colors.sheet
+    val sheet = VeloTheme.standardSheet
     val unit = VeloTheme.sizes.unit
     Text("Panes in this tab", Modifier.padding(bottom = unit * 8), color = c.secondary, style = VeloTheme.type.caption)
     val width = mapW.dp
@@ -567,7 +567,7 @@ private fun PickerCapsules(
     resumes: (String) -> String? = { null },
 ) {
     val c = VeloTheme.surface
-    val sheet = VeloTheme.colors.sheet
+    val sheet = VeloTheme.standardSheet
     val sizes = VeloTheme.sizes
     val unit = VeloTheme.sizes.unit
     val along = rememberScrollState()

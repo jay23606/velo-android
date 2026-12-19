@@ -28,9 +28,6 @@ import io.github.yhzion.velo.ui.theme.UiSize
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
 
-/** The Tint with theme switch (Interface › Appearance, #1115). A fresh install writes it on; nothing is written for an upgrade, so it reads off. */
-internal const val TINT_WITH_THEME = "tintWithTheme"
-
 /** Client-local appearance and keyboard settings, global to every host, persisted in private SharedPreferences. */
 class Settings internal constructor(
     private val prefs: SharedPreferences,
@@ -118,10 +115,10 @@ class Settings internal constructor(
     internal val appColorScheme get() = AppColorScheme.read(prefs)
     internal val savedAppColorScheme get() = AppColorScheme.savedChoice(prefs)
     /**
-     * Tint with theme (Interface › Appearance, #1115): the workspace surfaces take the colors of the terminal look of the
-     * appearance's slot. Off for an existing installation, so its screen does not change unasked; on where a fresh install started it.
+     * Tint with theme (Interface › Appearance, #1115): the workspace and Settings use the current appearance's
+     * terminal look. It is on unless the person saved a choice to turn it off.
      */
-    var tintWithTheme by mutableStateOf(prefs.getBoolean(TINT_WITH_THEME, false))
+    var tintWithTheme by mutableStateOf(prefs.getBoolean("tintWithTheme", true))
         private set
     /** Program icons belong to this installation. They never change a remote's settings. */
     var tabIconColorMode by mutableStateOf(TabIconColorMode.parse(prefs.getString("tabIconColorMode", null)))
@@ -372,7 +369,7 @@ class Settings internal constructor(
     fun saveUiSize(v: UiSize) { uiSize = v; prefs.edit().putString("uiSize", v.saved).apply() }
     /** Commits synchronously. On failure the previous choice remains in effect. */
     internal fun saveAppColorScheme(value: AppColorScheme): Boolean = AppColorScheme.save(prefs, value)
-    fun saveTintWithTheme(on: Boolean) { tintWithTheme = on; prefs.edit().putBoolean(TINT_WITH_THEME, on).apply() }
+    fun saveTintWithTheme(on: Boolean) { tintWithTheme = on; prefs.edit().putBoolean("tintWithTheme", on).apply() }
     fun saveOverviewLayout(v: OverviewLayout) { overviewLayout = v; prefs.edit().putString("overviewLayout", v.saved).apply() }
     fun saveOverviewNewTabCard(on: Boolean) { overviewNewTabCard = on; prefs.edit().putBoolean("overviewNewTabCard", on).apply() }
     fun saveOverviewNewSessionChip(on: Boolean) { overviewNewSessionChip = on; prefs.edit().putBoolean("overviewNewSessionChip", on).apply() }

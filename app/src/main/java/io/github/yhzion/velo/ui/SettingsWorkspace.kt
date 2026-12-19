@@ -98,7 +98,7 @@ internal const val RailCaption = "Dynamic can switch sides."
 internal const val SwitchCaption = "What moves the rail to the other side."
 internal const val LastTabCaption = "Keep leaves it open. Close asks first."
 internal const val BalanceCaption = "Only for changes on this phone."
-internal const val TintCaption = "The sidebar and the workspace surfaces take the look’s tint."
+internal const val TintCaption = "Workspace and Settings take the look’s tint."
 // Not "does not apply": space-free search would read "not apply" as "tap" and find this row for the key bar's taps.
 internal const val TintServerColorsNote = "Tint has no effect while this appearance uses Server colors."
 
@@ -175,9 +175,9 @@ private fun InterfaceColorScheme(settings: Settings) {
 }
 
 /**
- * Tint with theme (#1115): with the switch on, the workspace surfaces take the colors of the terminal look of the
- * appearance's slot. Server colors has no colors to give, so while that appearance uses it the row says so, the switch is
- * disabled and shows off (the saved choice is kept for when a look is applied).
+ * Tint with theme (#1115): the workspace and Settings take the colors of the current appearance's terminal look.
+ * Server colors has no colors to give, so the switch is disabled and shows off in that slot. The saved choice
+ * returns when a look is applied.
  */
 @Composable
 private fun InterfaceTint(settings: Settings) {

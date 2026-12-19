@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- Tint with theme is on by default unless you turned it off. The terminal look now also tints Settings pages and the modal header.
+
 ## 2.50.0 - 2026-12-20
 
 ### Added

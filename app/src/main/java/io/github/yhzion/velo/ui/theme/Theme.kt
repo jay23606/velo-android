@@ -30,7 +30,7 @@ internal val AppAppearance.palette: VeloColors
 
 /**
  * The palette of the root under the look of the appearance's slot: the marks over the panes take their ink from it
- * (#1153, #1174), and with Tint with theme on, the workspace surfaces take its colours (#1115).
+ * (#1153, #1174), and with Tint with theme on, the workspace and Settings surfaces take its colours (#1115).
  */
 internal fun AppAppearance.rootColors(settings: Settings): VeloColors =
     rootColors(settings.terminalPalettes.activeFor(this), settings.tintWithTheme)
@@ -53,6 +53,10 @@ private val LocalUiSize = staticCompositionLocalOf { UiSize.Large }
 object VeloTheme {
     /** The complete palette of this root. A nested [VeloSurface] changes only the local group. */
     val colors: VeloColors @Composable @ReadOnlyComposable get() = LocalColors.current
+
+    /** The standard sheet inks borrowed by workspace icons and dialogs, which do not take the Settings tint. */
+    internal val standardSheet: SurfaceColors @Composable @ReadOnlyComposable get() =
+        if (colors.dark) VeloPalettes.dark.sheet else VeloPalettes.light.sheet
 
     /** The colours of the surface this part of the screen sits on ([VeloSurface]); chrome unless set. */
     val surface: SurfaceColors @Composable @ReadOnlyComposable get() = LocalSurface.current

@@ -182,7 +182,7 @@ internal fun ClassicFace(icon: ClassicIcon, glyphID: String, size: Dp, mono: Boo
     // Classic artwork and its default light ink were drawn together on a dark plate.
     // Only an explicit shell tint follows the surrounding surface.
     val themed = !mono && config.shellIconTheme != ShellIconTheme.Default && isShell(glyphID)
-    val plate = if (themed && config.shellColors?.isLight == true) VeloTheme.colors.sheet else VeloPalettes.dark.sheet
+    val plate = if (themed && config.shellColors?.isLight == true) VeloTheme.standardSheet else VeloPalettes.dark.sheet
     ClassicPlate(icon, size, mono, config.darkSurface, plate)
     val ink = if (!icon.tintable && !mono) Color.Unspecified else icon.foreground(glyphID, mono, config)
     ClassicMark(icon, size, ink, tag, useGradient = !mono)

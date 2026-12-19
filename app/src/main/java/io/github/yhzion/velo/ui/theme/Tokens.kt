@@ -73,6 +73,8 @@ class SurfaceColors(
     /** The slider knob and its silhouette on an inactive track or card. */
     val sliderKnob: Color = onAccent,
     val sliderKnobEdge: Color = sliderKnob,
+    /** The enabled switch's thumb on the accent track. */
+    val switchKnob: Color = Color.White,
 )
 
 /**

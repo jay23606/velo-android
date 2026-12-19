@@ -50,7 +50,7 @@ class AppColorSchemeInstallTest {
         installed(100, 100)
         assertTrue(prefs.all.isEmpty())
         assertEquals(Auto, AppColorScheme.initialize(context))
-        assertEquals(mapOf("appColorScheme" to "auto", TINT_WITH_THEME to true), prefs.all)
+        assertEquals(mapOf("appColorScheme" to "auto"), prefs.all)
         assertTrue(Settings(prefs).tintWithTheme)
         assertEquals(Auto, Settings(prefs).appColorScheme)
         // Constructing Settings already writes this key, even if the user never changes anything.
@@ -64,21 +64,17 @@ class AppColorSchemeInstallTest {
         }
     }
 
-    /** #1115: an upgrade writes nothing for Tint with theme, so it reads off until the person turns it on, and a start never changes that. */
-    @Test fun anUpgradeLeavesTintWithThemeOffUntilThePersonTurnsItOn() {
+    @Test fun anUpgradeDefaultsToTintOnAndKeepsAnExplicitOptOut() {
         installed(100, 200)
         prefs.edit().putString("uiSize", "large").commit()
         assertEquals(Dark, AppColorScheme.initialize(context))
-        assertEquals(mapOf("uiSize" to "large", "appColorScheme" to "dark"), prefs.all)
-        assertFalse(Settings(prefs).tintWithTheme)
-        Settings(prefs).saveTintWithTheme(true)
-        assertEquals(Dark, AppColorScheme.initialize(context))
         assertTrue(Settings(prefs).tintWithTheme)
         Settings(prefs).saveTintWithTheme(false)
+        assertEquals(Dark, AppColorScheme.initialize(context))
         assertFalse(Settings(prefs).tintWithTheme)
     }
 
-    /** #1115: a tint the person turned off while the first write was pending is not turned back on by the retry. */
+    /** A tint the person turned off while the Color scheme write was pending stays off after the retry. */
     @Test fun anExplicitTintOffSurvivesTheFreshInstallRetry() {
         installed(100, 100)
         val local = FakePrefs().apply { commitsFail = true }
@@ -258,8 +254,7 @@ class AppColorSchemeInstallTest {
         installed(first, first)
         assertEquals(expected, AppColorScheme.initialize(profile))
         local.crash()
-        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to expected.name.lowercase()) +
-            if (expected == Auto) mapOf(TINT_WITH_THEME to true) else emptyMap(), local.all)
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to expected.name.lowercase()), local.all)
     }
 
     @Test fun anInitialWriteFailureFallsBackToDarkAndCanBeRetried() {
