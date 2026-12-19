@@ -198,4 +198,19 @@ class ControlsEdgesTest {
         assertEquals("no ring on a row that is not selected", sheet.surface, other[1, other.height / 2])
         assertEquals(sheet.surface, other[8, other.height / 2])
     }
+
+    /** #1188: the sidebar's tab rows are not ListRow; their shown tab gets the same pill and selected-edge ring. */
+    @Test fun aSelectedTabRowKeepsItsPillAndIsRingedWithTheSelectedEdge() {
+        show {
+            TabListRow("Chosen", {}, Modifier.fillMaxWidth().testTag("chosen"), selected = true, id = "chosen", tile = {})
+            TabListRow("Other", {}, Modifier.fillMaxWidth().testTag("other"), id = "other", tile = {})
+        }
+        val chosen = pixels("chosen")
+        val other = pixels("other")
+        val mid = chosen.height / 2
+        assertEquals("the ring around the shown tab row", sheet.selectedEdge, chosen[1, mid])
+        assertEquals("the pill inside the ring", sheet.selected, chosen[8, mid])
+        assertEquals("no ring on a tab row that is not shown", sheet.surface, other[1, other.height / 2])
+        assertEquals(sheet.surface, other[8, other.height / 2])
+    }
 }
