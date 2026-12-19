@@ -133,7 +133,7 @@ class SettingsSearchReachTest {
     }
 
     /** Where each setting's find goes, by its name, while nothing it waits for holds it back. */
-    private fun expected(): Map<String, SettingsRoute> = linkedMapOf(
+    private fun expected(): List<Pair<String, SettingsRoute>> = listOf(
         "Size" to route(Workspace, setting = "appearance-size"),
         "Color scheme" to route(Workspace, setting = "appearance-color-scheme"),
         "Pane style" to route(Workspace, setting = "appearance-pane-style"),
@@ -153,7 +153,9 @@ class SettingsSearchReachTest {
         "Thickness" to route(Terminal, Cursor, "appearance-cursor-thickness"),
         "Rounded corners" to route(Terminal, Cursor, "appearance-cursor-rounded"),
         "Smooth movement" to route(Terminal, Cursor, "appearance-cursor-smooth"),
-        "Overview" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "workspace-overview"),
+        "Layout" to route(Workspace, setting = "workspace-overview"),
+        "Show New Tab card" to route(Workspace, setting = "workspace-overview-new-tab-card"),
+        "Show New Session chip" to route(Workspace, setting = "workspace-overview-new-session-chip"),
         "Rail position" to route(Workspace, setting = "workspace-rail-position"),
         "Switch action" to route(Workspace, setting = "workspace-rail-switch-action"),
         "Minimized windows" to route(Workspace, SettingsLevel.CustomizePanes, setting = "workspace-minimized"),
@@ -258,15 +260,16 @@ class SettingsSearchReachTest {
             shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
         }
         val expected = expected()
-        assertEquals(93, expected.size)
+        assertEquals(95, expected.size)
         assertEquals(listOf("Customize tabs", "Customize panes"), SettingsNavigationEntries.map { it.title })
-        assertEquals(listOf(12, 15, 20, 20, 17, 9), SettingsCategory.entries.map { category ->
+        assertEquals(listOf(14, 15, 20, 20, 17, 9), SettingsCategory.entries.map { category ->
             SettingsCatalog.count { it.category == category }
         })
-        assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.keys.sorted())
+        assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.map { it.first }.sorted())
         val wrong = mutableListOf<String>()
         for ((title, there) in expected) {
-            val hit = find(title).first { it.title == title }
+            val hit = find(title).firstOrNull { it.title == title && it.route == there }
+            if (hit == null) { wrong += "$title: no find to $there"; continue }
             if (hit.hint != null || hit.route != there) wrong += "$title: ${hit.route} (${hit.hint}), not $there"
             else reach(hit)?.let(wrong::add)
         }
@@ -402,7 +405,9 @@ class SettingsSearchReachTest {
         }
         val wrong = drawnOn.mapNotNull { (key, on) ->
             val (row, line) = key
-            val hit = find(line).firstOrNull() ?: return@mapNotNull "$row: \"$line\" finds nothing"
+            val hit = find(line).let { hits ->
+                hits.firstOrNull { it.route.setting == (ownedBy[row] ?: row) } ?: hits.firstOrNull()
+            } ?: return@mapNotNull "$row: \"$line\" finds nothing"
             val page = hit.route.copy(setting = null)
             val reached = hit.route.setting
             val owner = ownedBy[row] ?: row

@@ -205,12 +205,13 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         }
         fun back() = compose.onNodeWithTag("settings-back").performClick()
         ordered("workspace-rail-position-label", "workspace-rail-switch-action-menu", "workspace-customize-tabs-row",
+            "workspace-overview-label", "workspace-overview-new-tab-card-row", "workspace-overview-new-session-chip-row",
             "appearance-pane-style-label", "workspace-customize-panes-row", "workspace-undo-close-menu")
         assertHidden(view, mapOf("workspace-rail-switch-action-label" to "Switch action"))
 
         compose.onNodeWithTag("workspace-customize-tabs-row").performClick()
         ordered("appearance-icons-header", "appearance-icon-color-menu", "appearance-shell-theme-menu",
-            "workspace-overview-label", "workspace-last-tab-label")
+            "workspace-last-tab-label")
         back()
         compose.onNodeWithTag("workspace-customize-panes-row").performClick()
         ordered("workspace-splits-header", "workspace-auto-balance-row", "workspace-floating-header", "workspace-minimized-menu")
@@ -260,9 +261,11 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
             compose.onNodeWithTag("settings-page-title", true).assertTextEquals(title).assertIsDisplayed()
             when (id) {
                 "search" -> compose.onNodeWithTag("settings-search-hit-cursor").assertHasClickAction().assertIsDisplayed()
-                "interface" -> compose.onNodeWithTag("workspace-customize-tabs-row").assertHasClickAction().assertIsDisplayed()
+                "interface" -> {
+                    compose.onNodeWithTag("workspace-customize-tabs-row").assertHasClickAction().assertIsDisplayed()
+                    segment("workspace-overview-grid-option").assertIsDisplayed().assertIsSelected()
+                }
                 "terminal" -> compose.onNodeWithTag("appearance-font-row").assertHasClickAction().assertIsDisplayed()
-                "customize-tabs" -> segment("workspace-overview-grid-option").assertIsDisplayed().assertIsSelected()
                 "customize-panes" -> compose.onNodeWithTag("workspace-minimized-menu").assertHasClickAction().assertIsDisplayed()
                 "remote-details" -> {
                     compose.awaitHostKeyRow()
@@ -339,13 +342,16 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
             val page = bounds(tag)
             val margin = page.bottom - bounds(last).bottom
             assertEquals("$tag bottom inset", 24f, margin.value, .5f)
+            val topPage = tag == "workspace-content"
             if (width == ScanWidth.Phone) {
                 println("$tag at 393dp Medium: ${page.height}")
-                assertTrue("$tag: ${page.height}", page.height <= 720.dp)
+                val limit = if (topPage) 960.dp else 720.dp
+                assertTrue("$tag: ${page.height}", page.height <= limit)
             } else {
                 val viewport = bounds("settings-detail").height
                 val content = page.bottom - bounds("settings-page-title").top
-                assertTrue("$tag with scrolling title: $content in $viewport", content <= viewport * 1.1f)
+                val budget = if (topPage) viewport * 1.4f else viewport * 1.1f
+                assertTrue("$tag with scrolling title: $content in $viewport", content <= budget)
             }
         }
         compose.onNodeWithTag("workspace-rail-switch-action-menu").assertTextEquals("Hold sidebar button")

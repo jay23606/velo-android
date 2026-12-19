@@ -195,7 +195,9 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
         formerCategory = AppearanceWords, sectionWords = "$WorkspaceWords, 탭 사용자화, 도구 막대", words = "program icons, tab, colour, monochrome, always, active panes, active tabs, never, 프로그램 아이콘, 탭, 색상, 활성 패널, 흑백", section = "Toolbar", subsection = "Tab icons"),
     SettingEntry("Shell icon color", "셸 아이콘 색상", Workspace, SettingsLevel.CustomizeTabs, tag = "appearance-shell-theme",
         formerCategory = AppearanceWords, sectionWords = "$WorkspaceWords, 탭 사용자화, 도구 막대", words = "program icons, terminal, default artwork, text color, accent color, shell icon theme, 셸 아이콘 테마, theme colors, theme accent, 프로그램 아이콘, 쉘, 터미널, 테마 색상, 강조색", section = "Toolbar", subsection = "Tab icons"),
-    SettingEntry("Overview", "전체 보기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-overview", subtitle = OverviewCaption, sectionWords = "layout, 탭 사용자화, 도구 막대", words = "overview layout, tabs, tab previews, row, grid, 탭 미리보기, 탭 목록, 그리드", section = "Toolbar", subsection = "Tab behavior"),
+    SettingEntry("Layout", "배치", Workspace, tag = "workspace-overview", subtitle = OverviewCaption, sectionWords = "layout, overview, 전체 보기", words = "overview, 전체 보기, layout, row, grid, 탭 미리보기, 탭 목록, 그리드", section = "Overview"),
+    SettingEntry("Show New Tab card", "새 탭 카드 표시", Workspace, tag = "workspace-overview-new-tab-card", sectionWords = "overview, 전체 보기", words = "overview, 전체 보기, new tab, card, 새 탭, 카드", section = "Overview"),
+    SettingEntry("Show New Session chip", "새 세션 칩 표시", Workspace, tag = "workspace-overview-new-session-chip", sectionWords = "overview, 전체 보기", words = "overview, 전체 보기, new session, chip, plus, 새 세션, 칩", section = "Overview"),
     SettingEntry("Session on last tab closed", "마지막 탭 닫기", Workspace, SettingsLevel.CustomizeTabs, tag = "workspace-last-tab", subtitle = LastTabCaption, sectionWords = "tabs & splits, 탭 사용자화, 도구 막대", words = "close tab, session, closing last tab, 탭 닫기", section = "Toolbar", subsection = "Closing tabs"),
     SettingEntry("Pane style", "패널 스타일", Workspace, tag = "appearance-pane-style", formerCategory = AppearanceWords, sectionWords = "display", words = "padding, compact, comfortable, 패널, 페인, 여백", section = "Panes"),
     SettingEntry("Balance splits after opening or closing", "분할 균형 맞추기", Workspace, SettingsLevel.CustomizePanes, tag = "workspace-auto-balance", subtitle = BalanceCaption,
@@ -611,9 +613,19 @@ internal fun settingRoute(tag: String): SettingsRoute {
 /** A setting the search found: its [title], where it is ([place]), what it waits for ([hint]), and where picking it goes. */
 internal data class SettingsHit(val key: String, val title: String, val place: String, val hint: String?, val route: SettingsRoute)
 
+/** Titles that appear on more than one page, so their search rows need a page in the key. */
+private val repeatedSettingTitles: Set<String> = SettingsCatalog
+    .filter { it.perRemote == null }
+    .groupBy { it.title }
+    .filterValues { it.size > 1 }
+    .keys
+
 private fun SettingEntry.hit(settings: Settings, tailnet: TailnetState): SettingsHit {
     val waits = needs(settings, tailnet)
-    return SettingsHit(keyOf(title), title, place, waits?.hint,
+    val key = keyOf(title).let { base ->
+        if (title in repeatedSettingTitles) "$base-${keyOf(category.title)}" else base
+    }
+    return SettingsHit(key, title, place, waits?.hint,
         waits?.route ?: SettingsRoute(category, level, setting = tag))
 }
 

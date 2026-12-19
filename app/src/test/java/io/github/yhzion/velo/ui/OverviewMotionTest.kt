@@ -944,4 +944,55 @@ class OverviewMotionTest {
             assertEquals(cardBox(i, 1, 1f, 200f, stage).left, cardBox(i, 3, 1f, rebasedScroll(200f, 1, 3, 1f, stage), stage).left, near)
         }
     }
+
+    @Test fun rowPlacesOmitsTheNewTabPlaceWhenTheCardIsHidden() {
+        assertEquals(4, rowPlaces(3))
+        assertEquals(3, rowPlaces(3, newTab = false))
+        assertEquals(1, rowPlaces(0))
+        assertEquals(0, rowPlaces(0, newTab = false))
+    }
+
+    @Test fun gridRowsSkipHeadersAndZeroCardSessions() {
+        val zero = Stage(width = 1000f, height = 1000f, cardGap = 10f, pageGap = 10f, labelRoom = 50f,
+            stripRoom = 100f, noteRoom = 100f, peek = 10f, rowPad = 10f,
+            grid = GridSpec(columns = 2, pad = 0f, gap = 0f, top = 0f, places = 0, header = 20f, after = listOf(3)))
+        val cells = zero.measures.grid!!
+        assertEquals(listOf(GridRow(1, 0), GridRow(1, 1)), cells.cardRows)
+        assertEquals(0, cells.sessionSize(0))
+        assertEquals(3, cells.sessionSize(1))
+        assertEquals(null, gridHeaderTop(0, 0, 1f, 0f, zero))
+        assertTrue(gridHeaderTop(1, 0, 1f, 0f, zero) != null)
+        assertEquals(0..1, cells.rowPlaces(GridRow(1, 0)))
+        assertEquals(2..2, cells.rowPlaces(GridRow(1, 1)))
+        assertEquals(null, cells.rowPlaces(GridRow(0, 0)))
+        // A zero-place shown session alone has no rows and no scroll.
+        val empty = zero.copy(grid = GridSpec(columns = 2, pad = 0f, gap = 0f, top = 0f, places = 0))
+        assertEquals(emptyList<GridRow>(), empty.measures.grid!!.cardRows)
+        assertEquals(0f, scrollBounds(0, 0, empty).start, near)
+        assertEquals(0f, scrollBounds(0, 0, empty).endInclusive, near)
+        // RowGroups and GridSpec accept zero-card sessions.
+        val groups = RowGroups(before = emptyList(), own = 0, after = listOf(2), gap = 10f)
+        assertEquals(0, groups.first)
+        assertEquals(1, groups.last)
+        assertEquals(1, groups.session(0))
+    }
+
+    @Test fun theGridFocusedRowIsNearestTheMiddleAndTiesKeepTheCurrentRow() {
+        val gridStage = Stage(width = 1000f, height = 1000f, cardGap = 10f, pageGap = 10f, labelRoom = 50f,
+            stripRoom = 100f, noteRoom = 100f, peek = 10f, rowPad = 10f,
+            grid = GridSpec(columns = 2, pad = 0f, gap = 0f, top = 0f, places = 4))
+        val rowStep = gridStage.measures.grid!!.rowStep
+        assertEquals(GridRow(0, 0), gridFocusedRow(0, 0f, gridStage))
+        // Midway between the two rows they are tied; the current row stays and a fresh choice takes the first.
+        val r0 = cardBox(0, 0, 1f, 0f, gridStage)
+        val r1 = cardBox(2, 0, 1f, 0f, gridStage)
+        val tieScroll = ((r0.top + r0.bottom) / 2f + (r1.top + r1.bottom) / 2f) / 2f - gridStage.measures.gridMiddle
+        assertEquals(GridRow(0, 0), gridFocusedRow(0, tieScroll, gridStage))
+        assertEquals(GridRow(0, 1), gridFocusedRow(0, tieScroll, gridStage, current = GridRow(0, 1)))
+        assertEquals(GridRow(0, 1), gridFocusedRow(0, rowStep, gridStage))
+        val bounds = scrollBounds(4, 0, gridStage)
+        assertEquals(GridRow(0, 0), gridFocusedRow(0, bounds.start, gridStage))
+        assertEquals(GridRow(0, 1), gridFocusedRow(0, bounds.endInclusive, gridStage))
+        assertEquals(null, gridFocusedRow(0, 0f, gridStage.copy(grid = null)))
+    }
 }
