@@ -157,11 +157,12 @@ class AppearancePagesTest {
             fake.settings.saveBoldBright(BoldBright.Light)
             session.select(SettingsCategory.Terminal)
         }
-        checkPage("terminal", "remotes-program-copy-note", "appearance-terminal", "terminal-colors", "remotes-control")
+        checkPage("terminal", "terminal-cursor-group", "appearance-terminal", "terminal-colors", "terminal-cursor")
+        tag("remotes-program-copy-row").assertDoesNotExist()
         // Device and imported font names can be longer than any of the bundled families.
         compose.runOnIdle { fake.settings.saveFont(fake.settings.font.copy(label = "Monospace Extended ".repeat(7))) }
         tag("appearance-font-value").assertTextEquals(fake.settings.font.label)
-        checkPage("terminal", "remotes-program-copy-note", "appearance-terminal", "terminal-colors", "remotes-control")
+        checkPage("terminal", "terminal-cursor-group", "appearance-terminal", "terminal-colors", "terminal-cursor")
         beside("appearance-bold-bright", "menu")
         uncut("appearance-bold-bright-menu", listOf(fake.settings.boldBright.label))
         tag("appearance-font-grid").assertExists()
@@ -182,7 +183,7 @@ class AppearancePagesTest {
         val font = TerminalFont.JETBRAINS
         val line = cellLineHeight(fake.rasterizer.regularFaceOf(font))
         val targets = listOf("appearance-font-row", "appearance-font-size-slider", "appearance-line-height-slider",
-            "appearance-text-contrast-row", "appearance-bold-bright-menu", "appearance-cursor-row", "remotes-program-copy-row")
+            "appearance-terminal-palette-row", "appearance-text-contrast-row", "appearance-bold-bright-menu", "appearance-cursor-row")
         for (long in listOf(false, true)) {
             val areas = mutableMapOf<String, Int>()
             for (zoom in listOf(null, 1f, 2f, HostConnection.MAX_SCALE)) {
@@ -283,18 +284,28 @@ class AppearancePagesTest {
         assertTrue("Terminal at max spacing: $height", height <= 720.dp)
     }
 
-    @Test fun terminalPageKeepsTokenSpacingOnTheGlyphSampleAndColorsHeader() {
+    @Test fun terminalGroupsUseTheSharedHeadingsAndThePaletteIsARowOfItsCard() {
         show(SettingsCategory.Terminal)
         val sample = tag("appearance-font-sample").getUnclippedBoundsInRoot()
         val lines = tag("appearance-font-lines").getUnclippedBoundsInRoot()
-        val heading = tag("terminal-colors-header").getUnclippedBoundsInRoot()
-        val linkLabel = tag("appearance-terminal-palette-label").getUnclippedBoundsInRoot()
-        val linkRow = tag("appearance-terminal-palette-row").getUnclippedBoundsInRoot()
         assertEquals("glyph sample vertical padding", 6f, (lines.top - sample.top).value, 0.8f)
-        val headingCentre = heading.top.value + heading.height.value / 2
-        val linkCentre = linkLabel.top.value + linkLabel.height.value / 2
-        assertEquals("Colors heading and palette link share a centre line", 0f, headingCentre - linkCentre, 1f)
-        assertTrue("palette link keeps a full touch target: ${linkRow.height}", linkRow.height >= 48.dp)
+        // The first heading is the page's shorter one (35 dp at Medium) and the others the shared 43 dp, as on every
+        // other category; each heading sits right over its own card (#1150).
+        val first = tag("appearance-terminal-header").getUnclippedBoundsInRoot().height
+        assertEquals("first heading", 35f, first.value, .5f)
+        for (group in listOf("terminal-colors", "terminal-cursor")) {
+            val heading = tag("$group-header").getUnclippedBoundsInRoot()
+            val card = tag("$group-group").getUnclippedBoundsInRoot()
+            assertEquals("$group heading", 43f, heading.height.value, .5f)
+            assertEquals("$group card under its heading", heading.bottom.value, card.top.value, .5f)
+        }
+        val colors = tag("terminal-colors-group").getUnclippedBoundsInRoot()
+        val palette = tag("appearance-terminal-palette-row").getUnclippedBoundsInRoot()
+        assertEquals("palette is the first row of Colors", colors.top.value, palette.top.value, .5f)
+        assertEquals("palette row starts at the card's edge", colors.left.value, palette.left.value, .5f)
+        assertEquals("palette row ends at the card's edge", colors.right.value, palette.right.value, .5f)
+        assertTrue("palette row keeps a full row: ${palette.height}", palette.height >= 48.dp)
+        tag("appearance-terminal-palette-value").assertTextEquals("Server colors")
     }
 
     @Test fun theExistingPaneStylePushesPaddingAndAllFourCornersRemainLocal() {

@@ -119,10 +119,10 @@ internal fun TailscaleScreen(host: SettingsHost, onBack: () -> Unit) {
 internal enum class SettingsCategory(val title: String, val id: String, @DrawableRes val icon: Int, val summary: String) {
     // Keep the saved category names and navigation tags independent of the labels.
     Workspace("Interface", "workspace", R.drawable.ic_category_workspace, "Size, toolbar, tabs, panes, Undo Close"),
-    Terminal("Terminal", "terminal", R.drawable.ic_drawn_terminal, "Font, colors, cursor, permissions"),
+    Terminal("Terminal", "terminal", R.drawable.ic_drawn_terminal, "Font, colors, cursor"),
     Keyboard("Keyboard", "keyboard", R.drawable.ic_category_keyboard, "Key bar, macros, key feel, tap gestures"),
     Notifications("Notifications", "notifications", R.drawable.ic_category_notifications, "Alerts, sounds, background"),
-    Remotes("Remote Hosts", "remotes", R.drawable.ic_category_remotes, "Tailscale, SSH key, saved remotes"),
+    Remotes("Remote Hosts", "remotes", R.drawable.ic_category_remotes, "Tailscale, SSH key, saved remotes, permissions"),
     // General's line is the installed version and the release found ([aboutSummary]).
     About("General", "about", R.drawable.ic_category_about, ""),
 }

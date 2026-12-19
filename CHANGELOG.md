@@ -13,6 +13,13 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 - In the tab overview, the session strip lights the focused card in row layout and the row nearest the middle in grid layout, with grid haptics as focus crosses tabs and sessions; the pane caption stays hidden throughout.
 - In the tab overview, when New Tab cards are hidden, sessions with no tabs add no cards or headers, and the overview says “No tabs in this session” when no cards remain.
 
+## 2.49.2 - 2026-12-19
+
+### Changed
+
+- Settings › Terminal uses the same headings and spacing as the other pages: Terminal palette is a row under Colors, and Cursor has its own group.
+- Programs may copy to this phone moves back to Settings › Remote Hosts, under Permissions after your saved remotes.
+
 ## 2.49.1 - 2026-12-19
 
 ### Changed

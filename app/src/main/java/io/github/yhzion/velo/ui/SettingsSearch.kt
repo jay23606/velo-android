@@ -227,8 +227,6 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
         subtitle = CURSOR_ROUNDED_LINE, words = "cursor, round, 커서"),
     SettingEntry("Smooth movement", "부드러운 이동", Terminal, SettingsLevel.Cursor, "appearance-cursor-smooth",
         subtitle = CURSOR_SMOOTH_LINE, words = "cursor, animation, glide, reduce motion, 커서, 애니메이션"),
-    SettingEntry(REMOTE_PROGRAM_COPY, "프로그램의 클립보드 복사 허용", Terminal, tag = "remotes-program-copy", subtitle = REMOTE_PROGRAM_COPY_LINE,
-        formerCategory = RemotesWords, sectionWords = "권한, 터미널", words = "clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE), section = "Permissions"),
 
     SettingEntry("Key bar", "키 바", Keyboard, SettingsLevel.KeyBar, "keyboard-layout", words = "keys, extra keys, toolbar, 키바, 단축키",
         notes = listOf(OneRowHint, TwoRowsStartHint, TwoRowsHint)),
@@ -318,6 +316,9 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
         words = "jump, bastion, proxyjump, 경유 호스트", perRemote = PerRemote.Ssh, notes = listOf(ROUTE_NOTE)),
     SettingEntry("Host key", "호스트 키", Remotes, SettingsLevel.RemoteDetails, "remote-details-host-key", words = "fingerprint, known hosts, forget, 지문",
         perRemote = PerRemote.Ssh, notes = listOf(HOST_KEY_FORGET_TEXT)),
+    // Settings M1 had it under Terminal (#1081): the old place still finds it (#1150).
+    SettingEntry(REMOTE_PROGRAM_COPY, "프로그램의 클립보드 복사 허용", Remotes, tag = "remotes-program-copy", subtitle = REMOTE_PROGRAM_COPY_LINE,
+        sectionWords = "권한, Terminal, 터미널", words = "clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE), section = "Permissions"),
 
     SettingEntry("Keep screen on while using Velo", "화면 켜짐 유지", About, tag = "workspace-keep-screen-on",
         formerCategory = WorkspaceWords, sectionWords = "phone, 이 기기", words = "screen on, sleep, timeout, display, 화면, 절전", section = "This device"),
