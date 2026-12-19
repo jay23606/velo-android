@@ -214,7 +214,7 @@ internal fun pageNeighbors(order: GlobalOrder, remote: String?, session: String?
  * [remote], whose tabs and New Tab card the row draws itself, as it did, at the places 0 until [own]. The cards of the
  * sessions before it in the order are [before], at the places below 0 (the last of them at -1); those after it are
  * [after], from [own] on. [group] is the shown session's in the order. A row whose order does not hold the shown
- * session has no other cards.
+ * session keeps the shown session's places alone; a zero-card shown session (own = 0) with other cards keeps them after it.
  */
 internal data class OrderPlaces(
     val remote: String?, val session: String?, val group: Int, val before: List<GlobalSlot>, val own: Int, val after: List<GlobalSlot>,
@@ -263,7 +263,11 @@ internal data class OrderPlaces(
  */
 internal fun orderPlaces(order: GlobalOrder, remote: String?, session: String?, own: Int): OrderPlaces {
     val from = order.slots.indexOfFirst { it.remote == remote && it.session == session }
-    if (remote == null || session == null || from < 0) return OrderPlaces.alone(own, remote, session)
+    if (remote == null || session == null) return OrderPlaces.alone(own, remote, session)
+    if (from < 0) {
+        if (own == 0 && order.slots.isNotEmpty()) return OrderPlaces(remote, session, 0, emptyList(), 0, order.slots.toList())
+        return OrderPlaces.alone(own, remote, session)
+    }
     val to = order.slots.indexOfLast { it.remote == remote && it.session == session }
     return OrderPlaces(remote, session, order.slots[from].group, order.slots.subList(0, from).toList(), own,
         order.slots.subList(to + 1, order.slots.size).toList())

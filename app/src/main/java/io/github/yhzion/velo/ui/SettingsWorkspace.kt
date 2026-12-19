@@ -127,6 +127,14 @@ internal fun InterfaceSettings(host: SettingsHost, session: SettingsSession) {
             NavigationRow(SettingsLevel.CustomizeTabs.title, { session.openLevel(SettingsLevel.CustomizeTabs) },
                 tag = "workspace-customize-tabs")
         }
+        GroupHeader("Overview", Modifier.testTag("workspace-overview-header"))
+        GroupCard(Modifier.testTag("workspace-overview-group")) {
+            OverviewLayoutSetting(s)
+            GroupDivider()
+            SwitchRow("Show New Tab card", s.overviewNewTabCard, s::saveOverviewNewTabCard, tag = "workspace-overview-new-tab-card")
+            GroupDivider()
+            SwitchRow("Show New Session chip", s.overviewNewSessionChip, s::saveOverviewNewSessionChip, tag = "workspace-overview-new-session-chip")
+        }
         GroupHeader("Panes", Modifier.testTag("workspace-panes-header"))
         GroupCard(Modifier.testTag("workspace-panes-group")) {
             PaneAppearance(host)
@@ -370,8 +378,6 @@ internal fun CustomizeTabs(s: Settings) {
             SettingMenuRow("Shell icon color", "appearance-shell-theme", ShellIconTheme.entries, s.shellIconTheme,
                 { it.label }, optionTag = { "appearance-shell-theme-${it.saved}" }, onPick = s::saveShellIconTheme)
         }
-        GroupHeader("Tab behavior", Modifier.testTag("workspace-tabs-header"))
-        GroupCard { OverviewLayoutSetting(s) }
         GroupHeader("Closing tabs", Modifier.testTag("workspace-closing-header"))
         GroupCard {
             WorkspaceChoice("Session on last tab closed", LastTabCaption, tag = "workspace-last-tab") {

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -45,7 +46,7 @@ internal const val CaptionTile = 18f
 internal fun PaneCaption(
     row: TabRow?, connected: Boolean, readState: ActivityReadState, host: String, modifier: Modifier = Modifier,
     compact: Boolean = false, zoom: ZoomMap? = null, paneName: (String) -> String = { "" }, onZoom: (String) -> Unit = {},
-    paneResumes: (String) -> String? = { null },
+    paneResumes: (String) -> String? = { null }, hidden: Boolean = false,
 ) = VeloSurface(VeloTheme.colors.backdrop) {
     val activity = row?.let { readState.activity(it, connected) }
     val tile = if (row != null && activity != null) tabTile(row, activity).let { if (zoom != null) it.copy(panes = 1) else it } else null
@@ -59,12 +60,13 @@ internal fun PaneCaption(
     fun titled(name: String?) = listOf(host, name.orEmpty()).filter(String::isNotEmpty).joinToString(" · ")
     TabCaption(
         tile, activity, titled(row?.name),
-        VeloTheme.colors.textOnRaised, VeloTheme.type.caption.naturalLines(), tag = "pane-caption",
-        modifier.testTag("pane-caption").fillMaxWidth().heightIn(min = least)
+        VeloTheme.colors.textOnRaised, VeloTheme.type.caption.naturalLines(), tag = "pane-caption", hidden = hidden,
+        modifier = modifier.then(if (hidden) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier)
+            .then(if (hidden) Modifier else Modifier.testTag("pane-caption")).fillMaxWidth().heightIn(min = least)
             .padding(horizontal = VeloTheme.medium(8.dp)),
         drawnTitle = titled(row?.title),
         // The board's name for the caption's tile, which the fidelity tool pairs with the boards' elements.
-        tileTag = "caption-tab-tile", place = TabTilePlace.Caption,
+        tileTag = if (hidden) "hidden-caption-tile" else "caption-tab-tile", place = TabTilePlace.Caption,
         dotsBackdrop = VeloTheme.colors.backdrop.surface,
         trailing = zoom?.let { map ->
             {
@@ -99,7 +101,7 @@ internal fun TabCaption(
     tile: TabTileLook?, activity: TabActivity?, title: String, color: Color, style: TextStyle, tag: String,
     modifier: Modifier = Modifier, fill: Boolean = true, tileTag: String = "$tag-tile",
     dotsBackdrop: Color? = null, drawnTitle: String = title, place: TabTilePlace = TabTilePlace.Overview,
-    trailing: (@Composable RowScope.() -> Unit)? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null, hidden: Boolean = false,
 ) {
     // One board unit beside this text: the caption type's, or more for a larger name.
     val scale = style.fontSize.value / VeloTheme.type.caption.fontSize.value
@@ -110,25 +112,28 @@ internal fun TabCaption(
     ) {
         if (tile != null) {
             TabTile(tile.icon, tileConfiguration(place), panes = tile.panes, behind = tile.behind, size = unit * CaptionTile, dot = tile.dot,
-                ring = VeloTheme.surface.surface, tag = tileTag, byFace = true, stop = true,
-                contentDescription = tabTileDescription(tile, activity?.icon),
+                ring = VeloTheme.surface.surface, tag = if (hidden) null else tileTag, byFace = true, stop = !hidden,
+                contentDescription = if (hidden) null else tabTileDescription(tile, activity?.icon),
                 // With the pie, the working dots and their words give way: the tile says the program works.
-                stateDescription = activity?.badge?.unreadDescription()
+                stateDescription = if (hidden) null else activity?.badge?.unreadDescription()
                     ?: activity?.indicator?.description?.takeIf { tile.progress != null },
                 progress = tile.progress)
         }
         // The pie's percent is said with the title and drawn nowhere, so a new percent is quiet (#251). The title is
         // said without the icons it is drawn with (#670).
         val titleSaid = tile?.let { progressSaid(it, title, PercentAt.Last) } ?: title.takeIf { it != drawnTitle }
-        Text(rememberTitleText(drawnTitle), Modifier.weight(1f, fill).testTag("$tag-title")
-            .then(if (titleSaid != null) Modifier.clearAndSetSemantics { text = AnnotatedString(titleSaid) } else Modifier), color = color, style = style, maxLines = 1,
+        val titleModifier = if (hidden) Modifier.weight(1f, fill).clearAndSetSemantics {}
+        else Modifier.weight(1f, fill).testTag("$tag-title")
+            .then(if (titleSaid != null) Modifier.clearAndSetSemantics { text = AnnotatedString(titleSaid) } else Modifier)
+        Text(rememberTitleText(drawnTitle), titleModifier, color = color, style = style, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         CaptionActivityMark(
             mark = if (tile != null) rowMark(activity?.indicator, tile) else rowMark(activity?.indicator),
             indicator = activity?.indicator,
             unit = unit,
-            tag = tag,
+            tag = if (hidden) "hidden-caption" else tag,
             scale = scale,
+            spoken = !hidden,
             dotsBackdrop = dotsBackdrop,
         )
         trailing?.invoke(this)

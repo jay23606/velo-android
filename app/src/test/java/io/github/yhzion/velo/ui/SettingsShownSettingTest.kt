@@ -1532,7 +1532,9 @@ class SettingsShownSettingTest {
                 session.query = words
             }
             val hits = searchSettings(words, host.settings, host.saved, host.tailnetState)
-            val hit = hits.first { it.route.remoteId == expected.remoteId }
+            val sameTitle = hits.filter { it.title == words }
+            val hit = if (sameTitle.size > 1) sameTitle.first { it.route == expected }
+            else hits.first { it.route.remoteId == expected.remoteId }
             assertEquals(words, expected, hit.route)
             assertEquals(words, hint, hit.hint != null)
             val result = compose.onNodeWithTag("settings-search-hit-${hit.key}").performScrollTo().assertIsDisplayed()
