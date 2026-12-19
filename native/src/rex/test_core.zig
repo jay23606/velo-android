@@ -4373,6 +4373,81 @@ test "Core: a restore's answer counts only while no palette went after it (#1158
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }
 
+test "Core: a restore the server refused for another reason than a retirement is asked again at the next trigger (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    var stream = try BlockStream.open(first.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize ++ stream_theme);
+    streamToldOpen(core, term_block);
+    core.command(palette_setting);
+    core.command(clear_setting);
+    const restore = try requestId(core, set_theme, theme_body);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    // Refused with an error that retires nothing: the block still shows this client's palette.
+    try receiveFmt(core, "{{\"type\":\"response\",\"id\":\"{d}\",\"error\":{{\"code\":\"conflict\",\"message\":\"busy\",\"status\":409}}}}", .{restore});
+    try testing.expect(first.pane.themeIsOurs());
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+    // The next trigger asks again, the same restore.
+    try ownerChanged(core, me);
+    try testing.expectEqual(@as(usize, 3), queued(core, set_theme));
+    try expectThemeArgs(core, "session:a", term_block, theme_args);
+}
+
+test "Core: a restore answered not_found is the last word: the block is gone and nothing more goes for it (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    var stream = try BlockStream.open(first.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize ++ stream_theme);
+    streamToldOpen(core, term_block);
+    core.command(palette_setting);
+    core.command(clear_setting);
+    const restore = try requestId(core, set_theme, theme_body);
+    try receiveFmt(core, "{{\"type\":\"response\",\"id\":\"{d}\",\"error\":{{\"code\":\"not_found\",\"message\":\"no such block\",\"status\":404}}}}", .{restore});
+    try testing.expect(!first.pane.themeIsOurs());
+    try ownerChanged(core, me);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    try answerAttach(core, try viewOfB(arena.allocator(), 3));
+    core.selectSession("session:b");
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
+test "Core: a restore on its way when the pane goes is owed, and goes again on the next link (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const first = core.entries.get(term_block).?;
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    var stream = try BlockStream.open(first.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize ++ stream_theme);
+    streamToldOpen(core, term_block);
+    core.command(palette_setting);
+    core.command(clear_setting);
+    try testing.expectEqual(@as(usize, 2), queued(core, set_theme));
+    // The pane goes before the restore's answer, and the link drops with the answer.
+    core.selectSession("session:b");
+    try testing.expect(core.entries.get(term_block) == null);
+    try reconnect(core, me);
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    try expectThemeArgs(core, "session:a", term_block, theme_args);
+    try testing.expectEqual(@as(usize, 1), queued(core, set_theme));
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
 test "Core: what was told on a link that dropped is told again on the next, the palette and a restore alike (#1158)" {
     var recorder: Recorder = .{};
     defer recorder.deinit();
