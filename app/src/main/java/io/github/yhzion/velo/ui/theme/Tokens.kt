@@ -2,6 +2,12 @@ package io.github.yhzion.velo.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import io.github.yhzion.velo.TerminalPalette
+import io.github.yhzion.velo.TerminalRole
+import io.github.yhzion.velo.terminalContrast
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.min
 
 // App colour roles and palettes. Sizes, spacing, radii and text styles live in Metrics.kt.
 // For the original Rex for iOS values, docs/design-tokens.md gives the image and
@@ -89,7 +95,7 @@ class SearchColors(
  * the expanded column. [sidebar] belongs to the workspace outside that panel.
  */
 @Immutable
-class VeloColors(
+data class VeloColors(
     val dark: Boolean,
     /** What shows between and around the panes, and behind the tab overview. */
     val backdrop: SurfaceColors,
@@ -118,6 +124,12 @@ class VeloColors(
     val paneFocus: Color,
     /** Terminal search payload (#911). App appearance changes must leave this alone. */
     val search: SearchColors,
+    /**
+     * The ink of the marks drawn straight over a pane's terminal: the handle's pill, the grip's arc and a torn pane's
+     * pill (#1153). It carries its own strength. The root gives it the applied terminal look ([withTerminalLook]);
+     * without one it is the backdrop's text at [TerminalMarkAlpha], and so it stays under Server colors.
+     */
+    val markOnTerminal: Color = backdrop.text.copy(alpha = TerminalMarkAlpha),
 ) {
     // Existing sheet callers. A component on another surface reads the local pair instead.
     val raised: Color get() = sheet.raised
@@ -149,6 +161,57 @@ class VeloColors(
         fun channel(c: Int) = (m[c * 4] * behind.red + m[c * 4 + 1] * behind.green + m[c * 4 + 2] * behind.blue + m[c * 4 + 3]).coerceIn(0f, 1f)
         return Color(channel(0), channel(1), channel(2))
     }
+}
+
+/** Where the strength of a mark over the terminal starts. The built-in looks need no more. */
+internal const val TerminalMarkAlpha = 0.55f
+/** What a mark over the terminal must reach against the terminal's background, as WCAG 2.x counts contrast. */
+internal const val TerminalMarkMinContrast = 3.0
+private const val MarkAlphaStep = 0.01f
+
+/**
+ * [VeloColors] with its [markOnTerminal][VeloColors.markOnTerminal] drawn from the applied terminal look (#1153). Server
+ * colors leaves the palette as it is: its mark stays the appearance's own text.
+ */
+internal fun VeloColors.withTerminalLook(look: TerminalPalette): VeloColors {
+    val mark = terminalMark(look, markOnTerminal)
+    return if (mark == markOnTerminal) this else copy(markOnTerminal = mark)
+}
+
+/**
+ * The ink of the marks over the panes under the terminal look the person applied (#1153): its Foreground at the strength
+ * it needs over its Background ([terminalMarkAlpha]). Server colors lets the host choose the terminal's look, which the
+ * app cannot read, so there the mark is [fallback].
+ */
+internal fun terminalMark(look: TerminalPalette, fallback: Color): Color {
+    if (look.colors.size != TerminalRole.entries.size) return fallback
+    val ink = look[TerminalRole.Foreground]
+    return Color(ink or (0xFF shl 24)).copy(alpha = terminalMarkAlpha(ink, look[TerminalRole.Background]))
+}
+
+/**
+ * The strength a mark of [ink] needs over a terminal [background]: [TerminalMarkAlpha] where the mark reaches
+ * [TerminalMarkMinContrast] there, a hundredth more at a time until it does, and never past opaque. The ratio is taken
+ * against the byte a screen holds: of the two a channel may round to, the one nearest the background, so that the
+ * drawing's own rounding cannot take the mark under the floor.
+ */
+internal fun terminalMarkAlpha(ink: Int, background: Int): Float {
+    var alpha = TerminalMarkAlpha
+    while (alpha < 1f && terminalContrast(markOver(ink, background, alpha), background) < TerminalMarkMinContrast) alpha = min(alpha + MarkAlphaStep, 1f)
+    return alpha
+}
+
+/**
+ * The colour a mark of [ink] at [alpha] leaves over [background], as the byte a screen holds it: each channel, of the two
+ * bytes it may round to, the one nearest the background.
+ */
+internal fun markOver(ink: Int, background: Int, alpha: Float): Int {
+    fun channel(shift: Int): Int {
+        val from = ink shr shift and 255
+        val over = from * alpha + (background shr shift and 255) * (1 - alpha)
+        return (if (from >= background shr shift and 255) floor(over) else ceil(over)).toInt() shl shift
+    }
+    return channel(16) or channel(8) or channel(0)
 }
 
 object VeloPalettes {

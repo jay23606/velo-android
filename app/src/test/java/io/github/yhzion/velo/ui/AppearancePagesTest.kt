@@ -89,7 +89,8 @@ class AppearancePagesTest {
         val last = tag(endTag).getUnclippedBoundsInRoot().bottom
         assertEquals("$page bottom margin", 24f, (content.bottom - last).value, .5f)
         println("$page at 393dp Medium: ${content.height}")
-        assertTrue("$page $content", content.height <= 720.dp)
+        val limit = if (page == "workspace") 960.dp else 720.dp
+        assertTrue("$page $content", content.height <= limit)
     }
 
     private fun uncut(options: String, names: List<String>) {
@@ -114,7 +115,7 @@ class AppearancePagesTest {
             fake.settings.saveRailSwitchAction(RailSwitchAction.LongPressSidebar)
             fake.settings.saveRailPosition(RailPosition.Dynamic)
         }
-        checkPage("workspace", "workspace-undo-group", "appearance-interface", "workspace-layout", "workspace-panes", "workspace-undo")
+        checkPage("workspace", "workspace-undo-group", "appearance-interface", "workspace-layout", "workspace-overview", "workspace-panes", "workspace-undo")
         tag("workspace-rail-switch-action-row").assertIsDisplayed()
         beside("appearance-size")
         beside("appearance-pane-style")
@@ -122,18 +123,20 @@ class AppearancePagesTest {
         uncut("workspace-undo-close-menu", listOf(fake.settings.undoCloseLasts.label))
         tag("appearance-highlight-row").assertDoesNotExist()
         compose.onNodeWithText("Highlight color").assertDoesNotExist()
-        tag("workspace-overview-row").assertDoesNotExist()
+        beside("workspace-overview")
+        tag("workspace-overview-row").assertExists()
         tag("workspace-minimized-row").assertDoesNotExist()
         tag("workspace-keep-screen-on-row").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Grid").performClick()
+        assertEquals(OverviewLayout.Grid, fake.settings.overviewLayout)
         tag("workspace-customize-tabs-row").performClick()
+        tag("workspace-overview").assertDoesNotExist()
         beside("appearance-icon-color", "menu")
         beside("appearance-shell-theme", "menu")
         uncut("appearance-icon-color-menu", listOf(fake.settings.tabIconColorMode.label))
         uncut("appearance-shell-theme-menu", listOf(fake.settings.shellIconTheme.label))
-        beside("workspace-overview")
         beside("workspace-last-tab")
         uncut("workspace-last-tab-options", LastTabClose.entries.map { it.label })
-        compose.onNodeWithContentDescription("Grid").performClick()
         compose.onNode(isSelectable() and hasContentDescription("Keep")).assertIsSelected()
         compose.onNode(isSelectable() and hasContentDescription("Close")).performClick()
         assertEquals(OverviewLayout.Grid, fake.settings.overviewLayout)
@@ -417,8 +420,9 @@ class AppearancePagesTest {
 
     @Test fun iconMenusStayLocalAndKeepBothChoicesAfterFolding() {
         show()
-        tag("workspace-customize-tabs-row").performClick()
         compose.onNodeWithContentDescription("Grid").performClick()
+        assertEquals(OverviewLayout.Grid, fake.settings.overviewLayout)
+        tag("workspace-customize-tabs-row").performClick()
         tag("appearance-icon-color-menu").performScrollTo().performClick()
         tag("appearance-icon-color-activePanes").performClick()
         tag("appearance-shell-theme-menu").performScrollTo().performClick()
@@ -426,7 +430,7 @@ class AppearancePagesTest {
         assertTrue(pushes.isEmpty())
         for (w in listOf(UnfoldedWidth, FoldedWidth)) {
             compose.runOnIdle { width = w }
-            compose.onNode(isSelectable() and hasContentDescription("Grid")).assertIsSelected()
+            assertEquals(OverviewLayout.Grid, fake.settings.overviewLayout)
             tag("appearance-icon-color-menu").performScrollTo().assertIsDisplayed()
             tag("appearance-shell-theme-menu").performScrollTo().assertIsDisplayed()
             uncut("appearance-icon-color-menu", listOf("For active panes"))
@@ -437,6 +441,17 @@ class AppearancePagesTest {
         assertTrue(pushes.isEmpty())
     }
 
+    @Test fun overviewVisibilitySwitchesDefaultOffAndToggleLocally() {
+        show()
+        tag("workspace-overview-new-tab-card-row").performScrollTo().assertIsOff().performClick()
+        tag("workspace-overview-new-tab-card-row").assertIsOn()
+        assertEquals(true, fake.settings.overviewNewTabCard)
+        assertEquals(false, fake.settings.overviewNewSessionChip)
+        tag("workspace-overview-new-session-chip-row").performScrollTo().assertIsOff().performClick()
+        tag("workspace-overview-new-session-chip-row").assertIsOn()
+        assertEquals(true, fake.settings.overviewNewSessionChip)
+        assertTrue(pushes.isEmpty())
+    }
     @Test fun openingCursorSendsNothingAndChangingMotionPushesTheEffectiveSwitch() {
         val resolver = fake.context.contentResolver
         Global.putFloat(resolver, Global.ANIMATOR_DURATION_SCALE, 1f)

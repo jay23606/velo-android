@@ -1199,7 +1199,8 @@ class MainWindowAppearanceTest {
             assertEquals(AppAppearance(AppColorScheme.Auto, false), app.appearance)
             val sheet = latest()
             sheet.insets(top = 70)
-            sheet.checkEdges(light.scrim, true, light.sheet.surface, true)
+            // The bottom is read in the sheet's start gutter: the Interface page scrolls, and a group card can pass under the middle.
+            sheet.checkEdges(light.scrim, true, light.sheet.surface, true, bottomX = 0)
             compose.onNodeWithTag("workspace-undo-close-menu").performClick()
             val menu = latest()
             assertNotSame(sheet, menu)
@@ -1215,7 +1216,7 @@ class MainWindowAppearanceTest {
             menu.checkEdges(Color.Transparent, true, Color.Transparent, true)
             dismissOverlay()
             sheet.insets()
-            sheet.checkEdges(light.sheet.surface, true)
+            sheet.checkEdges(light.sheet.surface, true, bottomX = 0)
             compose.onNodeWithTag("settings-close").performClick()
             compose.onNodeWithTag("screen-settings").assertDoesNotExist()
             main.window.checkEdges(light.backdrop.surface, true)

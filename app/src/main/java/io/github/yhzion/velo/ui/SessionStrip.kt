@@ -84,7 +84,14 @@ data class SessionChip(
     val shownTab: Int,
     val current: Boolean,
     val attention: Boolean,
+    /** The session's tab ids in the strip's cell order. */
+    val tabIds: List<String> = emptyList(),
+    /** The tab indices whose cells are lit; empty for a New Tab-only focus. */
+    val activeTabs: Set<Int> = setOfNotNull(shownTab.takeIf { it >= 0 }),
 )
+
+/** The overview focus whose session chip and tab cells the strip shows: the tab ids active in [session] on [remote]. */
+data class StripFocus(val remote: String, val session: String, val tabs: Set<String> = emptySet())
 
 /**
  * The chips of [state]'s sessions in the server's order. [attention] says whether a tab's row
@@ -106,15 +113,32 @@ fun sessionChips(state: UiState, attention: (TabRow) -> Boolean): List<SessionCh
             shownTab = shown,
             current = current,
             attention = groups[s.id]?.rows.orEmpty().any(attention),
+            tabIds = tabs.map { it.id },
+            activeTabs = setOfNotNull(shown.takeIf { it >= 0 }),
         )
     }
 }
 
-/** The cells a chip draws for [tabs] tabs, true for the one of the tab shown ([shown]; past the last cell, the last). */
-fun chipCells(tabs: Int, shown: Int): List<Boolean> {
+/** The cells a chip draws for [tabs] tabs, true for each active tab index (past the last cell, the last). */
+fun chipCells(tabs: Int, active: Set<Int>): List<Boolean> {
     val cells = tabs.coerceIn(0, MAX_CELLS)
-    val lit = if (shown < 0) -1 else minOf(shown, cells - 1)
-    return List(cells) { it == lit }
+    val lit = active.filter { it >= 0 }.map { minOf(it, cells - 1) }.toSet()
+    return List(cells) { it in lit }
+}
+
+/** The cells a chip draws for [tabs] tabs, true for the one of the tab shown ([shown]; past the last cell, the last). */
+fun chipCells(tabs: Int, shown: Int): List<Boolean> = chipCells(tabs, if (shown < 0) emptySet() else setOf(shown))
+
+/** [remotes] with the chip of [session] on [remote] current and light from [tabs], no other chip lit; unknown sessions change nothing. */
+fun stripFocus(remotes: List<StripRemote>, remote: String, session: String, tabs: Set<String>): List<StripRemote> {
+    if (remotes.none { r -> r.id == remote && r.chips.any { it.id == session } }) return remotes
+    return remotes.map { r ->
+        r.copy(chips = r.chips.map { chip ->
+            val here = r.id == remote && chip.id == session
+            chip.copy(current = here,
+                activeTabs = if (here) chip.tabIds.withIndex().filter { it.value in tabs }.map { it.index }.toSet() else emptySet())
+        })
+    }
 }
 
 /** What a screen reader says for a session's chip; [remote] names the remote of a session the panes are not on (#236). */
@@ -176,12 +200,12 @@ sealed interface StripItem {
  * #229. With several, each remote's chips follow its name. New Session follows the active remote's
  * chips, since it makes the session on that remote.
  */
-fun stripItems(remotes: List<StripRemote>): List<StripItem> {
+fun stripItems(remotes: List<StripRemote>, showNewSession: Boolean = true): List<StripItem> {
     val named = remotes.size > 1
     return remotes.flatMap { r ->
         listOfNotNull<StripItem>(if (named) StripItem.Name(r) else null) +
             r.chips.map { StripItem.Chip(r, it) } +
-            listOfNotNull<StripItem>(if (r.active) StripItem.NewSession else null)
+            listOfNotNull<StripItem>(if (r.active && showNewSession) StripItem.NewSession else null)
     }
 }
 
@@ -224,12 +248,21 @@ internal class StripSource(
  * [opaque]: the strip's room has the backdrop's colour behind the chips, for cards that pass under it (the grid's, #281).
  */
 @Composable
-internal fun SessionStrip(strip: StripSource, overview: OverviewState, modifier: Modifier, opaque: Boolean = false) {
+internal fun SessionStrip(strip: StripSource, overview: OverviewState, modifier: Modifier, opaque: Boolean = false, showNewSession: Boolean = true) {
     // While the row stands on another session's cards (#508) the current chip is that of the card in front, on its
     // remote. A chip that was tapped keeps the mark until its session is shown ([OverviewState.chosen]).
-    val front = overview.frontSession.takeIf { overview.chosen == null }
-    val remotes = strip.remotes().let { all -> if (front != null) stripFront(all, front.first, front.second) else all }
-    val items = stripItems(remotes)
+    // The overview's own focus lights its session chip and tab cells; a tapped chip keeps the mark until its session
+    // is shown ([OverviewState.chosen]); the rail's wheel keeps the front-session chip it had.
+    val focus = overview.focus.takeIf { overview.chosen == null && !overview.wheel }
+    val front = overview.frontSession.takeIf { overview.chosen == null && focus == null }
+    val remotes = strip.remotes().let { all ->
+        when {
+            focus != null -> stripFocus(all, focus.remote, focus.session, focus.tabs)
+            front != null -> stripFront(all, front.first, front.second)
+            else -> all
+        }
+    }
+    val items = stripItems(remotes, showNewSession)
     val online = remotes.firstOrNull { it.active }?.connected == true
     // While the rail's wheel turns (#510) the strip is only seen: a thumb on it would cut the wheel out under the
     // other finger, so its chips take no tap, no long press and no click, and it does not scroll.
@@ -359,7 +392,7 @@ private fun SessionChipView(remote: StripRemote, chip: SessionChip, strip: Strip
                 chip.tabs?.let { Text("$it", color = backdrop.secondary, style = VeloTheme.type.caption, maxLines = 1) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                chipCells(chip.tabs ?: 0, chip.shownTab).forEach { lit ->
+                chipCells(chip.tabs ?: 0, chip.activeTabs).forEach { lit ->
                     Box(Modifier.size(CellWidth, CellHeight).clip(RoundedCornerShape(2.dp))
                         .background(if (lit) backdrop.accent else backdrop.glassEdge))
                 }

@@ -1,5 +1,9 @@
 package io.github.yhzion.velo.ui.theme
 
+import io.github.yhzion.velo.TerminalPalette
+import io.github.yhzion.velo.TerminalRole
+import io.github.yhzion.velo.terminalContrast
+import io.github.yhzion.velo.terminalPresets
 import io.github.yhzion.velo.ui.FloatingAlpha
 import io.github.yhzion.velo.ui.PreviewEdge
 import io.github.yhzion.velo.ui.moveMarks
@@ -303,6 +307,36 @@ class TokensContrastTest {
     private fun floatingPlace(marks: SurfaceColors, under: Color): kotlin.Pair<Color, Color> {
         val veil = marks.surface.copy(alpha = FloatingAlpha).compositeOver(under)
         return veil to marks.text.copy(alpha = FloatingAlpha).compositeOver(veil)
+    }
+
+    /** #1153: the built-in looks read at the strength the mark starts at, light and dark, so none of them is strengthened. */
+    @Test fun theBuiltInLooksKeepTheirMarksAtTheStartStrength() {
+        for (look in terminalPresets) {
+            val background = look[TerminalRole.Background]
+            val atStart = terminalContrast(markOver(look[TerminalRole.Foreground], background, TerminalMarkAlpha), background)
+            assertTrue("${look.name} at the start strength is %.2f".format(atStart), atStart >= TerminalMarkMinContrast)
+            assertEquals(look.name, TerminalMarkAlpha, terminalMarkAlpha(look[TerminalRole.Foreground], background), 0f)
+        }
+    }
+
+    /** #1153: a look whose text is as faint as a saved look may be needs a stronger mark to read, as strong as it takes and no more. */
+    @Test fun aFaintLookStrengthensItsMarkAsFarAsItReads() {
+        // The faintest text a look is saved with reaches 4.5 on its background; at the start strength its mark would reach about 2.
+        for ((ink, background) in listOf(0x767676 to 0x000000, 0x707070 to 0xFFFFFF)) {
+            assertTrue(terminalContrast(ink, background) >= 4.5)
+            assertTrue(terminalContrast(markOver(ink, background, TerminalMarkAlpha), background) < TerminalMarkMinContrast)
+            val alpha = terminalMarkAlpha(ink, background)
+            assertTrue("alpha $alpha", alpha > TerminalMarkAlpha && alpha <= 1f)
+            assertTrue(terminalContrast(markOver(ink, background, alpha), background) >= TerminalMarkMinContrast)
+            assertTrue("$alpha is more than it takes: a hundredth less reads %.3f".format(terminalContrast(markOver(ink, background, alpha - 0.01f), background)),
+                terminalContrast(markOver(ink, background, alpha - 0.01f), background) < TerminalMarkMinContrast)
+        }
+        val faint = TerminalPalette("Faint", List(TerminalRole.entries.size) { 0 }.toMutableList().also { it[TerminalRole.Foreground.ordinal] = 0x767676 })
+        val mark = VeloPalettes.light.withTerminalLook(faint).markOnTerminal
+        assertEquals(Color(0xFF767676.toInt()), mark.copy(alpha = 1f))
+        assertTrue(mark.alpha > TerminalMarkAlpha && mark.alpha <= 1f)
+        // Server colors leaves the terminal's look to the host: the palette, and its mark, stay as they are.
+        assertEquals(VeloPalettes.light, VeloPalettes.light.withTerminalLook(TerminalPalette.Remote))
     }
 
     @Test fun theWholeSettingsPanelAndChromeFollowOneAppearance() {

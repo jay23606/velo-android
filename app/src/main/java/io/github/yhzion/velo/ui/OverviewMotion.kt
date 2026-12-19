@@ -298,10 +298,10 @@ fun drumLabelAlpha(d: Float): Float = (1.25f - kotlin.math.abs(d) * 0.32f).coerc
  * the last card of a session and the first of the next, [gap] px.
  */
 data class RowGroups(val before: List<Int>, val own: Int, val after: List<Int>, val gap: Float) {
-    /** No session without a card, and a shown session with its new-tab card at least. */
+    /** A session may have no card (a zero-card session), and the shown session may have no place of its own. */
     init {
-        require(own >= 1) { "own must be at least 1: $own" }
-        require(before.all { it >= 1 } && after.all { it >= 1 }) { "a session has a card at least: $before, $after" }
+        require(own >= 0) { "own must not be negative: $own" }
+        require(before.all { it >= 0 } && after.all { it >= 0 }) { "a session must not have negative cards: $before, $after" }
     }
 
     /** The first and the last place of the row. */
@@ -347,26 +347,23 @@ data class GridSpec(
     val columns: Int, val pad: Float, val gap: Float, val top: Float, val places: Int,
     val header: Float = 0f, val before: List<Int> = emptyList(), val after: List<Int> = emptyList(),
 ) {
-    /** A grid has a column at least, no negative number of places, and no session without a card. */
+    /** A grid has a column at least, no negative number of places, and no session with negative cards. */
     init {
         require(columns >= 1) { "columns must be at least 1: $columns" }
         require(places >= 0) { "places must not be negative: $places" }
-        require(before.all { it >= 1 } && after.all { it >= 1 }) { "a session has a card at least: $before, $after" }
+        require(before.all { it >= 0 } && after.all { it >= 0 }) { "a session must not have negative cards: $before, $after" }
     }
 
     /** Whether other sessions' cards stand in the grid, each session under its header. */
-    val headed: Boolean get() = before.isNotEmpty() || after.isNotEmpty()
+    val headed: Boolean get() = before.any { it > 0 } || after.any { it > 0 }
 
     /** The first and the last place of the grid. */
     val first: Int get() = -before.sum()
     val last: Int get() = places - 1 + after.sum()
 }
 
-/**
- * A line of the grid, from its top: a session's header, or a line of its cards. [session] counts the grid's sessions from
- * its first ([GridMeasures.sessions]); the shown session's is [GridSpec.before]'s size.
- */
-data class GridLine(val session: Int, val header: Boolean)
+/** A card row of the grid: line [line] of the session [session] ([GridMeasures.sessions]). */
+data class GridRow(val session: Int, val line: Int)
 
 /** The smallest size, in dp, the grid lets the terminal's text have on a card. */
 const val MIN_CARD_TEXT = 5.5f
@@ -487,16 +484,22 @@ class GridMeasures(
     /** Above each session's first line of cards: its header, in a grid with headers ([GridSpec.headed]); none in one without. */
     private val headerRoom = if (grid.headed) grid.header else 0f
 
-    /** How many lines of cards [size] cards take: a line at least, as a grid of no place has always kept for itself. */
-    private fun linesOf(size: Int) = ((size + grid.columns - 1) / grid.columns).coerceAtLeast(1)
+    /** How many lines of cards [size] cards take; a zero-card session takes no line. */
+    private fun linesOf(size: Int) = ((size + grid.columns - 1) / grid.columns).coerceAtLeast(0)
 
     /** Where each session's header is, or its first line of cards in a grid without headers, below the grid's first. */
     private val sessionTops = FloatArray(sizes.size).also {
         var top = 0f
         for (k in sizes.indices) {
             it[k] = top
-            top += headerRoom + linesOf(sizes[k]) * rowStep
+            if (sizes[k] > 0) top += headerRoom
+            top += linesOf(sizes[k]) * rowStep
         }
+    }
+
+    /** The card rows of the grid, in order, without headers or zero-card sessions. */
+    val cardRows: List<GridRow> = sizes.indices.flatMap { k ->
+        (0 until linesOf(sizes[k])).map { line -> GridRow(k, line) }
     }
 
     /** The session of the place [index]: a place before the first is the first session's, one past the last the last's. */
@@ -508,6 +511,23 @@ class GridMeasures(
 
     /** The place of the session [session]'s first card. */
     fun sessionStart(session: Int): Int = starts[session]
+
+    /** How many cards the session [session] has. */
+    fun sessionSize(session: Int): Int = sizes.getOrNull(session) ?: 0
+
+    /** The places the card row [row] holds; null for a session or line without cards. */
+    fun rowPlaces(row: GridRow): IntRange? {
+        val size = sessionSize(row.session)
+        if (size <= 0 || row.line !in 0 until linesOf(size)) return null
+        val first = starts[row.session] + row.line * grid.columns
+        return first..minOf(first + grid.columns - 1, starts[row.session] + size - 1)
+    }
+
+    /** The top of card row [row], in pane-area px at scroll 0 with no home. */
+    fun rowTop(row: GridRow, stripRoom: Float): Float {
+        val k = row.session
+        return stripRoom + grid.top + sessionTops[k] + (if (sizes[k] > 0) headerRoom else 0f) + row.line * rowStep
+    }
 
     /** How many cards stand before the place [index] in its session ([sessionOf]); none for a place before the first. */
     private fun inSession(index: Int, session: Int) = (index - starts[session]).coerceAtLeast(0)
@@ -521,45 +541,20 @@ class GridMeasures(
      */
     fun placeTop(index: Int, stripRoom: Float): Float {
         val k = sessionOf(index)
-        return stripRoom + grid.top + sessionTops[k] + headerRoom + inSession(index, k) / grid.columns * rowStep
+        return stripRoom + grid.top + sessionTops[k] + (if (sizes[k] > 0) headerRoom else 0f) + inSession(index, k) / grid.columns * rowStep
     }
 
     /** The first place of each line of cards, from the grid's top: where a screen reader's step goes ([readerStep]). */
     val lineStarts: List<Int> = sizes.indices.flatMap { k -> (starts[k] until starts[k] + sizes[k] step grid.columns).toList() }
 
-    /** The grid's lines from its top: each session's header where the grid has them, then its lines of cards. */
-    val lines: List<GridLine> = buildList {
-        for (k in sizes.indices) {
-            if (grid.headed) add(GridLine(k, header = true))
-            repeat(linesOf(sizes[k])) { add(GridLine(k, header = false)) }
-        }
-    }
-
-    /** Where each of [lines] has its top, below the grid's first line. */
-    private val lineTops = FloatArray(lines.size).also {
-        var at = 0
-        for (k in sizes.indices) {
-            if (grid.headed) it[at++] = sessionTops[k]
-            repeat(linesOf(sizes[k])) { line -> it[at++] = sessionTops[k] + headerRoom + line * rowStep }
-        }
-    }
-
-    /**
-     * How many of [lines] have their top at or above the line [at] px below the grid's first line's top (where it stands
-     * when nothing is scrolled). Each line counts once, as it passes it.
-     */
-    fun linesAbove(at: Float): Int {
-        var count = 0
-        while (count < lineTops.size && lineTops[count] <= at) count++
-        return count
-    }
-
     val maxTop: Float
 
     init {
-        val last = sizes.lastIndex
-        val bottomLine = stripRoom + grid.top + sessionTops[last] + headerRoom + (linesOf(sizes[last]) - 1) * rowStep
-        val contentBottom = bottomLine + cardHeight + labelRoom + noteRoom
+        val last = sizes.indexOfLast { it > 0 }
+        val contentBottom = if (last < 0) 0f else {
+            val bottomLine = stripRoom + grid.top + sessionTops[last] + headerRoom + (linesOf(sizes[last]) - 1) * rowStep
+            bottomLine + cardHeight + labelRoom + noteRoom
+        }
         maxTop = maxOf(0f, contentBottom - height)
     }
 }
@@ -571,6 +566,7 @@ class GridMeasures(
  */
 private fun gridHome(index: Int, stage: Stage, grid: GridSpec): Float {
     val cells = stage.measures.grid!!
+    if (cells.cardRows.isEmpty()) return 0f
     val rowTop = cells.placeTop(index, stage.stripRoom)
     val home = if (cells.cardHeight > stage.height - stage.stripRoom - stage.noteRoom) rowTop - stage.stripRoom - grid.top
     else rowTop + cells.cardHeight / 2 - stage.measures.gridMiddle
@@ -665,19 +661,37 @@ fun cardBox(index: Int, selected: Int, progress: Float, scroll: Float, stage: St
  */
 fun gridHeaderTop(session: Int, selected: Int, progress: Float, scroll: Float, stage: Stage): Float? {
     val grid = stage.grid?.takeIf { it.headed && stage.drum == null } ?: return null
-    return cardBox(stage.measures.grid!!.sessionStart(session), selected, progress, scroll, stage).top - grid.header
+    val cells = stage.measures.grid!!
+    if (session !in 0 until cells.sessions || cells.sessionSize(session) <= 0) return null
+    return cardBox(cells.sessionStart(session), selected, progress, scroll, stage).top - grid.header
 }
 
 /**
- * How many of the open grid's lines ([GridMeasures.lines]) have passed up over the session strip's bottom edge, in the grid
- * built around [selected] and scrolled by [scroll] (#509): a line counts once its top is at or above that edge. A line
- * that passes the edge, either way, is the grid's feel, as a card that comes in front is the row's. None without a grid.
+ * The grid card row whose vertical middle is nearest the middle of what the strip above and the note below leave, in
+ * the open grid built around [selected] and [scroll]: no snapping, headers and zero-card sessions skipped. A row tied
+ * with the nearest within [GRID_TIE] px keeps [current], so a tie does not flip between rows. None without a grid or cards.
  */
-fun gridLinesPast(selected: Int, scroll: Float, stage: Stage): Int {
-    val grid = stage.grid ?: return 0
-    // A line's top stands its own way below the first line's, which is at the strip's edge plus [GridSpec.top] less the
-    // scroll and the home ([gridTransform]).
-    return stage.measures.grid!!.linesAbove(gridHome(selected, stage, grid) + scroll - grid.top)
+fun gridFocusedRow(selected: Int, scroll: Float, stage: Stage, current: GridRow? = null): GridRow? {
+    val grid = stage.grid ?: return null
+    val cells = stage.measures.grid ?: return null
+    if (cells.cardRows.isEmpty()) return null
+    val home = gridHome(selected, stage, grid)
+    var best: GridRow? = null
+    var bestDistance = Float.MAX_VALUE
+    for (row in cells.cardRows) {
+        val center = cells.rowTop(row, stage.stripRoom) - home - scroll + cells.cardHeight / 2f
+        val distance = kotlin.math.abs(center - stage.measures.gridMiddle)
+        if (distance < bestDistance) {
+            best = row
+            bestDistance = distance
+        }
+    }
+    if (best == null) return null
+    if (current != null && current in cells.cardRows) {
+        val center = cells.rowTop(current, stage.stripRoom) - home - scroll + cells.cardHeight / 2f
+        if (kotlin.math.abs(center - stage.measures.gridMiddle) <= bestDistance + GRID_TIE) return current
+    }
+    return best
 }
 
 /** Where a card [TabTransform] puts is drawn, in the pane area: a card's width from its corner, its pressed height down. */
@@ -956,7 +970,7 @@ fun rowAnchor(tabs: List<String>, closing: Set<String>, anchor: String?): Int {
  * The places of a row of [tabs] cards: one more at its end for the new-tab card (#230), which
  * scrolls, centres and is tapped as a card is. Its place is the one after the last tab's.
  */
-fun rowPlaces(tabs: Int): Int = tabs + 1
+fun rowPlaces(tabs: Int, newTab: Boolean = true): Int = tabs + if (newTab) 1 else 0
 
 /**
  * Whether the tab the server selected, [selected] in [session], is the one New Tab asked for: a tab
