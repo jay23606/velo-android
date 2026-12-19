@@ -280,6 +280,20 @@ class AppearancePagesTest {
         assertTrue("Terminal at max spacing: $height", height <= 720.dp)
     }
 
+    @Test fun terminalPageKeepsTokenSpacingOnTheGlyphSampleAndColorsHeader() {
+        show(SettingsCategory.Terminal)
+        val sample = tag("appearance-font-sample").getUnclippedBoundsInRoot()
+        val lines = tag("appearance-font-lines").getUnclippedBoundsInRoot()
+        val heading = tag("terminal-colors-header").getUnclippedBoundsInRoot()
+        val linkLabel = tag("appearance-terminal-palette-label").getUnclippedBoundsInRoot()
+        val linkRow = tag("appearance-terminal-palette-row").getUnclippedBoundsInRoot()
+        assertEquals("glyph sample vertical padding", 6f, (lines.top - sample.top).value, 0.8f)
+        val headingCentre = heading.top.value + heading.height.value / 2
+        val linkCentre = linkLabel.top.value + linkLabel.height.value / 2
+        assertEquals("Colors heading and palette link share a centre line", 0f, headingCentre - linkCentre, 1f)
+        assertTrue("palette link keeps a full touch target: ${linkRow.height}", linkRow.height >= 48.dp)
+    }
+
     @Test fun theExistingPaneStylePushesPaddingAndAllFourCornersRemainLocal() {
         show()
         assertTrue(padding.isEmpty())

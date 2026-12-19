@@ -148,17 +148,20 @@ fun GroupHeader(text: String, modifier: Modifier = Modifier, first: Boolean = fa
 
 @Composable
 internal fun GroupHeader(text: String, modifier: Modifier, top: Dp, bottom: Dp, trailing: (@Composable RowScope.() -> Unit)? = null) {
-    val heading: @Composable (Modifier) -> Unit = { m ->
+    val heading: @Composable (Modifier, Dp, Dp) -> Unit = { m, topPad, bottomPad ->
         Text(
             text,
-            m.padding(start = VeloTheme.space.groupStart, end = VeloTheme.space.groupEnd, top = top, bottom = bottom)
+            m.padding(start = VeloTheme.space.groupStart, end = VeloTheme.space.groupEnd, top = topPad, bottom = bottomPad)
                 .lineBoxOrTaller(VeloTheme.type.groupHeading).semantics { heading() },
             style = VeloTheme.type.groupHeading, color = VeloTheme.surface.textOnRaised,
         )
     }
-    if (trailing == null) heading(modifier.fillMaxWidth())
+    if (trailing == null) heading(modifier.fillMaxWidth(), top, bottom)
     else Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
-        heading(modifier)
+        // The row centres the heading with its trailing control; an even split of the vertical tokens keeps the
+        // heading on the same centre line while its bounds keep the header's full height.
+        val shared = (top + bottom) / 2f
+        heading(modifier, shared, shared)
         trailing()
     }
 }

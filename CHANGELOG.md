@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- In Settings > Terminal, restore the Colors header, glyph preview and Terminal palette spacing and scaling to the app’s design tokens.
+
 ## 2.49.0 - 2026-12-19
 
 ### Added
