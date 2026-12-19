@@ -90,6 +90,15 @@ class SearchColors(
 )
 
 /**
+ * The ink of the marks drawn straight over the panes' terminal surfaces when the appearance's slot holds a terminal
+ * look (#1174): a fast pinch's preview outline ([preview]) and the palette a pane move's place and floating panes draw
+ * with on a card that shows its panes ([move]). Both start from the root palette's own pane focus and backdrop and are
+ * read against the look's Background ([withTerminalMarks]).
+ */
+@Immutable
+class TerminalMarks(val preview: Color, val move: SurfaceColors)
+
+/**
  * Immutable data for one appearance. The owner of a surface provides one group to
  * [VeloSurface]. A Settings panel stays on [sheet] with a nested [settingsNav] for
  * the expanded column. [sidebar] belongs to the workspace outside that panel.
@@ -130,10 +139,22 @@ data class VeloColors(
      * without one it is the backdrop's text at [TerminalMarkAlpha], and so it stays under Server colors.
      */
     val markOnTerminal: Color = backdrop.text.copy(alpha = TerminalMarkAlpha),
+    /**
+     * The marks drawn straight over the panes' terminal surfaces under the terminal look applied to the appearance's
+     * slot (#1174). Null while the appearance uses Server colors: the host's terminal background is unknown then, so
+     * both marks keep the standard Dark palette (#140, #1113).
+     */
+    val terminalMarks: TerminalMarks? = null,
 ) {
     // Existing sheet callers. A component on another surface reads the local pair instead.
     val raised: Color get() = sheet.raised
     val textOnRaised: Color get() = sheet.textOnRaised
+
+    /** A fast pinch's preview outline over the panes (#140): the look's ([terminalMarks]) or the standard Dark outline. */
+    val previewEdge: Color get() = terminalMarks?.preview ?: VeloPalettes.dark.paneFocus
+
+    /** A pane move's palette on a card that shows its panes (#1113): the look's ([terminalMarks]) or the standard Dark backdrop. */
+    val moveOnTerminal: SurfaceColors get() = terminalMarks?.move ?: VeloPalettes.dark.backdrop
 
     /**
      * The material of an overlay as a colour matrix: twelve numbers, for red, green and blue each

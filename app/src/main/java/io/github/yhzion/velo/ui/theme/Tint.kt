@@ -280,3 +280,69 @@ internal fun VeloColors.withTint(look: TerminalPalette): VeloColors {
         paneFocus = tint.paneFocus(backdrop.surface.toArgb(), listOf(chrome.accent.toArgb(), sidebar.accent.toArgb())),
     )
 }
+
+/**
+ * [VeloColors] with the marks drawn straight over the panes' terminal surfaces under the terminal look of the
+ * appearance's slot (#1174): the fast pinch's preview outline ([TerminalMarks.preview]) and a pane move's palette on a
+ * card that shows its panes ([TerminalMarks.move]). Both start from this palette's own [VeloColors.paneFocus] and
+ * [VeloColors.backdrop] and are read against the look's Background: the outline and the move's accent and outline
+ * reach [TintMarkFloor] there, the move's label [TintTextFloor] and its swap glyph [TintTextFloor] on that accent.
+ * Server colors leaves the palette as it is: [VeloColors.terminalMarks] stays null and the marks keep the standard Dark palette.
+ */
+internal fun VeloColors.withTerminalMarks(look: TerminalPalette): VeloColors {
+    if (look.colors.size != TerminalRole.entries.size) return this
+    val ground = look[TerminalRole.Background] or Opaque
+    val layer = backdrop
+    fun atGround(argb: Int, floors: List<Floor>) = argb.toOklch().let { reading(it, away(it, ground), floors).argb }
+    val accent = atGround(layer.accent.toArgb(), markFloors(listOf(ground)))
+    val text = atGround(layer.text.toArgb(), textFloors(listOf(ground)))
+    val edge = atGround(layer.glassEdge.toArgb(), markFloors(listOf(ground)))
+    val onAccent = layer.onAccent.toArgb().toOklch().let { reading(it, away(it, accent), textFloors(listOf(accent))).argb }
+    val move = SurfaceColors(
+        surface = layer.surface,
+        text = Color(text),
+        secondary = layer.secondary,
+        disabled = layer.disabled,
+        glass = layer.glass,
+        glassEdge = Color(edge),
+        onGlass = layer.onGlass,
+        glassSelected = layer.glassSelected,
+        selected = layer.selected,
+        divider = layer.divider,
+        accent = Color(accent),
+        onAccent = Color(onAccent),
+        ok = layer.ok,
+        warning = layer.warning,
+        danger = layer.danger,
+        dangerText = layer.dangerText,
+        onDanger = layer.onDanger,
+        selectedEdge = layer.selectedEdge,
+        raised = layer.raised,
+        textOnRaised = layer.textOnRaised,
+        actionText = layer.actionText,
+        placeholder = layer.placeholder,
+        focus = layer.focus,
+        fieldFocus = layer.fieldFocus,
+        sliderKnob = layer.sliderKnob,
+        sliderKnobEdge = layer.sliderKnobEdge,
+    )
+    return copy(terminalMarks = TerminalMarks(preview = outlineOver(paneFocus, ground), move = move))
+}
+
+/**
+ * The pane outline drawn over the terminal ([VeloColors.previewEdge]): [ink] at its own alpha, strengthened a hundredth
+ * at a time until it reaches [TintMarkFloor] over [ground], and where opaque does not reach it, the same hue and
+ * chroma moved in lightness until it does.
+ */
+private fun outlineOver(ink: Color, ground: Int): Color {
+    val rgb = ink.toArgb()
+    fun ratio(alpha: Float) = terminalContrast(markOver(rgb, ground, alpha), ground)
+    var alpha = ink.alpha
+    while (alpha < 1f && ratio(alpha) < TintMarkFloor) alpha = min(alpha + OutlineAlphaStep, 1f)
+    if (ratio(alpha) >= TintMarkFloor) return ink.copy(alpha = alpha)
+    val opaque = rgb or Opaque
+    val moved = reading(opaque.toOklch(), away(opaque.toOklch(), ground), markFloors(listOf(ground)))
+    return Color(moved.argb)
+}
+
+private const val OutlineAlphaStep = 0.01f

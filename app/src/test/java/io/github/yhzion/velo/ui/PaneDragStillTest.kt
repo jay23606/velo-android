@@ -42,6 +42,15 @@ import io.github.yhzion.velo.fidelity.ShadowVeloCore
 import io.github.yhzion.velo.fidelity.fakeConnection
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import androidx.compose.ui.graphics.toArgb
+import io.github.yhzion.velo.AppAppearance
+import io.github.yhzion.velo.AppColorScheme
+import io.github.yhzion.velo.TerminalPalette
+import io.github.yhzion.velo.TerminalRole
+import io.github.yhzion.velo.terminalPresets
+import io.github.yhzion.velo.ui.theme.VeloColors
+import io.github.yhzion.velo.ui.theme.VeloPalettes
+import io.github.yhzion.velo.ui.theme.rootColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -190,15 +199,15 @@ class PaneDragStillTest {
     }
 
     /** The stage, shut, as the workspace draws it when a pane's handle is pressed. */
-    private fun stage(showNewTabCard: Boolean = true): HostConnection {
+    private fun stage(showNewTabCard: Boolean = true, colors: VeloColors = VeloPalettes.dark, rules: PaneMoveRules = FakePaneMoveRules()): HostConnection {
         val c = fakeConnection(ApplicationProvider.getApplicationContext(), state).also { conn = it }
         compose.setContent {
             val context = LocalContext.current
             val input = remember(context) { TerminalInputView(context) }
             overview = rememberOverviewState(c, remember { OverviewCarry() }) {}
             CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain, LocalReorderRules provides FakeReorderRules(),
-                LocalPaneMoveRules provides FakePaneMoveRules()) {
-                VeloTheme(UiSize.Medium) {
+                LocalPaneMoveRules provides rules) {
+                VeloTheme(UiSize.Medium, colors = colors) {
                     surface = VeloTheme.colors.overlay.surface
                     with(LocalDensity.current) {
                         radius = VeloTheme.radii.card.toPx()
@@ -219,7 +228,7 @@ class PaneDragStillTest {
         return c
     }
 
-    private fun moves(c: HostConnection) = PaneMoves(c, overview, { 0f }, { false }, FakePaneMoveRules(), { false }) { _, _, _ -> }
+    private fun moves(c: HostConnection, rules: PaneMoveRules = FakePaneMoveRules()) = PaneMoves(c, overview, { 0f }, { false }, rules, { false }) { _, _, _ -> }
 
     @Test fun aDragShowsTheStillOfThePaneOnItsCardTakenOnceAsItStarts() {
         val c = stage()
@@ -438,5 +447,59 @@ class PaneDragStillTest {
             overview.paneFinger = Offset((box.left + box.right) / 2f, (box.top + box.bottom) / 2f)
             assertEquals(MovePlace.NewTab, moves(c).target()?.place)
         }
+    }
+
+    /** Pixels of the stage's picture near [expected] (ARGB). */
+    private fun countNear(expected: Int, tolerance: Int = 3): Int {
+        val buffer = compose.onNodeWithTag("overview-stage").captureToImage().toPixelMap().buffer
+        val r = (expected shr 16) and 0xFF
+        val g = (expected shr 8) and 0xFF
+        val b = expected and 0xFF
+        val a = (expected ushr 24) and 0xFF
+        return buffer.count { argb ->
+            abs(((argb shr 16) and 0xFF) - r) <= tolerance && abs(((argb shr 8) and 0xFF) - g) <= tolerance &&
+                abs((argb and 0xFF) - b) <= tolerance && abs(((argb ushr 24) and 0xFF) - a) <= tolerance
+        }
+    }
+
+    /**
+     * #1174: a pane move's place on a card that shows its panes draws the palette's marks over the terminal. Under a
+     * mid-tone look the standard Dark accent misses 3:1 on the look's Background, so the place's accent moves off Dark's
+     * and the stage draws the palette's accent around the place.
+     */
+    @Test fun aPaneMovesPlaceDrawsThePalettesMarksOverThePanes() {
+        val mid = terminalPresets.single { it.name == "Eclipse" }.let { eclipse ->
+            TerminalPalette("Mid", eclipse.colors.toMutableList().also {
+                it[TerminalRole.Background.ordinal] = 0x595959
+                it[TerminalRole.Foreground.ordinal] = 0xE6E6E6
+            })
+        }
+        val colors = AppAppearance(AppColorScheme.Dark, isDark = true).rootColors(mid, tint = false)
+        val accent = colors.moveOnTerminal.accent
+        assertTrue("the mid look moves the move's accent off Dark's", accent != VeloPalettes.dark.backdrop.accent)
+        // The card a1 shows two panes side by side; every place over it is a swap over the card.
+        val rules = FakePaneMoveRules().apply {
+            rectsBy = { ask ->
+                val blocks = tabBlocks(ask.window)
+                blocks.mapIndexed { i, block ->
+                    PaneRect(block, ask.width * i / blocks.size, 0f, ask.width * (i + 1) / blocks.size, ask.height)
+                }
+            }
+            placeBy = { ask -> MovePlace.Swap(ask.tab, ask.dragged, ask.rects.firstOrNull() ?: PaneRect(ask.dragged, 0f, 0f, 1f, 1f)) }
+        }
+        val c = stage(colors = colors, rules = rules)
+        compose.runOnIdle { assertTrue(overview.startPaneMove(c.state.windows, c.connected, "block:a1", root = handle)) }
+        settle()
+        compose.runOnIdle { overview.follow(1f) }
+        settle()
+        compose.runOnIdle {
+            val stage = checkNotNull(overview.stage)
+            val box = cardBox(0, overview.drawnAnchor, overview.progress, overview.scroll, stage)
+            val at = Offset((box.left + box.right) / 2f, (box.top + box.bottom) / 2f)
+            moves(c, rules).follow(at, fingers = 1, travelX = 60f, travelY = 60f, slop = 8f)
+            assertNotNull("the move has a place", moves(c, rules).target())
+        }
+        settle()
+        assertTrue("the stage draws the palette's move accent", countNear(accent.toArgb()) > 40)
     }
 }

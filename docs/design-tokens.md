@@ -128,16 +128,19 @@ both appearances start: #1116 gave Light and Dark a slot each, and only a look a
 appearance ends it there. A person on Server colors who sees no handle has a terminal of the other
 family under it.
 
-The other marks drawn straight over the panes' surfaces still keep Dark's ink in both appearances,
-with Tint with theme on or off, because they read the standard Dark palette and not the root's colours:
-a fast pinch's preview outline (`PreviewEdge`: Dark's `paneFocus`, 4.5 on black; Light's would be 1.7),
-a pane move's place and the floating panes on a card that shows its panes (`moveMarks(keepsSurface =
-true)`: Dark's backdrop accent and text, 8.0 on black; Light's accent would be 2.5), and the
-terminal-black sample blocks. They were made so while the terminal's look did not follow the app's;
-since #1116 it does wherever a look is applied, so giving them the look's colours is a follow-up of
-its own (#1174), not part of #1115. On a card of glass and on the New Tab card a move's marks follow the
-appearance's backdrop, tinted or not. The surface-hosted key bar fills its surface with the backdrop,
-so the strip's rounded corners show the backdrop in both appearances.
+The other marks drawn straight over the panes' surfaces take the root palette's own ink read against the applied
+terminal look's Background (#1174): a fast pinch's preview outline (`previewEdge`, from the palette's `paneFocus`) at
+its 70 % (or the tinted outline's strength), strengthened toward opaque and then moved in lightness, only where it has
+to be, until it reaches 3:1 over that Background; and a pane move's place and the floating panes on a card that shows
+its panes (`moveOnTerminal`, from the appearance's `backdrop`): its accent and the move's outline reach 3:1 on the
+terminal's Background and the swap glyph 4.5:1 on that accent. The place's accent (outline and swap disc) and its
+glyph are drawn opaque; the floating panes' outline and label start from inks that reach 3:1 and 4.5:1 at full
+strength and are drawn at 30 %, faint by design as before. Under Server colors the host's terminal background is
+unknown, so both keep the standard Dark marks as before: Dark's `paneFocus` (4.5 on black; Light's would be 1.7) and
+Dark's backdrop accent and text (8.0 on black; Light's accent would reach 2.5). On a card of glass and on the New Tab
+card a move's marks follow the appearance's backdrop, tinted or not. The surface-hosted key bar fills its surface with
+the backdrop, so the strip's rounded corners show the backdrop in both appearances. The terminal-black sample blocks
+stay as they are.
 
 Retired ruling, kept as a record and no longer in force: until 2026-12-19 the backdrop and the
 sidebar stayed dark in Light, because in every image, the light ones included, the sidebar, its
@@ -353,6 +356,8 @@ The expanded navigation column has a `#E7ECF4` fill.
 | `textOnRaised` | A paragraph in a card or a dialog. | `#C2C3C9` | Tokens board "textOnRaised", the overlay's secondary | `#3C3C40` | derived |
 | `paneFocus` | The edge of the pane that takes the keys. With Tint with theme on, whichever of chrome's and sidebar's accent reads better over the backdrop, at 70 %, strengthened (never past opaque) until it reaches 3:1 there (Tint with theme, above). | `#7FA6F5` at 70 % | derived: chrome's accent at 70 %, the strength the app uses today | `#1D4B93` at 70 % | derived (#1113): the light sidebar's accent at Dark's strength; chrome's #205CC1 reaches only 2.93 over the light backdrop |
 | `markOnTerminal` | The pane handle's pill, the corner grip's arc and a torn pane's pill, drawn over the terminal (#1153). | the applied terminal look's Foreground at 55 % | derived: as strong as it takes to reach 3:1 on the look's Background; under Server colors `#FFFFFF` at 55 %, the backdrop's text | the applied terminal look's Foreground at 55 % | derived: the same; under Server colors `#171C26` at 55 %, the backdrop's text |
+| `previewEdge` | A fast pinch's preview outline drawn over the panes (#140, #1174). | the appearance's `paneFocus` at its own strength, strengthened and then moved in lightness until it reaches 3:1 on the applied look's Background | derived | the same for Light | derived; under Server colors `#7FA6F5` at 70 %, the standard Dark outline |
+| `moveOnTerminal` | A pane move's place and the floating panes on a card that shows its panes (#1113, #1174). | the appearance's `backdrop` with its accent and outline moved to reach 3:1 and its label 4.5:1 on the applied look's Background, and its swap glyph 4.5:1 on that accent | derived | the same for Light | derived; under Server colors the standard Dark backdrop |
 
 The Settings categories use 20dp monochrome line icons. The open category takes the
 navigation column's `selected` fill, its `text` ink and a single end chevron. The other category
