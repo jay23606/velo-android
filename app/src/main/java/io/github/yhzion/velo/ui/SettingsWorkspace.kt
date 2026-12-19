@@ -113,23 +113,21 @@ internal const val UNDO_CLOSE_SETTING = "undoCloseSecs"
 @Composable
 internal fun InterfaceSettings(host: SettingsHost, session: SettingsSession) {
     val s = host.settings
-    val space = VeloTheme.space
-    // Make room for the extra row in the gaps around headings. Keep every control at full size.
-    Column(Modifier.fillMaxWidth().testTag("workspace-content").padding(bottom = space.s24)) {
-        GroupHeader("Appearance", Modifier.testTag("appearance-interface-header"), top = space.s8, bottom = space.s4)
+    Column(Modifier.fillMaxWidth().testTag("workspace-content").padding(bottom = VeloTheme.space.s24)) {
+        GroupHeader("Appearance", Modifier.testTag("appearance-interface-header"), first = true)
         GroupCard(Modifier.testTag("appearance-interface-group")) {
             InterfaceSize(s)
             GroupDivider()
             InterfaceColorScheme(s)
         }
-        GroupHeader("Toolbar", Modifier.testTag("workspace-layout-header"), top = space.s16, bottom = space.s4)
+        GroupHeader("Toolbar", Modifier.testTag("workspace-layout-header"))
         GroupCard(Modifier.testTag("workspace-layout-group")) {
             RailPositionSetting(s, host.railRules, host.shakeSensor)
             GroupDivider()
             NavigationRow(SettingsLevel.CustomizeTabs.title, { session.openLevel(SettingsLevel.CustomizeTabs) },
                 tag = "workspace-customize-tabs")
         }
-        GroupHeader("Overview", Modifier.testTag("workspace-overview-header"), top = space.s16, bottom = space.s4)
+        GroupHeader("Overview", Modifier.testTag("workspace-overview-header"))
         GroupCard(Modifier.testTag("workspace-overview-group")) {
             OverviewLayoutSetting(s)
             GroupDivider()
@@ -137,14 +135,14 @@ internal fun InterfaceSettings(host: SettingsHost, session: SettingsSession) {
             GroupDivider()
             SwitchRow("Show New Session chip", s.overviewNewSessionChip, s::saveOverviewNewSessionChip, tag = "workspace-overview-new-session-chip")
         }
-        GroupHeader("Panes", Modifier.testTag("workspace-panes-header"), top = space.s16, bottom = space.s4)
+        GroupHeader("Panes", Modifier.testTag("workspace-panes-header"))
         GroupCard(Modifier.testTag("workspace-panes-group")) {
             PaneAppearance(host)
             GroupDivider()
             NavigationRow(SettingsLevel.CustomizePanes.title, { session.openLevel(SettingsLevel.CustomizePanes) },
                 tag = "workspace-customize-panes")
         }
-        GroupHeader("Undo Close", Modifier.testTag("workspace-undo-header"), top = space.s16, bottom = space.s4)
+        GroupHeader("Undo Close", Modifier.testTag("workspace-undo-header"))
         GroupCard(Modifier.testTag("workspace-undo-group")) {
             SettingMenuRow("Undo Close lasts", "workspace-undo-close", UndoCloseLasts.entries, s.undoCloseLasts, { it.label },
                 optionTag = { "workspace-undo-close-${it.saved}-option" }) { lasts ->

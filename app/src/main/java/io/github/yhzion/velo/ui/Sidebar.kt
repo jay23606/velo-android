@@ -1367,7 +1367,7 @@ internal fun DeviceHeader(device: DeviceRow, onClick: () -> Unit) {
         // The row says the name, the address and the dot's state; the texts and the dot are hidden from
         // accessibility, or a screen reader would say them as well (#134). Compose leaves out a node that a
         // later one covers whole: folded into the list (#209), the row half under the Filter field lost the dot (#287).
-        .semantics { contentDescription = device.description }.heightIn(min = 53.bd).padding(start = 4.bd, end = 4.bd, top = 6.bd, bottom = 12.bd),
+        .semantics { contentDescription = device.description }.heightIn(min = 53.bd.coerceAtLeast(MinTouch)).padding(start = 4.bd, end = 4.bd, top = 6.bd, bottom = 12.bd),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.bd)) {
         Icon(painterResource(remoteIconDrawable(device.icon, forDevice = true)), null, Modifier.size(20.bd).testTag("this-device-icon"), tint = c.secondary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.bd)) {

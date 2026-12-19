@@ -109,9 +109,10 @@ internal fun OpenSourceLicenseList(components: List<LicenseComponent>, open: (St
             style = VeloTheme.type.caption.paragraph(1.5.em), color = VeloTheme.surface.secondary,
         ) else if (found.isEmpty()) Text("No license matches \"$words\".", Modifier.fillMaxWidth().padding(horizontal = space.s4).testTag("licenses-none"),
             style = VeloTheme.type.caption.paragraph(1.5.em), color = VeloTheme.surface.secondary)
-        for ((group, members) in licenseGroups(found)) {
+        for ((index, entry) in licenseGroups(found).withIndex()) {
+            val (group, members) = entry
             val id = licenseGroupId(group)
-            GroupHeader(group.title, Modifier.testTag("license-group-$id-header"), first = true)
+            GroupHeader(group.title, Modifier.testTag("license-group-$id-header"), first = index == 0)
             LicenseRows(members, open, Modifier.testTag("license-group-$id"))
         }
     }
