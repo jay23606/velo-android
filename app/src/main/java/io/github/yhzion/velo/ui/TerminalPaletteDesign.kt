@@ -2,6 +2,7 @@ package io.github.yhzion.velo.ui
 
 import io.github.yhzion.velo.ContrastIssue
 import io.github.yhzion.velo.ContrastLevel
+import io.github.yhzion.velo.PaletteSlot
 import io.github.yhzion.velo.TEXT_MIN_CONTRAST
 import io.github.yhzion.velo.TerminalPalette
 import io.github.yhzion.velo.TerminalPalettes
@@ -224,11 +225,14 @@ internal fun currentVersion(look: TerminalPalette, palettes: TerminalPalettes): 
 }
 
 /**
- * Whether panes use an earlier version of the applied look: a saved look saved again since it was applied, or a
- * built-in a later release retuned. "Use this look" then applies [currentVersion].
+ * Whether panes use an earlier version of [active], the look applied in [slot]: a saved look saved again since it was
+ * applied, or a built-in a later release retuned. "Use this look" then applies [currentVersion]. A current version of
+ * the other family is not offered: the slot keeps what it has (#1116).
  */
-internal fun earlierVersionInUse(palettes: TerminalPalettes): Boolean =
-    currentVersion(palettes.active, palettes) != palettes.active
+internal fun earlierVersionInUse(slot: PaletteSlot, active: TerminalPalette, palettes: TerminalPalettes): Boolean {
+    val current = currentVersion(active, palettes)
+    return current != active && slot.accepts(current)
+}
 
 internal fun roleIssueEffect(role: TerminalRole, candidate: Int, colors: List<Int>): ContrastLevel? {
     val background = colors[TerminalRole.Background.ordinal]

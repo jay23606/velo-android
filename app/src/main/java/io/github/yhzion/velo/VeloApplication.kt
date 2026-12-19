@@ -38,6 +38,11 @@ class PerProcess<T : Any>(private val create: () -> T, private val destroy: (T) 
             value = null
         }
     }
+
+    /** Runs [block] on the shared value while an owner holds it; nothing runs once [release] destroyed it. */
+    fun ifHeld(block: (T) -> Unit) {
+        value?.let(block)
+    }
 }
 
 /**
@@ -45,9 +50,9 @@ class PerProcess<T : Any>(private val create: () -> T, private val destroy: (T) 
  * remote: however often the activity is started or recreated, the servers see one client.
  */
 class VeloApplication : Application() {
-    val controller = PerProcess(create = { AppController(this) }, destroy = AppController::destroy)
+    val controller = PerProcess(create = { AppController(this, appIsDark = appearance.isDark) }, destroy = AppController::destroy)
 
-    internal var appearance by mutableStateOf(AppAppearance(AppColorScheme.Dark, isDark = true))
+    internal var appearance by mutableStateOf(DarkAppearance)
         private set
 
     override fun onCreate() {
@@ -63,7 +68,7 @@ class VeloApplication : Application() {
 
         // Before any activity or service acquires the controller: Tailnet.controlSettings writes
         // to the same store, after which a fresh install looks like an upgrade.
-        appearance = applyAppColorScheme(AppColorScheme.initialize(this))
+        publish(applyAppColorScheme(AppColorScheme.initialize(this)))
     }
 
     /** Main thread. Only an explicit choice writes. A rejected commit leaves both modes alone. */
@@ -73,7 +78,7 @@ class VeloApplication : Application() {
             return settings.savedAppColorScheme == scheme || settings.saveAppColorScheme(scheme)
         }
         if (!settings.saveAppColorScheme(scheme)) return false
-        appearance = applyAppColorScheme(scheme)
+        publish(applyAppColorScheme(scheme))
         return true
     }
 
@@ -86,6 +91,15 @@ class VeloApplication : Application() {
     // callback back into UiModeManager or infer the system mode from a still-overridden context.
     internal fun refreshAppearance() {
         val scheme = appearance.scheme
-        if (scheme == AppColorScheme.Auto) appearance = scheme.resolveAppearance()
+        if (scheme == AppColorScheme.Auto) publish(scheme.resolveAppearance())
+    }
+
+    /**
+     * Sets [appearance] and has the controller, while an owner holds it, tell every core the palette of that
+     * appearance's slot (#1116). A core that connects later is given it with its other settings.
+     */
+    private fun publish(value: AppAppearance) {
+        appearance = value
+        controller.ifHeld { it.appearanceChanged(value) }
     }
 }

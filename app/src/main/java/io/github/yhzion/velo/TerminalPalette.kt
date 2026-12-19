@@ -1,6 +1,7 @@
 package io.github.yhzion.velo
 
 import android.content.SharedPreferences
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -10,6 +11,8 @@ import kotlin.math.pow
 internal const val TERMINAL_PALETTE_SETTING = "terminalPalette"
 private const val STORE = "terminalPalettesV1"
 internal const val OLD_REMOTE_NAME = "Remote default"
+internal const val LIGHT_REPRESENTATIVE_ID = "paper"
+internal const val DARK_REPRESENTATIVE_ID = "eclipse"
 
 /** Text (Foreground) must reach this contrast against the background to be saved. */
 internal const val TEXT_MIN_CONTRAST = 4.5
@@ -126,16 +129,69 @@ internal fun terminalContrast(first: Int, second: Int): Double {
 private fun validName(name: String) = name.isNotBlank() && name == name.trim() && name.length <= 32 &&
     name.none { it.isISOControl() || it.category == CharCategory.FORMAT || it == '\u2028' || it == '\u2029' }
 
+/** Appearance slot for a terminal palette (#1116). */
+internal enum class PaletteSlot {
+    Light, Dark;
+
+    /** Server colors fits either slot; any concrete look must be valid and match this slot's family (#1116). */
+    fun accepts(palette: TerminalPalette): Boolean =
+        palette == TerminalPalette.Remote || (palette.valid() && palette.isLight == (this == Light))
+
+    /** The built-in representative paired into this slot during legacy migration (#1116). */
+    val representative: TerminalPalette
+        get() = terminalPresets.single { it.id == if (this == Light) LIGHT_REPRESENTATIVE_ID else DARK_REPRESENTATIVE_ID }
+
+    val other: PaletteSlot
+        get() = if (this == Light) Dark else Light
+
+    companion object {
+        fun forDark(isDark: Boolean): PaletteSlot = if (isDark) Dark else Light
+        fun forAppearance(appearance: AppAppearance): PaletteSlot = forDark(appearance.isDark)
+        fun of(palette: TerminalPalette): PaletteSlot = if (palette.isLight) Light else Dark
+    }
+}
+
+/** One appearance slot's applied and previous palette snapshots (#1116). */
+@Serializable
+internal data class TerminalPaletteSlot(
+    val active: TerminalPalette = TerminalPalette.Remote,
+    val previous: TerminalPalette? = null,
+) {
+    internal fun mapSnapshots(transform: (TerminalPalette) -> TerminalPalette) =
+        copy(active = transform(active), previous = previous?.let(transform))
+}
+
 /**
- * Applied and previous colors are snapshots. Saving over a named palette cannot recolor a pane,
- * even after a restart, and Undo can still restore the exact earlier version.
+ * Applied and previous colors are snapshots per appearance slot (#1116). Saving over a named palette cannot
+ * recolor a pane, even after a restart, and Undo can still restore the exact earlier version for that slot.
  */
 @Serializable
 internal data class TerminalPalettes(
-    val active: TerminalPalette = TerminalPalette.Remote,
-    val previous: TerminalPalette? = null,
+    val light: TerminalPaletteSlot = TerminalPaletteSlot(),
+    val dark: TerminalPaletteSlot = TerminalPaletteSlot(),
     val custom: List<TerminalPalette> = emptyList(),
 ) {
+    /** Returns the slot state for [slot] (#1116). */
+    fun slot(slot: PaletteSlot): TerminalPaletteSlot = when (slot) {
+        PaletteSlot.Light -> light
+        PaletteSlot.Dark -> dark
+    }
+
+    /** Returns the slot state for the resolved [appearance] (#1116). */
+    fun slot(appearance: AppAppearance): TerminalPaletteSlot = slot(PaletteSlot.forAppearance(appearance))
+
+    /** Returns the slot state for the resolved dark flag (#1116). */
+    fun slot(isDark: Boolean): TerminalPaletteSlot = slot(PaletteSlot.forDark(isDark))
+
+    /** Returns the active palette for [slot] (#1116). */
+    fun activeFor(slot: PaletteSlot): TerminalPalette = slot(slot).active
+
+    /** Returns the active palette for the resolved [appearance] (#1116). */
+    fun activeFor(appearance: AppAppearance): TerminalPalette = slot(appearance).active
+
+    /** Returns the active palette for the resolved dark flag (#1116). */
+    fun activeFor(isDark: Boolean): TerminalPalette = slot(isDark).active
+
     fun nameError(name: String, editing: TerminalPalette?): String? = when {
         name.isEmpty() -> "Enter a name"
         name != name.trim() -> "Remove the spaces at the start or end"
@@ -148,7 +204,7 @@ internal data class TerminalPalettes(
 
     /**
      * Keeping the name of the look being adjusted replaces it in place. Another name adds a new look
-     * and keeps the original. References to the old name (active/previous snapshots) follow a case change.
+     * and keeps the original. References to the old name (active/previous snapshots in both slots) follow a case change (#1116).
      */
     fun saving(palette: TerminalPalette, editing: TerminalPalette?): TerminalPalettes? {
         val saved = palette.copy(id = null)
@@ -159,13 +215,16 @@ internal data class TerminalPalettes(
         if (saved.name.equals(editing.name, true)) {
             fun named(p: TerminalPalette) =
                 if (p.id == null && p.name.equals(editing.name, true)) p.copy(name = saved.name) else p
-            return copy(custom = custom.toMutableList().apply { set(index, saved) },
-                active = named(active), previous = previous?.let(::named))
+            return copy(
+                light = light.mapSnapshots(::named),
+                dark = dark.mapSnapshots(::named),
+                custom = custom.toMutableList().apply { set(index, saved) },
+            )
         }
         return copy(custom = custom + saved)
     }
 
-    /** Renames a saved look and the active/previous snapshots that carry its name. */
+    /** Renames a saved look and any active/previous snapshots in both slots that carry its name (#1116). */
     fun renaming(palette: TerminalPalette, name: String): TerminalPalettes? {
         val index = custom.indexOf(palette).takeIf { it >= 0 }
             ?: custom.indexOfFirst { it.name.equals(palette.name, true) }
@@ -175,11 +234,14 @@ internal data class TerminalPalettes(
         val renamed = old.copy(name = name, id = null)
         fun named(p: TerminalPalette) =
             if (p.id == null && p.name.equals(old.name, true)) p.copy(name = name) else p
-        return copy(custom = custom.toMutableList().apply { set(index, renamed) },
-            active = named(active), previous = previous?.let(::named))
+        return copy(
+            light = light.mapSnapshots(::named),
+            dark = dark.mapSnapshots(::named),
+            custom = custom.toMutableList().apply { set(index, renamed) },
+        )
     }
 
-    /** Removes a saved look; active and previous snapshots continue to carry what panes use. */
+    /** Removes a saved look; active and previous snapshots in both slots continue to carry what panes use (#1116). */
     fun deleting(palette: TerminalPalette): TerminalPalettes? {
         val index = custom.indexOf(palette).takeIf { it >= 0 }
             ?: custom.indexOfFirst { it.name.equals(palette.name, true) }
@@ -197,12 +259,23 @@ internal data class TerminalPalettes(
         return copy(custom = custom.toMutableList().apply { add(index.coerceIn(0, size), restored) })
     }
 
-    fun applying(palette: TerminalPalette): TerminalPalettes? {
-        if (palette == active || palette != TerminalPalette.Remote && palette !in terminalPresets && palette !in custom) return null
-        return copy(active = palette, previous = active)
+    /** Applies [palette] to [slot], refusing unchanged, unknown, or wrong-family palettes (#1116). */
+    fun applying(slot: PaletteSlot, palette: TerminalPalette): TerminalPalettes? {
+        val current = slot(slot)
+        if (palette == current.active) return null
+        if (palette != TerminalPalette.Remote && palette !in terminalPresets && palette !in custom) return null
+        if (!slot.accepts(palette)) return null
+        return withSlot(slot, TerminalPaletteSlot(active = palette, previous = current.active))
     }
 
-    fun undoing() = previous?.let { copy(active = it, previous = null) }
+    /** Restores [slot]'s previous snapshot without changing the other slot (#1116). */
+    fun undoing(slot: PaletteSlot): TerminalPalettes? =
+        slot(slot).previous?.let { withSlot(slot, TerminalPaletteSlot(active = it, previous = null)) }
+
+    private fun withSlot(slot: PaletteSlot, value: TerminalPaletteSlot) = when (slot) {
+        PaletteSlot.Light -> copy(light = value)
+        PaletteSlot.Dark -> copy(dark = value)
+    }
 
     fun write(prefs: SharedPreferences): Boolean {
         val before = prefs.all[STORE]
@@ -214,7 +287,12 @@ internal data class TerminalPalettes(
     }
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        @OptIn(ExperimentalSerializationApi::class)
+        private val json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+            explicitNulls = false
+        }
 
         private fun reserved(name: String) = TerminalPalette.Remote.name.equals(name, true) ||
             terminalPresets.any { it.name.equals(name, true) }
@@ -232,20 +310,55 @@ internal data class TerminalPalettes(
         fun read(prefs: SharedPreferences): TerminalPalettes {
             val raw = prefs.all[STORE] as? String ?: return TerminalPalettes()
             val saved = try {
-                json.decodeFromString<TerminalPalettes>(raw)
+                json.decodeFromString<StoredTerminalPalettes>(raw)
             } catch (_: IllegalArgumentException) {
                 return TerminalPalettes()
             }
             fun safe(p: TerminalPalette) = p == TerminalPalette.Remote || p.valid()
             val seen = sortedSetOf(String.CASE_INSENSITIVE_ORDER)
-            return TerminalPalettes(
-                known(saved.active).takeIf(::safe) ?: TerminalPalette.Remote,
-                saved.previous?.let(::known)?.takeIf(::safe),
-                saved.custom.map { it.copy(id = null) }.filter { it.valid() && seen.add(it.name) },
-            )
+            val custom = saved.custom.map { it.copy(id = null) }.filter { it.valid() && seen.add(it.name) }
+
+            if (saved.light != null || saved.dark != null) {
+                fun cleanSlot(rawSlot: TerminalPaletteSlot?, slot: PaletteSlot): TerminalPaletteSlot {
+                    if (rawSlot == null) return TerminalPaletteSlot()
+                    val active = known(rawSlot.active).takeIf(slot::accepts) ?: TerminalPalette.Remote
+                    val previous = rawSlot.previous?.let(::known)?.takeIf(slot::accepts)
+                    return TerminalPaletteSlot(active, previous)
+                }
+                return TerminalPalettes(
+                    light = cleanSlot(saved.light, PaletteSlot.Light),
+                    dark = cleanSlot(saved.dark, PaletteSlot.Dark),
+                    custom = custom,
+                )
+            }
+
+            // Migrate single-slot storage (#1116): a concrete active look goes to its family slot and pairs
+            // the other slot with its built-in representative; Server colors (or absent/invalid) keeps both Remote.
+            val legacyActive = saved.active?.let(::known)?.takeIf(::safe) ?: TerminalPalette.Remote
+            if (legacyActive == TerminalPalette.Remote) {
+                return TerminalPalettes(custom = custom)
+            }
+            val target = PaletteSlot.of(legacyActive)
+            val legacyPrevious = saved.previous?.let(::known)?.takeIf(target::accepts)
+            val migrated = TerminalPaletteSlot(active = legacyActive, previous = legacyPrevious)
+            val paired = TerminalPaletteSlot(active = target.other.representative, previous = null)
+            return when (target) {
+                PaletteSlot.Light -> TerminalPalettes(light = migrated, dark = paired, custom = custom)
+                PaletteSlot.Dark -> TerminalPalettes(light = paired, dark = migrated, custom = custom)
+            }
         }
     }
 }
+
+/** Storage envelope that decodes both two-slot JSON and legacy single-slot JSON for migration (#1116). */
+@Serializable
+private data class StoredTerminalPalettes(
+    val light: TerminalPaletteSlot? = null,
+    val dark: TerminalPaletteSlot? = null,
+    val active: TerminalPalette? = null,
+    val previous: TerminalPalette? = null,
+    val custom: List<TerminalPalette> = emptyList(),
+)
 
 /** Restores a raw preference entry of any type SharedPreferences stores. */
 private fun SharedPreferences.Editor.putStored(key: String, value: Any?) = apply {

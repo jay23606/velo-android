@@ -144,9 +144,9 @@ class MainActivity : ComponentActivity() {
                 HoldWindowInsets()
                 val keepScreenOn = app.settings.keepScreenOn
                 SideEffect { root.keepScreenOn = keepScreenOn }
-                // The marks over the panes take their ink from the applied terminal look, and change with it (#1153).
+                // The marks over the panes take their ink from the terminal look of the appearance's slot, and change with it (#1153, #1116).
                 val appearance = velo.appearance
-                val look = app.settings.terminalPalettes.active
+                val look = app.settings.terminalPalettes.activeFor(appearance)
                 val colors = remember(appearance, look) { appearance.palette.withTerminalLook(look) }
                 CompositionLocalProvider(
                     LocalAppAppearance provides appearance,

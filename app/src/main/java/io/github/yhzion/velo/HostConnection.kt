@@ -102,6 +102,11 @@ class CoreEnv(
      * app sets it; a dial that waits for the leave only times out, so none goes out until it is given.
      */
     val localNetwork: LocalNetworkGate = LocalNetworkGate.Never,
+    /**
+     * The app's resolved appearance is dark (#1116). A core draws with the palette of that appearance's slot: the app sets
+     * this before a core connects and tells every core the palette again when it changes ([AppController.appearanceChanged]).
+     */
+    var isDark: Boolean = true,
 ) {
     /**
      * The Android device name, by which a hello names the phone while its node is not running (#640). The app reads
@@ -590,7 +595,7 @@ open class HostConnection(
         setting("textContrast", env.settings.textContrast)
         setting(BOLD_BRIGHT_SETTING, env.settings.boldBright.saved)
         // Always sent: the empty list clears a local palette a core still holds, so the remote default returns.
-        setting(TERMINAL_PALETTE_SETTING, env.settings.terminalPalettes.active.wire())
+        pushTerminalPalette()
         pushSearchColors()
         pushCursorSetting()
         // Off until the person turns it on for this remote: the core answers every `rex open` itself until then (#546, #557).
@@ -602,6 +607,13 @@ open class HostConnection(
         setting(UNDO_CLOSE_SETTING, env.settings.undoCloseLasts.secs)
         setting("onScreen", env.onScreen)
     }
+
+    /**
+     * The palette of the slot of the app's resolved appearance ([CoreEnv.isDark], #1116): an empty list, for Server colors,
+     * clears a local palette a core still holds, so the remote default returns.
+     */
+    fun pushTerminalPalette() =
+        setting(TERMINAL_PALETTE_SETTING, env.settings.terminalPalettes.activeFor(env.isDark).wire())
 
     /**
      * The cursor's shape, Force style, thickness, corners and smooth movement (#652, #906). Sent on connect and again

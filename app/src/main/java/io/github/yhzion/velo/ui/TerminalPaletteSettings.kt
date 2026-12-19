@@ -93,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -101,6 +102,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.yhzion.velo.ContrastIssue
 import io.github.yhzion.velo.ContrastLevel
+import io.github.yhzion.velo.LocalAppAppearance
+import io.github.yhzion.velo.PaletteSlot
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.TERMINAL_PALETTE_SETTING
 import io.github.yhzion.velo.TEXT_MIN_CONTRAST
@@ -115,6 +118,7 @@ import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.OverlaySurface
 import io.github.yhzion.velo.ui.theme.VeloButton
+import io.github.yhzion.velo.ui.theme.VeloSegmented
 import io.github.yhzion.velo.ui.theme.VeloSurface
 import io.github.yhzion.velo.ui.theme.VeloTextField
 import io.github.yhzion.velo.ui.theme.VeloTheme
@@ -170,7 +174,7 @@ private val AdjustSaver = listSaver<AdjustDraft, String>(
 private enum class PaletteSheetKind { Save, Rename, Menu }
 
 private sealed interface SnackAction {
-    data object Apply : SnackAction
+    data class Apply(val slot: PaletteSlot) : SnackAction
     data class Delete(val palette: TerminalPalette, val index: Int) : SnackAction
 }
 
@@ -192,7 +196,13 @@ internal fun TerminalPaletteSettings(
 ) {
     val settings = host.settings
     val palettes = settings.terminalPalettes
-    val active = palettes.active
+    // The page shows one appearance slot: the one the app resolves to now, until the person picks the other (#1116).
+    val appearance = LocalAppAppearance.current
+    var slotName by rememberSaveable { mutableStateOf(PaletteSlot.forAppearance(appearance).name) }
+    val slot = PaletteSlot.valueOf(slotName)
+    // Only the slot of the app's current appearance is what the panes draw with.
+    val reachesPanes = slot == PaletteSlot.forAppearance(appearance)
+    val active = palettes.activeFor(slot)
     var preview by rememberSaveable(stateSaver = PaletteSaver) { mutableStateOf(active) }
     var modeName by rememberSaveable { mutableStateOf(PaletteMode.Browse.name) }
     val mode = PaletteMode.valueOf(modeName)
@@ -214,6 +224,7 @@ internal fun TerminalPaletteSettings(
     var snackName by rememberSaveable { mutableStateOf("") }
     var snackColors by rememberSaveable { mutableStateOf("") }
     var snackIndex by rememberSaveable { mutableIntStateOf(0) }
+    var snackSlot by rememberSaveable { mutableStateOf(PaletteSlot.Dark.name) }
     /**
      * The snackbar shown now with its margins, which the wide stage keeps clear of: zero while none shows, so each one
      * shown is measured anew. Saved with the page, so a restored stage, whose scroll place already makes room for the
@@ -227,7 +238,7 @@ internal fun TerminalPaletteSettings(
     val shown = currentVersion(preview, palettes)
     val snack: PaletteSnack? = snackMessage?.let { message ->
         val action = when (snackKind) {
-            "apply" -> SnackAction.Apply
+            "apply" -> SnackAction.Apply(PaletteSlot.valueOf(snackSlot))
             "delete" -> SnackAction.Delete(
                 TerminalPalette(snackName, colorsFromText(snackColors)), snackIndex,
             )
@@ -239,7 +250,7 @@ internal fun TerminalPaletteSettings(
         snackMessage = value?.message
         when (val action = value?.action) {
             null -> { snackKind = "none"; snackName = ""; snackColors = ""; snackIndex = 0 }
-            SnackAction.Apply -> { snackKind = "apply"; snackName = ""; snackColors = ""; snackIndex = 0 }
+            is SnackAction.Apply -> { snackKind = "apply"; snackSlot = action.slot.name; snackName = ""; snackColors = ""; snackIndex = 0 }
             is SnackAction.Delete -> {
                 snackKind = "delete"; snackName = action.palette.name
                 snackColors = action.palette.colors.joinToString(","); snackIndex = action.index
@@ -276,33 +287,51 @@ internal fun TerminalPaletteSettings(
     fun applyPreview() {
         val p = settings.terminalPalettes
         val look = currentVersion(preview, p)
-        if (look == p.active) return
-        if (settings.applyTerminalPalette(look)) {
-            val applied = settings.terminalPalettes.active
+        if (look == p.activeFor(slot)) return
+        if (settings.applyTerminalPalette(slot, look)) {
+            val applied = settings.terminalPalettes.activeFor(slot)
             preview = applied
             failed = false
             tapHint = false
-            host.pushSetting(TERMINAL_PALETTE_SETTING, applied.wire())
-            val message = if (isServerLook(applied)) "Panes are back to their server’s colors" else "${applied.name} is now on every pane"
-            setSnack(PaletteSnack(message, SnackAction.Apply))
+            // The other slot's look reaches the panes when the app next resolves to that appearance (#1116).
+            if (reachesPanes) host.pushSetting(TERMINAL_PALETTE_SETTING, applied.wire())
+            val message = when {
+                isServerLook(applied) && reachesPanes -> "Panes are back to their server’s colors"
+                isServerLook(applied) -> "${slot.name} is set to its server’s colors"
+                reachesPanes -> "${applied.name} is now on every pane"
+                else -> "${applied.name} is set for ${slot.name}"
+            }
+            setSnack(PaletteSnack(message, SnackAction.Apply(slot)))
         } else {
             failed = true
             setSnack(null)
         }
     }
 
-    fun undoApply() {
-        if (!settings.undoTerminalPalette()) {
+    /** Undoes the apply on [target], which the snackbar's Undo names: it may be the other slot than the one shown (#1116). */
+    fun undoApply(target: PaletteSlot) {
+        if (!settings.undoTerminalPalette(target)) {
             failed = true
             setSnack(null)
             return
         }
         val p = settings.terminalPalettes
-        preview = p.active
+        val restored = p.activeFor(target)
+        if (target == slot) preview = restored
         failed = false
-        host.pushSetting(TERMINAL_PALETTE_SETTING, p.active.wire())
-        val message = if (earlierVersionInUse(p)) "Back to the earlier version of ${p.active.name}" else "Back to ${p.active.name}"
+        if (target == PaletteSlot.forAppearance(appearance)) host.pushSetting(TERMINAL_PALETTE_SETTING, restored.wire())
+        val message = if (earlierVersionInUse(target, restored, p)) "Back to the earlier version of ${restored.name}" else "Back to ${restored.name}"
         setSnack(PaletteSnack(message))
+    }
+
+    /** Shows [target]'s look and list (#1116). A plain notice goes, as it was about the slot left; an Undo keeps the slot of its own apply. */
+    fun pickSlot(target: PaletteSlot) {
+        slotName = target.name
+        preview = settings.terminalPalettes.activeFor(target)
+        tapHint = false
+        failed = false
+        val current = snack
+        if (current != null && current.action == null) setSnack(null)
     }
 
     fun cancelAdjust() {
@@ -355,8 +384,12 @@ internal fun TerminalPaletteSettings(
         if (settings.terminalPalettes.nameError(name, editing) != null) return
         if (settings.saveTerminalPalette(TerminalPalette(name, d.colors), editing)) {
             val p = settings.terminalPalettes
-            val keepEarlier = p.active.name.equals(name, true) && earlierVersionInUse(p)
-            preview = TerminalPalette(name, d.colors.toList())
+            val slotActive = p.activeFor(slot)
+            val keepEarlier = slotActive.name.equals(name, true) && earlierVersionInUse(slot, slotActive, p)
+            val saved = TerminalPalette(name, d.colors.toList())
+            // A look saved into the other family joins that family's list, so the page follows it there (#1116).
+            if (!slot.accepts(saved)) pickSlot(PaletteSlot.of(saved))
+            preview = saved
             modeName = PaletteMode.Browse.name
             sheetKindText = null
             failed = false
@@ -404,7 +437,7 @@ internal fun TerminalPaletteSettings(
         if (index < 0) { sheetKindText = null; menuFor = null; return }
         if (settings.deleteTerminalPalette(palette)) {
             val p = settings.terminalPalettes
-            if (sameLook(palette, preview)) preview = p.active
+            if (sameLook(palette, preview)) preview = p.activeFor(slot)
             sheetKindText = null
             menuFor = null
             failed = false
@@ -454,7 +487,7 @@ internal fun TerminalPaletteSettings(
                     )
                 } else {
                     BrowseView(
-                        palettes = palettes, preview = shown, tapHint = tapHint, wide = wide,
+                        palettes = palettes, slot = slot, preview = shown, tapHint = tapHint, wide = wide,
                         scroll = browseScroll,
                         bottomClear = with(LocalDensity.current) { snackHeight.toDp() },
                         onChoose = { chooseLook(it) }, onShowInUse = { preview = active; failed = false },
@@ -462,8 +495,8 @@ internal fun TerminalPaletteSettings(
                         onAdjustPart = { startAdjust(shown, it) },
                         onServerPart = { tapHint = true },
                         onUse = { applyPreview() },
-                        onBack = { undoApply() },
-                        onMore = { openMenu(it) },
+                        onBack = { undoApply(slot) },
+                        onMore = { openMenu(it) }, onPick = { pickSlot(it) },
                     )
                 }
                 snack?.let { current ->
@@ -475,7 +508,7 @@ internal fun TerminalPaletteSettings(
                         PaletteSnackbar(
                             current, onUndo = {
                                 when (val action = current.action) {
-                                    SnackAction.Apply -> undoApply()
+                                    is SnackAction.Apply -> undoApply(action.slot)
                                     is SnackAction.Delete -> undoDelete(action.palette, action.index)
                                     null -> setSnack(null)
                                 }
@@ -652,21 +685,26 @@ private fun PaletteSnackbar(snack: PaletteSnack, onUndo: () -> Unit) {
  */
 @Composable
 private fun BrowseView(
-    palettes: io.github.yhzion.velo.TerminalPalettes, preview: TerminalPalette, tapHint: Boolean, wide: Boolean,
-    scroll: androidx.compose.foundation.ScrollState, bottomClear: Dp, onChoose: (TerminalPalette) -> Unit,
+    palettes: io.github.yhzion.velo.TerminalPalettes, slot: PaletteSlot, preview: TerminalPalette, tapHint: Boolean,
+    wide: Boolean, scroll: androidx.compose.foundation.ScrollState, bottomClear: Dp, onChoose: (TerminalPalette) -> Unit,
     onShowInUse: () -> Unit, onAdjustTop: () -> Unit, onAdjustPart: (TerminalRole) -> Unit,
     onServerPart: () -> Unit, onUse: () -> Unit, onBack: () -> Unit, onMore: (TerminalPalette) -> Unit,
+    onPick: (PaletteSlot) -> Unit,
 ) {
-    val active = palettes.active
-    val old = earlierVersionInUse(palettes)
+    val active = palettes.activeFor(slot)
+    val previous = palettes.slot(slot).previous
+    val old = earlierVersionInUse(slot, active, palettes)
+    // The status says whether the panes draw with this slot's look now: only the slot of the app's current appearance does (#1116).
+    val onPanes = slot == PaletteSlot.forAppearance(LocalAppAppearance.current)
+    val where = if (onPanes) "" else " when the app is ${slot.name}"
     val isActive = sameLook(preview, active)
     val same = isActive && !old
     val server = isServerLook(preview)
     val status = when {
-        same && server -> "In use. Each pane shows its server’s own colors"
-        same -> "In use on every pane"
-        isActive && old -> "In use: earlier version. Panes keep it until you choose Use this look"
-        else -> "Trying on. Panes still use ${active.name}${if (old) " (earlier version)" else ""}"
+        same && server -> "In use$where. Each pane shows its server’s own colors"
+        same -> "In use on every pane$where"
+        isActive && old -> "In use$where: earlier version. Panes keep it until you choose Use this look"
+        else -> "Trying on. ${if (onPanes) "Panes" else slot.name} still use${if (onPanes) "" else "s"} ${active.name}${if (old) " (earlier version)" else ""}"
     }
     // The stage is the look's name ([heading]), its sample with the way back and the hint ([body]) and its [actions].
     val heading: @Composable () -> Unit = {
@@ -694,10 +732,10 @@ private fun BrowseView(
             Spacer(Modifier.height(VeloTheme.space.s8))
             // The lasting way back: the snackbar's Undo goes with the page, this stays while a previous look is
             // stored, after closing Settings and after a restart, and undoes exactly as Undo does.
-            palettes.previous?.let { previous ->
+            previous?.let { previous ->
                 // Panes using a newer version of the same look go back to its earlier version, as Undo says.
                 val back = if (sameLook(previous, active)) "Back to the earlier version of ${previous.name}" else "Back to ${previous.name}"
-                PaletteLink(back, onBack, Modifier.testTag("palette-back"), contentDescription = "$back, the look panes used before")
+                PaletteLink(back, onBack, Modifier.testTag("palette-back"), contentDescription = "$back, the look ${if (onPanes) "panes" else slot.name} used before")
             }
             if (server) {
                 if (tapHint) {
@@ -771,10 +809,14 @@ private fun BrowseView(
                 actions()
             }
             Box(Modifier.width(1.dp).fillMaxHeight().background(VeloTheme.surface.divider))
-            LookScroller(
-                palettes, preview, scroll, Modifier.weight(1f).fillMaxHeight().padding(start = VeloTheme.space.s12),
-                onChoose, onMore,
-            )
+            // The slot choice heads the look list it filters (#1116).
+            Column(Modifier.weight(1f).fillMaxHeight().padding(start = VeloTheme.space.s12, top = VeloTheme.space.s10)) {
+                SlotControl(slot, palettes, onPick)
+                LookScroller(
+                    palettes, slot, preview, scroll, Modifier.weight(1f).fillMaxWidth(),
+                    onChoose, onMore,
+                )
+            }
         }
     } else {
         // A window too short for the stage and one row of looks lets the stage scroll instead of starving the list.
@@ -785,12 +827,12 @@ private fun BrowseView(
                 Column(
                     Modifier.fillMaxWidth().testTag("palette-stage-scroller").verticalScroll(stageScroll)
                         .padding(top = VeloTheme.space.s8, bottom = VeloTheme.space.s10),
-                ) { heading(); body(); actions() }
+                ) { SlotControl(slot, palettes, onPick); heading(); body(); actions() }
             },
             middle = {
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(VeloTheme.surface.divider))
-                    LookScroller(palettes, preview, scroll, Modifier.weight(1f).fillMaxWidth(), onChoose, onMore)
+                    LookScroller(palettes, slot, preview, scroll, Modifier.weight(1f).fillMaxWidth(), onChoose, onMore)
                 }
             },
         )
@@ -826,16 +868,40 @@ private fun PinnedColumn(
     }
 }
 
+/**
+ * The Light / Dark choice (#1116). Each segment names the slot and, under it, the look that slot uses, so both are
+ * seen at once. A pick shows that slot's look and list.
+ */
+@Composable
+private fun SlotControl(slot: PaletteSlot, palettes: io.github.yhzion.velo.TerminalPalettes, onPick: (PaletteSlot) -> Unit) {
+    VeloSegmented(PaletteSlot.entries, slot, { it.name }, Modifier.fillMaxWidth().testTag("palette-slots"),
+        optionTag = { "palette-slot-${it.name.lowercase()}" }, stretch = true, onPick = onPick)
+    // The segments take equal shares of the row, so each look's name sits under its own. The names are for the eye: a
+    // screen reader hears a slot's look from the stage's heading once that slot is picked, and a name read here beside
+    // it, or beside the other slot's same look, would be said twice (#147).
+    Row(Modifier.fillMaxWidth().padding(top = VeloTheme.space.s4, bottom = VeloTheme.space.s10)) {
+        for (choice in PaletteSlot.entries) {
+            val look = palettes.activeFor(choice)
+            Text(look.name, Modifier.weight(1f).testTag("palette-slot-look-${choice.name.lowercase()}").saidElsewhere(look.name),
+                style = VeloTheme.type.caption, color = VeloTheme.surface.secondary, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * The looks [slot] can take (#1116): Server colors, then the saved looks and the built-ins of the slot's family. While
+ * the slot holds Server colors, a note under the list says where those colors come from.
+ */
 @Composable
 private fun LookScroller(
-    palettes: io.github.yhzion.velo.TerminalPalettes, preview: TerminalPalette,
+    palettes: io.github.yhzion.velo.TerminalPalettes, slot: PaletteSlot, preview: TerminalPalette,
     scroll: androidx.compose.foundation.ScrollState, modifier: Modifier,
     onChoose: (TerminalPalette) -> Unit, onMore: (TerminalPalette) -> Unit,
 ) {
     Column(modifier.testTag("palette-scroller").verticalScroll(scroll).padding(bottom = VeloTheme.medium(100.dp))) {
-        val active = palettes.active
-        val previous = palettes.previous
-        val old = earlierVersionInUse(palettes)
+        val active = palettes.activeFor(slot)
+        val previous = palettes.slot(slot).previous
+        val old = earlierVersionInUse(slot, active, palettes)
         @Composable fun card(palette: TerminalPalette, saved: Boolean, tag: String, moreTag: String? = null, index: Int? = null) {
             val inUse = sameLook(palette, active)
             val earlier = inUse && old
@@ -850,18 +916,23 @@ private fun LookScroller(
         LookSection("Default", "palette-section-default", 1) {
             card(TerminalPalette.Remote, saved = false, tag = "palette-remote")
         }
-        if (palettes.custom.isNotEmpty()) {
-            LookSection("Saved on this phone", "palette-section-saved", palettes.custom.size) { index ->
-                val palette = palettes.custom[index]
-                card(palette, saved = true, tag = "palette-saved-$index", moreTag = "palette-more-$index", index = index)
+        val savedLooks = palettes.custom.filter(slot::accepts)
+        if (savedLooks.isNotEmpty()) {
+            LookSection("Saved on this phone", "palette-section-saved", savedLooks.size) { index ->
+                card(savedLooks[index], saved = true, tag = "palette-saved-$index", moreTag = "palette-more-$index", index = index)
             }
         }
-        for (light in listOf(false, true)) {
-            val looks = terminalPresets.filter { it.isLight == light }
-            LookSection(if (light) "Light looks" else "Dark looks", if (light) "palette-section-light" else "palette-section-dark", looks.size) { index ->
-                val palette = looks[index]
-                card(palette, saved = false, tag = "palette-${palette.id}")
-            }
+        val looks = terminalPresets.filter(slot::accepts)
+        LookSection("${slot.name} looks", "palette-section-${slot.name.lowercase()}", looks.size) { index ->
+            card(looks[index], saved = false, tag = "palette-${looks[index].id}")
+        }
+        if (isServerLook(active)) {
+            Text(
+                "Uses the colors the Rex server sends for each pane, which may not match this appearance.",
+                Modifier.fillMaxWidth().testTag("palette-server-note")
+                    .padding(start = VeloTheme.space.s2, end = VeloTheme.space.s2, top = VeloTheme.space.s16, bottom = VeloTheme.space.s8),
+                style = VeloTheme.type.caption, color = VeloTheme.surface.secondary,
+            )
         }
     }
 }
@@ -1243,6 +1314,9 @@ private fun AdjustView(
     val nChanged = changedRoles.size
     val title = if (draft.savedName != null) "Adjusting ${draft.savedName}" else "Adjusting a copy of ${draft.from.name}"
     val caption = "Tap the sample to pick a color" + if (nChanged > 0) " · $nChanged changed" else ""
+    // The family the draft's colors now belong to, when the edit moved the look out of its own (#1116): saved, it joins
+    // that family's list, so the editor says so and names the save after it.
+    val flipped = PaletteSlot.of(TerminalPalette("", colors)).takeIf { it != PaletteSlot.of(draft.from) }
     val fgIssue = issues[TerminalRole.Foreground]
     val fgBlock = fgIssue?.level == ContrastLevel.Block
     val blockedByColor = issues.values.any { it.level == ContrastLevel.Block }
@@ -1290,6 +1364,10 @@ private fun AdjustView(
             Text(title, Modifier.testTag("palette-adjust-title"), style = VeloTheme.type.bodyStrong, color = c.text)
             Text(caption, Modifier.testTag("palette-adjust-caption").semantics { liveRegion = LiveRegionMode.Polite },
                 style = VeloTheme.type.caption, color = c.secondary)
+            if (flipped != null) {
+                Text("This theme is now ${flipped.name}", Modifier.testTag("palette-family-note").semantics { liveRegion = LiveRegionMode.Polite },
+                    style = VeloTheme.type.caption, color = c.accent)
+            }
             Spacer(Modifier.height(VeloTheme.space.s6))
             PaletteSample(
                 colors = colors, lookName = title, locked = false, adjusting = true, selected = role,
@@ -1429,7 +1507,7 @@ private fun AdjustView(
                     icon = rememberVectorPainter(Icons.Outlined.ErrorOutline), tag = "palette-fix-text",
                 )
             }
-            VeloButton("Save…", onSave, Modifier.weight(1f), kind = ButtonKind.Primary, enabled = canSave, tag = "palette-save")
+            VeloButton(if (flipped == null) "Save…" else "Save as ${flipped.name} theme", onSave, Modifier.weight(1f), kind = ButtonKind.Primary, enabled = canSave, tag = "palette-save")
         }
     }
     if (wide) {

@@ -72,6 +72,11 @@ class AppController(
     private val deviceName: () -> String? = { runCatching { Global.getString(context.contentResolver, Global.DEVICE_NAME) }.getOrNull() },
     /** The reply rules of a pane notification: the core's (`native/src/rex/PaneReply.zig`); a JVM test passes its own. */
     val replyRules: ReplyRules = NativeReplyRules,
+    /**
+     * Whether the app's resolved appearance is dark (#1116): each core draws with the palette of that appearance's slot.
+     * The app passes its own and tells every change to [appearanceChanged]; without one a controller starts in the dark.
+     */
+    appIsDark: Boolean = true,
 ) {
     internal val closeOffers = io.github.yhzion.velo.ui.CloseOffers<HostConnection>()
     private val main = Handler(Looper.getMainLooper())
@@ -260,6 +265,7 @@ class AppController(
             prefs.getString("debugFencePrefix", null).orEmpty() else null,
         logSelections = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
         localNetwork = localNetwork,
+        isDark = appIsDark,
     )
     private val resolver = context.contentResolver
     /** Set by [destroy], read on [SystemCalls] and the main thread. */
@@ -1084,8 +1090,19 @@ class AppController(
             if (token in posted) for (kind in PaneAlertKind.entries) notifications.cancel(token, kind)
     }
 
-    // Terminal metrics are global. The interface appearance never goes to a core.
+    // Terminal metrics are global. The interface appearance itself never goes to a core, only the palette of its slot does.
     fun setting(key: String, value: Any) = remotes.all.forEach { it.setting(key, value) }
+
+    /**
+     * The app's resolved appearance changed (#1116): each core draws with the palette of the appearance's slot, so every
+     * core hears that slot's palette again. A change that resolves to the same light or dark sends nothing. Main thread,
+     * as [setting] is: the remotes belong to it.
+     */
+    internal fun appearanceChanged(appearance: AppAppearance) {
+        if (appearance.isDark == env.isDark) return
+        env.isDark = appearance.isDark
+        remotes.all.forEach { it.pushTerminalPalette() }
+    }
 
     /** Switches the rasterizer to the chosen font, then has every core redraw with its line height. */
     fun pushFont() {

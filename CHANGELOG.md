@@ -13,6 +13,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 - In the tab overview, the session strip lights the focused card in row layout and the row nearest the middle in grid layout; grid haptics follow that row.
 - The pane caption stays hidden while the tab overview is open.
 - In the tab overview, when New Tab cards are hidden, sessions with no tabs add no cards or headers, and the overview says “No tabs in this session” when no cards remain.
+- Terminal palette now keeps one look for Light and one for Dark, and switches with the app’s Color scheme.
 
 ### Fixed
 

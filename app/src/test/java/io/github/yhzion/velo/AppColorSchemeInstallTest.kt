@@ -26,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 class AppColorSchemeInstallTest {
@@ -288,7 +289,7 @@ class AppColorSchemeInstallTest {
     @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
     fun aRestartedCoreGetsOnlyTheAppliedColorsRegardlessOfShellMode() {
         val selection = terminalPresets.first()
-        assertTrue(Settings(prefs).applyTerminalPalette(selection))
+        assertTrue(Settings(prefs).applyTerminalPalette(PaletteSlot.Dark, selection))
         val settings = Settings(prefs)
         val env = CoreEnv(emptyArray(), 1f, 1f, GlyphRasterizer(context.assets), settings, HostStore(prefs))
         val commands = ShadowVeloCore.commands
@@ -306,11 +307,24 @@ class AppColorSchemeInstallTest {
                 assertEquals(listOf(setting), commands.filter { "terminalPalette" in it })
             }
             // Returning to the remote default sends the empty clear even after a local palette was applied.
-            assertTrue(settings.applyTerminalPalette(TerminalPalette.Remote))
+            assertTrue(settings.applyTerminalPalette(PaletteSlot.Dark, TerminalPalette.Remote))
             commands.clear()
             connection.pushSettings()
             assertEquals(listOf("""{"op":"setting","key":"terminalPalette","value":[]}"""),
                 commands.filter { "terminalPalette" in it })
+            // Each slot's look goes to a core of the appearance that resolves to it (#1116).
+            val paper = terminalPresets.single { it.name == "Paper" }
+            assertTrue(settings.applyTerminalPalette(PaletteSlot.Light, paper))
+            assertTrue(settings.applyTerminalPalette(PaletteSlot.Dark, selection))
+            commands.clear()
+            env.isDark = false
+            connection.pushTerminalPalette()
+            assertEquals(listOf("""{"op":"setting","key":"terminalPalette","value":${paper.wire()}}"""),
+                commands.filter { "terminalPalette" in it })
+            commands.clear()
+            env.isDark = true
+            connection.pushSettings()
+            assertEquals(listOf(setting), commands.filter { "terminalPalette" in it })
         } finally {
             connection.destroy()
             commands.clear()
@@ -354,16 +368,16 @@ class AppColorSchemeInstallTest {
             val cores = ShadowVeloCore.starts.toList().takeLast(2)
             assertEquals(2, cores.distinct().size)
             val selection = terminalPresets.first()
-            assertTrue(app.settings.applyTerminalPalette(selection))
+            assertTrue(app.settings.applyTerminalPalette(PaletteSlot.Dark, selection))
             ShadowVeloCore.commandsByCore.clear()
-            app.setting(TERMINAL_PALETTE_SETTING, app.settings.terminalPalettes.active.wire())
+            app.setting(TERMINAL_PALETTE_SETTING, app.settings.terminalPalettes.dark.active.wire())
             val applied = """{"op":"setting","key":"terminalPalette","value":${selection.wire()}}"""
             for (core in cores) {
                 assertEquals(applied, ShadowVeloCore.commandsByCore[core].orEmpty().single { "terminalPalette" in it })
             }
-            assertTrue(app.settings.undoTerminalPalette())
+            assertTrue(app.settings.undoTerminalPalette(PaletteSlot.Dark))
             ShadowVeloCore.commandsByCore.clear()
-            app.setting(TERMINAL_PALETTE_SETTING, app.settings.terminalPalettes.active.wire())
+            app.setting(TERMINAL_PALETTE_SETTING, app.settings.terminalPalettes.dark.active.wire())
             for (core in cores) {
                 assertEquals("""{"op":"setting","key":"terminalPalette","value":[]}""",
                     ShadowVeloCore.commandsByCore[core].orEmpty().single { "terminalPalette" in it })
@@ -373,6 +387,67 @@ class AppColorSchemeInstallTest {
             ShadowVeloCore.commandsByCore.clear()
             ConnectionEnds.forget("https://palette-one.example.ts.net")
             ConnectionEnds.forget("https://palette-two.example.ts.net")
+        }
+    }
+
+    @Test
+    @Config(application = VeloApplication::class, shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+    fun switchingTheResolvedAppearanceTellsEveryCoreTheLookOfTheAppearancesSlot() {
+        val app = ApplicationProvider.getApplicationContext<VeloApplication>()
+        // What the application's own controller is, with the test's stand-ins for the core's rules, told the app's appearance.
+        val controller = AppController(app, FakeRailRules(), FakeRailTapJudges()::make, FakeRailShake(), FakeKeySoundCore(),
+            appIsDark = app.appearance.isDark)
+        ReflectionHelpers.setField(app.controller, "value", controller)
+        app.controller.acquire(this)
+        try {
+            val harbor = terminalPresets.single { it.name == "Harbor" }
+            val paper = terminalPresets.single { it.name == "Paper" }
+            assertTrue(controller.settings.applyTerminalPalette(PaletteSlot.Light, paper))
+            assertTrue(controller.settings.applyTerminalPalette(PaletteSlot.Dark, harbor))
+            controller.addRemote("one", "https://palette-one.example.ts.net")
+            controller.addRemote("two", "https://palette-two.example.ts.net")
+            val cores = ShadowVeloCore.starts.toList().takeLast(2)
+            assertEquals(2, cores.distinct().size)
+            fun palettes(): Map<Long, List<String>> {
+                val sent = ShadowVeloCore.commandsByCore
+                return cores.associateWith { core -> sent[core].orEmpty().filter { "terminalPalette" in it } }
+            }
+            val dark = """{"op":"setting","key":"terminalPalette","value":${harbor.wire()}}"""
+            val light = """{"op":"setting","key":"terminalPalette","value":${paper.wire()}}"""
+            val none = cores.associateWith { emptyList<String>() }
+            // Each core connects under the appearance the app resolves to at start.
+            val startLook = if (app.appearance.isDark) dark else light
+            assertEquals(cores.associateWith { listOf(startLook) }, palettes())
+            ShadowVeloCore.commandsByCore.clear()
+            assertTrue(app.selectAppColorScheme(controller.settings, AppColorScheme.Dark))
+            // Auto follows the system: light by day.
+            assertTrue(app.selectAppColorScheme(controller.settings, AppColorScheme.Auto))
+            assertEquals(cores.associateWith { listOf(light) }, palettes())
+            // A refresh that resolves to the same appearance sends nothing; night is a configuration change.
+            ShadowVeloCore.commandsByCore.clear()
+            app.refreshAppearance()
+            assertEquals(none, palettes())
+            RuntimeEnvironment.setQualifiers("+night")
+            app.refreshAppearance()
+            assertEquals(cores.associateWith { listOf(dark) }, palettes())
+            ShadowVeloCore.commandsByCore.clear()
+            assertTrue(app.selectAppColorScheme(controller.settings, AppColorScheme.Dark))
+            assertEquals(none, palettes())
+            assertTrue(app.selectAppColorScheme(controller.settings, AppColorScheme.Light))
+            assertEquals(cores.associateWith { listOf(light) }, palettes())
+            // The choice in use resolves to the same appearance and sends nothing.
+            ShadowVeloCore.commandsByCore.clear()
+            assertTrue(app.selectAppColorScheme(controller.settings, AppColorScheme.Light))
+            assertEquals(none, palettes())
+            // A core that connects after a change is given the current appearance's look with its other settings.
+            controller.addRemote("three", "https://palette-three.example.ts.net")
+            assertEquals(listOf(light), ShadowVeloCore.commandsByCore[ShadowVeloCore.starts.last()].orEmpty().filter { "terminalPalette" in it })
+        } finally {
+            app.controller.release(this, forGood = true)
+            ShadowVeloCore.commandsByCore.clear()
+            ConnectionEnds.forget("https://palette-one.example.ts.net")
+            ConnectionEnds.forget("https://palette-two.example.ts.net")
+            ConnectionEnds.forget("https://palette-three.example.ts.net")
         }
     }
 }

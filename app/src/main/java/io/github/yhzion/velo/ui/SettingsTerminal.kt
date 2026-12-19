@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.yhzion.velo.LocalAppAppearance
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.effectiveLineHeight
 import io.github.yhzion.velo.ui.theme.GroupCard
@@ -54,7 +55,7 @@ internal fun TerminalSettings(host: SettingsHost) {
         GroupHeader("Colors", Modifier.testTag("terminal-colors-header"))
         GroupCard(Modifier.testTag("terminal-colors-group")) {
             NavigationRow(SettingsLevel.TerminalPalette.title, { session.openLevel(SettingsLevel.TerminalPalette) },
-                value = host.settings.terminalPalettes.active.name, tag = "appearance-terminal-palette")
+                value = host.settings.terminalPalettes.activeFor(LocalAppAppearance.current).name, tag = "appearance-terminal-palette")
             GroupDivider()
             ColorRows(host)
         }
