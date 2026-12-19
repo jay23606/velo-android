@@ -125,8 +125,8 @@ class RailSqueezeTest {
     private fun height(b: DpRect) = (b.bottom - b.top).value
 
     /** Every control of the rail, in its order from the clock down. */
-    private val everyControl = listOf("rail-clock", "rail-battery", "rail-connection", "rail-pane-menu", "rail-keyboard",
-        "rail-keep-screen-on", "rail-overview", "rail-sidebar")
+    private val everyControl = listOf("rail-clock", "rail-battery", "rail-connection", "rail-pane-menu", "rail-keep-screen-on",
+        "rail-overview", "rail-sidebar", "rail-keyboard")
     private fun drawnControls() = everyControl.filter(::exists)
 
     private fun assertWholeControlInsideTheRail(tag: String, rail: DpRect) {
@@ -141,8 +141,8 @@ class RailSqueezeTest {
         val r = bounds("rail")
         assertEquals(everyControl, drawnControls())
         drawnControls().forEach { assertWholeControlInsideTheRail(it, r) }
-        val under = (r.bottom - bounds("rail-sidebar").bottom).value
-        assertTrue("the Sidebar button should sit 2 to 6 above the rail's bottom edge, $under under it", under in 1.5f..6.5f)
+        val under = (r.bottom - bounds("rail-keyboard").bottom).value
+        assertTrue("the Keyboard button should sit 2 to 6 above the rail's bottom edge, $under under it", under in 1.5f..6.5f)
     }
 
     @Test fun theVelvetOnItsSideShowsEveryRailControlInFullView() {
@@ -150,9 +150,9 @@ class RailSqueezeTest {
         assertEquals(393f, height(bounds("rail")), 1f)
         assertEveryControlInFullView()
         // The room the squeezing wins is counted on the Velvet: 2 under the last control, not the roomy rail's 6.
-        assertEquals(2f, (bounds("rail").bottom - bounds("rail-sidebar").bottom).value, 0.6f)
+        assertEquals(2f, (bounds("rail").bottom - bounds("rail-keyboard").bottom).value, 0.6f)
         // What is left over the squeezed column goes to the strip, as the room it has in the app.
-        assertTrue("the strip should have the slack, ${gap("rail-keyboard", "rail-keep-screen-on")}", gap("rail-keyboard", "rail-keep-screen-on") >= 1f)
+        assertTrue("the strip should have the slack, ${gap("rail-keep-screen-on", "rail-overview")}", gap("rail-keep-screen-on", "rail-overview") >= 1f)
     }
 
     @Test fun aSqueezedRailKeepsTwoBetweenItsPartsAndGivesUpTheTabCounter() {
@@ -187,7 +187,7 @@ class RailSqueezeTest {
         assertEquals(26f, inset("rail-clock"), 0.6f)
         assertEveryControlInFullView()
         assertFalse(exists("rail-page-counter"))
-        val spare = gap("rail-keyboard", "rail-keep-screen-on") - 4f
+        val spare = gap("rail-keep-screen-on", "rail-overview") - 4f
         assertTrue("the strip should keep about 2.9 to spare, $spare", spare in 2f..4f)
     }
 
@@ -195,20 +195,20 @@ class RailSqueezeTest {
         rail(900)
         assertTrue(exists("rail-page-counter"))
         assertEquals(16f, inset("rail-clock"), 0.6f)
-        val gaps = listOf("rail-clock" to "rail-battery", "rail-battery" to "rail-connection", "rail-pane-menu" to "rail-keyboard",
-            "rail-keyboard" to "rail-page-counter", "rail-page-counter" to "rail-keep-screen-on", "rail-keep-screen-on" to "rail-overview",
-            "rail-overview" to "rail-sidebar")
+        val gaps = listOf("rail-clock" to "rail-battery", "rail-battery" to "rail-connection", "rail-pane-menu" to "rail-keep-screen-on",
+            "rail-keep-screen-on" to "rail-page-counter", "rail-page-counter" to "rail-overview", "rail-overview" to "rail-sidebar",
+            "rail-sidebar" to "rail-keyboard")
         gaps.forEach { (a, b) -> assertEquals("$a to $b", 10f, gap(a, b), 0.6f) }
         assertEquals("the board's 6 and a gap on each side", 26f, gap("rail-connection", "rail-pane-menu"), 1f)
     }
 
     @Test fun theThresholdIsTheRoomyColumnSHeight() {
-        // A long rail (900) and no strip to take the slack: the column ends where the Sidebar button does, 6 under it.
+        // A long rail (900) and no strip to take the slack: the column ends where the Keyboard button does, 6 under it.
         // That is the rail's column when nothing is squeezed, and `RailFullBody` says how tall it is below its padding.
         rail(900)
         val counted = (fullBody * UiSize.Medium.factor).value
         assertEquals(body.value, counted, 0.01f)
-        val measured = (bounds("rail-sidebar").bottom + 6.dp - bounds("rail-clock").top).value
+        val measured = (bounds("rail-keyboard").bottom + 6.dp - bounds("rail-clock").top).value
         // What is measured is no taller than what the implementation counts, and not much shorter.
         assertTrue("the roomy column measured $measured, more than RailFullBody $counted", measured <= counted + 0.01f)
         assertTrue("the roomy column measured $measured, far less than RailFullBody $counted", measured >= counted - 6.5f)
@@ -218,7 +218,7 @@ class RailSqueezeTest {
         rail(470)
         assertTrue("a rail with just room keeps the tab counter", exists("rail-page-counter"))
         assertTrue("a rail with just room keeps its gaps", gap("rail-clock", "rail-battery") >= 9.5f)
-        assertWholeControlInsideTheRail("rail-sidebar", bounds("rail"))
+        assertWholeControlInsideTheRail("rail-keyboard", bounds("rail"))
     }
 
     @Test fun aRailJustShortOfRoomSqueezes() {
@@ -234,8 +234,8 @@ class RailSqueezeTest {
         val r = bounds("rail")
         assertTrue("the keyboard should leave the rail about 115, left ${height(r)}", height(r) in 100f..130f)
         assertFalse(exists("rail-page-counter"))
-        compose.onNodeWithTag("rail-sidebar").performScrollTo().assertIsDisplayed()
-        assertTrue(bounds("rail-sidebar").bottom.value <= r.bottom.value + 0.5f)
+        compose.onNodeWithTag("rail-keyboard").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("rail-keyboard").bottom.value <= r.bottom.value + 0.5f)
     }
 
     @Test fun aRailSqueezesOnlyWhenItsRoomyColumnWouldNotFit() {

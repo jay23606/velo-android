@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- On the rail, Keep screen on now sits below the pane menu and the Keyboard button is at the bottom, below Sidebar.
+
 ## 2.49.1 - 2026-12-19
 
 ### Fixed
