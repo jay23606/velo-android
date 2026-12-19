@@ -11184,6 +11184,15 @@ pub const Core = struct {
     fn oweRestore(self: *Core, session: []const u8, block: []const u8, args: []u8, request: ?u64) void {
         const gpa = self.gpa;
         const s = gpa.dupe(u8, session) catch return gpa.free(args);
+        // One copy per block: a newer record replaces the one owed before.
+        for (self.owed_restores.items) |*owed| if (std.mem.eql(u8, owed.block, block)) {
+            gpa.free(owed.session);
+            gpa.free(owed.args);
+            owed.session = s;
+            owed.args = args;
+            owed.request = request;
+            return;
+        };
         const b = gpa.dupe(u8, block) catch {
             gpa.free(s);
             return gpa.free(args);
