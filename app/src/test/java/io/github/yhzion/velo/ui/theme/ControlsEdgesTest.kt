@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -212,5 +214,20 @@ class ControlsEdgesTest {
         assertEquals("the pill inside the ring", sheet.selected, chosen[8, mid])
         assertEquals("no ring on a tab row that is not shown", sheet.surface, other[1, other.height / 2])
         assertEquals(sheet.surface, other[8, other.height / 2])
+    }
+
+    /** #1188: a selected glass button (rail Sidebar, current session chip) draws the selected-edge ring. */
+    @Test fun aSelectedGlassButtonDrawsTheSelectedEdgeRing() {
+        show {
+            GlassIconButton(Icons.Default.MoreHoriz, "Chosen", {}, Modifier.testTag("chosen"), selected = true)
+            GlassIconButton(Icons.Default.MoreHoriz, "Other", {}, Modifier.testTag("other"))
+        }
+        val chosen = pixels("chosen")
+        val other = pixels("other")
+        val mid = chosen.height / 2
+        assertEquals("the ring around a selected glass button", sheet.selectedEdge, chosen[1, mid])
+        assertEquals("the selected fill inside the ring", sheet.glassSelected, chosen[8, mid])
+        assertTrue("no selected ring on an unselected glass button", sheet.selectedEdge != other[1, other.height / 2])
+        assertEquals(sheet.glass, other[8, other.height / 2])
     }
 }

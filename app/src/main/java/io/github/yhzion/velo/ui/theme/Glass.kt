@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RenderEffect
@@ -76,7 +77,8 @@ fun Modifier.glassControl(shape: Shape = Capsule, ring: Color? = null): Modifier
 
 /** [glass] with the colours and the edge width given, for callers outside a composition's read of the theme. */
 fun Modifier.glass(colors: SurfaceColors, shape: Shape, edge: Dp, selected: Boolean = false): Modifier =
-    clip(shape).background(if (selected) colors.glassSelected else colors.glass).border(edge, glassEdge(colors), shape)
+    clip(shape).background(if (selected) colors.glassSelected else colors.glass)
+        .border(edge, if (selected) SolidColor(colors.selectedEdge) else glassEdge(colors), shape)
 
 /**
  * The edge of glass: on dark glass the Duo lights the rim at the top and the bottom and leaves

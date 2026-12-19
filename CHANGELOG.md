@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- Selected glass buttons (the rail's Sidebar button and the current session chip) now draw the selected-edge rim, so the active button stands out in Dark.
+
 ## 2.50.0 - 2026-12-20
 
 ### Added
