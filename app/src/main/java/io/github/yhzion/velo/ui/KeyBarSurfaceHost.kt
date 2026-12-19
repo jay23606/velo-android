@@ -78,6 +78,7 @@ import io.github.yhzion.velo.ui.theme.ShownTap
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.keyRing
 
 // The key bar on a surface of its own in the workspace (#809, Stage B1). The bar's faces are
 // drawn on the surface — a SurfaceView presenting the real KeyBar composed in a
@@ -631,7 +632,7 @@ internal fun KeyBarShadow(
                         // The ring follows the focus both ways: a focus that leaves the node drops it, so
                         // the ring goes when Tab moves off the bar or the pane takes the focus (#809).
                         .onFocusChanged { if (it.isFocused) focus.key = cellKey else if (focus.key == cellKey) focus.key = null }
-                        .then(if (focusedKey == cellKey) Modifier.border(2.dp, keyStripSurface().focus) else Modifier)
+                        .then(if (focusedKey == cellKey) Modifier.border(2.dp, VeloTheme.colors.chrome.keyRing()) else Modifier)
                         .focusable(enabled = enabled)
                         .onKeyEvent { event ->
                             if (enabled && event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Spacebar)) {

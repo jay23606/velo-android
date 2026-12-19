@@ -754,7 +754,9 @@ class SettingsSearchTest {
             val page = entries.first()
             val names = mutableSetOf(level.title, page.title, page.ko)
             if (level == SettingsLevel.Font) names += "터미널 글꼴"
-            val expected = entries.map { first(it.title) }
+            val expected = entries.map { entry ->
+                find(entry.title, listOf(ssh, web)).first { it.title == entry.title && (it.route.setting == entry.tag || it.hint != null) }
+            }
             for (category in categories) for (name in names) {
                 for (title in setOf(name, name.replace(" ", ""), name.replace(" ", "  "))) {
                     for (separator in listOf(" › ", "›", " ›", "› ", "  ›  ")) {
@@ -819,19 +821,20 @@ class SettingsSearchTest {
 
     @Test fun aCompactPathCanContinueIntoTheFirstWordsOfARowNote() {
         val paths = listOf(
-            Triple("Keyboard", "Keybar", "Long-press" to "Key bar"),
-            Triple("Keyboard", "Keybar", "This" to "Layout"),
-            Triple("Keyboard", "Keybar", "Joystick" to "Joystick"),
-            Triple("Keyboard", "Keyfeel&sounds", "Pebbles" to "Key feel"),
-            Triple("Keyboard", "Keyfeel&sounds", "Your" to "Key sounds"),
-            Triple("Keyboard", "Tapgestures", "Enter" to "Tap gestures"),
-            Triple("Remotes", "SSHkey", "On" to SSH_KEY_ROW),
+            Triple("Keyboard", "Keybar", "Long-press") to "keyboard-layout",
+            Triple("Keyboard", "Keybar", "This") to "keyboard-layout",
+            Triple("Keyboard", "Keybar", "Joystick") to "keyboard-joystick-delay",
+            Triple("Keyboard", "Keyfeel&sounds", "Pebbles") to "keyboard-feel",
+            Triple("Keyboard", "Keyfeel&sounds", "Your") to "keyboard-key-sounds",
+            Triple("Keyboard", "Tapgestures", "Enter") to "keyboard-tap-gestures",
+            Triple("Remotes", "SSHkey", "On") to "page:ssh",
         )
-        for ((category, page, suffix) in paths) for (separator in listOf(" › ", "›", " ›", "› ", "  ›   ")) {
-            val (note, title) = suffix
+        for ((key, tag) in paths) for (separator in listOf(" › ", "›", " ›", "› ", "  ›   ")) {
+            val (category, page, note) = key
             for (length in 1..note.length) {
                 val query = category + separator + page + "  " + note.take(length)
-                assertEquals(query, listOf(first(title)), find(query, listOf(ssh, web)))
+                val expectedRoute = if (tag == "page:ssh") SettingsRoute(SettingsCategory.Remotes, SettingsLevel.SshKey) else settingRoute(tag)
+                assertEquals(query, listOf(expectedRoute), find(query, listOf(ssh, web)).map { it.route })
             }
         }
         assertEquals(listOf(first("Joystick")), find("Keyboard›KeybarJoystickisoff", emptyList()))
@@ -1050,7 +1053,9 @@ class SettingsSearchTest {
         val cases = listOf(
             Triple("Workspace Rail position", "작업 공간 레일 위치", "workspace-rail-position"),
             Triple("Workspace Switch action", "작업 공간 전환 동작", "workspace-rail-switch-action"),
-            Triple("Workspace Overview", "작업 공간 전체 보기", "workspace-overview"),
+            Triple("Workspace Overview Layout", "작업 공간 전체 보기 배치", "workspace-overview"),
+            Triple("Workspace Show New Tab card", "작업 공간 새 탭 카드 표시", "workspace-overview-new-tab-card"),
+            Triple("Workspace Show New Session chip", "작업 공간 새 세션 칩 표시", "workspace-overview-new-session-chip"),
             Triple("Workspace Session on last tab closed", "작업 공간 마지막 탭 닫기", "workspace-last-tab"),
             Triple("Workspace Minimized windows", "작업 공간 최소화된 창", "workspace-minimized"),
             Triple("Workspace Balance splits", "작업 공간 분할 균형", "workspace-auto-balance"),
@@ -1073,9 +1078,9 @@ class SettingsSearchTest {
 
     @Test fun koreanCategoryAndRowCanEachOmitSpacesIndependently() {
         val queries = mapOf(
-            "작업공간 전체 보기" to "workspace-overview",
-            "작업 공간 전체보기" to "workspace-overview",
-            "작업공간 전체보기" to "workspace-overview",
+            "작업공간 배치" to "workspace-overview",
+            "작업 공간 배치" to "workspace-overview",
+            "작업공간 새 탭 카드 표시" to "workspace-overview-new-tab-card",
             "외관 글꼴크기" to "appearance-font-size",
             "터미널 글꼴크기" to "appearance-font-size",
         )
@@ -1105,7 +1110,7 @@ class SettingsSearchTest {
             "Appearance Colors 텍스트 대비" to "appearance-text-contrast",
             "Appearance Tab icons 흑백" to "appearance-icon-color",
             "Workspace Toolbar 레일 위치" to "workspace-rail-position",
-            "Workspace Tab behavior 전체 보기" to "workspace-overview",
+            "Workspace Overview 배치" to "workspace-overview",
             "Workspace Closing tabs 마지막 탭" to "workspace-last-tab",
             "Workspace Floating windows 캡슐" to "workspace-minimized",
             "Workspace Splits focus 분할" to "workspace-auto-balance",

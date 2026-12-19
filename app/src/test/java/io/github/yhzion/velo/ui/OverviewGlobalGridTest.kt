@@ -124,7 +124,8 @@ class OverviewGlobalGridTest {
     }
 
     /** The stage alone, open in the grid, over r1 with the order [order]. [fontSize]: 9 sp makes a grid of one column. */
-    private fun stage(order: GlobalOrder, state: UiState = onA, fontSize: Float = 13f): HostConnection {
+    private fun stage(order: GlobalOrder, state: UiState = onA, fontSize: Float = 13f,
+                      showNewTabCard: Boolean = true, showNewSessionChip: Boolean = true): HostConnection {
         live = order
         val c = fakeConnection(ApplicationProvider.getApplicationContext(), state).also { conn = it }
         val source = GlobalSource(
@@ -159,9 +160,9 @@ class OverviewGlobalGridTest {
                                 ), overview.chosen)
                             }, showElsewhere = { _, _ -> }, rename = { _, _ -> }, close = { _, _ -> })
                         }
-                        if (selected != null) TabStage(c, now, selected, overview, now.focused, VeloTheme.sizes.gap, VeloTheme.radii.pane, input,
+                        if (selected != null || sessionWithoutTabs(now, now.session)) TabStage(c, now, selected, overview, now.focused, VeloTheme.sizes.gap, VeloTheme.radii.pane, input,
                             controls = true, haptics = haptics, handles = null, strip = strip, onFocus = {}, onDismiss = {}, onMoved = { _, _, _ -> },
-                            grid = true, fontSize = fontSize)
+                            grid = true, fontSize = fontSize, showNewTabCard = showNewTabCard, showNewSessionChip = showNewSessionChip)
                     }
                 }
             }
@@ -287,34 +288,35 @@ class OverviewGlobalGridTest {
         val tick = wheelTickFeedback(34)
         val boundary = passFeedback(PassFeel.Boundary, 34)
         val end = checkNotNull(wheelEndFeedback(34))
-        val lines = cells().lines
-        assertEquals("a header and the lines of each session",
-            listOf(GridLine(0, true), GridLine(0, false), GridLine(0, false), GridLine(1, true), GridLine(1, false), GridLine(1, false),
-                GridLine(2, true), GridLine(2, false)), lines)
+        val rows = cells().cardRows
+        assertEquals("a's two rows, b's two and c's one",
+            listOf(GridRow(0, 0), GridRow(0, 1), GridRow(1, 0), GridRow(1, 1), GridRow(2, 0)), rows)
         val bounds = compose.runOnIdle { overview.rowBounds() }
-        /** The finger moves the grid in small steps to [to]: what is felt at each step, nothing left out. */
-        fun walk(to: Float): List<Int> {
-            val felt = mutableListOf<Int>()
+        fun focus() = overview.focus
+        fun expected(a: StripFocus, b: StripFocus) = if (a.session == b.session) tick else boundary
+        /** Moves the grid in small steps to [to], checking each focused-row change's haptic and returning the changes. */
+        fun walk(to: Float, feel: (StripFocus, StripFocus) -> Int = ::expected): List<Pair<StripFocus, StripFocus>> {
+            val changes = mutableListOf<Pair<StripFocus, StripFocus>>()
             compose.runOnIdle {
                 val step = 2f * Math.signum(to - overview.scroll)
                 while (kotlin.math.abs(to - overview.scroll) > 0.01f) {
+                    val was = focus()
                     forgetHaptic()
                     overview.scrollBy(if (kotlin.math.abs(to - overview.scroll) < 2f) to - overview.scroll else step, pull = true)
-                    lastHaptic().takeIf { it != NoHaptic }?.let(felt::add)
+                    val now = focus()
+                    val felt = lastHaptic()
+                    if (was != null && now != null && was != now) {
+                        changes += was to now
+                        assertEquals("row $was -> $now", feel(was, now), felt)
+                    } else assertEquals("no row change $was -> $now", NoHaptic, felt)
                 }
             }
-            return felt
+            return changes
         }
         walk(bounds.start)
-        val top = compose.runOnIdle { gridLinesPast(overview.rowAnchor(), overview.scroll, measures()) }
-        assertEquals("at the top no line has passed the strip's edge", 0, top)
-        // Down the grid: each line that passes up over the strip's bottom edge, once; a header distinctly (the next
-        // session), a line of cards lightly (D4: within the session).
         val down = walk(bounds.endInclusive)
-        val passed = compose.runOnIdle { gridLinesPast(overview.rowAnchor(), overview.scroll, measures()) }
-        assertTrue("the grid passed lines of two sessions at least: $passed", passed >= 5)
-        val expected = lines.take(passed).map { if (it.header) boundary else tick }
-        assertEquals(expected, down)
+        assertTrue("the grid focuses rows of each session: $down",
+            down.any { it.first.session == "a" && it.second.session == "b" } && down.any { it.first.session == "b" && it.second.session == "c" })
         // A pull past the bottom is felt as the end, once.
         val pull = 12 * density()
         forgetHaptic()
@@ -323,14 +325,16 @@ class OverviewGlobalGridTest {
         forgetHaptic()
         compose.runOnIdle { overview.scrollBy(pull, pull = true) }
         assertEquals("once", NoHaptic, lastHaptic())
-        // Up again: the same lines pass back down over the edge, felt the same.
-        assertEquals(expected.reversed(), walk(bounds.start))
+        // Up again: the same focused rows pass back, felt the same.
+        val up = walk(bounds.start)
+        assertEquals(down.reversed().map { it.second to it.first }, up)
         forgetHaptic()
         compose.runOnIdle { overview.scrollBy(-pull, pull = true) }
         assertEquals("the top's end", end, lastHaptic())
         // The feel is the rules': what they call a boundary is felt as one.
         tabRules.feels = { _, _ -> PassFeel.Boundary }
-        assertEquals(List(passed) { boundary }, walk(bounds.endInclusive))
+        walk(bounds.start)
+        walk(bounds.endInclusive) { _, _ -> boundary }
         tabRules.feels = { from, to -> if (from == to) PassFeel.Tick else PassFeel.Boundary }
         // A grid moved for the user (an edge under a dragged card) is felt as nothing.
         forgetHaptic()
@@ -341,7 +345,7 @@ class OverviewGlobalGridTest {
         forgetHaptic()
         compose.runOnIdle { overview.throwRow(0f, to = bounds.endInclusive, lands = true) }
         settle()
-        assertEquals("the last line the throw passed", lines[passed - 1].let { if (it.header) boundary else tick }, lastHaptic())
+        assertEquals("the throw ends on c's row", boundary, lastHaptic())
         forgetHaptic()
         compose.runOnIdle { overview.throwRow(0f, to = bounds.start) }
         settle()
@@ -350,32 +354,44 @@ class OverviewGlobalGridTest {
         // With Haptic feedback off nothing is felt.
         haptics = false
         compose.waitForIdle()
-        assertEquals(emptyList<Int>(), walk(bounds.endInclusive))
+        compose.runOnIdle {
+            overview.scrollBy(bounds.start - overview.scroll)
+            while (overview.scroll < bounds.endInclusive - 0.01f) {
+                forgetHaptic()
+                overview.scrollBy(minOf(2f, bounds.endInclusive - overview.scroll), pull = true)
+                assertEquals(NoHaptic, lastHaptic())
+            }
+        }
     }
 
     @Test fun gridFeelWithOneSession() {
-        // One remote with one session of many tabs (D4): a line of cards that passes the edge is a light tick, and there is
-        // no header.
+        // One remote with one session of many tabs: every focused-row change is a light tick, and there is no header.
         val many = (1..9).map { "a$it" }
         val state = onA.copy(sessions = listOf(SessionInfo("a", "alpha", many.map { tab(it, shown = it == "a1") })),
             windows = many.map(::window), window = "a1", focused = "block:a1")
         stage(orderOf(Triple("r1", "a", many), shown = 0), state)
         assertEquals(false, measures().grid!!.headed)
         assertEquals(0, compose.onAllNodesWithTag("grid-header-r1-a").fetchSemanticsNodes().size)
+        assertTrue("several card rows", cells().cardRows.size >= 2)
         val tick = wheelTickFeedback(34)
         val bounds = compose.runOnIdle { overview.rowBounds() }
-        val felt = mutableListOf<Int>()
+        fun focus() = overview.focus
+        var changes = 0
         compose.runOnIdle {
             overview.scrollBy(bounds.start - overview.scroll)
             while (overview.scroll < bounds.endInclusive - 0.01f) {
+                val was = focus()
                 forgetHaptic()
                 overview.scrollBy(minOf(2f, bounds.endInclusive - overview.scroll), pull = true)
-                lastHaptic().takeIf { it != NoHaptic }?.let(felt::add)
+                val now = focus()
+                val felt = lastHaptic()
+                if (was != null && now != null && was != now) {
+                    changes++
+                    assertEquals("row $was -> $now", tick, felt)
+                } else assertEquals(NoHaptic, felt)
             }
         }
-        val passed = compose.runOnIdle { gridLinesPast(overview.rowAnchor(), overview.scroll, measures()) }
-        assertTrue("lines passed: $passed", passed >= 2)
-        assertEquals(List(passed) { tick }, felt)
+        assertTrue("row changes: $changes", changes >= 2)
         forgetHaptic()
         compose.runOnIdle { overview.scrollBy(12 * density(), pull = true) }
         assertEquals("the end", checkNotNull(wheelEndFeedback(34)), lastHaptic())
@@ -797,6 +813,7 @@ class OverviewGlobalGridTest {
         assertEquals("one column", 1, measures().grid!!.columns)
         // b's New Tab card is tapped: the core switches to b's session, then makes its tab and shows it.
         tapCard(5)
+        compose.mainClock.advanceTimeBy(350)
         assertEquals(listOf("""{"op":"newWindow","session":"b"}"""), sent("newWindow"))
         val tapped = box(5).top
         // The switch's row drops in, and the tab comes, within the wait for the tab: the publishes are idled, not
@@ -1158,6 +1175,31 @@ class OverviewGlobalGridTest {
         node.performTouchInput { up() }
         settle()
         assertEquals(emptyList<String>(), sent("selectWindow"))
+    }
+
+    @Test fun theGridFocusLightsTheFocusedRowTabsAndKeepsANewTabOnlyRowActive() {
+        stage(all)
+        assertEquals(StripFocus("r1", "a", setOf("a1", "a2")), overview.focus)
+        compose.runOnIdle { overview.scrollBy(away(2)) }
+        settle()
+        assertEquals("a's New Tab row lights the chip with no tab cell", StripFocus("r1", "a", emptySet()), overview.focus)
+        compose.runOnIdle { overview.scrollBy(away(3)) }
+        settle()
+        assertEquals("b's row lights both of its tabs", StripFocus("r1", "b", setOf("b1", "b2")), overview.focus)
+    }
+
+    @Test fun anEmptyShownSessionInTheGridHasNoHeaderAndShowsOtherSessionsRows() {
+        val emptyA = onA.copy(sessions = listOf(SessionInfo("a", "alpha", emptyList()), sessionB),
+            windows = emptyList(), window = null, focused = null)
+        val order = GlobalOrder(listOf(
+            GlobalSlot("r1", "b", "b1", 0), GlobalSlot("r1", "b", "b2", 0), GlobalSlot("r2", "c", "c1", 1),
+        ), -1)
+        stage(order, emptyA, showNewTabCard = false)
+        assertEquals(0, overview.places.own)
+        assertEquals(0, compose.onAllNodesWithTag("grid-header-r1-a").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("grid-header-r1-b").assertExists()
+        assertEquals(listOf(GridRow(1, 0), GridRow(2, 0)), cells().cardRows)
+        assertTrue(overview.focus != null && overview.focus!!.session in setOf("b", "c"))
     }
 
     private companion object {

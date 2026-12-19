@@ -134,4 +134,45 @@ class SessionStripTest {
         assertEquals("Session work on studio, 3 tabs", sessionChipDescription("work", 3, remote = "studio"))
         assertEquals("Session lost on studio", sessionChipDescription("lost", null, remote = "studio"))
     }
+
+    @Test fun multipleActiveTabsLightEveryCellAndOverflowClampsToTheLastCell() {
+        assertEquals(listOf(true, true, false), chipCells(tabs = 3, active = setOf(0, 1)))
+        assertEquals(listOf(false, false, false, false, false, true), chipCells(tabs = 9, active = setOf(6)))
+        assertEquals(listOf(true, false, false, false, false, true), chipCells(tabs = 9, active = setOf(0, 8)))
+        assertEquals(listOf(false, false), chipCells(tabs = 2, active = emptySet()))
+        assertEquals(emptyList<Boolean>(), chipCells(tabs = 0, active = setOf(0)))
+        // A single tab behaves exactly as before.
+        assertEquals(chipCells(tabs = 9, shown = 7), chipCells(tabs = 9, active = setOf(7)))
+    }
+
+    @Test fun theChipsCarryTheirTabIdsAndTheActiveTabCells() {
+        val chip = sessionChips(state) { false }[0]
+        assertEquals(listOf("window:a", "window:b", "window:c"), chip.tabIds)
+        assertEquals(setOf(2), chip.activeTabs)
+    }
+
+    @Test fun theNewSessionChipCanBeHiddenWithoutChangingTheOtherEntries() {
+        assertEquals(listOf("chip s:1", "chip s:2", "new"), stripItems(stripRemotes(listOf(here))).map(::describe))
+        assertEquals(listOf("chip s:1", "chip s:2"), stripItems(stripRemotes(listOf(here)), showNewSession = false).map(::describe))
+        assertEquals(listOf("name studio", "chip s:9", "name mac", "chip s:1", "chip s:2"),
+            stripItems(stripRemotes(listOf(there, here)), showNewSession = false).map(::describe))
+    }
+
+    @Test fun theOverviewFocusLightsOnlyItsSessionChipAndTabCells() {
+        fun tabbed(id: String, vararg tabs: String) = SessionChip(id, id, tabs.size, 0, current = false, attention = false,
+            tabIds = tabs.toList(), activeTabs = setOf(0))
+        val active = here.copy(chips = listOf(tabbed("s:1", "a", "b", "c"), tabbed("s:2", "x")))
+        val other = there.copy(chips = listOf(tabbed("s:9", "z")))
+        val shown = stripFocus(listOf(active, other), "r:here", "s:1", setOf("a", "c"))
+        assertEquals(listOf(true, false), shown[0].chips.map { it.current })
+        assertEquals(listOf(setOf(0, 2), emptySet<Int>()), shown[0].chips.map { it.activeTabs })
+        assertEquals(listOf(false), shown[1].chips.map { it.current })
+        assertEquals(listOf(emptySet<Int>()), shown[1].chips.map { it.activeTabs })
+        // A New Tab-only focus keeps the chip current and lights no cell.
+        val newTab = stripFocus(listOf(active, other), "r:here", "s:1", emptySet())
+        assertEquals(listOf(true, false), newTab[0].chips.map { it.current })
+        assertEquals(listOf(emptySet<Int>(), emptySet<Int>()), newTab[0].chips.map { it.activeTabs })
+        // An unknown session changes nothing.
+        assertEquals(listOf(active, other), stripFocus(listOf(active, other), "r:here", "s:none", setOf("a")))
+    }
 }

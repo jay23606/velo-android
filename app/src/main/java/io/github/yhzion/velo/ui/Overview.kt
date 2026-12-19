@@ -219,7 +219,7 @@ internal fun TabStage(
     conn: HostConnection, state: UiState, selected: WindowInfo?, overview: OverviewState, focused: String?, gap: Dp, radius: Dp,
     input: TerminalInputView, controls: Boolean, haptics: Boolean, handles: PaneHandles?, strip: StripSource, onFocus: (String) -> Unit,
     onDismiss: (String) -> Unit, onMoved: (block: String, place: MovePlace, before: List<WindowInfo>) -> Unit,
-    grid: Boolean, fontSize: Float, railOnLeft: Boolean = false,
+    grid: Boolean, fontSize: Float, railOnLeft: Boolean = false, showNewTabCard: Boolean = true, showNewSessionChip: Boolean = true,
 ) {
     val density = LocalDensity.current
     val view = LocalView.current
@@ -291,6 +291,9 @@ internal fun TabStage(
     }
     // Read as whether the overview shows, not as its progress, which changes on each frame of its motion (#347).
     val showing = overview.showing
+    // The normal overview's New Tab card is a place only while the setting asks for it; a pane move keeps its drop target.
+    val newTabPlaces = !overview.wheel && (overview.forMove || showNewTabCard)
+    overview.newTabCard = newTabPlaces
     // The cards' names are the tabs' titles. [state] is without them ([HostConnection.steady]): they are read with
     // the titles only while the cards are named, on the overview, the rail's wheel or a pane move.
     val named = if (showing || overview.wheel || overview.paneMove != null) conn.state else state
@@ -342,11 +345,13 @@ internal fun TabStage(
         // its header (#509). Not the rail's wheel (#510) or a pane move's overview, which offers its own session's places
         // alone. The order is read only while the row or the grid shows.
         val walks = showing && !overview.wheel && !overview.forMove
-        val order = if (walks) overview.drawnOrder() else GlobalOrder.Empty
+        val drawn = if (walks) overview.drawnOrder() else GlobalOrder.Empty
+        val order = if (newTabPlaces) drawn else drawn.copy(slots = drawn.slots.filter { it.tab != null })
         // The rail's wheel walks every tab too (#510): its drum stands the tabs it turns, as they were when it opened, around
         // the shown session's own, with no New Tab card.
+        val ownPlaces = if (overview.wheel) row.size else rowPlaces(row.size, newTabPlaces)
         val places = if (overview.wheel) orderPlaces(GlobalOrder(overview.wheelSlots, -1), overview.global.active(), state.session, row.size)
-        else orderPlaces(order, overview.global.active(), state.session, rowPlaces(row.size))
+        else orderPlaces(order, overview.global.active(), state.session, ownPlaces)
         val stage = with(density) {
             val width = constraints.maxWidth.toFloat()
             // The rail's wheel: a drum of cards with their names beside them, no strip, note or new-tab card.
@@ -358,7 +363,7 @@ internal fun TabStage(
             // The grid's places are the row's: the tabs and the new-tab card, and the other sessions' (#509), each session
             // under its header. The strip's room is the row's too ([stripRoomFor]).
             val cells = if (grid) GridSpec(gridColumns(width, fontSize, GridPad.toPx(), GridGap.toPx()), GridPad.toPx(), GridGap.toPx(),
-                GridTop.toPx(), rowPlaces(row.size), GridHeaderHeight.toPx(), groups?.before.orEmpty(), groups?.after.orEmpty()) else null
+                GridTop.toPx(), ownPlaces, GridHeaderHeight.toPx(), groups?.before.orEmpty(), groups?.after.orEmpty()) else null
             Stage(width, constraints.maxHeight.toFloat(), CardGap.toPx(), CardGap.toPx(), (if (grid) GridLabelRoom else LabelRoom).toPx(),
                 stripRoomFor(constraints.maxHeight.toFloat(), LabelRoom.toPx(), StripRoom.toPx()),
                 noteRoom = noteRoom(sizes).toPx(), peek = RowPeek.toPx(), rowPad = RowPad.toPx(), grid = cells,
@@ -535,7 +540,7 @@ internal fun TabStage(
         // The new-tab card (#230): one more place at the end of the row, drawn and tapped as a card. A pane move's
         // overview draws the move's New Tab card there instead ([forMove], [PaneMoveOverlay]).
         val online = state.status == "connected"
-        val newTabCard = showing && !overview.forMove && !overview.wheel
+        val newTabCard = showing && !overview.forMove && !overview.wheel && showNewTabCard
         if (newTabCard) {
             val place = row.size
             Box(
@@ -747,6 +752,19 @@ internal fun TabStage(
                 }
             }
         }
+        val shownEmpty = sessionWithoutTabs(state, state.session)
+        val showEmptyNotice = showing && !overview.forMove && !overview.wheel && shownEmpty &&
+            places.own == 0 && places.before.isEmpty() && places.after.isEmpty()
+        if (showEmptyNotice) {
+            val notePx = with(density) { noteRoom(sizes).toPx() }
+            Box(Modifier.align(Alignment.Center).graphicsLayer {
+                    alpha = overview.progress
+                    translationY = (stripRoom - notePx) / 2f
+                },
+                contentAlignment = Alignment.Center) {
+                Text("No tabs in this session", Modifier.testTag("overview-empty-notice"), color = backdrop.secondary, style = VeloTheme.type.body)
+            }
+        }
         // A pane being moved: its places, the New Tab card, its ghost and the capsule, over the cards. It hides the grid's
         // cards under the strip's room while the move goes on; the closing after the move keeps them hidden here.
         PaneMoveOverlay(conn, state, overview, paneMoves, stage, row, roles, radius, haptics)
@@ -759,7 +777,7 @@ internal fun TabStage(
     // Only where the cards keep room enough under it, and not in a pane move's overview ([showsStrip]).
     // Grid cards scrolled up pass under the strip: its room hides them behind the chips.
     // While the rail's wheel turns the strip shows too (#510): its current chip follows the session of the card in front.
-    if (showing && showsStrip(stripRoom, overview.forMove)) SessionStrip(strip, overview, Modifier.align(Alignment.TopCenter), opaque = grid)
+    if (showing && showsStrip(stripRoom, overview.forMove)) SessionStrip(strip, overview, Modifier.align(Alignment.TopCenter), opaque = grid, showNewSession = showNewSessionChip)
     }
 }
 
@@ -829,6 +847,7 @@ internal fun gridHeaderText(remote: String, session: String): String = "$remote 
 internal fun gridSessionSlots(places: OrderPlaces, stage: Stage): List<GlobalSlot?> {
     val cells = stage.measures.grid ?: return emptyList()
     return (0 until cells.sessions).map { session ->
+        if (cells.sessionSize(session) <= 0) return@map null
         val start = cells.sessionStart(session)
         places.other(start)?.let { return@map it }
         val remote = places.remote ?: return@map null
@@ -1483,14 +1502,12 @@ private suspend fun PointerInputScope.stageGestures(
                     val stage = overview.stage
                     val tabs = overview.tabs
                     val anchor = overview.rowAnchor()
-                    val card = stage?.let { placeAt(down.x, down.y, rowPlaces(tabs.size), anchor, overview.progress, overview.scroll, it) }
+                    val card = stage?.let { placeAt(down.x, down.y, rowPlaces(tabs.size, overview.newTabCard), anchor, overview.progress, overview.scroll, it) }
                     when (card) {
                         null -> overview.close()
-                        // The place after the last tab's is the new-tab card's (#230).
-                        tabs.size -> overview.newTab()
                         in tabs.indices -> overview.pick(tabs[card])
-                        // A card of another session (#508): a tap is all it takes.
-                        else -> overview.pickOther(card)
+                        // The place after the last tab's is the new-tab card's (#230), when it shows.
+                        else -> if (overview.newTabCard && card == tabs.size) overview.newTab() else overview.pickOther(card)
                     }
                 }
             }

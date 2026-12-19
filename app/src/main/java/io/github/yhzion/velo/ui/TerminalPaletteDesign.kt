@@ -169,7 +169,10 @@ internal fun paletteShades(rgb: Int): List<Int> {
     }
 }
 
-/** Nearest color of the same hue that reaches the target against the background (guidance, never applied silently). */
+/**
+ * Nearest color of the same hue that reaches the target against the background. For a palette's role it is guidance,
+ * never applied silently; the key bar's focus ring takes it as it is (`keyRing`, #1157).
+ */
 internal fun readablePaletteColor(rgb: Int, background: Int, target: Double): Int {
     val (h, s, l) = toHsl(rgb)
     val dir = if (terminalLuminance(background) < .18) .01 else -.01

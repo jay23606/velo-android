@@ -23,6 +23,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -112,6 +114,7 @@ class OverviewGlobalRowTest {
     /** An order of [sessions], each a remote, a session and its tabs, with every session's New Tab card. */
     private fun orderOf(vararg sessions: Triple<String, String, List<String>>, shown: Int = 0) = GlobalOrder(
         sessions.withIndex().flatMap { (group, s) -> (s.third + null).map { GlobalSlot(s.first, s.second, it, group) } }, shown)
+    private fun tabsOnly(order: GlobalOrder) = order.copy(slots = order.slots.filter { it.tab != null }, shown = -1)
 
     private val a = Triple("r1", "a", listOf("a1", "a2"))
     private val b = Triple("r1", "b", listOf("b1", "b2"))
@@ -140,7 +143,8 @@ class OverviewGlobalRowTest {
      * The stage alone, open, over r1 with the order [order]. With [arrival] r1 is the remote a row on another one came
      * to rest on: its overview is open from the first frame and waits for the session landed on.
      */
-    private fun stage(order: GlobalOrder, state: UiState = onA, arrival: Arrival? = null, open: Boolean = true): HostConnection {
+    private fun stage(order: GlobalOrder, state: UiState = onA, arrival: Arrival? = null, open: Boolean = true,
+                      showNewTabCard: Boolean = true, showNewSessionChip: Boolean = true): HostConnection {
         live = order
         val c = fakeConnection(ApplicationProvider.getApplicationContext(), state).also { conn = it }
         val source = GlobalSource(
@@ -175,7 +179,7 @@ class OverviewGlobalRowTest {
                         }
                         if (selected != null || sessionWithoutTabs(now, now.session)) TabStage(c, now, selected, overview, now.focused, VeloTheme.sizes.gap, VeloTheme.radii.pane, input,
                             controls = true, haptics = haptics, handles = null, strip = strip, onFocus = {}, onDismiss = {}, onMoved = { _, _, _ -> },
-                            grid = false, fontSize = 13f)
+                            grid = false, fontSize = 13f, showNewTabCard = showNewTabCard, showNewSessionChip = showNewSessionChip)
                     }
                 }
             }
@@ -792,10 +796,12 @@ class OverviewGlobalRowTest {
         assertEquals(NoHaptic, step(3))
     }
 
-    private fun workspaceWithTwoRemotes(rules: FakeGlobalTabRules, pages: Boolean): AppController {
+    private fun workspaceWithTwoRemotes(rules: FakeGlobalTabRules, pages: Boolean, showNewTabCard: Boolean = true, showNewSessionChip: Boolean = true): AppController {
         // The workspace over two remotes, with the order the test chose.
         val app = AppController(ApplicationProvider.getApplicationContext(), FakeRailRules(), FakeRailTapJudges()::make, FakeRailShake(), FakeKeySoundCore(), rules)
             .also { this.app = it }
+        app.settings.saveOverviewNewTabCard(showNewTabCard)
+        app.settings.saveOverviewNewSessionChip(showNewSessionChip)
         app.addRemote("one", "https://one.example.ts.net")
         app.addRemote("two", "https://two.example.ts.net")
         val (first, second) = app.rows
@@ -850,6 +856,28 @@ class OverviewGlobalRowTest {
         compose.onNodeWithContentDescription("Session gamma, 1 tab").assert(isSelected())
         compose.onNodeWithContentDescription("New Tab in session alpha on one").assertExists()
         assertEquals("nothing more was sent", 1, sent("selectWindow").size)
+    }
+
+    /**
+     * The sidebar that covers the panes drops the pane column, and with it the caption's measured room. Closing it
+     * while the overview stays open brings the column back with the overview showing: the hidden caption keeps its room.
+     */
+    @Test fun theOverviewBehindTheCoveringSidebarKeepsTheCaptionRoom() {
+        workspaceWithTwoRemotes(FakeGlobalTabRules(), pages = true)
+        compose.onNodeWithTag("rail-overview").performClick()
+        settle()
+        val measured = compose.onNodeWithTag("overview-stage").getUnclippedBoundsInRoot()
+        compose.onNodeWithTag("rail-sidebar").performClick()
+        settle()
+        compose.onNodeWithTag("overview-stage").assertDoesNotExist()
+        compose.onNodeWithTag("rail-sidebar").performClick()
+        settle()
+        assertTrue(compose.onAllNodesWithTag("pane-caption").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithTag("pane-caption-title", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertEquals("the hidden caption kept its room", measured, compose.onNodeWithTag("overview-stage").getUnclippedBoundsInRoot())
+        compose.onNodeWithTag("rail-overview").performClick()
+        settle()
+        compose.onNodeWithTag("pane-caption").assertExists()
     }
 
     /**
@@ -1049,6 +1077,88 @@ class OverviewGlobalRowTest {
         page(left = true, released = { two.publish(other.copy(status = "disconnected")) })
         assertSame(one, app.active)
         assertTrue(sent("selectWindow").isEmpty())
+    }
+
+    @Test fun hiddenNewTabCardsAndNewSessionChipHaveNoPlacesOrControls() {
+        stage(tabsOnly(all), showNewTabCard = false, showNewSessionChip = false)
+        assertEquals(2, overview.places.own)
+        assertEquals(listOf("a1", "a2", "b1", "b2"), (0..3).map { overview.slotAt(it)?.tab })
+        assertTrue(compose.onAllNodesWithContentDescription("New Tab", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithContentDescription("New Session", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        ShadowVeloCore.commands.clear()
+        compose.runOnIdle { overview.newTab() }
+        assertEquals(emptyList<String>(), sent("newWindow"))
+        // The place after the shown tabs is another session's tab, not a hidden New Tab card.
+        assertEquals("b1", overview.slotAt(2)?.tab)
+    }
+
+    @Test fun theRowFocusLightsTheFrontTabAndItsStripChip() {
+        stage(all)
+        assertEquals(StripFocus("r1", "a", setOf("a2")), overview.focus)
+        compose.onNodeWithContentDescription("Session alpha, 2 tabs").assert(isSelected())
+        compose.runOnIdle { overview.scrollBy(away(0)) }
+        compose.waitForIdle()
+        assertEquals(StripFocus("r1", "a", setOf("a1")), overview.focus)
+        compose.runOnIdle { overview.scrollBy(away(3)) }
+        compose.waitForIdle()
+        assertEquals(StripFocus("r1", "b", setOf("b1")), overview.focus)
+        compose.onNodeWithContentDescription("Session beta, 2 tabs").assert(isSelected())
+        compose.runOnIdle { overview.scrollBy(away(5)) }
+        compose.waitForIdle()
+        assertEquals(StripFocus("r1", "b", emptySet()), overview.focus)
+        compose.onNodeWithContentDescription("Session beta, 2 tabs").assert(isSelected())
+    }
+
+    @Test fun anEmptyShownSessionWithOtherCardsShowsThemWithoutTheNotice() {
+        val order = GlobalOrder(listOf(
+            GlobalSlot("r1", "b", "b1", 0), GlobalSlot("r1", "b", "b2", 0), GlobalSlot("r2", "c", "c1", 1),
+        ), -1)
+        stage(order, onEmptyA, showNewTabCard = false)
+        assertEquals(0, overview.places.own)
+        assertEquals(listOf("b1", "b2", "c1"), (0..2).map { overview.slotAt(it)?.tab })
+        compose.onNodeWithTag("overview-empty-notice").assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithContentDescription("session beta", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun anEmptyShownSessionWithNoCardsShowsTheNoticeOnlyWhileOpen() {
+        val empty = UiState(status = "connected", server = "one", sessions = listOf(SessionInfo("a", "alpha", emptyList())),
+            session = "a", windows = emptyList(), window = null, focused = null)
+        stage(GlobalOrder.Empty, empty, showNewTabCard = false, showNewSessionChip = false, open = false)
+        compose.onNodeWithTag("overview-empty-notice").assertDoesNotExist()
+        compose.runOnIdle { overview.open() }
+        settle()
+        compose.onNodeWithTag("overview-empty-notice").assertExists()
+        compose.onNodeWithText("No tabs in this session").assertExists()
+        compose.onNodeWithContentDescription("Session alpha, no tabs").assertExists()
+        assertTrue(compose.onAllNodesWithContentDescription("New Session", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        compose.runOnIdle { overview.close() }
+        settle()
+        compose.onNodeWithTag("overview-empty-notice").assertDoesNotExist()
+    }
+
+    @Test fun theWorkspaceDefaultsHideTheCardsAndChipAndPassNewTabsFalseToTheOrder() {
+        val rules = FakeGlobalTabRules()
+        workspaceWithTwoRemotes(rules, pages = false, showNewTabCard = false, showNewSessionChip = false)
+        compose.onNodeWithTag("rail-overview").performClick()
+        settle()
+        assertTrue("newTabs false: ${rules.inputs.lastOrNull()}", rules.inputs.lastOrNull().orEmpty().let { "\"newTabs\":false" in it })
+        assertTrue(compose.onAllNodesWithContentDescription("New Tab", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithContentDescription("New Session", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun theCaptionIsHiddenInTheOverviewWithoutMovingTheStage() {
+        workspaceWithTwoRemotes(FakeGlobalTabRules(), pages = true)
+        compose.onNodeWithTag("pane-caption").assertExists()
+        val before = compose.onNodeWithTag("overview-stage").getUnclippedBoundsInRoot()
+        compose.onNodeWithTag("rail-overview").performClick()
+        settle()
+        assertTrue(compose.onAllNodesWithTag("pane-caption").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithTag("pane-caption-title", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertEquals(before, compose.onNodeWithTag("overview-stage").getUnclippedBoundsInRoot())
+        compose.onNodeWithTag("rail-overview").performClick()
+        settle()
+        compose.onNodeWithTag("pane-caption").assertExists()
+        assertEquals(before, compose.onNodeWithTag("overview-stage").getUnclippedBoundsInRoot())
     }
 
     private companion object {

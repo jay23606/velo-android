@@ -42,11 +42,13 @@ import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
 import io.github.yhzion.velo.fidelity.fakeConnection
-import io.github.yhzion.velo.ui.theme.KeyCapColors
 import io.github.yhzion.velo.ui.theme.KeyLiftBoost
+import io.github.yhzion.velo.ui.theme.SurfaceColors
 import io.github.yhzion.velo.ui.theme.UiSize
+import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.keyRing
 import io.github.yhzion.velo.ui.theme.withTerminalLook
 import org.junit.Assert.*
 import org.junit.Rule
@@ -222,8 +224,31 @@ class WorkspaceAppearanceTest {
         return Color(pixels(tag).maxByOrNull(::apart)!!)
     }
 
-    @Test fun inlineFocusStaysOnTheDarkStrip() = checkFocus(hosted = false)
-    @Test fun hostedFocusStaysOnTheDarkStrip() = checkFocus(hosted = true)
+    /** #1157: the strip is the chrome surface and the ring around the focused key reads on it, in Dark, in Light, and with an accent too faint for the strip. */
+    @Test fun inlineFocusRingReadsOnTheStripOfEitherAppearance() = checkFocus(hosted = false)
+    @Test fun hostedFocusRingReadsOnTheStripOfEitherAppearance() = checkFocus(hosted = true)
+
+    /**
+     * Light with Dark's accent on its chrome: the ring the bar used to force on a light strip, where it reads 2.2. The
+     * strip is the group's `surface` and the ring its `accent`, so the rest of the group is Light's, unchanged.
+     */
+    private fun lightWithAFaintAccent(): VeloColors {
+        val l = VeloPalettes.light
+        val c = l.chrome
+        val chrome = SurfaceColors(
+            surface = c.surface, text = c.text, secondary = c.secondary, disabled = c.disabled,
+            glass = c.glass, glassEdge = c.glassEdge, onGlass = c.onGlass, glassSelected = c.glassSelected,
+            selected = c.selected, divider = c.divider, accent = VeloPalettes.dark.chrome.accent, onAccent = c.onAccent,
+            ok = c.ok, warning = c.warning, danger = c.danger, dangerText = c.dangerText, onDanger = c.onDanger,
+            selectedEdge = c.selectedEdge, raised = c.raised, textOnRaised = c.textOnRaised, actionText = c.actionText,
+            placeholder = c.placeholder, focus = c.focus, fieldFocus = c.fieldFocus, sliderKnob = c.sliderKnob, sliderKnobEdge = c.sliderKnobEdge,
+        )
+        return VeloColors(
+            dark = l.dark, backdrop = l.backdrop, sidebar = l.sidebar, chrome = chrome, overlay = l.overlay, sheet = l.sheet,
+            settingsNav = l.settingsNav, overlayAnchor = l.overlayAnchor, overlayLight = l.overlayLight, overlayTint = l.overlayTint,
+            scrim = l.scrim, paneFocus = l.paneFocus, search = l.search,
+        )
+    }
 
     // Exercise the actual cap and, separately, the shadow fed by the hosted content's cell rectangles.
     private fun checkFocus(hosted: Boolean) {
@@ -257,18 +282,22 @@ class WorkspaceAppearanceTest {
         val target = if (hosted) compose.onNodeWithTag(keyTestTag("Backspace", "surface"), true)
             else compose.onNodeWithTag(keyTestTag("Backspace"), true).onParent()
         target.performSemanticsAction(SemanticsActions.RequestFocus)
-        val dark = pixels("strip")
-        assertTrue(KeyCapColors.strip.toArgb() in dark)
-        assertTrue(VeloPalettes.dark.chrome.focus.toArgb() in dark)
-        fun key() = target.captureToImage().toPixelMap().buffer
-        val darkKey = key()
-        assertTrue(VeloPalettes.dark.chrome.focus.toArgb() in darkKey)
-        compose.runOnIdle { colors = VeloPalettes.light; state.colors = colors }
-        target.assertIsFocused()
-        // The backdrop around the bar follows the appearance (#1113); the strip, the key and its ring stay as they were.
-        assertTrue("the strip keeps its colour on the light backdrop", KeyCapColors.strip.toArgb() in pixels("strip"))
-        assertArrayEquals(darkKey, key())
-        target.performSemanticsAction(SemanticsActions.OnClick)
-        compose.runOnIdle { assertEquals(listOf("Backspace"), sent) }
+        val faint = lightWithAFaintAccent()
+        for (palette in listOf(VeloPalettes.dark, VeloPalettes.light, faint)) {
+            compose.runOnIdle { colors = palette; state.colors = palette }
+            target.assertIsFocused()
+            val strip = palette.chrome
+            val ring = strip.keyRing()
+            val what = if (palette === faint) "a faint accent" else "dark ${palette.dark}"
+            val image = compose.onNodeWithTag("strip", useUnmergedTree = true).captureToImage().toPixelMap()
+            // The fill between the strip's left edge and the first cap, at the middle of the strip's height: clear of the hairline, of the shadow inside its top and of every cap.
+            assertEquals("$what: the strip", strip.surface, image[Math.round(3.5f * compose.density.density), image.height / 2])
+            assertTrue("$what: the ring ${contrast(ring, strip.surface)} on the strip", contrast(ring, strip.surface) >= 3f)
+            val key = target.captureToImage().toPixelMap().buffer
+            assertTrue("$what: the ring on the key", ring.toArgb() in key)
+            if (palette === faint) assertTrue("a faint accent: the ring is the accent corrected, not the accent", strip.accent.toArgb() !in key)
+            target.performSemanticsAction(SemanticsActions.OnClick)
+            compose.runOnIdle { assertEquals("Backspace", sent.last()) }
+        }
     }
 }

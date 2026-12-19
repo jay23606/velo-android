@@ -119,8 +119,14 @@ class Settings internal constructor(
         private set
     var shellIconTheme by mutableStateOf(ShellIconTheme.parse(prefs.getString("shellIconTheme", null)))
         private set
-    /** How the tab overview lays its cards out (Appearance → Interface → Overview); phone only, not sent with `app.setting`. */
+    /** How the tab overview lays its cards out (Interface → Overview); phone only, not sent with `app.setting`. */
     var overviewLayout by mutableStateOf(OverviewLayout.parse(prefs.getString("overviewLayout", null)))
+        private set
+    /** Whether the tab overview shows the New Tab card (Interface → Overview); phone only, not sent with `app.setting`. */
+    var overviewNewTabCard by mutableStateOf(prefs.getBoolean("overviewNewTabCard", false))
+        private set
+    /** Whether the tab overview shows the New Session chip (Interface → Overview); phone only, not sent with `app.setting`. */
+    var overviewNewSessionChip by mutableStateOf(prefs.getBoolean("overviewNewSessionChip", false))
         private set
     /** What closing a session's last tab does (Workspace → Tabs & splits → Session on last tab closed); phone only, not sent with `app.setting`. */
     var lastTabClose by mutableStateOf(LastTabClose.parse(prefs.getString("lastTabClose", null)))
@@ -358,6 +364,8 @@ class Settings internal constructor(
     /** Commits synchronously. On failure the previous choice remains in effect. */
     internal fun saveAppColorScheme(value: AppColorScheme): Boolean = AppColorScheme.save(prefs, value)
     fun saveOverviewLayout(v: OverviewLayout) { overviewLayout = v; prefs.edit().putString("overviewLayout", v.saved).apply() }
+    fun saveOverviewNewTabCard(on: Boolean) { overviewNewTabCard = on; prefs.edit().putBoolean("overviewNewTabCard", on).apply() }
+    fun saveOverviewNewSessionChip(on: Boolean) { overviewNewSessionChip = on; prefs.edit().putBoolean("overviewNewSessionChip", on).apply() }
     fun saveLastTabClose(v: LastTabClose) { lastTabClose = v; prefs.edit().putString("lastTabClose", v.saved).apply() }
     fun saveUndoCloseLasts(v: UndoCloseLasts) { undoCloseLasts = v; prefs.edit().putString("undoCloseLasts", v.saved).apply() }
     fun saveAutoBalanceSplits(on: Boolean) { autoBalanceSplits = on; prefs.edit().putBoolean("autoBalanceSplits", on).apply() }

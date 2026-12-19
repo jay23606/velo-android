@@ -24,6 +24,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
@@ -189,7 +190,7 @@ class PaneDragStillTest {
     }
 
     /** The stage, shut, as the workspace draws it when a pane's handle is pressed. */
-    private fun stage(): HostConnection {
+    private fun stage(showNewTabCard: Boolean = true): HostConnection {
         val c = fakeConnection(ApplicationProvider.getApplicationContext(), state).also { conn = it }
         compose.setContent {
             val context = LocalContext.current
@@ -209,7 +210,7 @@ class PaneDragStillTest {
                         val strip = remember { StripSource(remotes = { emptyList() }, showElsewhere = { _, _ -> }, rename = { _, _ -> }, close = { _, _ -> }) }
                         if (selected != null) TabStage(c, now, selected, overview, now.focused, VeloTheme.sizes.gap, VeloTheme.radii.pane, input,
                             controls = true, haptics = false, handles = null, strip = strip, onFocus = {}, onDismiss = {}, onMoved = { _, _, _ -> },
-                            grid = false, fontSize = 13f)
+                            grid = false, fontSize = 13f, showNewTabCard = showNewTabCard)
                     }
                 }
             }
@@ -418,5 +419,24 @@ class PaneDragStillTest {
         // Fitted to the height, the picture keeps the pane's proportions.
         val still = checkNotNull(drawn().still) { "no picture in the ghost" }
         assertEquals(0.2f, (still.width + 1f) / (still.height + 1f), 0.03f)
+    }
+
+    @Test fun theMovesNewTabDropTargetStaysWhenTheOverviewNewTabCardIsOff() {
+        val c = stage(showNewTabCard = false)
+        compose.runOnIdle { assertTrue(overview.startPaneMove(c.state.windows, c.connected, "block:a1", root = null)) }
+        settle()
+        compose.runOnIdle {
+            assertEquals("the move keeps its New Tab place", 7, overview.places.own)
+            overview.scrollBy(1_000_000f)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("New Tab").assertExists()
+        compose.runOnIdle {
+            val stage = checkNotNull(overview.stage)
+            val index = overview.places.own - 1
+            val box = cardBox(index, overview.drawnAnchor, overview.progress, overview.scroll, stage)
+            overview.paneFinger = Offset((box.left + box.right) / 2f, (box.top + box.bottom) / 2f)
+            assertEquals(MovePlace.NewTab, moves(c).target()?.place)
+        }
     }
 }

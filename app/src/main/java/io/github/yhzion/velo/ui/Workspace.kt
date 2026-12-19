@@ -163,7 +163,9 @@ internal fun Workspace(
     // states without their titles: it is worked out again only when a remote, a session or a tab comes or goes, and
     // only while something reads it (the open row).
     val globalOrder = remember(app) {
-        derivedStateOf { app.globalTabs.order(globalInput(app.rows, { app.ownConnection(it)?.steady }, app.activeRemote?.id, newTabs = true)) }
+        derivedStateOf {
+            app.globalTabs.order(globalInput(app.rows, { app.ownConnection(it)?.steady }, app.activeRemote?.id, newTabs = s.overviewNewTabCard))
+        }
     }
     // The rail's window wheel walks the same order, without New Tab cards (#510).
     val wheelOrder = remember(app) {
@@ -1353,6 +1355,7 @@ internal fun Workspace(
                                 LocalPaneTapOpensKeyboard provides !s.keyboardButtonOnly, LocalPaneSearch provides paneSearch) {
                                 TabStage(conn, state, window, overview, focused, gap, radius, input, controls = !covered, haptics = s.haptics,
                                     grid = s.overviewLayout == OverviewLayout.Grid, fontSize = s.fontSize, railOnLeft = railOnLeft,
+                                    showNewTabCard = s.overviewNewTabCard, showNewSessionChip = s.overviewNewSessionChip,
                                     handles = paneHandles.takeIf { showsMoveHandle(state.windows) && conn.connected }, strip = strip,
                                     // A card flown away replaces the move's notice: what comes next is its close's.
                                     onDismiss = { id ->
@@ -1377,6 +1380,7 @@ internal fun Workspace(
                     if (emptyRow && !overview.forMove) key(conn) {
                         TabStage(conn, state, null, overview, focused, gap, radius, input, controls = !covered, haptics = s.haptics,
                             grid = s.overviewLayout == OverviewLayout.Grid, fontSize = s.fontSize, railOnLeft = railOnLeft,
+                            showNewTabCard = s.overviewNewTabCard, showNewSessionChip = s.overviewNewSessionChip,
                             handles = null, strip = strip, onDismiss = {}, onMoved = { _, _, _ -> }, onFocus = {})
                     }
                     // Another session chosen in the overview (#229): the server drops the shown session's view
@@ -1390,7 +1394,7 @@ internal fun Workspace(
                         // here is for the while the view of a session asked for is on its way, and for a shown tab that
                         // draws no pane.
                         if (window != null || !emptyRow) {
-                            SessionStrip(strip, overview, Modifier.align(Alignment.TopCenter))
+                            SessionStrip(strip, overview, Modifier.align(Alignment.TopCenter), showNewSession = s.overviewNewSessionChip)
                             // The view asked for is still on its way (#247): the tab this overview closed is said to be
                             // closed here, not later under another session's row.
                             if (state.windows.isEmpty()) {
@@ -1435,12 +1439,26 @@ internal fun Workspace(
                         captionGaveWayUnderHinge, it.size.height / density.density, captionRoom.intValue / density.density)
                 })
                 CaptionPlace({ squeezed && captionGaveWay || hingeSqueezed && captionGaveWayUnderHinge }) {
-                    ShownCaption(conn, connected, host = hostLabel,
-                        modifier = Modifier.onSizeChanged { captionRoom.intValue = it.height }.then(captionSlot(gap)),
-                        compact = compactStyle, notification = notification,
-                        // On a narrow screen (a folded phone, a split-screen half) the minimap lists the minimized panes too, opened on this device alone (#667).
-                        minimized = if (compact) minimizedTerminals else emptyList(), local = openLocalView,
-                        viewLocal = { localView = it })
+                    if (overviewVisible) {
+                        if (captionRoom.intValue == 0) {
+                            // First composition while the overview is open: measure the hidden caption so the stage keeps its height.
+                            ShownCaption(conn, connected, host = hostLabel, hidden = true,
+                                modifier = Modifier.onSizeChanged { captionRoom.intValue = it.height }.then(captionSlot(gap)),
+                                compact = compactStyle, notification = notification,
+                                minimized = if (compact) minimizedTerminals else emptyList(), local = openLocalView,
+                                viewLocal = { localView = it })
+                        } else {
+                            // Keep the caption's room without composing it: no text or activity reaches the screen reader.
+                            Spacer(Modifier.height(with(density) { captionRoom.intValue.toDp() }))
+                        }
+                    } else {
+                        ShownCaption(conn, connected, host = hostLabel,
+                            modifier = Modifier.onSizeChanged { captionRoom.intValue = it.height }.then(captionSlot(gap)),
+                            compact = compactStyle, notification = notification,
+                            // On a narrow screen (a folded phone, a split-screen half) the minimap lists the minimized panes too, opened on this device alone (#667).
+                            minimized = if (compact) minimizedTerminals else emptyList(), local = openLocalView,
+                            viewLocal = { localView = it })
+                    }
                 }
                 if (keyBarShown) {
                     // The Arrows key's hold is the settings' (#792); the choice that keeps the phone's own long-press
@@ -2058,7 +2076,7 @@ private data class UploadToastKey(val said: String)
 @Composable
 private fun ShownCaption(
     conn: HostConnection, connected: Boolean, host: String, modifier: Modifier, compact: Boolean, notification: PaneNotificationGate?,
-    minimized: List<String>, local: String?, viewLocal: (String?) -> Unit,
+    minimized: List<String>, local: String?, viewLocal: (String?) -> Unit, hidden: Boolean = false,
 ) {
     // Derived: a title that leaves the tab's row as it was (a tab named by its label) composes nothing again.
     val row by remember(conn) {
@@ -2081,8 +2099,8 @@ private fun ShownCaption(
             }
         }
     }
-    PaneCaption(row, connected, conn.activityReadState, host = host, modifier = modifier, compact = compact,
-        zoom = zoom, paneName = { block -> conn.state.let { s -> shownWindow(s)?.let { zoomPaneName(s, it, block) }.orEmpty() } },
+    PaneCaption(row, connected, conn.activityReadState, host = host, modifier = modifier, compact = compact, hidden = hidden,
+        zoom = if (hidden) null else zoom, paneName = { block -> conn.state.let { s -> shownWindow(s)?.let { zoomPaneName(s, it, block) }.orEmpty() } },
         paneResumes = { block -> conn.state.let { s -> shownWindow(s)?.let { zoomPaneResumeLine(s, it, block) } } },
         // A zoom moves the focus, so it leaves the pane a notification opened, as a tap on another pane does.
         onZoom = { block ->

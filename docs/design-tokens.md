@@ -92,8 +92,9 @@ The app has six surface groups, and all of them follow the resolved appearance: 
 `backdrop` and `sidebar` as well as `chrome`, `overlay` and `sheet`.
 The expanded Settings column uses `settingsNav`. It is the workspace sidebar in Dark, and in
 Light a group of its own with the sidebar's colours. Keycaps and terminal search colours remain
-independent of the app scheme. The pane focus has a value for each appearance, because it is
-composited over the backdrop. The splash and the start screen keep the dark sidebar's colours in both.
+independent of the app scheme; the key bar's strip is the chrome surface (#1157). The pane focus
+has a value for each appearance, because it is composited over the backdrop. The splash and the
+start screen keep the dark sidebar's colours in both.
 
 Ruling since 2026-12-19 (#1113): the workspace `backdrop` and `sidebar` follow the resolved
 appearance. Source: the [Rex for iOS changelog](https://www.superlogical.com/rex/changelog?platform=ios),
@@ -314,7 +315,6 @@ the key layout rules' answer (`KeyLayoutRules.group`, the core's `Group`; `remem
 | `modifier` | Ctrl, Alt, Shift | `#5A5C62` → `#56585E` | `#3C3D42` → `#333438` | `#F4F4F4` | white 8 % |
 | `navigation` | Left, Down, Up, Right, Arrows, Home, End, PgUp, PgDn | `#D4D3CF` → `#CDCCC8` | `#9C9B97` → `#8A8985` | `#1A1A1C` | white 35 % |
 | `latched` | an armed Ctrl, Alt or Shift, and a locked one (#654) | `#86ABF6` → `#7FA6F5` | `#3F5E9C` → `#334E84` | `#0B0C11` | none: it is down |
-| `strip`, `stripEdge` | the strip under the caps | `#111214` | a 1 dp hairline `#26272B` | | a shadow inside its top, black 60 %, 2 dp |
 | `mark` | the Keyboard settings' marks on a key while the bar is arranged (#382): a lifted key's outline, the dashes of its slot and of the place it left | `#7FA6F5` | | | |
 
 | `KeyCapShape` | dp at Medium | for |
@@ -324,7 +324,7 @@ the key layout rules' answer (`KeyLayoutRules.group`, the core's `Group`; `remem
 | `restTop`, `restBottom` | 1, 4 | The face at rest, from the cap's top and bottom: 3 of the skirt show under it as the front wall. |
 | `downTop`, `downBottom` | 3, 1 | The face while a finger holds the key or the modifier is armed: 2 lower, the front wall 1. |
 | `legendClear` | 3, at every size | The least room between a legend and the face's sides. A cap is as wide as its legend with this and `faceSide` on each side (`keyLegendPadding`), and at least `key`. |
-| `focusRing`, `focusGap` | 2, 1 | The accent ring around the cap with the keyboard's focus, and its distance from the skirt. |
+| `focusRing`, `focusGap` | 2, 1 | The ring around the cap with the keyboard's focus, the chrome accent as it reads on the strip (below, #1157), and its distance from the skirt. |
 
 - **Face.** Matte: top to bottom the face's lightness (HSL) drops by 1.2 % on a base key, 1.6 % on a modifier, 2.2 % on Esc and 2.75 % on a navigation key, and a 1 dp light along its top and a 1 dp shade along its bottom (black 18 %). Held
   or armed, the light gives way to the shadow of the skirt's rim (black 35 %, 2 dp) and the bottom
@@ -333,6 +333,21 @@ the key layout rules' answer (`KeyLayoutRules.group`, the core's `Group`; `remem
   tile, as the boards lay it), at 7 % with the overlay blend, each key showing its own patch of it.
 - **Skirt.** A shadow on the strip (`0 1 1.5` black 75 %, `0 0.5 0.5` while down) and a 0.5 dp ring
   of black 60 %.
+- **The strip** (#1157, ruling since 2026-12-19). The strip the caps stand on is not a keycap's:
+  it is the app's chrome, `VeloTheme.colors.chrome`, the group of the pane header and the rail.
+  Its `surface` is the fill (Dark `#0F1015`; the shipped Light `#F0F2F6`, where L20 reads
+  `#F9F9F9`), a hairline of its `divider` runs around it, and the shadow inside its top is black
+  at 60 % on the dark strip and at 12 % on a light one, where 60 % would be a band half way to
+  black; 12 % is as deep as the light strip's hairline. The bar's scroll fades are of the same
+  fill. Until this ruling the strip was `#111214` with a `#26272B` hairline in both appearances
+  (`KeyCapColors.strip`, `stripEdge`), a dark band at the bottom of a light screen.
+- **Focus ring.** The ring of the key with the keyboard's focus, drawn by the bar and by the
+  hosted bar's shadow alike, is the chrome `accent` moved in its HSL lightness, hue and
+  saturation kept, until it reaches 3:1 on the strip (`SurfaceColors.keyRing`). Dark's `#7FA6F5`
+  reaches 7.9 and Light's `#205CC1` 5.6 as they are; the fixed `#7FA6F5` the bar drew in both
+  appearances reads 2.2 on the light strip. The caps keep their one look on either strip: on
+  Light's their skirts stand off it by 7.2 (Esc), 15.7 (base), 11.1 (modifier), 3.1 (navigation)
+  and 7.3 (latched).
 - **Legends.** `ESC`, `CTL` and `ALT` are words in JetBrains Mono SemiBold 11 (`type.key`, the face
   `fonts/JetBrainsMono-SemiBold.ttf`), 0.02 em between letters; every other key is an icon of
   `iconInline`, Home and End as arrows into a corner, Arrows as the four arrows' heads pointing out from
@@ -863,8 +878,8 @@ Each reads the colours of the surface it is on. Every icon-only control takes a
 | Button inside a row | `RowIconButton(icon, contentDescription: String, onClick, modifier = Modifier, enabled = true)` | the 36 dp chevron and `…` boxes of `HostHeader` (`ui/Sidebar.kt:327,333`) |
 | Section header | `SectionHeader(text: String, modifier = Modifier, onClick: (() -> Unit)? = null, onClickLabel: String? = null, trailing: (@Composable RowScope.() -> Unit)? = null)` | the session label and "FOUND ON TAILNET" texts (`ui/Sidebar.kt:190,210`), `Section` (`ui/SettingsScreen.kt:94`) |
 | Status mark | `StatusMark(status: Status, contentDescription: String, modifier = Modifier, icon: ImageVector? = null)`, `enum class Status { Ok, Warning, Danger, Active, Off }` | `ConnectionDot` (`ui/Sidebar.kt:354`), the node's dot in `DeviceHeader` (`:286-288`), the activity dot (`:366-369`), `LinkGlyph` (`ui/Rail.kt:50`, with `icon`). A dot or a glyph; it takes no tap |
-| Key cap | `KeyCap(label: String, onClick, modifier = Modifier, armed = false, contentDescription: String? = null, enabled = true, holdRepeat = false, onRepeat = onClick, capInsets = PaddingValues(), capModifier = Modifier, group: KeyCapGroup = rememberKeyCapGroup(label), sticky = false, onTouch: (KeyTouch) -> Unit = {}, shown: ShownTap? = null)`, `enum class KeyTouch { Down, Up, Cancel }`, `class ShownTap { val held; fun down(); fun up(sinceMillis: Long? = null) }` | the key `Box` of `KeyBar`; a Velo keycap in its group's tone (`KeyCapColors`, `KeyCapShape`, #381). The face goes down from the cap's own pointer input, in the frame after the touch, and stays down while `armed` (Ctrl waiting for its letter, in the latched blue); a modifier locked by a double tap (#654) is drawn the same, and `KeyBar` gives its cap the state description "Locked". `onTouch` tells the finger's down, up and cancel. A `sticky` key (a modifier) starts its way up once `armed` is known. An arrow's glyph is drawn and `label` is spoken; `enabled` false (the panes' input is paused) draws the whole cap at `pausedAlpha` and takes no tap; the keyboard's focus is a ring of `accent`. While its `shown` tap is held the face is drawn held with no finger on it; `up(sinceMillis)` starts its way back at once, counted from that moment as a finger's leaving is, with no composition between (the Keyboard settings' answering tap, #402) |
-| Key bar strip | `KeyStrip(modifier = Modifier, radius = radii.pane, content: @Composable RowScope.() -> Unit)` | the `BoxWithConstraints` of `KeyBar`; `KeyCapColors.strip` with its hairline and the shadow inside its top, at least `keyBar` high, rounded as the pane card is; the keys bring the padding, and the two rows, the scrolling and the fades stay with `KeyBar` |
+| Key cap | `KeyCap(label: String, onClick, modifier = Modifier, armed = false, contentDescription: String? = null, enabled = true, holdRepeat = false, onRepeat = onClick, capInsets = PaddingValues(), capModifier = Modifier, group: KeyCapGroup = rememberKeyCapGroup(label), sticky = false, onTouch: (KeyTouch) -> Unit = {}, shown: ShownTap? = null)`, `enum class KeyTouch { Down, Up, Cancel }`, `class ShownTap { val held; fun down(); fun up(sinceMillis: Long? = null) }` | the key `Box` of `KeyBar`; a Velo keycap in its group's tone (`KeyCapColors`, `KeyCapShape`, #381). The face goes down from the cap's own pointer input, in the frame after the touch, and stays down while `armed` (Ctrl waiting for its letter, in the latched blue); a modifier locked by a double tap (#654) is drawn the same, and `KeyBar` gives its cap the state description "Locked". `onTouch` tells the finger's down, up and cancel. A `sticky` key (a modifier) starts its way up once `armed` is known. An arrow's glyph is drawn and `label` is spoken; `enabled` false (the panes' input is paused) draws the whole cap at `pausedAlpha` and takes no tap; the keyboard's focus is a ring of the chrome `accent` as it reads on the strip (#1157). While its `shown` tap is held the face is drawn held with no finger on it; `up(sinceMillis)` starts its way back at once, counted from that moment as a finger's leaving is, with no composition between (the Keyboard settings' answering tap, #402) |
+| Key bar strip | `KeyStrip(modifier = Modifier, radius = radii.pane, content: @Composable RowScope.() -> Unit)` | the `BoxWithConstraints` of `KeyBar`; the chrome surface's fill (`VeloTheme.colors.chrome.surface`) with a hairline of its divider and the shadow inside its top (#1157), at least `keyBar` high, rounded as the pane card is; the keys bring the padding, and the two rows, the scrolling and the fades, of the same fill, stay with `KeyBar` |
 | Button | `VeloButton(text: String, onClick, modifier = Modifier, kind: ButtonKind = ButtonKind.Secondary, enabled = true, small = false, icon: Painter? = null, iconAtEnd = false, row = false, danger = false, tag: String? = null)`, `enum class ButtonKind { Primary, Secondary, Destructive, Text }` | Controls board: Primary is the accent's fill (one per screen), Secondary glass with a rim, Destructive a red rim at 50 % with `dangerText`, Text the accent's words (44 high, 8 at each side; 12 with `row`). Not enabled: the `selected` fill with `disabled` words. `small` is the 40 high button of a list row; `row` the 44 high one at the end of a settings row (Rename, Copy). `danger` sets a Text button's words in `dangerText` (Remove). Words and `row` buttons lay out at their height; the others at 48. Compose's hit testing gives every button a 48 dp touch target; the caller's modifier (a test tag, semantics) applies inside it, to the button drawn. `tag` names the drawn button |
 | Update dot | `AttentionBadge(tint: Color, modifier = Modifier, ring: Color = VeloTheme.surface.surface)` | a flat dot in a 2 ring of what it sits on (Controls board, sample-update-dot); size it with `sizes.dot` |
 | State chip | `StateChip(text: String, status: Status, modifier = Modifier)` | a state in words on a 12 % tint of its colour, with its dot (Controls board: Connected) |
