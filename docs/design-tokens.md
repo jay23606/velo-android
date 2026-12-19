@@ -94,7 +94,8 @@ The expanded Settings column uses `settingsNav`. It is the workspace sidebar in 
 Light a group of its own with the sidebar's colours. Keycaps and terminal search colours remain
 independent of the app scheme; the key bar's strip is the chrome surface (#1157). The pane focus
 has a value for each appearance, because it is composited over the backdrop. The splash and the
-start screen keep the dark sidebar's colours in both.
+start screen keep the dark sidebar's colours in both. With Tint with theme on, `backdrop`, `sidebar`,
+`chrome` and `settingsNav` also take the colours of the terminal look of the appearance (Tint with theme, below).
 
 Ruling since 2026-12-19 (#1113): the workspace `backdrop` and `sidebar` follow the resolved
 appearance. Source: the [Rex for iOS changelog](https://www.superlogical.com/rex/changelog?platform=ios),
@@ -122,22 +123,69 @@ a finger is on it, and the role changes as soon as another look is applied in Se
 Limitation, Server colors: there the host chooses the terminal's colours and the app cannot read
 them, so the mark is the appearance's own backdrop text at 0.55. It reads on a terminal of the app's
 family (Dark: 6.25 on black; Light: 3.85 on white) and is lost on one of the other family (Dark:
-1.00 on white; Light: 1.10 on black). This stays until each color scheme is paired with a look of its
-family (#1115, #1116), which is the default path; until then a person on Server colors who sees no
-handle has a terminal of the other family under it.
+1.00 on white; Light: 1.10 on black). This stays while an appearance uses Server colors, which is how
+both appearances start: #1116 gave Light and Dark a slot each, and only a look applied to an
+appearance ends it there. A person on Server colors who sees no handle has a terminal of the other
+family under it.
 
-The other marks drawn straight over the panes' surfaces keep Dark's ink in both appearances, since
-the terminal's look does not follow the app's: a fast pinch's preview outline (Dark's `paneFocus`,
-4.5 on black; Light's would be 1.7), a pane move's place and the floating panes on a card that shows
-its panes (Dark's backdrop accent and text, 8.0 on black; Light's accent would be 2.5), and the
-terminal-black sample blocks. On a card of glass and on the New Tab card a move's marks follow the
-appearance. The surface-hosted key bar fills its surface with the backdrop, so the strip's rounded
-corners show the backdrop in both appearances.
+The other marks drawn straight over the panes' surfaces still keep Dark's ink in both appearances,
+with Tint with theme on or off, because they read the standard Dark palette and not the root's colours:
+a fast pinch's preview outline (`PreviewEdge`: Dark's `paneFocus`, 4.5 on black; Light's would be 1.7),
+a pane move's place and the floating panes on a card that shows its panes (`moveMarks(keepsSurface =
+true)`: Dark's backdrop accent and text, 8.0 on black; Light's accent would be 2.5), and the
+terminal-black sample blocks. They were made so while the terminal's look did not follow the app's;
+since #1116 it does wherever a look is applied, so giving them the look's colours is a follow-up of
+its own (#1174), not part of #1115. On a card of glass and on the New Tab card a move's marks follow the
+appearance's backdrop, tinted or not. The surface-hosted key bar fills its surface with the backdrop,
+so the strip's rounded corners show the backdrop in both appearances.
 
 Retired ruling, kept as a record and no longer in force: until 2026-12-19 the backdrop and the
 sidebar stayed dark in Light, because in every image, the light ones included, the sidebar, its
 "Search" field and the overview backdrop are black or near-black (L06, L09, D12, MB2). Those images
 predate build 1868.
+
+Tint with theme (#1115): [Settings › Interface › Appearance](settings-design.md#appearance) has a switch of that
+name, captioned "The sidebar and the workspace surfaces take the look’s tint.", kept on the phone and sent to no
+core. With it on, and a look applied to the appearance's slot (#1116), the workspace groups `backdrop`, `sidebar`,
+`chrome` and `settingsNav` (the sidebar's own column) are derived from the look. The sheet, the overlays, the
+terminal search payload and `markOnTerminal` stay as they are, and the keycaps keep their single look. It is on
+where a fresh install started the app and off after an update, so an existing installation's screen does not change
+unasked, and it follows the appearance the app resolves to now: the other appearance's slot is not consulted.
+
+The fills (`surface`, `selected`, `glass`, `glassSelected`, `raised`, `divider`) and the hairline edges (`glassEdge`,
+`selectedEdge`, `sliderKnobEdge`) keep the lightness they have in the standard Light or Dark palette, so the steps
+between surfaces stay (the backdrop a step below the sidebar, both below the pane header), and take the hue and chroma
+of the look's Background, lowered only where sRGB has no room for them:
+a near-black backdrop stays black and a white glass stays white. `text` and `onGlass` are the look's Foreground. The
+accent is the look's Cursor: a look has no accent role, and the Cursor is the one colour besides the ANSI set every
+look names as its own highlight. `onAccent` is the look's Foreground or Background, whichever lets the accent stay
+nearest its own lightness while both read. `focus` and `fieldFocus` are the accent. Every other ink keeps its standard
+colour (`secondary`, `disabled`, the state colours, `dangerText`), and a role a group leaves to another (`textOnRaised`,
+`actionText`, `placeholder`, `sliderKnob`) follows it here too. Two places that read the sheet's ink over the workspace
+now read the surface they sit on, so a tint reaches them: the pane caption (`backdrop.textOnRaised`, which Dark's
+palette now names as the sheet's raised text, so the screen is as before with the tint off) and the minimap's alert
+dots (the chrome glass's own state colours).
+
+A colour that would not read is moved in lightness only (OKLCH, two thousandths at a time, as far as black or white)
+until it reads where it is drawn, measured on the byte a screen holds: `text` 4.5:1 on the surface, the selected row
+and the raised card, and `onGlass` on the glass and its selected cell; the accent 4.5:1 as text on the surface and
+the selected row (the pane caption, the activity reason) and 3:1 as a mark on the raised card and the glass; the
+state colours 3:1 on the surface, the selected row, the raised card and the glass; `onAccent` and `onDanger` 4.5:1
+on their fills; dividers at least 1.2:1 against the surface, the selected row and the raised card. `text` and the
+inks that keep their own colour move toward black under a light look and toward white under a dark one, the way the
+look's own text does; a divider and the accent move to the nearer side that reads, or the one that comes nearest;
+`onAccent` and `onDanger` move away from their fill; `disabled` is not moved at all. The backdrop's
+glass (the overview's rail discs) carries glyphs only, so nothing is asked of text there and its `onGlass` keeps its
+standard colour. `paneFocus` is the accent at 70 % over the backdrop, strengthened until it reaches 3:1 there.
+Server colors in the slot has nothing to take, so the standard Light or Dark tokens stay and the row says
+"Tint has no effect while this appearance uses Server colors." `TintTest` holds these floors for the four groups
+under the eight built-in looks and four saved ones, and that a light look leaves the workspace light and a dark
+one dark.
+
+Under the built-in looks with the switch on, measured by `TintTest`: Linen gives Light a `sidebar` surface of `#F3EBDD`
+and a `chrome` surface of `#F9F1E3` with the text `#392F28` and the accent `#8D4324`; Harbor gives Dark a `sidebar`
+surface of `#020D1B` and a `chrome` surface of `#05111F` with the text `#DCEAF6` and the accent `#7DF4DA`; Paper leaves
+the fills grey (`#ECECEC` for the `sidebar`) and every dark look leaves the backdrop black.
 
 What the unit test `TokensContrastTest` holds, in both appearances and for every group, and for
 the raised card on the sheet and on the sidebar: text, secondary text and destructive text
@@ -295,7 +343,7 @@ The expanded navigation column has a `#E7ECF4` fill.
 | `scrim` | Laid over everything behind an open overlay. | `#000000` at 45 % | Tokens and Overlays boards (AK against PK read 40 %) | `#000000` at 23 % | M03 against M01: the pane behind the menu is dimmed by black at 23 % |
 | `raised` | A card that stands out of the sheet or the start screen. | `#15171D` | Tokens board "raised", the one value the redesign adds | `#FFFFFF` | derived: a step lighter than chrome |
 | `textOnRaised` | A paragraph in a card or a dialog. | `#C2C3C9` | Tokens board "textOnRaised", the overlay's secondary | `#3C3C40` | derived |
-| `paneFocus` | The edge of the pane that takes the keys. | `#7FA6F5` at 70 % | derived: chrome's accent at 70 %, the strength the app uses today | `#63A2F6` at 70 % | derived: the backdrop's accent at 70 %, as Dark's strength; chrome's #336FB1 reads 2.46 on black |
+| `paneFocus` | The edge of the pane that takes the keys. With Tint with theme on, both are the accent at 70 % over the backdrop, strengthened until it reaches 3:1 there (Tint with theme, above). | `#7FA6F5` at 70 % | derived: chrome's accent at 70 %, the strength the app uses today | `#1D4B93` at 70 % | derived (#1113): the light sidebar's accent at Dark's strength; chrome's #205CC1 reaches only 2.93 over the light backdrop |
 | `markOnTerminal` | The pane handle's pill, the corner grip's arc and a torn pane's pill, drawn over the terminal (#1153). | the applied terminal look's Foreground at 55 % | derived: as strong as it takes to reach 3:1 on the look's Background; under Server colors `#FFFFFF` at 55 %, the backdrop's text | the applied terminal look's Foreground at 55 % | derived: the same; under Server colors `#171C26` at 55 %, the backdrop's text |
 
 The Settings categories use 20dp monochrome line icons. The open category takes the

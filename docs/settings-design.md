@@ -16,7 +16,7 @@ The header, detail page and single-column list use the opaque `sheet` surface. T
 
 ### Search and state
 
-**Search** uses the same field as the main sidebar. It sits above the categories in both layouts. `SettingsSearch` matches English and Korean names, synonyms, captions, fixed hints and locations, ranking exact names first. Results replace the categories, not the open detail on the wide sheet. A hidden choice explains what it needs: **Switch action** goes to **Rail position** until it is Dynamic. Remote settings appear per eligible saved remote (SSH only for routes and host keys), or point to **Add Remote…** when none qualifies. A remote name or address opens that remote's details.
+**Search** uses the same field as the main sidebar. It sits above the categories in both layouts. `SettingsSearch` matches English and Korean names, synonyms, captions, fixed hints and locations, ranking exact names first. A query is also tried without its spaces against a row's lines without theirs, so a line is worded so that it forms no other key across a word boundary: the Tint with theme note once read “does not apply”, which let a search for “tap” find that row. Results replace the categories, not the open detail on the wide sheet. A hidden choice explains what it needs: **Switch action** goes to **Rail position** until it is Dynamic. Remote settings appear per eligible saved remote (SSH only for routes and host keys), or point to **Add Remote…** when none qualifies. A remote name or address opens that remote's details.
 
 A result or `rex://settings` link opens the destination before scrolling. `Modifier.shownSetting` brings the named row into view and briefly marks it, even on a repeat jump. A page-only jump requests the top instead. The old workspace link opens Interface. Legacy row tags follow their controls. For example, `appearance-capsule-corner` reaches Minimized windows and `appearance-keep-screen-on` reaches General › This device. An incoming link waits for open overlays. Escape dismisses the top overlay first, then clears a visible search, goes up a page, returns from a folded category to Home, or closes Settings.
 
@@ -54,9 +54,11 @@ The [concentric corner guidance](https://developer.apple.com/videos/play/wwdc202
 
 **Size** changes interface typography and spacing. The [terminal font size](#typography) has its own control.
 
-**Color scheme** offers Auto, Light and Dark. Auto follows Android's current light or dark appearance. Choosing Auto clears Velo's app override on Android 12 and later. Light and Dark keep the chosen appearance as the system changes. The workspace sidebar, the space between and around the panes and the overview backdrop follow the chosen appearance too, as they do in Rex for iOS since build 1868 (7 November 2026, #1113); until then Velo kept them dark in Light. The splash and the start screen stay dark. Keycaps retain their colors. The [terminal palette](#colors) follows it with one look for Light and one for Dark (#1116). Search highlights are independent of this setting.
+**Color scheme** offers Auto, Light and Dark. Auto follows Android's current light or dark appearance. Choosing Auto clears Velo's app override on Android 12 and later. Light and Dark keep the chosen appearance as the system changes. The workspace sidebar, the space between and around the panes and the overview backdrop follow the chosen appearance too, as they do in Rex for iOS since build 1868 (7 November 2026, #1113); until then Velo kept them dark in Light. The splash and the start screen stay dark. Keycaps retain their colors. The [terminal palette](#colors) follows it with one look for Light and one for Dark (#1116); with **Tint with theme** on, those surfaces take that look's tint (below). Search highlights are independent of this setting.
 
 Velo keeps the saved choice across updates and restores. A fresh install starts on Auto, including a new Android user or work profile that installs an existing package. If no choice is saved, Velo keeps Dark when it detects an upgrade, finds previous Velo data or cannot verify the installation times. The retired `colorScheme` key does not select a mode.
+
+**Tint with theme** says “The sidebar and the workspace surfaces take the look’s tint.” The tint is that of the terminal look applied to the appearance Color scheme resolves to now: among them the pane headers, the key bar, the rail, the space around the panes and behind the tab overview, and the expanded Settings category column take the look's colors, and the focused pane's outline follows. The switch is on where a fresh install started Velo and off after an update, so an existing installation's screen does not change unasked. It stays on this phone; nothing is sent to any core. With Auto it changes with Android, and the other appearance's look is not consulted. While the current appearance uses Server colors there is nothing to take, and the row says “Tint has no effect while this appearance uses Server colors.” Search finds the row under Interface › Appearance by its title and caption, and by the words of that note too: the search catalog lists the note among the row's fixed hints. The Settings page, its menus and dialogs, keycaps and Search highlights keep their own colors. [Design tokens](design-tokens.md) gives the rules.
 
 ### Toolbar
 
@@ -330,7 +332,7 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 | Area | Keys |
 | --- | --- |
-| Interface › Appearance | `uiSize`, `appColorScheme` (`auto`, `light`, `dark`) |
+| Interface › Appearance | `uiSize`, `appColorScheme` (`auto`, `light`, `dark`), `tintWithTheme` |
 | Interface › Toolbar | `railPosition`, `railSwitchAction`, `railOnLeft` |
 | Interface › Toolbar › Customize tabs | `tabIconColorMode`, `shellIconTheme`, `overviewLayout`, `lastTabClose` |
 | Interface › Panes | `paneStyle` |
@@ -370,11 +372,11 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 ## Settings migration table (#1068)
 
-The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 79 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
+The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 82 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
 
 - **Baseline (93)** includes Appearance 19, Workspace 8, Keyboard 20, Notifications 20, Remotes 18 and About 8.
-- **Current catalog (93)** includes Interface 12, Terminal 14, Keyboard 20, Notifications 20, Remote Hosts 18 and General 9.
-- **Additions since baseline.** No catalog entries were added through `0ae1b91f`. Color scheme adds one Interface entry. Terminal palette adds one Terminal entry. Highlight color and Custom color have been retired. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
+- **Current catalog (96)** includes Interface 15, Terminal 14, Keyboard 20, Notifications 20, Remote Hosts 18 and General 9.
+- **Additions since baseline.** No catalog entries were added through `0ae1b91f`. Color scheme adds one Interface entry. Tint with theme adds one Interface entry (#1115). The overview's Show New Tab card and Show New Session chip add two Interface entries (#1126). Terminal palette adds one Terminal entry. Highlight color and Custom color have been retired. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
 
 Each line in the third column pairs a search title with its normal jump tag or a page top. Several titles share a destination. Paths include section headings. Only the [subpages](#page-routes-and-actions-outside-the-catalog) add a Back step. The [preference keys](#preference-keys) stay in their existing stores, with `velo` as the default. Terminal choices apply across this phone's connections.
 
@@ -382,6 +384,7 @@ Each line in the third column pairs a search title with its normal jump tag or a
 | --- | --- | --- | --- | --- |
 | Appearance › Display | Interface › Appearance | Size → `appearance-size` | Phone, `uiSize` | #1085 |
 | New | Interface › Appearance | Color scheme → `appearance-color-scheme` | Phone, `appColorScheme` | New setting |
+| New | Interface › Appearance | Tint with theme → `appearance-tint-with-theme` | Phone, `tintWithTheme` | New setting (#1115) |
 | Appearance › Display | Interface › Panes | Pane style → `appearance-pane-style` | Phone and terminal padding, `paneStyle` | #1085 |
 | Appearance › Display | Theme supplies the focused pane outline | Highlight color and Custom color retired | Phone, `paneHighlight` and `paneHighlightCustom` preserved | #1085 |
 | Appearance › Program icons | Interface › Toolbar › Customize tabs › Tab icons | Show colored icons → `appearance-icon-color`<br>Shell icon color → `appearance-shell-theme` | Phone, `tabIconColorMode`, `shellIconTheme` | #1082 |

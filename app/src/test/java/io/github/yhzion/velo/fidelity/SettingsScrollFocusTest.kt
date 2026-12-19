@@ -206,7 +206,11 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
         fun back() = compose.onNodeWithTag("settings-back").performClick()
         ordered("workspace-rail-position-label", "workspace-rail-switch-action-menu", "workspace-customize-tabs-row",
             "workspace-overview-label", "workspace-overview-new-tab-card-row", "workspace-overview-new-session-chip-row",
-            "appearance-pane-style-label", "workspace-customize-panes-row", "workspace-undo-close-menu")
+            "appearance-pane-style-label", "workspace-customize-panes-row")
+        // The Interface page is taller than the phone since Tint with theme joined its Appearance card (#1115): the last
+        // row joins the reading order once it is scrolled into view.
+        compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo()
+        ordered("workspace-customize-panes-row", "workspace-undo-close-menu")
         assertHidden(view, mapOf("workspace-rail-switch-action-label" to "Switch action"))
 
         compose.onNodeWithTag("workspace-customize-tabs-row").performClick()
@@ -346,12 +350,12 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
             val topPage = tag == "workspace-content"
             if (width == ScanWidth.Phone) {
                 println("$tag at 393dp Medium: ${page.height}")
-                val limit = if (topPage) 960.dp else 720.dp
+                val limit = if (topPage) 1030.dp else 720.dp
                 assertTrue("$tag: ${page.height}", page.height <= limit)
             } else {
                 val viewport = bounds("settings-detail").height
                 val content = page.bottom - bounds("settings-page-title").top
-                val budget = if (topPage) viewport * 1.4f else viewport * 1.1f
+                val budget = if (topPage) viewport * 1.5f else viewport * 1.1f
                 assertTrue("$tag with scrolling title: $content in $viewport", content <= budget)
             }
         }

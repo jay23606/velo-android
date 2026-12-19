@@ -87,6 +87,8 @@ internal enum class AppColorScheme(private val saved: String, val darkOverride: 
             val pending = values[PENDING_AUTO] as? Long
             val strings = if (before is Set<*>) prefs.getStringSet(KEY, null)?.toSet() else null
             val edit = prefs.edit().putString(KEY, choice.saved)
+            // A fresh install starts with Tint with theme on (#1115). An upgrade writes nothing, so it stays off.
+            if (freshInstall != null) edit.putBoolean(TINT_WITH_THEME, true)
             if (pending != null) edit.remove(PENDING_AUTO)
             if (edit.commit()) return true
 
@@ -105,6 +107,8 @@ internal enum class AppColorScheme(private val saved: String, val darkOverride: 
             // If even this commit fails, a later Settings migration can still flush the
             // retry marker with its own changes. Until then it only survives in memory.
             (freshInstall ?: pending)?.let { undo.putLong(PENDING_AUTO, it) }
+            // The tint came with the choice that was not saved: an upgrade or a fallback keeps it off.
+            if (freshInstall != null) undo.remove(TINT_WITH_THEME)
             undo.commit()
             return false
         }

@@ -50,7 +50,8 @@ class AppColorSchemeInstallTest {
         installed(100, 100)
         assertTrue(prefs.all.isEmpty())
         assertEquals(Auto, AppColorScheme.initialize(context))
-        assertEquals(mapOf("appColorScheme" to "auto"), prefs.all)
+        assertEquals(mapOf("appColorScheme" to "auto", TINT_WITH_THEME to true), prefs.all)
+        assertTrue(Settings(prefs).tintWithTheme)
         assertEquals(Auto, Settings(prefs).appColorScheme)
         // Constructing Settings already writes this key, even if the user never changes anything.
         assertTrue(prefs.contains("tailnetControlLocked"))
@@ -61,6 +62,20 @@ class AppColorSchemeInstallTest {
             assertEquals(Auto, Settings(prefs).appColorScheme)
             assertEquals(afterStartup, prefs.all)
         }
+    }
+
+    /** #1115: an upgrade writes nothing for Tint with theme, so it reads off until the person turns it on, and a start never changes that. */
+    @Test fun anUpgradeLeavesTintWithThemeOffUntilThePersonTurnsItOn() {
+        installed(100, 200)
+        prefs.edit().putString("uiSize", "large").commit()
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertEquals(mapOf("uiSize" to "large", "appColorScheme" to "dark"), prefs.all)
+        assertFalse(Settings(prefs).tintWithTheme)
+        Settings(prefs).saveTintWithTheme(true)
+        assertEquals(Dark, AppColorScheme.initialize(context))
+        assertTrue(Settings(prefs).tintWithTheme)
+        Settings(prefs).saveTintWithTheme(false)
+        assertFalse(Settings(prefs).tintWithTheme)
     }
 
     @Test fun aNewProfileInstalledAfterThePackageUpdateKeepsAutoOnRestart() {
@@ -230,7 +245,8 @@ class AppColorSchemeInstallTest {
         installed(first, first)
         assertEquals(expected, AppColorScheme.initialize(profile))
         local.crash()
-        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to expected.name.lowercase()), local.all)
+        assertEquals(mapOf("tailnetControlLocked" to false, "appColorScheme" to expected.name.lowercase()) +
+            if (expected == Auto) mapOf(TINT_WITH_THEME to true) else emptyMap(), local.all)
     }
 
     @Test fun anInitialWriteFailureFallsBackToDarkAndCanBeRetried() {

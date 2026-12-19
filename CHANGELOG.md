@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- In Settings › Interface › Appearance, Tint with theme gives the sidebar and the workspace surfaces the tint of the terminal look. New installs have it on; turn it on after an update.
+
 ### Fixed
 
 - Programs that ask the terminal for its colors, such as omp, now get the applied Terminal palette instead of the server's dark theme, and terminals you stop showing get the server's colors back.
