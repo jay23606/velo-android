@@ -11,6 +11,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Fixed
 
 - Programs that ask the terminal for its colors, such as omp, now get the applied Terminal palette instead of the server's dark theme, and terminals you stop showing get the server's colors back.
+- The two-row key bar preview in Settings › Keyboard fades its scroll edges into the strip's own colour, not the panes' backdrop.
 
 ## 2.49.3 - 2026-12-19
 

@@ -781,8 +781,10 @@ internal fun OneRowPreview(
 
 /** The fade at each edge of the bar that has more keys beyond it, as the workspace's bar has. */
 @Composable
-private fun BoxScope.ScrollFades(scroll: ScrollState, surface: Color = VeloTheme.colors.chrome.surface) {
+private fun BoxScope.ScrollFades(scroll: ScrollState) {
     if (!scroll.canScrollBackward && !scroll.canScrollForward) return
+    // The strip's own surface: the bar and the grid scroll over it, so the ends fade into it (#1157).
+    val surface = VeloTheme.colors.chrome.surface
     val clear = surface.copy(alpha = 0f)
     val toStart = remember(surface) { Brush.horizontalGradient(listOf(surface, clear)) }
     val toEnd = remember(surface) { Brush.horizontalGradient(listOf(clear, surface)) }
@@ -1171,8 +1173,7 @@ internal fun GridEditorPreview(
                 for (part in past) part.place(barWidth, -reach)
             }
         }
-        // The strip scrolls on the panes' backdrop: its ends fade into that.
-        ScrollFades(board.scroll, VeloTheme.colors.backdrop.surface)
+        ScrollFades(board.scroll)
     }
 }
 
