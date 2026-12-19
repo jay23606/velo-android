@@ -46,8 +46,6 @@ private const val PREVIEW_WAIT_MS = 2000L
 /** How quickly a fast pinch's preview comes and goes. derived: the mockup's ease of about a quarter of the way each frame. */
 private const val PREVIEW_STIFFNESS = 1500f
 
-/** No group of the order: what is above the grid's first session ([OverviewState.lined]), so its header is felt as any header is. */
-private const val NO_GROUP = -1
 
 /** The pane a pinch began on and its text scale then. */
 private class PinchFrom(val block: String, val scale: Float)
@@ -299,7 +297,7 @@ internal class OverviewState(
         if (now != null) {
             val row = order.filter { it !in closing }
             // Counted for the row as it is after the drop: `tabs` and rowAnchor() still describe the one before it.
-            val rest = restAfterDrop(scroll, drag.frameAnchor, frame, rowPlaces(row.size), progress, now)
+            val rest = restAfterDrop(scroll, drag.frameAnchor, frame, rowPlaces(row.size, newTabCard), progress, now)
             // The scroll belongs to the place the row is built around after the drop: what the stage asks of the row
             // reads the two together (#531).
             arrangedAnchor = frame
@@ -531,6 +529,8 @@ internal class OverviewState(
         wheelFront = rowAnchor().takeIf { it >= 0 } ?: NoFront
         wheelIndex = if (wheelFront >= 0) around.before.size + wheelFront else -1
         // The strip shows while the wheel turns, its current chip the front card's session (#510): the shown one first.
+        focus = null
+        gridRow = null
         frontSession = if (remote != null && session != null) remote to session else null
         settle(1f, asWheel = true)
         return wheelSlots
@@ -729,7 +729,7 @@ internal class OverviewState(
             endPinch()
             // A row left beside its cards (a card picked while the overview was still opening) rests on one.
             val now = stage
-            if (target == 1f && now != null && !wheel && scroll !in scrollBounds(rowPlaces(tabs.size), rowAnchor(), now)) throwRow(0f)
+            if (target == 1f && now != null && !wheel && scroll !in scrollBounds(rowPlaces(tabs.size, newTabCard), rowAnchor(), now)) throwRow(0f)
         }
     }
 
@@ -989,7 +989,7 @@ internal class OverviewState(
     fun newTab() {
         // Only while the overview is open or opening: a hold now would stop it closing halfway. Not on a row out of
         // sight, and not while a New Tab's wait is still running: one New Tab at a time (#529).
-        if (!isOpen || awaitingRow || !conn.connected || newTabMotion?.isActive == true) return
+        if (!newTabCard || !isOpen || awaitingRow || !conn.connected || newTabMotion?.isActive == true) return
         val session = conn.state.session ?: return
         stayOpen()
         newTabFrom = allTabs.toSet()
@@ -1144,6 +1144,8 @@ internal class OverviewState(
     var order: GlobalOrder = GlobalOrder.Empty
     /** The row's places for [order] around the shown session's own, as [TabStage] drew them last. */
     var places: OrderPlaces = OrderPlaces.alone(1)
+    /** Whether the normal overview's shown-session New Tab card is a place; always true for a pane move's overview. */
+    var newTabCard: Boolean = true
     private var keptOrder: GlobalOrder? = null
     /** A finger has the row: from its first move until the row it let go has come to rest, and shown the card it rests on. */
     private var rowHeld by mutableStateOf(false)
@@ -1181,7 +1183,7 @@ internal class OverviewState(
     private fun frontIndex(): Int? {
         val now = stage ?: return null
         if (now.grid != null || now.drum != null) return null
-        return frontPlace(rowPlaces(tabs.size), rowAnchor(), progress, scroll, now)
+        return frontPlace(rowPlaces(tabs.size, newTabCard), rowAnchor(), progress, scroll, now)
     }
 
     /** The card in front of the row, the one nearest the pane area's middle; null without one. */
@@ -1194,6 +1196,10 @@ internal class OverviewState(
     var frontSession by mutableStateOf<Pair<String, String>?>(null)
         private set
     private var lastFront: Int? = null
+    /** The strip's focus while the overview shows: the front tab (row) or focused row's tabs (grid). */
+    var focus by mutableStateOf<StripFocus?>(null)
+        private set
+    private var gridRow: GridRow? = null
 
     /** What the row's motion is felt as ([RowFeel]); [TabStage] plays it where the Haptic feedback setting is on. */
     var felt: (RowFeel) -> Unit = {}
@@ -1212,50 +1218,61 @@ internal class OverviewState(
             lastFront = null
             return
         }
+        val now = stage
+        if (now?.grid != null) {
+            lastFront = null
+            if (frontSession != null) frontSession = null
+            gridFocused(now, felt)
+            return
+        }
         val index = frontIndex()
         val was = lastFront
         lastFront = index
-        val session = index?.let(::slotAt)?.takeIf { progress > 0f && !wheel }?.let { it.remote to it.session }
+        val slot = index?.let(::slotAt)?.takeIf { progress > 0f }
+        val session = slot?.let { it.remote to it.session }
         if (session != frontSession) frontSession = session
+        val nextFocus = slot?.let { StripFocus(it.remote, it.session, setOfNotNull(it.tab)) }
+        if (nextFocus != focus) focus = nextFocus
+        if (gridRow != null) gridRow = null
         if (felt && index != null && was != null && index != was) {
             this.felt(if (global.rules.feel(groupAt(was), groupAt(index)) == PassFeel.Boundary) RowFeel.Boundary else RowFeel.Tick)
         }
-        lined(felt)
     }
 
     private fun unfront() {
         lastFront = null
-        lastLines = null
+        gridRow = null
         if (frontSession != null) frontSession = null
+        if (focus != null) focus = null
     }
 
-    /** How many of the open grid's lines had passed the strip's bottom edge as it was drawn or moved last ([gridLinesPast]); null without one. */
-    private var lastLines: Int? = null
-
-    /**
-     * The grid moved, or was drawn anew (#509): the lines that passed the strip's bottom edge under the user's hand are
-     * [felt], as the row feels a card that comes in front. A line of cards is a step within its session, felt lightly; a
-     * session's header the step into that session (or back out of it), felt distinctly ([GlobalTabRules.feel]). Several
-     * lines passed in one frame are felt once, distinctly when a header is among them.
-     */
-    private fun lined(felt: Boolean) {
-        val now = stage
-        val lines = if (now?.grid != null && progress > 0f && !wheel) gridLinesPast(rowAnchor(), scroll, now) else null
-        val was = lastLines
-        lastLines = lines
-        if (!felt || now == null || lines == null || was == null || lines == was) return
-        val all = now.measures.grid!!.lines
-        val passed = all.subList(minOf(was, lines).coerceAtMost(all.size), maxOf(was, lines).coerceAtMost(all.size))
-        val boundary = passed.any { line ->
-            val from = when {
-                !line.header -> gridGroup(line.session)
-                line.session > 0 -> gridGroup(line.session - 1)
-                // The first session's header: no session is above it.
-                else -> NO_GROUP
-            }
-            global.rules.feel(from, gridGroup(line.session)) == PassFeel.Boundary
+    /** The grid moved or was drawn anew: its focused row follows the vertical middle; a user's row change is felt. */
+    private fun gridFocused(now: Stage, felt: Boolean) {
+        if (progress <= 0f) {
+            gridRow = null
+            if (focus != null) focus = null
+            return
         }
-        this.felt(if (boundary) RowFeel.Boundary else RowFeel.Tick)
+        val was = gridRow
+        val next = gridFocusedRow(rowAnchor(), scroll, now, was)
+        if (next != was) {
+            gridRow = next
+            if (felt && was != null && next != null) {
+                val boundary = global.rules.feel(gridGroup(was.session), gridGroup(next.session)) == PassFeel.Boundary
+                this.felt(if (boundary) RowFeel.Boundary else RowFeel.Tick)
+            }
+        }
+        val nextFocus = next?.let(::gridFocus)
+        if (nextFocus != focus) focus = nextFocus
+    }
+
+    /** The strip focus of grid row [row]: its session and the tab ids in that row; null when it has no slot. */
+    private fun gridFocus(row: GridRow): StripFocus? {
+        val now = stage ?: return null
+        val cells = now.measures.grid ?: return null
+        val slot = gridSessionSlots(places, now).getOrNull(row.session) ?: return null
+        val range = cells.rowPlaces(row) ?: return null
+        return StripFocus(slot.remote, slot.session, range.mapNotNull { slotAt(it)?.tab }.toSet())
     }
 
     /** The order's group ([GlobalSlot.group]) of the grid's session [session] ([GridMeasures.sessions]): the shown session's for its own. */
@@ -1445,7 +1462,7 @@ internal class OverviewState(
         // A tapped card's overview closes once its tab is selected ([selected]): the landing is kept until then.
         if (landed.slot.session == session && !landed.close) endLanding()
         // A throw that was on its way knew the places by their old numbers: the row rests on the card nearest now.
-        if (moving || scroll !in scrollBounds(rowPlaces(row.size), anchor, stage)) throwRow(0f)
+        if (moving || scroll !in scrollBounds(rowPlaces(row.size, newTabCard), anchor, stage)) throwRow(0f)
     }
 
     /**
@@ -1503,7 +1520,7 @@ internal class OverviewState(
             else throwRow(0f, strays = true)
         }
         // A grid the change left past an end of its content, or whose card is gone, rests within its content.
-        if (gridKept != null && (!gridKept || scroll !in scrollBounds(rowPlaces(row.size), anchor, stage))) throwRow(0f)
+        if (gridKept != null && (!gridKept || scroll !in scrollBounds(rowPlaces(row.size, newTabCard), anchor, stage))) throwRow(0f)
         // The cards of the other sessions as they stand now, for the next time the row is drawn anew ([arrive]); and the
         // card in front among them, which a row drawn anew may have changed without a move.
         arrangedPlaces = places
@@ -1579,11 +1596,11 @@ internal class OverviewState(
         val card = held.first()
         val now = when (val heldSlot = arrangedPlaces.other(card.index)) {
             null -> when (card.index) {
-                arrangedRow.size -> row.size
+                arrangedRow.size -> if (newTabCard) row.size else null
                 in arrangedRow.indices -> row.indexOf(arrangedRow[card.index]).takeIf { it >= 0 }
                     // Gone (#529): the first tab after it in the old row that is still there, or the New Tab card.
                     ?: arrangedRow.drop(card.index + 1).firstNotNullOfOrNull { row.indexOf(it).takeIf { i -> i >= 0 } }
-                    ?: row.size
+                    ?: if (newTabCard) row.size else null
                 else -> null
             }
             // A card of another session: found again by its slot; gone, its session's first card after it.
@@ -1669,12 +1686,12 @@ internal class OverviewState(
         fun at(box: CardBox) = Offset(box.left, if (grid) box.top else 0f)
         val was = if (grid) before else before.mapValues { Offset(it.value.x, 0f) }
         val now = row.withIndex().associate { (index, id) -> id to at(cardBox(index, anchor, progress, scroll, stage)) } +
-            (NEW_TAB_KEY to at(cardBox(row.size, anchor, progress, scroll, stage)))
+            if (newTabCard) mapOf(NEW_TAB_KEY to at(cardBox(row.size, anchor, progress, scroll, stage))) else emptyMap()
         // A dragged card is where the finger holds it ([dragLeft]): only the others slide to open its place.
         for ((id, gap) in rowShifts(was, now)) if (id != tabDrag?.id) slide(id, gap)
         // The card at an end of the row went: the row rests on the card that is the end now, the new-tab card too.
         // Not the wheel's drum: the rail turns it, and a throw would fight the finger.
-        if (!wheel && scroll !in scrollBounds(rowPlaces(row.size), anchor, stage)) throwRow(0f)
+        if (!wheel && scroll !in scrollBounds(rowPlaces(row.size, newTabCard), anchor, stage)) throwRow(0f)
     }
 
     private fun slide(id: String, gap: Offset) {
@@ -1926,11 +1943,11 @@ internal class OverviewState(
         val grid = now.grid
         val own = when {
             tabDrag == null -> null
-            now.row != null -> scrollBounds(rowPlaces(tabs.size), rowAnchor(), now.copy(row = null))
-            grid != null && grid.headed -> cardScroll(0, rowAnchor(), now)..cardScroll((rowPlaces(tabs.size) - 1).coerceAtLeast(0), rowAnchor(), now)
+            now.row != null -> scrollBounds(rowPlaces(tabs.size, newTabCard), rowAnchor(), now.copy(row = null))
+            grid != null && grid.headed -> cardScroll(0, rowAnchor(), now)..cardScroll((rowPlaces(tabs.size, newTabCard) - 1).coerceAtLeast(0), rowAnchor(), now)
             else -> null
         }
-        val bounds = own?.let { minOf(it.start, scroll)..maxOf(it.endInclusive, scroll) } ?: scrollBounds(rowPlaces(tabs.size), rowAnchor(), now)
+        val bounds = own?.let { minOf(it.start, scroll)..maxOf(it.endInclusive, scroll) } ?: scrollBounds(rowPlaces(tabs.size, newTabCard), rowAnchor(), now)
         // The grid's pull past its top or bottom is felt as the row's is (#509).
         if (pull && now.drum == null) {
             rowHeld = true
@@ -1975,7 +1992,7 @@ internal class OverviewState(
         }
         if (turned == 0) return true
         val anchor = rowAnchor()
-        val places = rowPlaces(tabs.size)
+        val places = rowPlaces(tabs.size, newTabCard)
         val range = rowRange(places, now)
         val at = wheelAim?.takeIf { rowMoving } ?: frontPlace(places, anchor, progress, scroll, now)
         val to = at + turned
@@ -2063,7 +2080,7 @@ internal class OverviewState(
     }
 
     fun rowBounds(): ClosedFloatingPointRange<Float> = stage?.let {
-        scrollBounds(rowPlaces(tabs.size), rowAnchor(), it)
+        scrollBounds(rowPlaces(tabs.size, newTabCard), rowAnchor(), it)
     } ?: (0f..0f)
 
     /**
@@ -2074,7 +2091,7 @@ internal class OverviewState(
         val now = stage ?: return false
         if (!isOpen || delta == 0f) return false
         val from = rowAnchor()
-        val places = rowPlaces(tabs.size)
+        val places = rowPlaces(tabs.size, newTabCard)
         // The new-tab card is a place too: the last step reaches it.
         val next = readerStep(scroll, forward = delta > 0f, places, from, progress, now) ?: return false
         throwRow(0f, to = cardScroll(next, from, now), lands = true)
@@ -2090,7 +2107,7 @@ internal class OverviewState(
      */
     fun throwRow(velocity: Float, to: Float? = null, lands: Boolean = false, strays: Boolean = false) {
         val now = stage ?: return
-        val rest = to ?: restingScroll(scroll, velocity, rowPlaces(tabs.size), rowAnchor(), now)
+        val rest = to ?: restingScroll(scroll, velocity, rowPlaces(tabs.size, newTabCard), rowAnchor(), now)
         rowMotion?.cancel()
         if (!lands) rowHeld = false
         // The pull at an end was this gesture's: the next one feels the end anew.

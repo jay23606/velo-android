@@ -202,4 +202,18 @@ class GlobalTabsTest {
         assertEquals(HapticFeedbackConstants.CONTEXT_CLICK, passFeedback(PassFeel.Boundary, 33))
         assertEquals(wheelTickFeedback(33), passFeedback(PassFeel.Tick, 33))
     }
+
+    @Test
+    fun aZeroCardShownSessionKeepsOtherSessionsCardsAfterItWithNoPlacesOfItsOwn() {
+        val order = GlobalOrder(listOf(
+            GlobalSlot("r", "b", "b1", 0), GlobalSlot("r", "b", "b2", 0), GlobalSlot("r", "c", "c1", 1),
+        ), -1)
+        val places = orderPlaces(order, "r", "a", own = 0)
+        assertEquals(0, places.own)
+        assertEquals(emptyList<GlobalSlot>(), places.before)
+        assertEquals(listOf("b", "b", "c"), places.after.map { it.session })
+        assertEquals(0, places.first)
+        assertEquals(2, places.last)
+        assertEquals("b1", places.other(0)?.tab)
+    }
 }

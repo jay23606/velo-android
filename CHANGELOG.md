@@ -4,6 +4,16 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- In Settings > Interface > Overview, choose the tab preview layout and show or hide the overview’s New Tab cards and New Session chip on this phone.
+
+### Changed
+
+- In the tab overview, the session strip lights the focused card in row layout and the row nearest the middle in grid layout; grid haptics follow that row.
+- The pane caption stays hidden while the tab overview is open.
+- In the tab overview, when New Tab cards are hidden, sessions with no tabs add no cards or headers, and the overview says “No tabs in this session” when no cards remain.
+
 ## 2.49.3 - 2026-12-19
 
 ### Fixed
