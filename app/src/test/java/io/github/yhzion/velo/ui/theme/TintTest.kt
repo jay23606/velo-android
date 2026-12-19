@@ -192,23 +192,46 @@ class TintTest {
         assertEquals(Color.Black, VeloPalettes.dark.withTint(look("harbor")).backdrop.surface)
     }
 
-    @Test fun textIsTheLooksForegroundAndTheAccentItsCursorWhereTheyRead() {
+    @Test fun textIsTheLooksForegroundAndTheAccentIsItsCursorOrItsBlueApartFromTheStateHues() {
         for (look in lightLooks + darkLooks) {
             val tinted = base(look).withTint(look)
             for (name in groups) {
                 assertEquals("${look.name} $name text", opaque(look[TerminalRole.Foreground]), group(tinted, name).text)
-                val cursor = opaque(look[TerminalRole.Cursor])
                 val c = group(tinted, name)
+                val cursor = opaque(look[TerminalRole.Cursor])
+                val blue = opaque(look[TerminalRole.Blue])
+                val from = c.accent.toArgb().toOklch()
+                // #1188: the accent and the state colours stay apart in hue (for a coloured accent).
+                if (from.chroma >= 0.04) for (state in listOf(c.ok, c.warning, c.danger)) {
+                    assertTrue("${look.name} $name accent hue ${from.hue} vs state ${state.toArgb().toOklch().hue}",
+                        hueGap(from.hue, state.toArgb().toOklch().hue) >= 0.5 - 0.03)
+                }
+                val cursorHue = cursor.toArgb().toOklch()
+                val fromCursor = cursorHue.chroma < 0.02 || hueGap(from.hue, cursorHue.hue) < 0.03
+                assertTrue("${look.name} $name accent comes from the Cursor or its ANSI Blue",
+                    fromCursor || hueGap(from.hue, blue.toArgb().toOklch().hue) < 0.03)
+                val chosen = if (fromCursor) cursor else blue
                 val wells = listOf(c.surface, c.selected).map { Color(0xFF000000.toInt() or markOver(c.text.toArgb(), it.toArgb(), 0.07f)) }
-                // Moved only where the look's own cursor would not read as the text some groups write in the accent.
-                if ((listOf(c.surface, c.selected) + wells).all { contrast(cursor, it) >= TintTextFloor }) {
-                    assertEquals("${look.name} $name accent", cursor, c.accent)
+                // Moved only where the chosen colour would not read as the text some groups write in the accent.
+                if ((listOf(c.surface, c.selected) + wells).all { contrast(chosen, it) >= TintTextFloor }) {
+                    assertEquals("${look.name} $name accent", chosen, c.accent)
                 } else {
-                    assertTrue("${look.name} $name accent moved", cursor != c.accent)
+                    assertTrue("${look.name} $name accent moved", chosen != c.accent)
                 }
                 assertEquals("${look.name} $name focus is the accent", c.accent, c.focus)
                 assertEquals(c.accent, c.fieldFocus)
             }
+        }
+    }
+
+    /** #1188: under every built-in look the working dots (accent) and the waiting dot (warning) stay apart in hue. */
+    @Test fun theWorkingDotsAndTheWaitingDotStayApartInHue() {
+        for (look in lightLooks + darkLooks) {
+            val sidebar = base(look).withTint(look).sidebar
+            val accent = sidebar.accent.toArgb().toOklch()
+            val warning = sidebar.warning.toArgb().toOklch()
+            assertTrue("${look.name}: accent ${accent.hue} vs warning ${warning.hue}",
+                accent.chroma < 0.04 || hueGap(accent.hue, warning.hue) >= 0.5 - 0.03)
         }
     }
 
@@ -304,9 +327,9 @@ class TintTest {
         assertEquals(0xFFF3EBDD.toInt(), linen.sidebar.surface.toArgb())
         assertEquals(0xFFF9F1E3.toInt(), linen.chrome.surface.toArgb())
         assertEquals(0xFF392F28.toInt(), linen.chrome.text.toArgb())
-        assertEquals(0xFF8D4324.toInt(), linen.chrome.accent.toArgb())
-        assertEquals(0xFF833A1B.toInt(), linen.sidebar.accent.toArgb())
-        assertEquals(0xFF8B4122.toInt(), linen.chrome.actionText.toArgb())
+        assertEquals(0xFF325B92.toInt(), linen.chrome.accent.toArgb())
+        assertEquals(0xFF275086.toInt(), linen.sidebar.accent.toArgb())
+        assertEquals(0xFF2E578E.toInt(), linen.chrome.actionText.toArgb())
         val harbor = VeloPalettes.dark.withTint(look("harbor"))
         assertEquals(0xFF000000.toInt(), harbor.backdrop.surface.toArgb())
         assertEquals(0xFF020D1B.toInt(), harbor.sidebar.surface.toArgb())

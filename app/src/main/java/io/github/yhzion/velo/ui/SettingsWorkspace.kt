@@ -176,13 +176,14 @@ private fun InterfaceColorScheme(settings: Settings) {
 
 /**
  * Tint with theme (#1115): with the switch on, the workspace surfaces take the colors of the terminal look of the
- * appearance's slot. Server colors has no colors to give, so while that appearance uses it the row says so.
+ * appearance's slot. Server colors has no colors to give, so while that appearance uses it the row says so and the switch is disabled.
  */
 @Composable
 private fun InterfaceTint(settings: Settings) {
     val server = settings.terminalPalettes.slot(LocalAppAppearance.current).active == TerminalPalette.Remote
     SwitchRow("Tint with theme", settings.tintWithTheme, settings::saveTintWithTheme,
-        subtitle = if (server) TintServerColorsNote else TintCaption, tag = "appearance-tint-with-theme", subtitleLine = CaptionLine)
+        subtitle = if (server) TintServerColorsNote else TintCaption, enabled = !server,
+        tag = "appearance-tint-with-theme", subtitleLine = CaptionLine)
 }
 
 /** The nodes survive a page jump. Their right to scroll the page and finish a key press does not. */

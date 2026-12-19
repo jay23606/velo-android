@@ -134,20 +134,39 @@ private fun nearest(color: Oklch, floors: List<Floor>): Reading {
 /** The way [color] must move to leave the lightness of [fill]: away from it. */
 private fun away(color: Oklch, fill: Int) = if (color.lightness < fill.toOklch().lightness) -1 else 1
 
+/** Least OKLCH hue angle between the tint's accent and a state colour so a working dot and a waiting dot are told apart by hue (#1188). */
+private const val AccentStateHueGap = 0.5
+/** Below this chroma a colour reads as a grey and has no hue to clash with a state colour. */
+private const val ReadableAccentChroma = 0.04
+private const val TwoPi = 2 * Math.PI
+
+private fun hueGap(a: Double, b: Double): Double = abs(a - b).let { min(it % TwoPi, TwoPi - it % TwoPi) }
+
 /**
  * Tint with theme under one terminal look (#1115). A look has no accent of its own, so its Cursor is taken for it: the
- * one colour besides the ANSI set that every look names as its own highlight.
+ * one colour besides the ANSI set that every look names as its own highlight. Where the Cursor's hue sits within
+ * [AccentStateHueGap] of a state colour's — Linen's brown by the warning orange, Ember's peach by it too — the working
+ * dots and a waiting dot would share a hue (#1188), so the look's ANSI Blue is taken when it is a colour of its own
+ * that stays apart as well; a look without one keeps its Cursor.
  */
 private class Tint(look: TerminalPalette) {
     /** The look's Background: where every fill takes its hue and chroma. */
     private val ground = look[TerminalRole.Background].toOklch()
     private val ink = look[TerminalRole.Foreground].toOklch()
-    private val accent = look[TerminalRole.Cursor].toOklch()
+    private val cursor = look[TerminalRole.Cursor].toOklch()
+    private val blue = look[TerminalRole.Blue].toOklch()
     private val foreground = look[TerminalRole.Foreground] or Opaque
     private val background = look[TerminalRole.Background] or Opaque
     /** The way text moves to read: toward black under a light look and toward white under a dark one, as the look's own text is. */
     private val inkSide = if (ink.lightness < ground.lightness) -1 else 1
 
+    /** The accent for [base]'s state colours: the look's Cursor, or its ANSI Blue where the Cursor shares a state hue (#1188). */
+    private fun accentFor(base: SurfaceColors): Oklch {
+        val states = listOf(base.ok, base.warning, base.danger).map { it.toArgb().toOklch().hue }
+        fun apart(c: Oklch) = c.chroma < ReadableAccentChroma || states.all { hueGap(c.hue, it) >= AccentStateHueGap }
+        if (apart(cursor)) return cursor
+        return if (blue.chroma >= ReadableAccentChroma && apart(blue)) blue else cursor
+    }
     /** [base] with its own lightness and the look's hue and chroma. */
     private fun fill(base: Color) = filled(base.toArgb()).argb()
 
@@ -179,6 +198,7 @@ private class Tint(look: TerminalPalette) {
      * carry glyphs only, so there nothing is asked of them.
      */
     fun group(base: SurfaceColors, glassText: Boolean = true): SurfaceColors {
+        val accent = accentFor(base)
         val surface = fill(base.surface)
         val selected = fill(base.selected)
         val raised = if (base.raised == base.surface) surface else fill(base.raised)

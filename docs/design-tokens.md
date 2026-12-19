@@ -164,9 +164,13 @@ surface, the selected row and the raised card. `sliderKnobEdge` keeps its lightn
 (Light); where a group leaves it to the knob (Dark), it follows `sliderKnob`.
 
 `text` and `onGlass` are the look's Foreground. The accent is the look's Cursor: a look has no accent role, and the
-Cursor is the one colour besides the ANSI set every look names as its own highlight. `onAccent` is the look's Foreground
-or Background, whichever lets the accent stay nearest its own lightness while both read. `focus` and `fieldFocus` are
-the accent. Every other ink keeps its standard colour (`secondary`, `disabled`, the state colours, `dangerText`), and a
+Cursor is the one colour besides the ANSI set every look names as its own highlight. Where the Cursor's hue sits within
+0.5 rad (about 29°) of a state colour's — the working dots draw in the accent beside a row's waiting dot in `warning`,
+and Linen's brown Cursor or Ember's peach share a hue with the warning orange (#1188) — the look's ANSI Blue is taken
+instead when it is a colour of its own (chroma at least 0.04) that stays as far from every state hue; a look without one
+keeps its Cursor, and an achromatic Cursor is never moved for hue. `onAccent` is the look's Foreground or Background,
+whichever lets the accent stay nearest its own lightness while both read. `focus` and `fieldFocus` are the accent.
+Every other ink keeps its standard colour (`secondary`, `disabled`, the state colours, `dangerText`), and a
 role a group leaves to another (`textOnRaised`, `actionText`, `placeholder`, `sliderKnob`, `sliderKnobEdge`) follows it
 here too. One place that read the sheet's ink over the workspace now reads the surface it sits on, so a tint reaches
 it: the pane caption (`backdrop.textOnRaised`, which Dark's palette now names as the sheet's raised text, so the screen
@@ -194,7 +198,8 @@ look leaves the workspace light and a dark one dark.
 
 Under the built-in looks with the switch on, measured by `TintTest.theBuiltInLooksMeasureAsDocumented`: Linen gives Light
 a `backdrop` surface of `#ECE4D6`, a `sidebar` surface of `#F3EBDD` and a `chrome` surface of `#F9F1E3`, with the text
-`#392F28`, the chrome accent `#8D4324` and the sidebar accent `#833A1B`; Harbor gives Dark a `sidebar` surface of
+`#392F28`, the chrome accent `#325B92` and the sidebar accent `#275086` (the look's ANSI Blue: its warm Cursor shares the warning orange's
+hue, #1188); Harbor gives Dark a `sidebar` surface of
 `#020D1B` and a `chrome` surface of `#05111F` with the text `#DCEAF6` and the accent `#7DF4DA`; Paper leaves the fills
 grey (`#ECECEC` for the `sidebar`) and every dark look leaves the backdrop black.
 

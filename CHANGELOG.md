@@ -17,6 +17,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 - Programs that ask the terminal for its colors, such as omp, now get the applied Terminal palette instead of the server's dark theme, and terminals you stop showing get the server's colors back.
 - The two-row key bar preview in Settings › Keyboard fades its scroll edges into the strip's own colour, not the panes' backdrop.
 - With a Terminal palette applied, a fast pinch’s preview outline and a pane move’s place stay visible over the panes in Light, and follow Tint with theme when it is on.
+- With Tint with theme, the working dots and a waiting dot stay different colors under looks whose Cursor shares the warning's hue (Linen, Ember), and the Tint with theme switch is dimmed while the appearance uses Server colors.
 
 ## 2.49.3 - 2026-12-19
 

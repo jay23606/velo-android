@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
@@ -177,9 +179,10 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         assertEquals("$what: the sidebar on $device", colors.sidebar.surface.toArgb(), sidebarPixel())
     }
 
-    /** The Tint with theme row on Interface, in view and on, saying [caption]. */
-    private fun assertInterface(caption: String) {
-        compose.drawn("appearance-tint-with-theme-row").performScrollTo().assertIsDisplayed().assertIsOn()
+    /** The Tint with theme row on Interface, in view and on, saying [caption]; disabled while Server colors applies (#1188). */
+    private fun assertInterface(caption: String, enabled: Boolean = true) {
+        val row = compose.drawn("appearance-tint-with-theme-row").performScrollTo().assertIsDisplayed().assertIsOn()
+        if (enabled) row.assertIsEnabled() else row.assertIsNotEnabled()
         compose.drawn("appearance-tint-with-theme-label").assertTextEquals("Tint with theme")
         compose.drawn("appearance-tint-with-theme-caption").assertIsDisplayed().assertTextEquals(caption)
         compose.drawn("appearance-tint-with-theme-switch").assertIsDisplayed()
@@ -228,7 +231,7 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         // Dark still has Server colors in its slot, as a fresh store does: it has no colors to give.
         compose.runOnIdle { appearance = DarkAppearance }
         assertEquals(TerminalPalette.Remote, settings.terminalPalettes.activeFor(PaletteSlot.Dark))
-        assertInterface(TintServerColorsNote)
+        assertInterface(TintServerColorsNote, enabled = false)
         shot("tint-dark-interface")
 
         // Harbor's colors on the dark workspace. Its background is near black, which has no room for chroma: the backdrop
