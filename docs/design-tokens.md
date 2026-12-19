@@ -851,6 +851,18 @@ fun materialColors(s: SurfaceColors, scrim: Color): ColorScheme
   unstyled `Text` that remains is right on every surface in both appearances; the test
   `materialComponentsThatRemainAreReadableOnEverySurface` holds the scheme's text pairs to 4.5.
 
+The two appearances were checked on devices for #1107 on 19 and 20 December 2026 (5417e6e6); the images, the method and the missing checks are in [Settings design](settings-design.md#color-scheme-on-devices). Where the tokens reach depends on the surface and on the Android version:
+
+| Surface | Android 12 and later | Android 11 |
+| --- | --- | --- |
+| Launch window | The system splash on `velo_splash_background`, `#0B0C11` in every choice | The theme's `velo_window_background` by the system's night mode: `#F0F2F6` on a light system, also when Dark is chosen |
+| Workspace `backdrop`, `sidebar`, `chrome` and the Settings `sheet` | The palette of the resolved choice at every Fold8 posture on the phone, at a cold start, after a live switch and across the fold emulator's hinge | The same on the virtual displays |
+| Start screen and drawn splash | The dark sidebar's colours in both | The same |
+| System bars | Seen once, on the fold emulator's own display while the app launched in Light: dark icons on the Light workspace. Velo hides both bars after launch and a virtual display has none, so the bars are not verified per choice | Not verified |
+| Keyboard | The input method's own theme, never these tokens | The input method's own theme, never these tokens |
+
+The workspace and sheet colours are therefore device-verified for both appearances; `light.toml`'s reference measurements stay what they were.
+
 ## Glass
 
 Two kinds, `ui/theme/Glass.kt` and `ui/theme/Backdrop.kt`.
