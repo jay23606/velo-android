@@ -3,7 +3,9 @@ package io.github.yhzion.velo.ui.theme
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import io.github.yhzion.velo.ui.KeyCapGroup
+import io.github.yhzion.velo.ui.toHsl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +16,13 @@ class KeyCapTokensTest {
 
     private fun row(tone: KeyCapTone) = listOf(tone.faceTop, tone.faceBottom, tone.skirtTop, tone.skirtBottom, tone.legend).map(::hex)
 
+    private fun contrast(a: Color, b: Color) = (maxOf(a.luminance(), b.luminance()) + 0.05) / (minOf(a.luminance(), b.luminance()) + 0.05)
+
+    /** A surface group of which only the fill and the accent matter. */
+    private fun group(surface: Color, accent: Color) = SurfaceColors(
+        surface, surface, surface, surface, surface, surface, surface, surface, surface, surface, accent, surface, surface, surface, surface, surface, surface,
+    )
+
     @Test fun eachGroupHasTheBoardsColours() {
         // Face top and bottom, skirt top and bottom, legend.
         assertEquals(listOf("#F05A2E", "#E9532A", "#A93A1A", "#8F3015", "#1A0B05"), row(KeyCapColors.escape))
@@ -21,8 +30,34 @@ class KeyCapTokensTest {
         assertEquals(listOf("#5A5C62", "#56585E", "#3C3D42", "#333438", "#F4F4F4"), row(KeyCapColors.modifier))
         assertEquals(listOf("#D4D3CF", "#CDCCC8", "#9C9B97", "#8A8985", "#1A1A1C"), row(KeyCapColors.navigation))
         assertEquals(listOf("#86ABF6", "#7FA6F5", "#3F5E9C", "#334E84", "#0B0C11"), row(KeyCapColors.latched))
-        assertEquals("#111214", hex(KeyCapColors.strip))
-        assertEquals("#26272B", hex(KeyCapColors.stripEdge))
+    }
+
+    /** #1157: the caps keep their one look on the light strip, where each group's skirt still stands off the chrome surface. */
+    @Test fun everySkirtStandsOffTheLightStrip() {
+        // 7.2, 15.7, 11.1, 3.1 and 7.3 on Light's chrome; the pale navigation key's skirt is the nearest.
+        val strip = VeloPalettes.light.chrome.surface
+        for (tone in listOf(KeyCapColors.escape, KeyCapColors.base, KeyCapColors.modifier, KeyCapColors.navigation, KeyCapColors.latched)) {
+            assertTrue("${hex(tone.skirtBottom)} on ${hex(strip)}: ${contrast(tone.skirtBottom, strip)}", contrast(tone.skirtBottom, strip) >= 3.0)
+        }
+    }
+
+    /** #1157: the focus ring is the chrome accent, moved in its lightness alone until it reads on the strip. */
+    @Test fun theFocusRingIsTheAccentMovedInLightnessUntilItReadsOnTheStrip() {
+        for (strip in listOf(VeloPalettes.dark.chrome, VeloPalettes.light.chrome)) {
+            assertTrue("${hex(strip.accent)} on ${hex(strip.surface)}", contrast(strip.accent, strip.surface) >= 3.0)
+            assertEquals("the accent reads as it is", strip.accent, strip.keyRing())
+        }
+        // Dark's accent on Light's strip reads 2.2: the ring is that accent darkened to 3, its hue and saturation kept.
+        val faint = group(VeloPalettes.light.chrome.surface, VeloPalettes.dark.chrome.accent)
+        assertTrue(contrast(faint.accent, faint.surface) < 3.0)
+        val ring = faint.keyRing()
+        assertTrue("${hex(ring)} on ${hex(faint.surface)}: ${contrast(ring, faint.surface)}", contrast(ring, faint.surface) >= 3.0)
+        // Hue and saturation kept: within what rounding the ring to 8 bits moves them, a degree at most.
+        val (hue, saturation, _) = toHsl(faint.accent.toArgb())
+        val (ringHue, ringSaturation, _) = toHsl(ring.toArgb())
+        assertEquals(hue, ringHue, 1.0)
+        assertEquals(saturation, ringSaturation, 0.02)
+        assertTrue("the ring is darker than the accent", ring.luminance() < faint.accent.luminance())
     }
 
     @Test fun aGroupPicksItsToneAndOnlyNavigationTakesTheStrongerLight() {

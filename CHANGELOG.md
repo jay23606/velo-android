@@ -17,6 +17,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Fixed
 
 - The pane handle and the corner grip take their color from the applied terminal palette, so they stay visible over a light palette with the Light color scheme.
+- In Light, the strip under the key bar's keys is light like the rest of the app instead of a dark band; the keyboard focus ring stays visible on it.
 
 ## 2.49.3 - 2026-12-19
 

@@ -510,7 +510,7 @@ fun KeyCap(
     val tone = remember(group) { { if (latchedNow.value) KeyCapColors.latched else KeyCapColors.of(group) } }
     val color = tone().legend
     val seed = label.hashCode()
-    val ring = if (focused && enabled && LocalKeyCapRing.current) c.accent else null
+    val ring = if (focused && enabled && LocalKeyCapRing.current) c.keyRing() else null
     // One modifier while nothing it draws with changes: a press and the tone, read where the cap is drawn, build nothing
     // anew. A cap a tap arms (Ctrl, Alt, Shift) keeps its latched look drawn ahead of the lift that first asks for it (#809).
     val groupTone = KeyCapColors.of(group)
@@ -624,15 +624,16 @@ private fun keyPress(
 }
 
 /**
- * The strip the keys stand on (Caps board): near black with a hairline around it and a shadow inside its top,
- * rounded by [radius], the pane card's (#218), and at least `sizes.keyBar` high. The keys bring their own room to
- * its edges ([io.github.yhzion.velo.ui.KeyBar]).
+ * The strip the keys stand on (Caps board): the chrome surface's fill with a hairline of its divider around it and a
+ * shadow inside its top (#1157), rounded by [radius], the pane card's (#218), and at least `sizes.keyBar` high. The
+ * keys bring their own room to its edges ([io.github.yhzion.velo.ui.KeyBar]).
  */
 @Composable
 fun KeyStrip(modifier: Modifier = Modifier, radius: Dp = VeloTheme.radii.pane, content: @Composable RowScope.() -> Unit) {
     val s = VeloTheme.sizes
-    VeloSurface(VeloTheme.colors.chrome) {
-        Row(modifier.fillMaxWidth().heightIn(min = s.keyBar).keyStripBody(radius).clip(rounded(radius)),
+    val chrome = VeloTheme.colors.chrome
+    VeloSurface(chrome) {
+        Row(modifier.fillMaxWidth().heightIn(min = s.keyBar).keyStripBody(radius, chrome).clip(rounded(radius)),
             verticalAlignment = Alignment.CenterVertically, content = content)
     }
 }

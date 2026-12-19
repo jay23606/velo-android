@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.yhzion.velo.ui.KeyCapGroup
+import io.github.yhzion.velo.ui.readablePaletteColor
 import kotlin.math.ceil
 
 // How a Velo keycap and its strip are drawn (Caps board, #381): a skirt with a face standing in it,
@@ -322,18 +323,33 @@ private class CapLook(private val tone: KeyCapTone, private val unit: Float, see
 }
 
 /**
- * Draws the strip the keys stand on, rounded by [radius]: its fill, the shadow inside its top and
- * a hairline around it (Caps board).
+ * The ring around the key that has the keyboard's focus, drawn over the strip, which is the chrome surface (#1157):
+ * that surface's [accent], moved in its HSL lightness, hue and saturation kept, until it reaches 3:1 on the surface's
+ * fill; white or black if no lightness of it does ([readablePaletteColor]). The bundled accents reach it as they are
+ * (7.9 on Dark's strip, 5.6 on Light's); Dark's fixed `#7FA6F5`, which the bar drew in both appearances, would read 2.2
+ * on Light's.
  */
-internal fun Modifier.keyStripBody(radius: Dp): Modifier = drawWithCache {
+internal fun SurfaceColors.keyRing(): Color = Color(readablePaletteColor(accent.toArgb(), surface.toArgb(), 3.0)).copy(alpha = 1f)
+
+/** The shadow inside the top of a light strip; on a dark one it is 0.6, as the Caps board draws it. */
+private const val LightStripShadow = 0.12f
+
+/**
+ * Draws the strip the keys stand on in the colours of the chrome surface [chrome] (#1157), rounded by [radius]: its
+ * fill, a shadow inside its top and a hairline of its `divider` around it. The shadow is black at 60 % on the dark
+ * strip and at [LightStripShadow] on a light one: at 60 % the top of a light strip lies half way to black (`#77787A`
+ * over `#F0F2F6`), a band and not a recess, where on the dark strip the same shadow lowers the fill by 8 to 10 levels;
+ * at 12 % it lowers a light strip's by 24, as deep as its hairline, 20 to 29 levels under the fill.
+ */
+internal fun Modifier.keyStripBody(radius: Dp, chrome: SurfaceColors): Modifier = drawWithCache {
     val corner = CornerRadius(radius.toPx())
     val edge = Math.round(density).coerceAtLeast(1).toFloat()
     val shape = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), corner)) }
-    val shadow = InsetTopShadow(Rect(Offset.Zero, size), 0.6f, density)
+    val shadow = InsetTopShadow(Rect(Offset.Zero, size), if (chrome.isLight) LightStripShadow else 0.6f, density)
     onDrawBehind {
-        drawRoundRect(KeyCapColors.strip, cornerRadius = corner)
+        drawRoundRect(chrome.surface, cornerRadius = corner)
         clipPath(shape) { shadow.draw(this) }
-        drawRoundRect(KeyCapColors.stripEdge, Offset(edge / 2f, edge / 2f), Size(size.width - edge, size.height - edge),
+        drawRoundRect(chrome.divider, Offset(edge / 2f, edge / 2f), Size(size.width - edge, size.height - edge),
             CornerRadius((corner.x - edge / 2f).coerceAtLeast(0f)), style = Stroke(edge))
     }
 }
