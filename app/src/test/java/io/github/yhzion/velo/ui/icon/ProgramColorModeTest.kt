@@ -29,12 +29,13 @@ import io.github.yhzion.velo.ui.TabActivity
 import io.github.yhzion.velo.ui.TabIndicator
 import io.github.yhzion.velo.ui.TabRow
 import io.github.yhzion.velo.ui.tabTile
-import io.github.yhzion.velo.ui.theme.ReferencePalettes
+import io.github.yhzion.velo.ui.theme.TileDot
 import io.github.yhzion.velo.ui.theme.TabTile
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloSurface
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import kotlin.math.roundToInt
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -116,7 +117,7 @@ class ProgramColorModeTest {
         val flexible = setOf("terminal", "top", "log", "sleep", "caffeinate", "shell-manual", "shell-container", "shell-curl", "nushell")
         val fixed = setOf("bash", "fish", "zsh")
         assertEquals(flexible + fixed, ProgramIconDefinitions.catalog.glyphIDs.filter(::isShell).toSet())
-        for (palette in listOf(VeloPalettes.dark, ReferencePalettes.light)) for (style in ShellIconTheme.entries) {
+        for (palette in listOf(VeloPalettes.dark, VeloPalettes.light)) for (style in ShellIconTheme.entries) {
             val original = TabTileConfiguration(darkSurface = palette.dark, shellColors = palette.chrome)
             val config = original.copy(shellIconTheme = style)
             val mono = config.copy(tabIconColorMode = TabIconColorMode.Never)
@@ -150,6 +151,9 @@ class ProgramColorModeTest {
                 val tint = checkNotNull(neutral.tint)
                 assertEquals(tint.red, tint.green)
                 assertEquals(tint.red, tint.blue)
+                val contrast = (maxOf(tint.luminance(), neutral.plate.background.luminance()) + 0.05f) /
+                    (minOf(tint.luminance(), neutral.plate.background.luminance()) + 0.05f)
+                assertTrue("$key neutral contrast $contrast", contrast >= 4.5f)
             }
             assertNull(mark("kimi", mono).resource)
             assertEquals("K", mark("kimi", mono).monogram)
@@ -163,7 +167,7 @@ class ProgramColorModeTest {
         var dark by mutableStateOf(true)
         var mode by mutableStateOf(TabIconColorMode.Always)
         compose.setContent {
-            val surface = if (dark) VeloPalettes.dark.chrome else ReferencePalettes.light.chrome
+            val surface = if (dark) VeloPalettes.dark.chrome else VeloPalettes.light.chrome
             CompositionLocalProvider(LocalDensity provides Density(4f), LocalShellIconTheme provides theme,
                 LocalTabIconColorMode provides mode) {
                 VeloTheme(UiSize.Medium) {
@@ -198,6 +202,40 @@ class ProgramColorModeTest {
                     baseline = bitmap
                 }
             }
+        }
+    }
+    @Test fun aNeutralBadgeStaysVisibleOnLightAndDarkSurfaces() {
+        var dark by mutableStateOf(true)
+        compose.setContent {
+            val surface = if (dark) VeloPalettes.dark.chrome else VeloPalettes.light.chrome
+            CompositionLocalProvider(LocalDensity provides Density(4f), LocalTabIconColorMode provides TabIconColorMode.Never,
+                LocalShellIconTheme provides ShellIconTheme.Default) {
+                VeloTheme(UiSize.Medium) {
+                    VeloSurface(surface) {
+                        val config = tileConfiguration(TabTilePlace.Sidebar)
+                        val background = if (dark) Color(0xFF171717) else Color(0xFFF6F6F6)
+                        Box(Modifier.size(48.dp).background(background).testTag("badge-tile"), contentAlignment = Alignment.Center) {
+                            TabTile(programIcon("browser"), config, dot = TileDot.Unread, tag = "neutral")
+                        }
+                    }
+                }
+            }
+        }
+        for (night in listOf(true, false)) {
+            compose.runOnIdle { dark = night }
+            val tileBounds = compose.onNodeWithTag("badge-tile").fetchSemanticsNode().boundsInRoot
+            val badgeBounds = compose.onNodeWithTag("neutral-badge").fetchSemanticsNode().boundsInRoot
+            val bitmap = compose.onNodeWithTag("badge-tile").captureToImage().asAndroidBitmap()
+            val left = (badgeBounds.left - tileBounds.left).roundToInt()
+            val top = (badgeBounds.top - tileBounds.top).roundToInt()
+            val width = badgeBounds.width.roundToInt()
+            val height = badgeBounds.height.roundToInt()
+            val dot = bitmap.getPixel(left + width / 2, top + height / 2)
+            val ringWidth = width * 0.19f
+            val ring = bitmap.getPixel((left - ringWidth / 2f).roundToInt(), top + height / 2)
+            val contrast = (maxOf(Color(dot).luminance(), Color(ring).luminance()) + 0.05f) /
+                (minOf(Color(dot).luminance(), Color(ring).luminance()) + 0.05f)
+            assertTrue("neutral badge contrast $contrast on ${if (night) "dark" else "light"}", contrast >= 3f)
         }
     }
 }
