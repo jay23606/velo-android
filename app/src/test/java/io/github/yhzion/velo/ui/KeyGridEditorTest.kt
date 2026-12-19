@@ -36,6 +36,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.graphics.toPixelMap
+import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.fidelity.LiveSpeech
@@ -226,6 +230,23 @@ class KeyGridEditorTest {
         // Every cap keeps the least width.
         val cap = compose.onNodeWithTag(keyTestTag("Esc")).getBoundsInRoot()
         assertEquals(36f, (cap.right - cap.left).value, 0.5f)
+    }
+
+    @Test fun theGridPreviewFadesItsScrollEdgesIntoTheStrip() {
+        // Ten columns need more than the preview is wide, so the grid scrolls sideways.
+        val wide = KeyGrid(10, Settings.ALL_KEYS.take(20))
+        show(FakeKeyLayoutRules(groups = BoardKeyGroups, shown = wide), width = 200f)
+        compose.onNodeWithTag("keyboard-key-grid-editor").performSemanticsAction(SemanticsActions.ScrollBy) { it(200f, 0f) }
+        compose.waitForIdle()
+        val strip = compose.onNodeWithTag("keyboard-key-grid-strip").captureToImage().toPixelMap()
+        // The start edge fades from the strip's own chrome surface (#1157), not from the panes' backdrop behind it.
+        val edge = strip[1, strip.height / 2]
+        val chrome = VeloPalettes.dark.chrome.surface
+        val backdrop = VeloPalettes.dark.backdrop.surface
+        val apart = { a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color ->
+            maxOf(kotlin.math.abs(a.red - b.red), kotlin.math.abs(a.green - b.green), kotlin.math.abs(a.blue - b.blue)) * 255f
+        }
+        assertTrue("fade at the start edge is ${edge}, not the strip's $chrome (backdrop $backdrop)", apart(edge, chrome) <= 3f)
     }
 
     @Test fun aGridThatFitsTheLastTwoRowScreenHasNoLineAndSharesItsWidth() {
