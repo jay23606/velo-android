@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -71,7 +72,7 @@ internal fun TerminalSettings(host: SettingsHost) {
     // Leave room for two full terminal lines by tightening only the gaps between groups.
     Column(Modifier.fillMaxWidth().testTag("terminal-content").padding(bottom = space.s24)) {
         Typography(host) { session.openLevel(SettingsLevel.Font) }
-        GroupHeader("Colors", Modifier.testTag("terminal-colors-header"), top = space.s8, bottom = 0.dp) {
+        GroupHeader("Colors", Modifier.testTag("terminal-colors-header"), top = space.s8, bottom = space.s4) {
             PaletteLink(host.settings, { session.openLevel(SettingsLevel.TerminalPalette) }, Modifier.weight(1f))
         }
         GroupCard(Modifier.testTag("terminal-colors-group")) { ColorRows(host) }
@@ -79,7 +80,7 @@ internal fun TerminalSettings(host: SettingsHost) {
         GroupCard(Modifier.padding(top = space.s2)) { CursorRow(host) }
         // What programs on a remote may do on this phone (#650): nothing until the person turns it on.
         // Opening links from Rex is each saved remote's own switch, in its details (#557).
-        GroupHeader("Permissions", Modifier.testTag("remotes-control-header"), top = space.s8, bottom = 0.dp)
+        GroupHeader("Permissions", Modifier.testTag("remotes-control-header"), top = space.s8, bottom = space.s4)
         GroupCard(Modifier.testTag("remotes-control-group")) {
             SwitchRow(REMOTE_PROGRAM_COPY, host.settings.programCopy, { on ->
                 host.settings.saveProgramCopy(on)
@@ -113,14 +114,17 @@ private fun Typography(host: SettingsHost, openFont: () -> Unit) {
 @Composable
 private fun TypographyRows(host: SettingsHost, openFont: () -> Unit, inlinePreview: (@Composable () -> Unit)?) {
     val space = VeloTheme.space
-    GroupHeader("Typography", Modifier.testTag("appearance-terminal-header"), top = 0.dp, bottom = 0.dp)
+    GroupHeader("Typography", Modifier.testTag("appearance-terminal-header"), top = 0.dp, bottom = space.s4)
     GroupCard(Modifier.testTag("appearance-terminal-group")) {
-        // Allow an extra control height for the name so the narrower row keeps its tap area.
+        // When the preview sits beside the control column the row is narrower: give it half a row more height so it keeps its tap area.
         val sizes = VeloTheme.sizes
-        val row = if (inlinePreview == null) Modifier.heightIn(min = sizes.row + sizes.control) else Modifier
+        val row = if (inlinePreview == null) Modifier.heightIn(min = sizes.row + space.s24 + space.s6) else Modifier
         NavigationRow("Font", openFont, row, tag = "appearance-font") {
-            // Imported family names are unbounded. Keep the full text in semantics and in the picker.
-            SettingSummary(host.settings.font.label, "appearance-font-value", maxLines = 2)
+            // Imported family names are unbounded. Cap the value so a long name wraps beside the label instead of
+            // stacking and adding a line's height; keep the full text in semantics and in the picker.
+            Box(Modifier.widthIn(max = VeloTheme.medium(220.dp))) {
+                SettingSummary(host.settings.font.label, "appearance-font-value", maxLines = 2)
+            }
         }
         GroupDivider()
         FontSizeSetting(host)
@@ -139,11 +143,11 @@ private fun PaletteLink(s: Settings, open: () -> Unit, modifier: Modifier = Modi
     Row(
         modifier.testTag("appearance-terminal-palette-row").heightIn(min = MinTouch).choiceFocus(shape)
             .shownSetting("appearance-terminal-palette").clickable(role = Role.Button, onClick = open)
-            .padding(horizontal = space.s12),
+            .padding(horizontal = space.s12, vertical = space.s6),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(space.s6),
+        horizontalArrangement = Arrangement.spacedBy(space.s12),
     ) {
-        Text("Terminal palette", Modifier.testTag("appearance-terminal-palette-label"), style = VeloTheme.type.value,
+        Text("Terminal palette", Modifier.testTag("appearance-terminal-palette-label"), style = VeloTheme.type.body,
             color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(s.terminalPalettes.active.name, Modifier.testTag("appearance-terminal-palette-value").weight(1f),
             style = VeloTheme.type.value, color = c.secondary, textAlign = TextAlign.End, maxLines = 1,

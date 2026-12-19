@@ -98,7 +98,7 @@ internal fun FontSizePreview(
     val lineHeight = effectiveLineHeight(fontLineHeight, settings.lineHeightScale)
     val cellW = ceil(fontPx * 0.6f)
     val cellH = ceil(fontPx * lineHeight)
-    val inset = VeloTheme.space.s2
+    val inset = VeloTheme.space.s6
     val shape = rounded(VeloTheme.radii.small)
     // As tall as two sample lines at the top of the Line height slider's range (#907), so that the box keeps
     // its height and the rows under it hold still while the slider moves; the lines in it keep the terminal's own height.
@@ -159,7 +159,8 @@ internal fun FontSizePreview(
             val grid = gridFit(paneSize.width, paneSize.height, fontPx, lineHeight, pad * density.density)
             Text(
                 "About ${grid.cols} columns × ${grid.rows} rows in the current pane",
-                Modifier.testTag("appearance-font-grid"), style = VeloTheme.type.caption, color = VeloTheme.surface.secondary,
+                Modifier.padding(top = VeloTheme.space.s2).testTag("appearance-font-grid"), style = VeloTheme.type.caption,
+                color = VeloTheme.surface.secondary,
             )
         }
     }
@@ -175,9 +176,11 @@ internal fun FontSizePreview(
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f).padding(end = if (beside) VeloTheme.space.s8 else 0.dp)) {
                 controls(if (beside) null else inlinePreview)
+                // Beside the preview the control column has room under its last row; keeping the caption there
+                // instead of under the whole row saves the page a caption's height in the no-scroll budget.
+                if (beside) gridSize()
             }
             if (beside) Column(Modifier.width(ZoomSampleWidth).align(Alignment.CenterVertically)) { sampleBox() }
         }
-        if (beside) gridSize()
     }
 }

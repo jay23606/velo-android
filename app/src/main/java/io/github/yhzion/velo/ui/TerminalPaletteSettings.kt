@@ -435,7 +435,7 @@ internal fun TerminalPaletteSettings(
                 "Couldn’t save the palette. Try again.",
                 Modifier.fillMaxWidth().testTag("palette-failed")
                     .semantics { liveRegion = LiveRegionMode.Polite }
-                    .padding(top = 6.dp, bottom = 4.dp),
+                    .padding(top = VeloTheme.space.s6, bottom = VeloTheme.space.s4),
                 style = VeloTheme.type.body, color = VeloTheme.surface.dangerText,
             )
         }
@@ -469,7 +469,7 @@ internal fun TerminalPaletteSettings(
                 snack?.let { current ->
                     Box(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { snackHeight = it.height }
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                            .padding(horizontal = VeloTheme.space.s16, vertical = VeloTheme.space.s16),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         PaletteSnackbar(
@@ -506,7 +506,7 @@ internal fun TerminalPaletteSettings(
             PaletteSheet(
                 tag = "palette-sheet-save", onDismiss = { sheetKindText = null },
                 actions = {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
                         VeloButton("Cancel", { sheetKindText = null }, Modifier.weight(1f), tag = "palette-sheet-cancel")
                         VeloButton("Save", { submitSave() }, Modifier.weight(1f), kind = ButtonKind.Primary,
                             enabled = nameError == null, tag = "palette-sheet-confirm")
@@ -515,7 +515,7 @@ internal fun TerminalPaletteSettings(
             ) {
                 Text("Save look", Modifier.semantics { heading() }.testTag("palette-sheet-title"),
                     style = VeloTheme.type.overlayTitle, color = VeloTheme.surface.text)
-                MiniSample(d.colors, saved = false, server = false, height = 64.dp, modifier = Modifier.testTag("palette-sheet-mini"))
+                MiniSample(d.colors, saved = false, server = false, height = VeloTheme.medium(64.dp), modifier = Modifier.testTag("palette-sheet-mini"))
                 VeloTextField(
                     nameText, { nameText = it }, Modifier.fillMaxWidth(), label = "Name", error = nameError,
                     help = "Saved on this phone. Panes keep their colors until you choose Use this look.",
@@ -528,7 +528,7 @@ internal fun TerminalPaletteSettings(
             PaletteSheet(
                 tag = "palette-sheet-rename", onDismiss = { sheetKindText = null },
                 actions = {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
                         VeloButton("Cancel", { sheetKindText = null }, Modifier.weight(1f), tag = "palette-sheet-cancel")
                         VeloButton("Rename", { submitRename() }, Modifier.weight(1f), kind = ButtonKind.Primary,
                             enabled = nameError == null, tag = "palette-sheet-confirm")
@@ -554,7 +554,7 @@ internal fun TerminalPaletteSettings(
                     },
                 ) {
                     Text(look.name, Modifier.semantics { heading() }.testTag("palette-sheet-title"), style = VeloTheme.type.overlayTitle, color = VeloTheme.surface.text)
-                    MiniSample(look.colors, saved = true, server = false, height = 64.dp)
+                    MiniSample(look.colors, saved = true, server = false, height = VeloTheme.medium(64.dp))
                     Column {
                         PaletteMenuItem("Rename", Icons.Default.Edit, false, { openRenameSheet() }, tag = "palette-menu-rename")
                         Box(Modifier.fillMaxWidth().height(1.dp).background(VeloTheme.surface.divider))
@@ -575,23 +575,26 @@ private fun PaletteSheet(
     OverlayHost(onDismissRequest = onDismiss) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val landscape = maxWidth > maxHeight
-            val shape = if (landscape) rounded(32.dp) else RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
-            val maxWidth = if (landscape) 386.dp else 520.dp
-            val maxHeight = (maxHeight - if (landscape) 16.dp else 0.dp).coerceAtLeast(0.dp)
+            val shape = if (landscape) rounded(VeloTheme.radii.overlay) else RoundedCornerShape(topStart = VeloTheme.radii.overlay, topEnd = VeloTheme.radii.overlay)
+            val maxWidth = if (landscape) VeloTheme.medium(386.dp) else VeloTheme.medium(520.dp)
+            val maxHeight = (maxHeight - if (landscape) VeloTheme.space.s16 else 0.dp).coerceAtLeast(0.dp)
             Box(Modifier.fillMaxSize(), contentAlignment = if (landscape) Alignment.Center else Alignment.BottomCenter) {
                 OverlaySurface(
                     modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth()
-                        .then(if (landscape) Modifier.padding(8.dp) else Modifier)
+                        .then(if (landscape) Modifier.padding(VeloTheme.space.s8) else Modifier)
                         .heightIn(max = maxHeight).testTag(tag),
                     shape = shape,
                 ) {
                     Column(
-                        Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        Modifier.padding(
+                            start = VeloTheme.space.s16, end = VeloTheme.space.s16,
+                            top = VeloTheme.space.s20, bottom = VeloTheme.space.s18,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s12),
                     ) {
                         Column(
                             Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+                            verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s12), content = content,
                         )
                         actions()
                     }
@@ -608,11 +611,11 @@ private fun PaletteMenuItem(
     val c = VeloTheme.surface
     val tint = if (danger) c.dangerText else c.text
     Row(
-        Modifier.fillMaxWidth().heightIn(min = MinTouch).testTag(tag).clip(rounded(12.dp))
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().heightIn(min = MinTouch).testTag(tag).clip(rounded(VeloTheme.radii.group))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = VeloTheme.space.s14),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s12),
     ) {
-        Icon(icon, null, Modifier.size(20.dp), tint = tint)
+        Icon(icon, null, Modifier.size(VeloTheme.space.s20), tint = tint)
         Text(label, style = VeloTheme.type.body, color = tint)
     }
 }
@@ -622,18 +625,18 @@ private fun PaletteSnackbar(snack: PaletteSnack, onUndo: () -> Unit) {
     val c = VeloTheme.colors.overlay
     VeloSurface(c) {
         Row(
-            Modifier.fillMaxWidth().widthIn(max = 520.dp).heightIn(min = 52.dp).testTag("palette-snackbar")
+            Modifier.fillMaxWidth().widthIn(max = VeloTheme.medium(520.dp)).heightIn(min = maxOf(MinTouch, VeloTheme.medium(52.dp))).testTag("palette-snackbar")
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .clip(rounded(16.dp)).background(c.surface).border(1.dp, c.divider, rounded(16.dp))
-                .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .clip(rounded(VeloTheme.radii.card)).background(c.surface).border(1.dp, c.divider, rounded(VeloTheme.radii.card))
+                .padding(start = VeloTheme.space.s16, end = VeloTheme.space.s4, top = VeloTheme.space.s2, bottom = VeloTheme.space.s2),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s6),
         ) {
-            Text(snack.message, Modifier.weight(1f).testTag("palette-snackbar-message").padding(vertical = 8.dp),
+            Text(snack.message, Modifier.weight(1f).testTag("palette-snackbar-message").padding(vertical = VeloTheme.space.s8),
                 style = VeloTheme.type.value, color = c.text)
             if (snack.action != null) {
                 Box(
-                    Modifier.testTag("palette-undo").heightIn(min = MinTouch).widthIn(min = 48.dp).clip(Capsule)
-                        .clickable(role = Role.Button, onClick = onUndo).padding(horizontal = 12.dp),
+                    Modifier.testTag("palette-undo").heightIn(min = MinTouch).widthIn(min = MinTouch).clip(Capsule)
+                        .clickable(role = Role.Button, onClick = onUndo).padding(horizontal = VeloTheme.space.s12),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Undo", style = VeloTheme.type.value, fontWeight = FontWeight.Medium, color = c.accent)
@@ -667,7 +670,7 @@ private fun BrowseView(
     }
     // The stage is the look's name ([heading]), its sample with the way back and the hint ([body]) and its [actions].
     val heading: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = VeloTheme.medium(40.dp)), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(preview.name, Modifier.testTag("palette-current-name"),
                     style = VeloTheme.type.bodyStrong, color = VeloTheme.surface.text)
@@ -681,14 +684,14 @@ private fun BrowseView(
     }
     val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(VeloTheme.space.s8))
             PaletteSample(
                 colors = sampleColors(preview), lookName = preview.name, locked = server, adjusting = false,
                 selected = null, issues = emptyMap(), changed = emptySet(),
                 onRole = { if (server) onServerPart() else onAdjustPart(it) },
                 exampleTag = server,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(VeloTheme.space.s8))
             // The lasting way back: the snackbar's Undo goes with the page, this stays while a previous look is
             // stored, after closing Settings and after a restart, and undoes exactly as Undo does.
             palettes.previous?.let { previous ->
@@ -699,14 +702,14 @@ private fun BrowseView(
             if (server) {
                 if (tapHint) {
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("palette-hint")
+                        Modifier.fillMaxWidth().heightIn(min = VeloTheme.space.s24).testTag("palette-hint")
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "Try on a look to change colors"
                                 liveRegion = LiveRegionMode.Polite
                             },
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
                     ) {
-                        Icon(Icons.Outlined.Info, null, Modifier.size(18.dp), tint = VeloTheme.surface.accent)
+                        Icon(Icons.Outlined.Info, null, Modifier.size(VeloTheme.space.s18), tint = VeloTheme.surface.accent)
                         Text("Try on a look to change colors", Modifier.saidBy("Try on a look to change colors"),
                             style = VeloTheme.type.caption, color = VeloTheme.surface.accent, fontWeight = FontWeight.Medium)
                     }
@@ -724,8 +727,8 @@ private fun BrowseView(
     }
     val actions: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(VeloTheme.space.s8))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8)) {
                 VeloButton("Adjust colors", onAdjustTop, Modifier.weight(1f), enabled = !server, tag = "palette-adjust")
                 val label = when {
                     same -> "In use"
@@ -758,8 +761,8 @@ private fun BrowseView(
             // The name and the actions stay in view at any height, also above a snackbar: only the sample, the way
             // back and the hint scroll between them, so a short landscape window never hides Use this look.
             Column(
-                Modifier.width(420.dp).fillMaxHeight().padding(bottom = bottomClear).testTag("palette-stage")
-                    .padding(top = 10.dp, bottom = 12.dp, end = 12.dp),
+                Modifier.width(VeloTheme.medium(420.dp)).fillMaxHeight().padding(bottom = bottomClear).testTag("palette-stage")
+                    .padding(top = VeloTheme.space.s10, bottom = VeloTheme.space.s12, end = VeloTheme.space.s12),
             ) {
                 heading()
                 Column(
@@ -769,7 +772,7 @@ private fun BrowseView(
             }
             Box(Modifier.width(1.dp).fillMaxHeight().background(VeloTheme.surface.divider))
             LookScroller(
-                palettes, preview, scroll, Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp),
+                palettes, preview, scroll, Modifier.weight(1f).fillMaxHeight().padding(start = VeloTheme.space.s12),
                 onChoose, onMore,
             )
         }
@@ -777,11 +780,11 @@ private fun BrowseView(
         // A window too short for the stage and one row of looks lets the stage scroll instead of starving the list.
         val stageScroll = rememberScrollState()
         PinnedColumn(
-            middleMin = LookRowMin, modifier = Modifier.fillMaxSize(),
+            middleMin = VeloTheme.medium(180.dp), modifier = Modifier.fillMaxSize(),
             top = {
                 Column(
                     Modifier.fillMaxWidth().testTag("palette-stage-scroller").verticalScroll(stageScroll)
-                        .padding(top = 8.dp, bottom = 10.dp),
+                        .padding(top = VeloTheme.space.s8, bottom = VeloTheme.space.s10),
                 ) { heading(); body(); actions() }
             },
             middle = {
@@ -794,14 +797,6 @@ private fun BrowseView(
     }
 }
 
-/** At least a row of looks stays in view under the stage: a section title and most of a card. */
-private val LookRowMin = 180.dp
-
-/** The chips and the first details stay in view under the adjust sample. */
-private val AdjustDetailsMin = 120.dp
-
-/** The wide adjust sample's column while the details need its width: its colors wrap to four 48 dp columns. */
-private val AdjustSampleNarrow = 240.dp
 
 /**
  * [top] at its natural height over [middle], which takes the rest, over [bottom] at its natural height. When the top
@@ -837,7 +832,7 @@ private fun LookScroller(
     scroll: androidx.compose.foundation.ScrollState, modifier: Modifier,
     onChoose: (TerminalPalette) -> Unit, onMore: (TerminalPalette) -> Unit,
 ) {
-    Column(modifier.testTag("palette-scroller").verticalScroll(scroll).padding(bottom = 100.dp)) {
+    Column(modifier.testTag("palette-scroller").verticalScroll(scroll).padding(bottom = VeloTheme.medium(100.dp))) {
         val active = palettes.active
         val previous = palettes.previous
         val old = earlierVersionInUse(palettes)
@@ -875,7 +870,7 @@ private fun LookScroller(
 private fun LookSection(title: String, tag: String, count: Int, card: @Composable (Int) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Text(title, Modifier.fillMaxWidth().testTag(tag)
-            .padding(start = 2.dp, end = 2.dp, top = 16.dp, bottom = 8.dp),
+            .padding(start = VeloTheme.space.s2, end = VeloTheme.space.s2, top = VeloTheme.space.s16, bottom = VeloTheme.space.s8),
             style = VeloTheme.type.caption.copy(fontWeight = FontWeight.Medium), color = VeloTheme.surface.secondary)
     }
     LookGrid(count, Modifier.fillMaxWidth(), card)
@@ -884,10 +879,11 @@ private fun LookSection(title: String, tag: String, count: Int, card: @Composabl
 /** Cards fill columns of at least 140 dp like the mockup's `auto-fill`: a section with one card keeps one column's width. */
 @Composable
 private fun LookGrid(count: Int, modifier: Modifier = Modifier, card: @Composable (Int) -> Unit) {
-    val gap = 10.dp
+    val gap = VeloTheme.space.s10
+    val minCard = VeloTheme.medium(140.dp)
     Layout(content = { for (i in 0 until count) Box { card(i) } }, modifier = modifier) { measurables, constraints ->
         val gapPx = gap.roundToPx()
-        val minPx = 140.dp.roundToPx()
+        val minPx = minCard.roundToPx()
         val width = constraints.maxWidth
         val columns = max(1, (width + gapPx) / (minPx + gapPx))
         val cardWidth = (width - gapPx * (columns - 1)) / columns
@@ -917,23 +913,25 @@ private fun LookCard(
     onChoose: () -> Unit, onMore: (() -> Unit)?,
 ) {
     val c = VeloTheme.surface
-    val shape = rounded(14.dp)
+    val shape = rounded(VeloTheme.medium(14.dp))
     val label = lookCardLabel(palette, saved, inUse, earlier, previous, tried)
     val colors = sampleColors(palette)
     Box(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().testTag(tag).clip(shape).background(c.raised)
-                .border(if (tried) 2.dp else 1.dp, if (tried) c.accent else c.divider, shape)
+                .border(if (tried) VeloTheme.medium(2.dp) else 1.dp, if (tried) c.accent else c.divider, shape)
                 .choiceFocus(shape)
                 .selectable(selected = tried, role = Role.RadioButton, onClick = onChoose)
                 .semantics { contentDescription = label }
-                .padding(6.dp),
+                .padding(VeloTheme.space.s6),
         ) {
             MiniSample(colors, saved = saved, server = isServerLook(palette), modifier = Modifier.fillMaxWidth())
-            Text(palette.name, Modifier.fillMaxWidth().saidBy(label).padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+            Text(palette.name, Modifier.fillMaxWidth().saidBy(label)
+                .padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.space.s6, bottom = VeloTheme.space.s2),
                 style = VeloTheme.type.value, color = c.text)
             if (isServerLook(palette)) {
-                Text("Each server’s own colors", Modifier.fillMaxWidth().saidBy(label).padding(start = 4.dp, end = 4.dp, bottom = 2.dp),
+                Text("Each server’s own colors", Modifier.fillMaxWidth().saidBy(label)
+                    .padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, bottom = VeloTheme.space.s2),
                     style = VeloTheme.type.caption, color = c.secondary)
             }
             val pill = when {
@@ -944,16 +942,16 @@ private fun LookCard(
             }
             if (pill != null || saved) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
-                        .heightIn(min = if (saved) 48.dp else 0.dp)
-                        .padding(end = if (saved) 44.dp else 0.dp),
+                    Modifier.fillMaxWidth().padding(start = VeloTheme.space.s4, end = VeloTheme.space.s4, top = VeloTheme.space.s2, bottom = VeloTheme.space.s2)
+                        .heightIn(min = if (saved) MinTouch else 0.dp)
+                        .padding(end = if (saved) VeloTheme.sizes.controlHeight else 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (pill != null) {
                         Box(
-                            Modifier.testTag("palette-pill-$tag").clip(rounded(11.dp))
+                            Modifier.testTag("palette-pill-$tag").clip(rounded(VeloTheme.radii.badge))
                                 .background(if (inUse && !earlier) c.accent else c.glass)
-                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                .padding(horizontal = VeloTheme.medium(7.dp), vertical = VeloTheme.medium(3.dp)),
                         ) {
                             Text(pill, Modifier.saidBy(label), style = textAt(11f, FontWeight.Medium),
                                 color = if (inUse && !earlier) c.onAccent else c.text)
@@ -964,24 +962,25 @@ private fun LookCard(
         }
         if (onMore != null && moreTag != null) {
             Box(
-                Modifier.align(Alignment.BottomEnd).padding(2.dp).size(MinTouch).testTag(moreTag)
+                Modifier.align(Alignment.BottomEnd).padding(VeloTheme.space.s2).size(MinTouch).testTag(moreTag)
                     .clip(Capsule).clickable(role = Role.Button, onClick = onMore),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.MoreVert, "More options for ${palette.name}", Modifier.size(20.dp), tint = c.text)
+                Icon(Icons.Default.MoreVert, "More options for ${palette.name}", Modifier.size(VeloTheme.space.s20), tint = c.text)
             }
         }
     }
 }
 
 @Composable
-private fun MiniSample(colors: List<Int>, saved: Boolean, server: Boolean, height: Dp = 74.dp, modifier: Modifier = Modifier) {
+private fun MiniSample(colors: List<Int>, saved: Boolean, server: Boolean, height: Dp? = null, modifier: Modifier = Modifier) {
     if (colors.size != TerminalRole.entries.size) return
     fun ink(role: TerminalRole) = Color(colors[role.ordinal] or (0xFF shl 24))
     val bg = ink(TerminalRole.Background)
     val fg = ink(TerminalRole.Foreground)
-    val shape = rounded(9.dp)
-    val style = monoAt(9f).copy(lineHeight = with(LocalDensity.current) { 12.5.dp.toSp() })
+    val h = height ?: VeloTheme.medium(74.dp)
+    val shape = rounded(VeloTheme.medium(9.dp))
+    val style = monoAt(9f).copy(lineHeight = with(LocalDensity.current) { VeloTheme.medium(12.5.dp).toSp() })
     val text = buildAnnotatedString {
         withStyle(SpanStyle(color = ink(TerminalRole.Cyan))) { append("demo") }
         withStyle(SpanStyle(color = fg)) { append(" $ git diff\n") }
@@ -994,19 +993,20 @@ private fun MiniSample(colors: List<Int>, saved: Boolean, server: Boolean, heigh
         withStyle(SpanStyle(color = bg, background = ink(TerminalRole.Cursor))) { append(" ") }
     }
     Box(
-        modifier.height(height).clip(shape).background(bg).border(1.dp, Color(0x407F7F7F), shape)
+        modifier.height(h).clip(shape).background(bg).border(1.dp, Color(0x407F7F7F), shape)
             .clearAndSetSemantics {},
     ) {
-        Text(text, Modifier.padding(start = 8.dp, end = 8.dp, top = if (height <= 64.dp) 4.dp else 6.dp),
+        val compact = h <= VeloTheme.medium(64.dp)
+        Text(text, Modifier.padding(start = VeloTheme.space.s8, end = VeloTheme.space.s8, top = if (compact) VeloTheme.space.s4 else VeloTheme.space.s6),
             style = style, color = fg, softWrap = false, maxLines = 4)
         if (!server) {
             Row(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, bottom = if (height <= 64.dp) 4.dp else 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    .padding(start = VeloTheme.space.s8, end = VeloTheme.space.s8, bottom = if (compact) VeloTheme.space.s4 else VeloTheme.space.s6),
+                horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s2),
             ) {
                 for (role in TerminalRole.entries.drop(TerminalRole.Black.ordinal).take(8)) {
-                    Box(Modifier.weight(1f).height(5.dp).clip(rounded(1.dp)).background(ink(role)))
+                    Box(Modifier.weight(1f).height(VeloTheme.medium(5.dp)).clip(rounded(VeloTheme.medium(1.dp))).background(ink(role)))
                 }
             }
         }
@@ -1022,7 +1022,7 @@ private fun PaletteLink(
         modifier.heightIn(min = MinTouch).widthIn(min = MinTouch).clip(Capsule).choiceFocus(Capsule)
             .clickable(role = Role.Button, onClick = onClick)
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = VeloTheme.space.s6),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, Modifier.saidBy(contentDescription), style = VeloTheme.type.caption, fontWeight = FontWeight.Medium,
@@ -1044,18 +1044,18 @@ private fun PaletteSample(
     val bg = ink(TerminalRole.Background)
     val fg = ink(TerminalRole.Foreground)
     val font = monoAt(13f)
-    val minLineSp = with(density) { 24.dp.toSp().value }
+    val minLineSp = with(density) { VeloTheme.space.s24.toSp().value }
     val lineHeightSp = maxOf(minLineSp, font.fontSize.value * 1.6f)
     val lineStyle = font.copy(lineHeight = lineHeightSp.sp)
     val measurer = rememberTextMeasurer()
     val spaceWidth = with(density) { measurer.measure(" ", lineStyle).size.width.toDp() }
     val cursorWidth = with(density) { measurer.measure("M", lineStyle).size.width.toDp() }
-    val cellShape = rounded(if (adjusting) 6.dp else 4.dp)
-    val cellHeight = if (adjusting) 48.dp else 24.dp
+    val cellShape = rounded(if (adjusting) VeloTheme.medium(6.dp) else VeloTheme.space.s4)
+    val cellHeight = if (adjusting) MinTouch else VeloTheme.space.s24
     val ringBg = bg
     val ringFg = fg
     @Composable fun partModifier(role: TerminalRole, label: String, shape: androidx.compose.ui.graphics.Shape) = Modifier
-        .widthIn(min = 24.dp).heightIn(min = 24.dp).choiceFocus(shape)
+        .widthIn(min = VeloTheme.space.s24).heightIn(min = VeloTheme.space.s24).choiceFocus(shape)
         .clickable(role = Role.Button) { onRole(role) }
         .semantics {
             contentDescription = label
@@ -1064,7 +1064,7 @@ private fun PaletteSample(
         .then(if (selected == role && adjusting) Modifier.paletteRing(ringBg, ringFg, shape) else Modifier)
     @Composable fun rolePart(role: TerminalRole, text: String, tag: String, content: @Composable () -> Unit) {
         val label = roleLabel(role, colors, selected == role && adjusting, if (adjusting) issues[role] else null)
-        Box(Modifier.testTag(tag).then(partModifier(role, label, rounded(4.dp))), contentAlignment = Alignment.CenterStart) { content() }
+        Box(Modifier.testTag(tag).then(partModifier(role, label, rounded(VeloTheme.space.s4))), contentAlignment = Alignment.CenterStart) { content() }
     }
     @Composable fun word(role: TerminalRole, text: String, tag: String, color: Color = ink(role)) {
         rolePart(role, text, tag) {
@@ -1072,11 +1072,11 @@ private fun PaletteSample(
         }
     }
     Box(
-        Modifier.fillMaxWidth().testTag("palette-preview").clip(rounded(12.dp)).background(bg)
-            .border(1.dp, Color(0x407F7F7F), rounded(12.dp)),
+        Modifier.fillMaxWidth().testTag("palette-preview").clip(rounded(VeloTheme.radii.group)).background(bg)
+            .border(1.dp, Color(0x407F7F7F), rounded(VeloTheme.radii.group)),
     ) {
         val bgLabel = roleLabel(TerminalRole.Background, colors, selected == TerminalRole.Background && adjusting, null)
-        val bgShape = rounded(12.dp)
+        val bgShape = rounded(VeloTheme.radii.group)
         Box(
             Modifier.matchParentSize().testTag("palette-part-background")
                 .choiceFocus(bgShape)
@@ -1087,8 +1087,9 @@ private fun PaletteSample(
         Column(
             Modifier.fillMaxWidth()
                 .padding(
-                    start = if (adjusting) 10.dp else 14.dp, end = if (adjusting) 10.dp else 14.dp,
-                    top = 10.dp, bottom = if (adjusting) 10.dp else 28.dp,
+                    start = if (adjusting) VeloTheme.space.s10 else VeloTheme.space.s14,
+                    end = if (adjusting) VeloTheme.space.s10 else VeloTheme.space.s14,
+                    top = VeloTheme.space.s10, bottom = if (adjusting) VeloTheme.space.s10 else VeloTheme.medium(28.dp),
                 ),
         ) {
             Box(Modifier.fillMaxWidth().clipToBounds()) {
@@ -1128,11 +1129,11 @@ private fun PaletteSample(
                         word(TerminalRole.Foreground, "$ git push", "palette-part-foreground-push")
                         val cursorLabel = roleLabel(TerminalRole.Cursor, colors, selected == TerminalRole.Cursor && adjusting, if (adjusting) issues[TerminalRole.Cursor] else null)
                         Box(
-                            Modifier.testTag("palette-part-cursor").widthIn(min = 24.dp).heightIn(min = 24.dp)
-                                .choiceFocus(rounded(4.dp))
+                            Modifier.testTag("palette-part-cursor").widthIn(min = VeloTheme.space.s24).heightIn(min = VeloTheme.space.s24)
+                                .choiceFocus(rounded(VeloTheme.space.s4))
                                 .clickable(role = Role.Button) { onRole(TerminalRole.Cursor) }
                                 .semantics { contentDescription = cursorLabel; if (locked) disabled() }
-                                .then(if (selected == TerminalRole.Cursor && adjusting) Modifier.paletteRing(ringBg, ringFg, rounded(4.dp)) else Modifier),
+                                .then(if (selected == TerminalRole.Cursor && adjusting) Modifier.paletteRing(ringBg, ringFg, rounded(VeloTheme.space.s4)) else Modifier),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Box(
@@ -1143,11 +1144,11 @@ private fun PaletteSample(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(VeloTheme.space.s8))
             // Equal columns across the sample, like the mockup's `repeat(8, 1fr)`: eight while a cell stays at least as
             // wide as it is tall (48 dp while adjusting, so each role keeps a 48 dp control), else four, then two. No cell
             // has a fixed width, so the strip never runs past the card.
-            val gap = if (adjusting) 2.dp else 3.dp
+            val gap = if (adjusting) VeloTheme.space.s2 else VeloTheme.medium(3.dp)
             @Composable fun stripCell(cellRole: TerminalRole) {
                 val cellLabel = roleLabel(cellRole, colors, selected == cellRole && adjusting,
                     if (adjusting) issues[cellRole] else null)
@@ -1162,18 +1163,18 @@ private fun PaletteSample(
                 ) {
                     if (adjusting && issue?.level == ContrastLevel.Warn) {
                         Box(
-                            Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-5).dp).size(18.dp)
+                            Modifier.align(Alignment.TopEnd).offset(x = VeloTheme.medium(3.dp), y = VeloTheme.medium((-5).dp)).size(VeloTheme.space.s18)
                                 .clip(Capsule).background(c.warning).testTag("palette-cell-warn-${cellRole.key}"),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Outlined.WarningAmber, null, Modifier.size(12.dp),
+                            Icon(Icons.Outlined.WarningAmber, null, Modifier.size(VeloTheme.medium(12.dp)),
                                 tint = if (c.warning.luminance() > .4f) Color.Black else Color.White)
                         }
                     }
                     if (adjusting && cellRole in changed) {
                         Box(
-                            Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 4.dp)
-                                .size(6.dp).clip(Capsule).background(fg).border(1.dp, bg, Capsule),
+                            Modifier.align(Alignment.BottomStart).padding(start = VeloTheme.space.s4, bottom = VeloTheme.space.s4)
+                                .size(VeloTheme.space.s6).clip(Capsule).background(fg).border(1.dp, bg, Capsule),
                         )
                     }
                 }
@@ -1201,9 +1202,9 @@ private fun PaletteSample(
         if (exampleTag) {
             Text(
                 "Example colors",
-                Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)
-                    .clip(rounded(11.dp)).background(c.secondary.copy(alpha = .28f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp).testTag("palette-example-tag").saidElsewhere("Example colors"),
+                Modifier.align(Alignment.TopEnd).padding(top = VeloTheme.space.s10, end = VeloTheme.space.s10)
+                    .clip(rounded(VeloTheme.radii.badge)).background(c.secondary.copy(alpha = .28f))
+                    .padding(horizontal = VeloTheme.space.s8, vertical = VeloTheme.space.s4).testTag("palette-example-tag").saidElsewhere("Example colors"),
                 style = textAt(11f, FontWeight.Medium), color = fg,
             )
         }
@@ -1211,13 +1212,19 @@ private fun PaletteSample(
 }
 
 /** Two-tone ring (background gap then foreground ink), drawn inside the part's bounds. */
-private fun Modifier.paletteRing(bg: Color, fg: Color, shape: androidx.compose.ui.graphics.Shape): Modifier = drawBehind {
-    val outer = 4.dp.toPx()
-    val inner = 2.dp.toPx()
-    val radius = 4.dp.toPx()
-    drawRoundRect(fg, topLeft = Offset.Zero, size = size, cornerRadius = CornerRadius(radius), style = androidx.compose.ui.graphics.drawscope.Stroke(outer))
-    drawRoundRect(bg, topLeft = Offset(inner, inner), size = Size(size.width - 2 * inner, size.height - 2 * inner),
-        cornerRadius = CornerRadius(radius), style = androidx.compose.ui.graphics.drawscope.Stroke(inner))
+@Composable
+private fun Modifier.paletteRing(bg: Color, fg: Color, shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val outer = VeloTheme.space.s4
+    val inner = VeloTheme.space.s2
+    val radius = VeloTheme.space.s4
+    return drawBehind {
+        val outerPx = outer.toPx()
+        val innerPx = inner.toPx()
+        val radiusPx = radius.toPx()
+        drawRoundRect(fg, topLeft = Offset.Zero, size = size, cornerRadius = CornerRadius(radiusPx), style = androidx.compose.ui.graphics.drawscope.Stroke(outerPx))
+        drawRoundRect(bg, topLeft = Offset(innerPx, innerPx), size = Size(size.width - 2 * innerPx, size.height - 2 * innerPx),
+            cornerRadius = CornerRadius(radiusPx), style = androidx.compose.ui.graphics.drawscope.Stroke(innerPx))
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1283,7 +1290,7 @@ private fun AdjustView(
             Text(title, Modifier.testTag("palette-adjust-title"), style = VeloTheme.type.bodyStrong, color = c.text)
             Text(caption, Modifier.testTag("palette-adjust-caption").semantics { liveRegion = LiveRegionMode.Polite },
                 style = VeloTheme.type.caption, color = c.secondary)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(VeloTheme.space.s6))
             PaletteSample(
                 colors = colors, lookName = title, locked = false, adjusting = true, selected = role,
                 issues = issues, changed = changedRoles.toSet(), onRole = onSampleRole,
@@ -1297,21 +1304,21 @@ private fun AdjustView(
                 val selected = pick == role
                 val shape = Capsule
                 Row(
-                    Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("palette-chip-${pick.key}")
+                    Modifier.heightIn(min = MinTouch).widthIn(min = MinTouch).testTag("palette-chip-${pick.key}")
                         .clip(shape)
                         .background(if (selected) c.glassSelected else c.glass)
-                        .border(if (selected) 2.dp else 1.dp, if (selected) c.selectedEdge else c.glassEdge, shape)
+                        .border(if (selected) VeloTheme.medium(2.dp) else 1.dp, if (selected) c.selectedEdge else c.glassEdge, shape)
                         .choiceFocus(shape)
                         .clickable(role = Role.Button) { onSelectRole(pick) }
                         .semantics { contentDescription = label }
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = VeloTheme.space.s8),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s6, Alignment.CenterHorizontally),
                 ) {
-                    Box(Modifier.size(14.dp).clip(Capsule).background(Color(colors[pick.ordinal] or (0xFF shl 24)))
+                    Box(Modifier.size(VeloTheme.space.s14).clip(Capsule).background(Color(colors[pick.ordinal] or (0xFF shl 24)))
                         .border(1.dp, Color(0x997F7F7F), Capsule))
                     Text(pick.plainName, Modifier.saidBy(label), style = textAt(13f, FontWeight.Medium), color = c.text)
-                    IssueMark(issues[pick]?.level, size = 16.dp, tag = "palette-chip-mark-${pick.key}")
+                    IssueMark(issues[pick]?.level, size = VeloTheme.space.s16, tag = "palette-chip-mark-${pick.key}")
                 }
             }
         }
@@ -1319,12 +1326,12 @@ private fun AdjustView(
     val details: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth()) {
-                val roleShape = rounded(12.dp)
+                val roleShape = rounded(VeloTheme.radii.group)
                 Column(Modifier.fillMaxWidth().bringIntoViewRequester(roleBlock).onSizeChanged { roleBlockHeight = it.height }) {
                     Row(Modifier.fillMaxWidth().testTag("palette-role-row"), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(roleShape).background(Color(cur or (0xFF shl 24)))
+                        Box(Modifier.size(VeloTheme.sizes.controlHeight).clip(roleShape).background(Color(cur or (0xFF shl 24)))
                             .border(1.dp, Color(0x997F7F7F), roleShape).clearAndSetSemantics {})
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Column(Modifier.weight(1f).padding(horizontal = VeloTheme.space.s12)) {
                             Text(role.plainName, Modifier.testTag("palette-role-name"),
                                 style = VeloTheme.type.bodyStrong, color = c.text)
                             Text("${role.what} · ${role.techName}", Modifier.testTag("palette-role-what"),
@@ -1333,21 +1340,21 @@ private fun AdjustView(
                         val density = LocalDensity.current
                         val measurer = rememberTextMeasurer()
                         val hexStyle = monoAt(15f)
-                        val hexWidth = with(density) { measurer.measure("#FFFFFF", hexStyle).size.width.toDp() } + 34.dp
+                        val hexWidth = with(density) { measurer.measure("#FFFFFF", hexStyle).size.width.toDp() } + VeloTheme.medium(34.dp)
                         PaletteHexField(
                             hexText, onHexChange, onHexCommit, { hexFocused = it }, hexError, "${role.plainName} hex value",
-                            Modifier.width(maxOf(112.dp, hexWidth)),
+                            Modifier.width(maxOf(VeloTheme.medium(112.dp), hexWidth)),
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(VeloTheme.space.s8))
                     NoteRow(note, onFix = note.fix?.let { fix -> { onSuggestion(fix) } })
                 }
                 if (others.isNotEmpty()) {
                     FlowRow(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s4), verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
-                        Text("Also check", Modifier.padding(vertical = 14.dp), style = VeloTheme.type.caption, color = c.warning)
+                        Text("Also check", Modifier.padding(vertical = VeloTheme.space.s14), style = VeloTheme.type.caption, color = c.warning)
                         for (other in others) {
                             val ratio = ratioText(issues[other]!!.ratio)
                             PaletteLink(
@@ -1359,7 +1366,7 @@ private fun AdjustView(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(VeloTheme.space.s8))
             Column(Modifier.fillMaxWidth()) {
                 SugLabel(
                     if (currentChanged) "Original, lighter or darker" else "Lighter or darker",
@@ -1375,7 +1382,7 @@ private fun AdjustView(
                             description = "Reset ${role.plainName} to ${hexOf(original)}",
                             onClick = { onSuggestion(original) },
                         ) {
-                            Icon(Icons.Default.Refresh, null, Modifier.size(18.dp),
+                            Icon(Icons.Default.Refresh, null, Modifier.size(VeloTheme.space.s18),
                                 tint = Color(inkOn(original) or (0xFF shl 24)))
                         }
                     } else {
@@ -1392,7 +1399,7 @@ private fun AdjustView(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(VeloTheme.space.s8))
             Column(Modifier.fillMaxWidth()) {
                 SugLabel(
                     "${role.plainName} in other looks",
@@ -1414,7 +1421,7 @@ private fun AdjustView(
         }
     }
     val actions: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
             VeloButton("Cancel", onCancel, Modifier.weight(1f), tag = "palette-cancel")
             if (fgBlock && role != TerminalRole.Foreground) {
                 VeloButton(
@@ -1436,15 +1443,15 @@ private fun AdjustView(
         }
         Row(Modifier.fillMaxSize()) {
             Column(
-                Modifier.width(if (narrowSample) AdjustSampleNarrow else 440.dp).fillMaxHeight().testTag("palette-adjust-left").verticalScroll(leftScroll)
-                    .padding(top = 8.dp, bottom = 8.dp, end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.width(if (narrowSample) VeloTheme.medium(240.dp) else VeloTheme.medium(440.dp)).fillMaxHeight().testTag("palette-adjust-left").verticalScroll(leftScroll)
+                    .padding(top = VeloTheme.space.s8, bottom = VeloTheme.space.s8, end = VeloTheme.space.s12),
+                verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
             ) {
                 header()
                 chips()
             }
             Box(Modifier.width(1.dp).fillMaxHeight().background(c.divider))
-            Column(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().padding(start = VeloTheme.space.s12, top = VeloTheme.space.s8, bottom = VeloTheme.space.s8)) {
                 Column(Modifier.weight(1f).fillMaxWidth().testTag("palette-adjust-scroll").onSizeChanged { detailsHeight = it.height }.verticalScroll(rightScroll)) {
                     details()
                 }
@@ -1455,23 +1462,23 @@ private fun AdjustView(
         val scroll = rememberScrollState()
         val headerScroll = rememberScrollState()
         PinnedColumn(
-            middleMin = AdjustDetailsMin, modifier = Modifier.fillMaxSize(),
+            middleMin = VeloTheme.medium(120.dp), modifier = Modifier.fillMaxSize(),
             // The details' top padding over the role row, its reason and fix while they are brought into view.
-            middleNeed = if (revealReason) with(LocalDensity.current) { roleBlockHeight.toDp() } + 8.dp else 0.dp,
+            middleNeed = if (revealReason) with(LocalDensity.current) { roleBlockHeight.toDp() } + VeloTheme.space.s8 else 0.dp,
             top = {
-                Column(Modifier.fillMaxWidth().testTag("palette-adjust-header").verticalScroll(headerScroll).padding(top = 8.dp)) {
+                Column(Modifier.fillMaxWidth().testTag("palette-adjust-header").verticalScroll(headerScroll).padding(top = VeloTheme.space.s8)) {
                     header()
                 }
             },
             middle = {
-                Column(Modifier.fillMaxSize().testTag("palette-adjust-scroll").verticalScroll(scroll).padding(top = 8.dp)) {
+                Column(Modifier.fillMaxSize().testTag("palette-adjust-scroll").verticalScroll(scroll).padding(top = VeloTheme.space.s8)) {
                     chips()
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(VeloTheme.space.s8))
                     details()
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(VeloTheme.space.s4))
                 }
             },
-            bottom = { Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) { actions() } },
+            bottom = { Box(Modifier.fillMaxWidth().padding(vertical = VeloTheme.space.s8)) { actions() } },
         )
     }
 }
@@ -1479,7 +1486,7 @@ private fun AdjustView(
 /** Chips share each line like CSS `flex: 1 1 auto`: each keeps its natural width and the spare width is split evenly. */
 @Composable
 private fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val gap = 4.dp
+    val gap = VeloTheme.space.s4
     Layout(content = content, modifier = modifier) { measurables, constraints ->
         val gapPx = gap.roundToPx()
         val width = constraints.maxWidth
@@ -1526,7 +1533,7 @@ private fun PaletteHexField(
         else -> null
     }
     Box(
-        modifier.heightIn(min = 48.dp).glassControl(Capsule, ring = ring).padding(horizontal = 14.dp),
+        modifier.heightIn(min = MinTouch).glassControl(Capsule, ring = ring).padding(horizontal = VeloTheme.space.s14),
         contentAlignment = Alignment.CenterStart,
     ) {
         BasicTextField(
@@ -1559,17 +1566,17 @@ private fun NoteRow(note: RoleNote, onFix: (() -> Unit)?) {
         NoteKind.Ok -> c.secondary
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = if (note.fixLabel != null) 48.dp else 20.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (note.fixLabel != null) MinTouch else VeloTheme.space.s20)
             .testTag("palette-role-note-row"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (note.kind) {
-            NoteKind.Error -> Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(18.dp).testTag("palette-note-block"), tint = color)
-            NoteKind.Warn -> Icon(Icons.Outlined.WarningAmber, null, Modifier.size(18.dp).testTag("palette-note-warn"), tint = color)
-            NoteKind.Info -> Icon(Icons.Outlined.Info, null, Modifier.size(18.dp).testTag("palette-note-info"), tint = color)
-            NoteKind.Ok -> Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp).testTag("palette-note-ok"), tint = color)
+            NoteKind.Error -> Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(VeloTheme.space.s18).testTag("palette-note-block"), tint = color)
+            NoteKind.Warn -> Icon(Icons.Outlined.WarningAmber, null, Modifier.size(VeloTheme.space.s18).testTag("palette-note-warn"), tint = color)
+            NoteKind.Info -> Icon(Icons.Outlined.Info, null, Modifier.size(VeloTheme.space.s18).testTag("palette-note-info"), tint = color)
+            NoteKind.Ok -> Icon(Icons.Outlined.CheckCircle, null, Modifier.size(VeloTheme.space.s18).testTag("palette-note-ok"), tint = color)
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(VeloTheme.space.s8))
         Text(
             note.text, Modifier.weight(1f).testTag("palette-role-note").semantics { liveRegion = LiveRegionMode.Polite },
             style = VeloTheme.type.caption.paragraph(1.45.em), color = color,
@@ -1597,8 +1604,8 @@ private fun IssueMark(level: ContrastLevel?, size: Dp, tag: String) {
 private fun SugLabel(title: String, legend: Boolean, tag: String, trailing: String? = null) {
     val c = VeloTheme.surface
     Row(
-        Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(start = VeloTheme.space.s2, end = VeloTheme.space.s2, bottom = VeloTheme.space.s4),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.space.s8),
     ) {
         Text(title, Modifier.testTag(tag), style = textAt(12f), color = c.secondary)
         if (trailing != null) {
@@ -1607,9 +1614,9 @@ private fun SugLabel(title: String, legend: Boolean, tag: String, trailing: Stri
         if (legend) {
             Row(
                 Modifier.testTag("palette-legend-warn"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VeloTheme.medium(3.dp)),
             ) {
-                Icon(Icons.Outlined.WarningAmber, null, Modifier.size(14.dp), tint = c.secondary)
+                Icon(Icons.Outlined.WarningAmber, null, Modifier.size(VeloTheme.space.s14), tint = c.secondary)
                 Text("Hard to see", style = textAt(12f), color = c.secondary)
             }
         }
@@ -1618,10 +1625,10 @@ private fun SugLabel(title: String, legend: Boolean, tag: String, trailing: Stri
 
 @Composable
 private fun PaletteSwatchRow(count: Int, content: @Composable (Int) -> Unit) {
-    val gap = 3.dp
+    val gap = VeloTheme.medium(3.dp)
     Layout(content = { for (i in 0 until count) Box { content(i) } }, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
         val gapPx = gap.roundToPx()
-        val minPx = 48.dp.roundToPx()
+        val minPx = MinTouch.roundToPx()
         val width = constraints.maxWidth
         val perRow = max(1, min(count, (width + gapPx) / (minPx + gapPx)))
         val rows = (count + perRow - 1) / perRow
@@ -1652,11 +1659,11 @@ private fun SwatchCell(
     content: @Composable () -> Unit = {},
 ) {
     val c = VeloTheme.surface
-    val shape = rounded(12.dp)
+    val shape = rounded(VeloTheme.radii.group)
     Box(
-        Modifier.fillMaxWidth().height(48.dp).testTag(tag).clip(shape)
+        Modifier.fillMaxWidth().height(MinTouch).testTag(tag).clip(shape)
             .background(Color(color or (0xFF shl 24)))
-            .border(if (selected) 2.dp else 1.dp, if (selected) c.text else Color(0x737F7F7F), shape)
+            .border(if (selected) VeloTheme.medium(2.dp) else 1.dp, if (selected) c.text else Color(0x737F7F7F), shape)
             .choiceFocus(shape)
             .clickable(role = Role.Button) { onClick() }
             .semantics { contentDescription = description },
@@ -1667,9 +1674,9 @@ private fun SwatchCell(
             val tint = if (effect == ContrastLevel.Block) c.dangerText else c.warning
             when (effect) {
                 ContrastLevel.Block -> Icon(Icons.Outlined.ErrorOutline, null,
-                    Modifier.size(18.dp).testTag("palette-mark-block"), tint = tint)
+                    Modifier.size(VeloTheme.space.s18).testTag("palette-mark-block"), tint = tint)
                 ContrastLevel.Warn -> Icon(Icons.Outlined.WarningAmber, null,
-                    Modifier.size(18.dp).testTag("palette-mark-warn"), tint = tint)
+                    Modifier.size(VeloTheme.space.s18).testTag("palette-mark-warn"), tint = tint)
             }
         }
     }
