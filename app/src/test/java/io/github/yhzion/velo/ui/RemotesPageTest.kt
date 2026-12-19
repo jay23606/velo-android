@@ -351,9 +351,21 @@ class RemotesPageTest {
         assertEquals(listOf("a" to "blk-1"), host.stopped)
     }
 
-    @Test fun theGlobalClipboardPermissionIsAbsentFromRemoteHosts() {
-        show()
-        compose.onNodeWithTag("remotes-program-copy-row").assertDoesNotExist()
+    @Test fun theGlobalClipboardPermissionIsItsOwnGroupAfterTheSavedRemotesWithinTheBudget() {
+        show(remotes = emptyList())
+        // Under the saved remotes and their note, a standard heading over the one switch, then the note that points
+        // back to each remote's own Links and questions from Rex (#1150).
+        val note = compose.onNodeWithTag("remotes-saved-note").getUnclippedBoundsInRoot()
+        val heading = compose.onNodeWithTag("remotes-control-header").assertTextEquals("Permissions").getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithTag("remotes-control-group").getUnclippedBoundsInRoot()
+        assertTrue("$note above $heading", note.bottom <= heading.top)
+        assertEquals(43f, heading.height.value, .5f)
+        assertEquals(heading.bottom.value, card.top.value, .5f)
+        compose.onNodeWithTag("remotes-program-copy-label", useUnmergedTree = true).assertTextEquals(REMOTE_PROGRAM_COPY)
+        val copyNote = compose.onNodeWithTag("remotes-program-copy-note").assertTextEquals(REMOTE_PROGRAM_COPY_NOTE).getUnclippedBoundsInRoot()
+        val page = compose.onNodeWithTag("remotes-content").getUnclippedBoundsInRoot()
+        assertEquals(24f, (page.bottom - copyNote.bottom).value, .5f)
+        assertTrue("Remote Hosts at 393dp Medium: ${page.height}", page.height <= 720.dp)
     }
 
     /** [content] at the smallest interface size, where a size that follows it falls under 48 dp unless it has a floor. */

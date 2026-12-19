@@ -400,8 +400,8 @@ class SettingsShellTest {
         show(FoldedWidth, SettingsRoute())
         jump("undo", "Interface", "workspace-undo-close-row")
         jump("joystick", "Key bar", "keyboard-joystick-delay-row")
-        jump("clipboard", "Terminal", "remotes-program-copy-row")
-        jump("클립보드", "Terminal", "remotes-program-copy-row")
+        jump("clipboard", "Remote Hosts", "remotes-program-copy-row")
+        jump("클립보드", "Remote Hosts", "remotes-program-copy-row")
         jump("키 소리", "Key feel & sounds", "keyboard-key-sounds-row")
         jump("마지막 탭 닫기", "Customize tabs", "workspace-last-tab-row")
         jump("capsule", "Customize panes", "workspace-minimized-row")
@@ -508,7 +508,7 @@ class SettingsShellTest {
         } else {
             compose.mainClock.advanceTimeBy(500)
             row.assertIsDisplayed()
-            scroll.performScrollToNode(hasTestTag("appearance-terminal-header"))
+            scroll.performScrollToNode(hasTestTag("remotes-this-device-header"))
             assertEquals(tag, session.shown.tag)
         }
         row.assertIsNotDisplayed()
@@ -516,7 +516,7 @@ class SettingsShellTest {
         assertNull(session.shown.tag)
         compose.mainClock.advanceTimeBy(3_500)
         row.assertIsNotDisplayed()
-        compose.onNodeWithTag("appearance-terminal-header", true).assertIsDisplayed()
+        compose.onNodeWithTag("remotes-this-device-header", true).assertIsDisplayed()
     }
 
     @Test fun aPageFoundBySearchOpensAtItsTopWhileMovingByHandKeepsWhereItWas() {

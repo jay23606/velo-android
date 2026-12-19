@@ -1,43 +1,32 @@
 package io.github.yhzion.velo.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.effectiveLineHeight
 import io.github.yhzion.velo.ui.theme.GroupCard
 import io.github.yhzion.velo.ui.theme.GroupDivider
 import io.github.yhzion.velo.ui.theme.GroupHeader
-import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.NavigationRow
 import io.github.yhzion.velo.ui.theme.SettingMenuRow
 import io.github.yhzion.velo.ui.theme.SettingReadout
@@ -46,10 +35,8 @@ import io.github.yhzion.velo.ui.theme.SwitchRow
 import io.github.yhzion.velo.ui.theme.VeloSegmented
 import io.github.yhzion.velo.ui.theme.VeloSlider
 import io.github.yhzion.velo.ui.theme.VeloTheme
-import io.github.yhzion.velo.ui.theme.choiceFocus
 import io.github.yhzion.velo.ui.theme.groupBleed
 import io.github.yhzion.velo.ui.theme.groupInset
-import io.github.yhzion.velo.ui.theme.rounded
 import io.github.yhzion.velo.ui.theme.saidElsewhere
 import io.github.yhzion.velo.ui.theme.shownSetting
 import kotlinx.serialization.json.JsonObject
@@ -58,37 +45,21 @@ import kotlinx.serialization.json.put
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal const val REMOTE_PROGRAM_COPY = "Programs may copy to this phone"
-/** What the switch lets a program on a remote do: copy to the phone's clipboard, from the pane on screen only (#650). */
-internal const val REMOTE_PROGRAM_COPY_LINE =
-    "A program such as tmux or Neovim that copies in the pane you're looking at puts the text on this phone's clipboard."
-
-internal const val REMOTE_PROGRAM_COPY_NOTE = "Each remote has its own Links and questions from Rex switch, in its details."
-
 @Composable
 internal fun TerminalSettings(host: SettingsHost) {
     val session = checkNotNull(LocalSettingsSession.current)
-    val space = VeloTheme.space
-    // Leave room for two full terminal lines by tightening only the gaps between groups.
-    Column(Modifier.fillMaxWidth().testTag("terminal-content").padding(bottom = space.s24)) {
+    // Every group is a shared heading over its card, as on the other categories (#1150).
+    Column(Modifier.fillMaxWidth().testTag("terminal-content").padding(bottom = VeloTheme.space.s24)) {
         Typography(host) { session.openLevel(SettingsLevel.Font) }
-        GroupHeader("Colors", Modifier.testTag("terminal-colors-header"), top = space.s8, bottom = space.s4) {
-            PaletteLink(host.settings, { session.openLevel(SettingsLevel.TerminalPalette) }, Modifier.weight(1f))
+        GroupHeader("Colors", Modifier.testTag("terminal-colors-header"))
+        GroupCard(Modifier.testTag("terminal-colors-group")) {
+            NavigationRow(SettingsLevel.TerminalPalette.title, { session.openLevel(SettingsLevel.TerminalPalette) },
+                value = host.settings.terminalPalettes.active.name, tag = "appearance-terminal-palette")
+            GroupDivider()
+            ColorRows(host)
         }
-        GroupCard(Modifier.testTag("terminal-colors-group")) { ColorRows(host) }
-        // The single navigation row names this group and reads the current cursor once.
-        GroupCard(Modifier.padding(top = space.s2)) { CursorRow(host) }
-        // What programs on a remote may do on this phone (#650): nothing until the person turns it on.
-        // Opening links from Rex is each saved remote's own switch, in its details (#557).
-        GroupHeader("Permissions", Modifier.testTag("remotes-control-header"), top = space.s8, bottom = space.s4)
-        GroupCard(Modifier.testTag("remotes-control-group")) {
-            SwitchRow(REMOTE_PROGRAM_COPY, host.settings.programCopy, { on ->
-                host.settings.saveProgramCopy(on)
-                host.pushSetting("programCopy", on)
-            }, subtitle = REMOTE_PROGRAM_COPY_LINE, tag = "remotes-program-copy", paragraph = true)
-        }
-        Text(REMOTE_PROGRAM_COPY_NOTE, Modifier.fillMaxWidth().testTag("remotes-program-copy-note").padding(start = space.s4, end = space.s4, top = 0.dp),
-            style = VeloTheme.type.caption, color = VeloTheme.surface.secondary)
+        GroupHeader("Cursor", Modifier.testTag("terminal-cursor-header"))
+        GroupCard(Modifier.testTag("terminal-cursor-group")) { CursorRow(host) }
     }
 }
 
@@ -114,7 +85,7 @@ private fun Typography(host: SettingsHost, openFont: () -> Unit) {
 @Composable
 private fun TypographyRows(host: SettingsHost, openFont: () -> Unit, inlinePreview: (@Composable () -> Unit)?) {
     val space = VeloTheme.space
-    GroupHeader("Typography", Modifier.testTag("appearance-terminal-header"), top = 0.dp, bottom = space.s4)
+    GroupHeader("Typography", Modifier.testTag("appearance-terminal-header"), first = true)
     GroupCard(Modifier.testTag("appearance-terminal-group")) {
         // When the preview sits beside the control column the row is narrower: give it half a row more height so it keeps its tap area.
         val sizes = VeloTheme.sizes
@@ -131,28 +102,6 @@ private fun TypographyRows(host: SettingsHost, openFont: () -> Unit, inlinePrevi
         if (inlinePreview != null) Box(Modifier.padding(end = space.s4)) { inlinePreview() }
         GroupDivider()
         LineHeightSetting(host)
-    }
-}
-
-/** The Colors group heading carries the Terminal palette entry, so the page stays within its no-scroll budget. */
-@Composable
-private fun PaletteLink(s: Settings, open: () -> Unit, modifier: Modifier = Modifier) {
-    val c = VeloTheme.surface
-    val space = VeloTheme.space
-    val shape = rounded(VeloTheme.radii.small)
-    Row(
-        modifier.testTag("appearance-terminal-palette-row").heightIn(min = MinTouch).choiceFocus(shape)
-            .shownSetting("appearance-terminal-palette").clickable(role = Role.Button, onClick = open)
-            .padding(horizontal = space.s12, vertical = space.s6),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(space.s12),
-    ) {
-        Text("Terminal palette", Modifier.testTag("appearance-terminal-palette-label"), style = VeloTheme.type.body,
-            color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(s.terminalPalettes.active.name, Modifier.testTag("appearance-terminal-palette-value").weight(1f),
-            style = VeloTheme.type.value, color = c.secondary, textAlign = TextAlign.End, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(space.s16), tint = c.secondary)
     }
 }
 

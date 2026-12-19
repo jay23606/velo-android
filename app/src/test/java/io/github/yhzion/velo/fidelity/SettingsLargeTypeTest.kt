@@ -68,8 +68,6 @@ class SettingsLargeTypeTest {
         for (line in 0 until text.lineCount) assertTrue(text.getLineRight(line) <= text.size.width)
         assertComplete("appearance-font-value")
         assertComplete("appearance-cursor-value")
-        assertComplete("remotes-program-copy-caption")
-        assertComplete("remotes-program-copy-note")
     }
 
     @Config(qualifiers = "w600dp-h894dp-420dpi")
@@ -103,7 +101,7 @@ class SettingsLargeTypeTest {
         open("settings-nav-terminal")
         page("Terminal")
         assertComplete("appearance-text-contrast-label")
-        assertComplete("remotes-program-copy-label")
+        assertComplete("appearance-terminal-palette-label")
     }
 
     @Test fun deviceStatusMovesBelowTheTitleAndFullAddressesWrap() {
@@ -117,6 +115,8 @@ class SettingsLargeTypeTest {
         show("remotes")
         assertComplete("saved-remote-address-studio-mac")
         assertComplete("saved-remote-address-build-server")
+        assertComplete("remotes-program-copy-caption")
+        assertComplete("remotes-program-copy-note")
     }
 
     @Test fun importedKeyNamesStayReadableAboveTheirActions() {

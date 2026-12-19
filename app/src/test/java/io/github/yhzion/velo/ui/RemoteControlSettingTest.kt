@@ -199,7 +199,7 @@ class RemoteControlSettingTest {
             CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
                 VeloTheme(UiSize.Medium) {
                     OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Terminal))
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Remotes))
                     }
                 }
             }
