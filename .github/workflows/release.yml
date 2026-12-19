@@ -126,7 +126,21 @@ jobs:
       # none. Without it the v2.18.0-edge.1 run failed three times in an hour on HTTP 429 from Maven
       # Central and an unresolved Compose plugin, while pull request checks that restored it passed.
       # A miss still builds from fresh downloads. Keep path and key the same as pr-check-android.yml.
+      # Only a host without a dependency cache unpacks it, as in pr-check-android.yml: the runners
+      # share one Gradle home, and an archive unpacked over a cache in use takes away what another
+      # job's Gradle resolved since (#1164). This job resolves the lint tool online in the next step
+      # and reads it offline in the signing step, so it is the one that fails.
+      - name: Look for the host's dependency cache
+        id: host-deps
+        run: |
+          if [ -n "$(ls -A "$HOME/.gradle/caches/modules-2/files-2.1" 2>/dev/null)" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Restore the dependency cache
+        if: steps.host-deps.outputs.present != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/modules-2
