@@ -14,6 +14,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 - The pane caption stays hidden while the tab overview is open.
 - In the tab overview, when New Tab cards are hidden, sessions with no tabs add no cards or headers, and the overview says “No tabs in this session” when no cards remain.
 
+### Fixed
+
+- The pane handle and the corner grip take their color from the applied terminal palette, so they stay visible over a light palette with the Light color scheme.
+
 ## 2.49.3 - 2026-12-19
 
 ### Fixed

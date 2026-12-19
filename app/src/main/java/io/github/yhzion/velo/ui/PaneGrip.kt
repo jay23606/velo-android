@@ -78,7 +78,7 @@ private val GripArm = 4.dp
 internal fun BoxScope.PaneGrip(label: String, radius: Dp, resize: PaneGripResize) {
     val resizing by rememberUpdatedState(resize)
     var held by remember { mutableStateOf(false) }
-    val ink = HandleInk
+    val ink = VeloTheme.colors.markOnTerminal
     Box(
         Modifier.align(Alignment.BottomEnd).size(GripTarget).testTag("pane-grip")
             // A pane that ends at the tab's end edge has its grip in the reach of the system's back gesture where the
@@ -104,7 +104,7 @@ internal fun BoxScope.PaneGrip(label: String, radius: Dp, resize: PaneGripResize
                 }
                 // The end corner is at the left in a right-to-left layout.
                 scale(if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, 1f) {
-                    drawPath(arc, ink.copy(alpha = if (held) 1f else HandleAlpha), style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(arc, if (held) ink.copy(alpha = 1f) else ink, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             },
     )
