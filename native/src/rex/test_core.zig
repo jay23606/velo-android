@@ -4543,6 +4543,40 @@ test "Core: a pane only watched from here on owes no second restore for one on i
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }
 
+test "Core: a pane demoted and then removed on a dead link owes one restore for its block (#1158)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try attachedToAll(&recorder, a);
+    defer core.destroy();
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    core.selectSession("session:s2");
+    core.paneSurface("block:q1", &fake_window, 1000, 600);
+    try answer(core, try requestId(core, own_block, "\"block:q1\""), "{}");
+    const entry = core.entries.get("block:q1").?;
+    var stream = try BlockStream.open(entry.pane);
+    defer stream.deinit();
+    try stream.say(stream_resize ++ stream_theme);
+    streamToldOpen(core, "block:q1");
+    core.command(palette_setting);
+    // The link drops; Server colors is chosen while off, and the app keeps q1 streamed.
+    core.lock.lock();
+    core.linkEnded();
+    core.lock.unlock();
+    core.command(clear_setting);
+    demand(core, "{\"session\":\"session:s2\",\"block\":\"block:q1\"}");
+    core.selectSession("session:s1");
+    try testing.expect(watched(core, "block:q1"));
+    try testing.expectEqual(@as(usize, 1), core.owed_restores.items.len);
+    // The pane goes on the same dead link: the block owes one restore, not two.
+    core.demandBlocks("{\"blocks\":[]}");
+    try testing.expect(core.entries.get("block:q1") == null);
+    try testing.expectEqual(@as(usize, 1), core.owed_restores.items.len);
+    try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
+}
+
 test "Core: what was told on a link that dropped is told again on the next, the palette and a restore alike (#1158)" {
     var recorder: Recorder = .{};
     defer recorder.deinit();
