@@ -165,12 +165,17 @@ jobs:
       # The build JVM heap is capped at 2g for this job only: with gradle.properties' 4g the
       # unit tests' Gradle JVM measured 1.4 GiB used on 2026-12-07, and eight busy jobs pushed
       # the host into swap. release.yml keeps 4g because it also runs assembleRelease.
+      # Six test forks (#1168): the tests ran in one JVM for about 14 minutes. Gradle hands classes
+      # to forks round-robin in name order, so four forks left one fork with 355 s of classes and
+      # took 6 minutes; six bring the heaviest fork to about 211 s. Each fork can hold several GB of
+      # memory, so keep the count modest on the two shared Linux runners.
       - name: Run Android unit tests
         run: >-
           bash .github/scripts/stall-retry.sh
           bash .github/scripts/gradle-retry.sh
           gradle --no-daemon --no-scan
           '-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+          -Pvelo.testForks=6
           :app:testDebugUnitTest -x zigCore -x tailscale
 
       # The instrumentation tests live in app/src/androidTest and no other job compiles them:

@@ -188,6 +188,9 @@ val readOutsideApp = listOf(
 )
 tasks.withType<Test>().configureEach {
     dependsOn(testThemeConfig)
+    // Pull request checks pass -Pvelo.testForks so test classes run in parallel (#1168). Each test
+    // JVM can hold several GB, so local runs keep Gradle's default of one fork.
+    maxParallelForks = providers.gradleProperty("velo.testForks").orNull?.toInt() ?: 1
     inputs.files(robolectricSdkDir)
         .withPropertyName("robolectricSdk")
         .withPathSensitivity(PathSensitivity.NAME_ONLY)
