@@ -95,10 +95,10 @@ internal fun railSqueezed(available: Dp, top: Dp, body: Dp): Boolean = available
  * look and its buttons' order are the same on either side): the clock, the device's battery and network
  * ([BatteryGauge]), the active remote's connection mark ([mark], drawn as the remote's [icon], a status that opens a
  * popover naming [remote] and the [failure] that keeps it down, with "Copy command" for its one-line [fix]),
- * the focused pane's menu (off while [menuEnabled] is false: no pane is focused), the keyboard, the
- * free [strip] (empty, or the window wheel of #304, [RailScrubber]), the shown tab's place among the
- * tabs the window wheel walks ([page], [railPage]), then the keep-screen-on toggle ([keepScreenOn], the setting of
- * the same name), the tab overview and the sidebar. It reads the clock, the battery and the network
+ * the focused pane's menu (off while [menuEnabled] is false: no pane is focused), the keep-screen-on toggle
+ * ([keepScreenOn], the setting of the same name), the free [strip] (empty, or the window wheel of #304,
+ * [RailScrubber]), the shown tab's place among the tabs the window wheel walks ([page], [railPage]), then
+ * the tab overview, the sidebar and the keyboard. It reads the clock, the battery and the network
  * itself and draws them with [RailColumn].
  *
  * [onLongPressSidebar]: while it is given (the Dynamic rail's switch action is the long press on the sidebar button,
@@ -212,19 +212,19 @@ internal fun RailColumn(
                 GlassIconButton(Icons.Default.MoreHoriz, "Pane menu", onMenu, Modifier.testTag("rail-pane-menu"), enabled = menuEnabled)
                 menu()
             }
-            if (keyboardAvailable) GlassIconButton(if (keyboard) Icons.Default.KeyboardHide else Icons.Default.Keyboard, "Keyboard", onKeyboard,
-                Modifier.testTag("rail-keyboard"), selected = keyboard)
+            GlassIconButton(if (keepScreenOn) CupFull else CupEmpty, "Keep screen on", onKeepScreenOn, Modifier.testTag("rail-keep-screen-on"),
+                selected = keepScreenOn)
             // What is left between the top and the bottom buttons: it takes the room, however little.
             strip()
             // The tab's place among the window's tabs, where the rail has room: a short rail gives it up for its buttons (#548).
             if (page != null && !squeezed) Text(page.text, Modifier.testTag("rail-page-counter").clearAndSetSemantics { contentDescription = page.description },
                 color = VeloTheme.surface.secondary, style = VeloTheme.type.caption.naturalLines(), maxLines = 1)
-            GlassIconButton(if (keepScreenOn) CupFull else CupEmpty, "Keep screen on", onKeepScreenOn, Modifier.testTag("rail-keep-screen-on"),
-                selected = keepScreenOn)
             GlassIconButton(Icons.Default.GridView, "Overview", onOverview, Modifier.testTag("rail-overview"), selected = overviewOpen)
             // The same glyph as the sidebar's own Toggle Sidebar button: both buttons do one thing, so they look alike.
             GlassIconButton(ImageVector.vectorResource(R.drawable.ic_toolbar_sidebar), "Sidebar", onSidebar, Modifier.testTag("rail-sidebar"),
                 selected = sidebarOpen, onLongClick = onLongPressSidebar, onLongClickLabel = onLongPressSidebar?.let { moveRailLabel(railOnLeft) })
+            if (keyboardAvailable) GlassIconButton(if (keyboard) Icons.Default.KeyboardHide else Icons.Default.Keyboard, "Keyboard", onKeyboard,
+                Modifier.testTag("rail-keyboard"), selected = keyboard)
         }
     }
 }
