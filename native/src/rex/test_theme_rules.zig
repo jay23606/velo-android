@@ -42,6 +42,13 @@ test "theme rules: a block this client owns again is asked again, and a theme th
     // Its answer leaves nothing asked for: the same palette would be told again.
     try testing.expect(s.restored(40));
     try testing.expectEqual(rules.Action.palette, s.action(true, true, 3, false));
+    // Refused by an error that retires nothing: asked again at the next trigger. An answer to
+    // another request changes nothing.
+    s.restoreQueued(41);
+    s.restoreFailed(40);
+    try testing.expectEqual(rules.Action.none, s.action(true, true, null, true));
+    s.restoreFailed(41);
+    try testing.expectEqual(rules.Action.restore, s.action(true, true, null, true));
 }
 
 test "theme rules: a palette told after a restore makes the restore's answer count for nothing, and a dropped link sends it again" {

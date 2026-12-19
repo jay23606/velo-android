@@ -1068,12 +1068,17 @@ Behaviour:
   on); a pane that goes while the link is down owes it, and it goes once the next link's
   `block_creator.list` names `set_theme`. A restore counts once its answer comes, and only while
   no palette went after it; until then it is not sent again, and a link that drops sends the
-  palette and an unanswered restore again. Setting `terminalLooks` names each appearance slot's
-  look, Light then Dark (an empty array for Server colors); the app sends it with the palette. A
-  `theme` message that says, whole, a palette this client sent for the block since its last
-  restore, the applied palette or one of those looks is this device's: the pane draws it, but it
-  is not recorded as what goes back, and while the block shows it clearing the palette or leaving
-  the pane sends the recorded theme back.
+  palette and an unanswered restore again. `not_found` on a restore needs no repeat (the block is
+  gone), `method_not_found` or `revision_too_low` retires the method for the connection whatever
+  pane asked, and any other error asks again at the next trigger. A restore still on its way when
+  the pane goes is owed once, until its own answer says it ran or the next link sends it. A `set_theme` resets a program's OSC 4 colour overrides on the server, so
+  those colours return to their defaults on other clients' next snapshot after a pane is left.
+  Setting `terminalLooks` names each appearance slot's look, Light then Dark (an empty array for
+  Server colors); the app sends it on connect and when the appearance changes. A `theme` message
+  that says, whole, a palette this client sent for the block since its last restore, the applied
+  palette or one of those looks is this device's: the pane draws it, but it is not recorded as
+  what goes back, and while the block shows it clearing the palette or leaving the pane sends the
+  recorded theme back.
 - Clear and Reset Terminal (#647; see "Clear or reset a terminal"): both ask the server by block ID.
 - Stashing panes. A stashed pane is a block of a minimized floating layer: hidden, still
   running. Each request is checked against the held view of the selected session right

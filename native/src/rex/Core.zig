@@ -918,7 +918,13 @@ const MadeSplit = struct {
 
 /// The theme Rex had for a block whose pane went away while nothing could be sent (#1158): it
 /// goes back for the block on the next link. Owned.
-const OwedRestore = struct { session: []u8, block: []u8, args: []u8 };
+const OwedRestore = struct {
+    session: []u8,
+    block: []u8,
+    args: []u8,
+    /// The restore on its way when the pane went: once its answer says it ran, the copy is not needed.
+    request: ?u64 = null,
+};
 
 const Pending = union(enum) {
     bootstrap,
@@ -7790,11 +7796,24 @@ pub const Core = struct {
             // too old for the request, is asked no more on this connection, and nothing is shown (#1158).
             .set_theme => |serial| {
                 if (err) |e| {
-                    if (std.mem.eql(u8, e.code, "method_not_found") or std.mem.eql(u8, e.code, "revision_too_low")) self.theme_offered = false;
+                    // Retires the method whatever pane asked, and whether or not it is still known.
+                    if (std.mem.eql(u8, e.code, "method_not_found") or std.mem.eql(u8, e.code, "revision_too_low")) {
+                        self.theme_offered = false;
+                        return;
+                    }
+                    if (std.mem.eql(u8, e.code, "not_found")) {
+                        // A block that is gone keeps nothing of this client's, so its restore
+                        // needs no repeating, here or on the next link (#1158).
+                        self.settleOwedRestore(request_id);
+                        const entry = self.entryBySerial(serial) orelse return;
+                        if (entry.theme.restored(request_id)) entry.pane.noteThemeRestored();
+                    } else if (self.entryBySerial(serial)) |entry| entry.theme.restoreFailed(request_id);
                     return;
                 }
                 // The server ran the request that sent Rex's theme back, and no palette went
-                // after it: it keeps nothing of this client's for the block from then on.
+                // after it: it keeps nothing of this client's for the block from then on. A copy
+                // owed for a pane that went while this was on its way is not sent.
+                self.settleOwedRestore(request_id);
                 const entry = self.entryBySerial(serial) orelse return;
                 if (entry.theme.restored(request_id)) entry.pane.noteThemeRestored();
             },
@@ -10818,7 +10837,7 @@ pub const Core = struct {
         _ = entry.pane.hidePreedit();
         self.dirty = true;
         // Its block was this client's until now: the colors this device asked for it go back (#1158).
-        self.leaveTheme(entry);
+        self.leaveTheme(entry, false);
     }
 
     fn setEntrySession(self: *Core, entry: *Entry, session: []const u8) void {
@@ -10926,7 +10945,7 @@ pub const Core = struct {
         self.cancelResumeRead(entry.last_resume_request);
         self.unawait(.{ .serial = entry.serial });
         // The block shows this device's palette until Rex's theme is sent back for it (#1158).
-        self.leaveTheme(entry);
+        self.leaveTheme(entry, true);
         _ = self.entries.remove(entry.id);
         _ = self.blocks.remove(entry.id);
         entry.removed = true;
@@ -11115,14 +11134,22 @@ pub const Core = struct {
         }
     }
 
-    /// This client gives `entry`'s block up, or the pane goes (#1158): Rex's theme goes back for
-    /// it, palette or not, as for any block this client does not own. Now, or on the next link
-    /// when nothing can be sent. A block that is gone answers not_found, which is nothing.
-    fn leaveTheme(self: *Core, entry: *Entry) void {
-        if (!entry.pane.themeIsOurs() or entry.theme.restore_request != null) return;
+    /// This client gives `entry`'s block up (`gone` false), or the pane goes (`gone` true)
+    /// (#1158): Rex's theme goes back for it, palette or not, as for any block this client does
+    /// not own. Now, or on the next link when nothing can be sent. A restore still on its way
+    /// is asked for again by the entry itself while it lives; a pane that goes keeps it owed
+    /// until its answer says it ran or the next link sends it.
+    fn leaveTheme(self: *Core, entry: *Entry, gone: bool) void {
+        if (!entry.pane.themeIsOurs()) return;
+        if (entry.theme.restore_request) |on_its_way| {
+            if (!gone) return;
+            const args = self.rexThemeArgs(entry) orelse return;
+            self.oweRestore(entry.session, entry.id, args, on_its_way);
+            return;
+        }
         if (self.ready and self.theme_offered and !self.quit) return self.restoreTheme(entry);
         const args = self.rexThemeArgs(entry) orelse return;
-        self.oweRestore(entry.session, entry.id, args);
+        self.oweRestore(entry.session, entry.id, args, null);
     }
 
     /// The `args` of `com.superlogical.terminal.set_theme` that send Rex's theme back for
@@ -11154,18 +11181,35 @@ pub const Core = struct {
 
     /// Keep a restore of Rex's theme for a block whose pane went away while nothing could be
     /// sent (#1158). Takes `args`.
-    fn oweRestore(self: *Core, session: []const u8, block: []const u8, args: []u8) void {
+    fn oweRestore(self: *Core, session: []const u8, block: []const u8, args: []u8, request: ?u64) void {
         const gpa = self.gpa;
         const s = gpa.dupe(u8, session) catch return gpa.free(args);
         const b = gpa.dupe(u8, block) catch {
             gpa.free(s);
             return gpa.free(args);
         };
-        self.owed_restores.append(gpa, .{ .session = s, .block = b, .args = args }) catch {
+        self.owed_restores.append(gpa, .{ .session = s, .block = b, .args = args, .request = request }) catch {
             gpa.free(s);
             gpa.free(b);
             gpa.free(args);
         };
+    }
+
+    /// The answer to restore request `request_id` settles the copy owed for it: the restore ran,
+    /// or the block is gone (#1158).
+    fn settleOwedRestore(self: *Core, request_id: u64) void {
+        const gpa = self.gpa;
+        var i: usize = 0;
+        while (i < self.owed_restores.items.len) {
+            if (self.owed_restores.items[i].request != request_id) {
+                i += 1;
+                continue;
+            }
+            const owed = self.owed_restores.orderedRemove(i);
+            gpa.free(owed.session);
+            gpa.free(owed.block);
+            gpa.free(owed.args);
+        }
     }
 
     /// Send the restores owed for `block`, or for every block where it is null (#1158). The link
