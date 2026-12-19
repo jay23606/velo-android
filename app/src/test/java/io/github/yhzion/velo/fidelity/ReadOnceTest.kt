@@ -628,8 +628,12 @@ class ReadOnceTest {
         }
         val initial = paletteStops()
         val allWords = initial.flatMap { it.second }
-        for (name in listOf("Server colors", "Harbor", "Orchard", "Ember", "Eclipse", "Linen", "Glacier", "Petal", "Paper")) {
+        // The page lists the shown slot's family only (#1116): Dark, as this composition resolves to.
+        for (name in listOf("Server colors", "Harbor", "Orchard", "Ember", "Eclipse")) {
             assertTrue("$name is a stop among $allWords", allWords.any { it.contains(name) })
+        }
+        for (name in listOf("Linen", "Glacier", "Petal", "Paper")) {
+            assertTrue("$name is no stop while Dark is shown, among $allWords", allWords.none { it.contains(name) })
         }
         val remoteWords = initial.first { (id, _) -> id == remoteId }.second
         val harborWords = initial.first { (id, _) -> id == harborId }.second

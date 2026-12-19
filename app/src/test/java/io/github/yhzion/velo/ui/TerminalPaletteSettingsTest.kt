@@ -27,9 +27,14 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import io.github.yhzion.velo.AppAppearance
+import io.github.yhzion.velo.AppColorScheme
 import io.github.yhzion.velo.FakePrefs
+import io.github.yhzion.velo.LocalAppAppearance
+import io.github.yhzion.velo.PaletteSlot
 import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.TerminalPalette
+import io.github.yhzion.velo.TerminalPaletteSlot
 import io.github.yhzion.velo.TerminalPalettes
 import io.github.yhzion.velo.TerminalRole
 import io.github.yhzion.velo.VeloApplication
@@ -72,6 +77,7 @@ private fun ComposeContentTestRule.openPalettes(
     fake: FakeSettingsHost, host: SettingsHost, width: Int = 393, height: Int = 894,
     direct: Boolean = true, fontScale: Float = 1f, restoration: StateRestorationTester? = null,
     tall: androidx.compose.runtime.IntState? = null, onFocusManager: (androidx.compose.ui.focus.FocusManager) -> Unit = {},
+    appearance: AppAppearance? = null,
     onView: (View) -> Unit = {}, onInputMode: (InputModeManager) -> Unit = {},
 ) {
     val start = if (direct) SettingsRoute(SettingsCategory.Terminal, SettingsLevel.TerminalPalette) else SettingsRoute()
@@ -81,9 +87,13 @@ private fun ComposeContentTestRule.openPalettes(
         onInputMode(LocalInputModeManager.current)
         onView(LocalView.current)
         onFocusManager(androidx.compose.ui.platform.LocalFocusManager.current)
-        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+        val page = @Composable {
             SettingsShellFrame(host, fake, width, rememberSettingsSession(start), start = start, height = height,
                 keyboard = height - (tall?.intValue ?: height))
+        }
+        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            // The page and the Terminal row read the slot of the appearance the app resolves to (#1116); none given, Dark.
+            if (appearance == null) page() else CompositionLocalProvider(LocalAppAppearance provides appearance) { page() }
         }
     }
     if (restoration != null) restoration.setContent(content) else setContent(content)
@@ -104,6 +114,15 @@ private fun ComposeContentTestRule.tap(tag: String) {
 
 private fun ComposeContentTestRule.tapScrolled(tag: String) {
     drawn(tag).performScrollTo().assertIsDisplayed().performClick()
+    waitForIdle()
+}
+
+/** The Light or Dark segment of the page's slot choice ([name] in lower case), as the one node a screen reader reads (#1116). */
+private fun ComposeContentTestRule.segment(name: String) =
+    onNode(hasText(name.replaceFirstChar(Char::uppercaseChar)) and hasAnyAncestor(hasTestTag("palette-slots")))
+
+private fun ComposeContentTestRule.tapSegment(name: String) {
+    segment(name).assertIsDisplayed().performClick()
     waitForIdle()
 }
 
@@ -286,11 +305,12 @@ class TerminalPaletteSettingsTest {
     private val prefs = fake.context.getSharedPreferences("fidelity-settings", Context.MODE_PRIVATE)
 
     private fun host(settings: Settings = fake.settings) = PaletteHost(fake, settings)
-    private fun active(name: String): List<Int> {
-        val choice = fake.settings.terminalPalettes.active
+    /** The look applied in [slot], in the settings and as stored: Dark, the appearance the page is drawn in. */
+    private fun active(name: String, slot: PaletteSlot = PaletteSlot.Dark): List<Int> {
+        val choice = fake.settings.terminalPalettes.activeFor(slot)
         assertEquals(name, choice.name)
         assertEquals(if (name == "Server colors") 0 else 20, choice.colors.size)
-        val restored = Settings(prefs).terminalPalettes.active
+        val restored = Settings(prefs).terminalPalettes.activeFor(slot)
         assertEquals(name, restored.name)
         assertEquals(choice.colors, restored.colors)
         return choice.colors
@@ -418,7 +438,7 @@ class TerminalPaletteSettingsTest {
 
     @Test fun adjustHexAndContrastRulesBoundariesWarningsAndSuggestions() {
         val h = host()
-        compose.openPalettes(fake, h)
+        compose.openPalettes(fake, h, appearance = lightAppearance)
         compose.tapScrolled("palette-paper")
         compose.tap("palette-adjust") // opens on Text (Foreground)
         compose.drawn("palette-adjust-title").assertTextEquals("Adjusting a copy of Paper")
@@ -602,7 +622,7 @@ class TerminalPaletteSettingsTest {
         compose.drawn("palette-sheet-confirm").performClick()
         compose.waitForIdle()
         val pending = Settings(prefs).terminalPalettes
-        assertEquals(base.colors, pending.active.colors)
+        assertEquals(base.colors, pending.dark.active.colors)
         assertEquals(0xFF5C5C, pending.custom.single().colors[TerminalRole.Red.ordinal])
         compose.drawn("palette-status").assertTextEquals(
             "In use: earlier version. Panes keep it until you choose Use this look",
@@ -619,12 +639,12 @@ class TerminalPaletteSettingsTest {
         compose.tap("palette-apply")
         assertEquals(2, h.pushes.size)
         assertEquals(wire(pending.custom.single().colors), h.pushes[1])
-        assertEquals(0xFF5C5C, Settings(prefs).terminalPalettes.active.colors[TerminalRole.Red.ordinal])
+        assertEquals(0xFF5C5C, Settings(prefs).terminalPalettes.dark.active.colors[TerminalRole.Red.ordinal])
         compose.drawn("palette-apply").assertIsNotEnabled()
         compose.drawn("palette-status").assertTextEquals("In use on every pane")
         // Undo restores the exact earlier version and says so.
         compose.tap("palette-undo")
-        assertEquals(base.colors, Settings(prefs).terminalPalettes.active.colors)
+        assertEquals(base.colors, Settings(prefs).terminalPalettes.dark.active.colors)
         assertEquals(wire(base.colors), h.pushes[2])
         compose.drawn("palette-status").assertTextEquals(
             "In use: earlier version. Panes keep it until you choose Use this look",
@@ -696,9 +716,9 @@ class TerminalPaletteSettingsTest {
         compose.drawn("palette-sheet-title").assertDoesNotExist()
         val renamed = Settings(prefs).terminalPalettes
         assertEquals(listOf("A′", "B"), renamed.custom.map { it.name })
-        assertEquals("A′", renamed.active.name)
-        assertEquals(harbor.colors, renamed.active.colors)
-        assertEquals(renamed.active, fake.settings.terminalPalettes.active)
+        assertEquals("A′", renamed.dark.active.name)
+        assertEquals(harbor.colors, renamed.dark.active.colors)
+        assertEquals(renamed.dark.active, fake.settings.terminalPalettes.dark.active)
         compose.drawn("palette-current-name").assertTextEquals("A′")
         compose.textInside("palette-saved-0", "A′").assertExists()
         compose.drawn("palette-snackbar-message").assertTextEquals("Renamed to “A′”")
@@ -731,7 +751,7 @@ class TerminalPaletteSettingsTest {
         failing.commitsFail = true
         compose.tap("palette-apply")
         compose.drawn("palette-failed").assertIsDisplayed()
-        assertEquals("Server colors", settings.terminalPalettes.active.name)
+        assertEquals("Server colors", settings.terminalPalettes.dark.active.name)
         assertTrue(h.pushes.isEmpty())
     }
 
@@ -747,14 +767,14 @@ class TerminalPaletteSettingsTest {
         compose.waitForIdle()
         h.forbidTerminalText = true
         compose.drawn("settings-page-title").assertTextEquals("Terminal palette")
-        compose.tapScrolled("palette-linen")
-        compose.drawn("palette-linen").assertIsSelected()
+        compose.tapScrolled("palette-orchard")
+        compose.drawn("palette-orchard").assertIsSelected()
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
         compose.drawn("settings-page-title").assertTextEquals("Terminal palette")
-        compose.drawn("palette-linen").performScrollTo().assertIsSelected()
-        compose.drawn("palette-current-name").assertTextEquals("Linen")
-        assertEquals("Server colors", settings.terminalPalettes.active.name)
+        compose.drawn("palette-orchard").performScrollTo().assertIsSelected()
+        compose.drawn("palette-current-name").assertTextEquals("Orchard")
+        assertEquals("Server colors", settings.terminalPalettes.dark.active.name)
         // Draft survives inside adjust.
         compose.tapScrolled("palette-harbor")
         compose.tap("palette-part-red")
@@ -777,7 +797,7 @@ class TerminalPaletteSettingsTest {
         compose.drawn("palette-failed").assertIsDisplayed()
         compose.drawn("palette-failed").assertTextEquals("Couldn’t save the palette. Try again.")
         compose.drawn("palette-harbor").performScrollTo().assertIsSelected()
-        assertEquals("Server colors", settings.terminalPalettes.active.name)
+        assertEquals("Server colors", settings.terminalPalettes.dark.active.name)
     }
 
     // (No extra helper: StateRestorationTester composes the restored screen under the same rule.)
@@ -851,7 +871,7 @@ class TerminalPaletteSettingsTest {
 
     @Test fun tryOnDoesNotScrollTheLookList() {
         val h = host()
-        compose.openPalettes(fake, h, width = 555, height = 876)
+        compose.openPalettes(fake, h, width = 555, height = 876, appearance = lightAppearance)
         compose.drawn("palette-scroller").performTouchInput { swipeUp() }
         compose.waitForIdle()
         compose.drawn("palette-petal").performScrollTo().assertIsDisplayed()
@@ -876,7 +896,7 @@ class TerminalPaletteSettingsTest {
     private fun earlierVersionState(): Pair<List<Int>, List<Int>> {
         val first = TerminalPalette("A", harbor.colors)
         assertTrue(fake.settings.saveTerminalPalette(first))
-        assertTrue(fake.settings.applyTerminalPalette(first))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, first))
         val edited = harbor.colors.toMutableList().also { it[TerminalRole.Red.ordinal] = 0xFF5C5C }
         assertTrue(fake.settings.saveTerminalPalette(TerminalPalette("A", edited), first))
         return harbor.colors to edited
@@ -898,7 +918,7 @@ class TerminalPaletteSettingsTest {
         compose.drawn("palette-failed").assertDoesNotExist()
         assertEquals(before + 1, h.pushes.size)
         assertEquals(wire(saved), h.pushes.last())
-        assertEquals(saved, Settings(prefs).terminalPalettes.active.colors)
+        assertEquals(saved, Settings(prefs).terminalPalettes.dark.active.colors)
         compose.drawn("palette-status").assertTextEquals("In use on every pane")
         compose.drawn("palette-apply").assertIsNotEnabled()
     }
@@ -906,7 +926,7 @@ class TerminalPaletteSettingsTest {
     @Test fun anEarlierVersionInUseIsAppliedAfterReopeningShowInUseUndoAndARestoredDelete() {
         val (earlier, saved) = earlierVersionState()
         val h = host()
-        h.onPush = { value -> assertEquals("stored before it is sent", value, Settings(prefs).terminalPalettes.active.wire()) }
+        h.onPush = { value -> assertEquals("stored before it is sent", value, Settings(prefs).terminalPalettes.dark.active.wire()) }
         // (a) The page opened afresh, as after closing Settings or a restart.
         compose.openPalettes(fake, h)
         assertEarlierVersionInUse()
@@ -930,7 +950,7 @@ class TerminalPaletteSettingsTest {
         compose.tap("palette-menu-delete")
         compose.drawn("palette-status").assertTextEquals("In use on every pane")
         compose.drawn("palette-apply").assertIsNotEnabled()
-        assertEquals(earlier, Settings(prefs).terminalPalettes.active.colors)
+        assertEquals(earlier, Settings(prefs).terminalPalettes.dark.active.colors)
         assertEquals(sent, h.pushes.size)
         compose.tap("palette-undo")
         assertEarlierVersionInUse()
@@ -940,7 +960,7 @@ class TerminalPaletteSettingsTest {
     @Test fun aBuiltInRetunedSinceItWasAppliedIsAnEarlierVersionUntilUseThisLook() {
         val ember = terminalPresets.single { it.name == "Ember" }
         // Harbor's snapshot as an earlier release shipped it.
-        assertTrue(TerminalPalettes(active = harbor.copy(colors = ember.colors)).write(prefs))
+        assertTrue(TerminalPalettes(dark = TerminalPaletteSlot(active = harbor.copy(colors = ember.colors))).write(prefs))
         val h = host(Settings(prefs))
         compose.openPalettes(fake, h)
         compose.drawn("palette-harbor").assertContentDescriptionEquals("Harbor, dark look, in use in an earlier version")
@@ -951,7 +971,7 @@ class TerminalPaletteSettingsTest {
         compose.tap("palette-apply")
         compose.drawn("palette-failed").assertDoesNotExist()
         assertEquals(listOf(wire(harbor.colors)), h.pushes)
-        assertEquals(harbor, Settings(prefs).terminalPalettes.active)
+        assertEquals(harbor, Settings(prefs).terminalPalettes.dark.active)
         compose.drawn("palette-status").assertTextEquals("In use on every pane")
         compose.drawn("palette-harbor").assertContentDescriptionEquals("Harbor, dark look, in use")
     }
@@ -959,7 +979,7 @@ class TerminalPaletteSettingsTest {
     @Test fun aBuiltInSnapshotStoredUnderAnEarlierNameIsStillThatBuiltIn() {
         val ember = terminalPresets.single { it.name == "Ember" }
         // Built-ins keep their identity by id: a later release may rename one that panes use.
-        assertTrue(TerminalPalettes(active = harbor.copy(name = "Old Harbor", colors = ember.colors)).write(prefs))
+        assertTrue(TerminalPalettes(dark = TerminalPaletteSlot(active = harbor.copy(name = "Old Harbor", colors = ember.colors))).write(prefs))
         val h = host(Settings(prefs))
         compose.openPalettes(fake, h)
         compose.drawn("palette-harbor").assertContentDescriptionEquals("Harbor, dark look, in use in an earlier version")
@@ -993,15 +1013,15 @@ class TerminalPaletteSettingsTest {
         compose.drawn("palette-harbor").assertIsSelected()
         compose.tap("palette-apply")
         compose.drawn("palette-failed").assertDoesNotExist()
-        assertEquals(harbor, Settings(prefs).terminalPalettes.active)
+        assertEquals(harbor, Settings(prefs).terminalPalettes.dark.active)
         assertEquals(listOf(wire(harbor.colors)), h.pushes)
     }
 
     @Test fun backToThePreviousLookStaysAfterLeavingThePageAndARestartAndUndoesLikeUndo() {
-        assertTrue(fake.settings.applyTerminalPalette(harbor))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, harbor))
         val restarted = Settings(prefs)
         val h = host(restarted)
-        h.onPush = { value -> assertEquals("stored before it is sent", value, Settings(prefs).terminalPalettes.active.wire()) }
+        h.onPush = { value -> assertEquals("stored before it is sent", value, Settings(prefs).terminalPalettes.dark.active.wire()) }
         compose.openPalettes(fake, h, direct = false)
         compose.drawn("palette-snackbar").assertDoesNotExist()
         compose.drawn("palette-status").assertTextEquals("In use on every pane")
@@ -1018,8 +1038,8 @@ class TerminalPaletteSettingsTest {
         compose.waitForIdle()
         h.forbidTerminalText = true
         compose.tap("palette-back")
-        assertEquals(TerminalPalette.Remote, restarted.terminalPalettes.active)
-        assertNull(restarted.terminalPalettes.previous)
+        assertEquals(TerminalPalette.Remote, restarted.terminalPalettes.dark.active)
+        assertNull(restarted.terminalPalettes.dark.previous)
         assertEquals(TerminalPalettes(), Settings(prefs).terminalPalettes)
         assertEquals(listOf(wire(emptyList())), h.pushes)
         compose.drawn("palette-status").assertTextEquals("In use. Each pane shows its server’s own colors")
@@ -1036,7 +1056,7 @@ class TerminalPaletteSettingsTest {
         compose.drawn("palette-back").assertContentDescriptionEquals("Back to the earlier version of A, the look panes used before")
         compose.textInside("palette-back", "Back to the earlier version of A").assertExists()
         compose.tap("palette-back")
-        assertEquals(earlier, Settings(prefs).terminalPalettes.active.colors)
+        assertEquals(earlier, Settings(prefs).terminalPalettes.dark.active.colors)
         assertEquals(wire(earlier), h.pushes.last())
         compose.drawn("palette-snackbar-message").assertTextEquals("Back to the earlier version of A")
         compose.drawn("palette-back").assertDoesNotExist()
@@ -1100,7 +1120,7 @@ class TerminalPaletteSettingsTest {
         compose.waitForIdle()
         compose.drawn("palette-snackbar-message").assertTextEquals("Ember is now on every pane")
         compose.tap("palette-undo")
-        assertEquals("Server colors", Settings(prefs).terminalPalettes.active.name)
+        assertEquals("Server colors", Settings(prefs).terminalPalettes.dark.active.name)
         assertEquals(2, h.pushes.size)
         assertEquals(wire(emptyList()), h.pushes.last())
     }
@@ -1190,19 +1210,19 @@ class TerminalPaletteSettingsTest {
         compose.drawn("palette-stage-scroller").performTouchInput { swipeUp() }
         compose.drawn("palette-scroller").performTouchInput { swipeUp() }
         compose.waitForIdle()
-        compose.drawn("palette-petal").performScrollTo().assertIsDisplayed()
+        compose.drawn("palette-eclipse").performScrollTo().assertIsDisplayed()
         val stage = compose.scrollValue("palette-stage-scroller")
         val list = compose.scrollValue("palette-scroller")
         assertTrue("stage scrolled before trying on ($stage)", stage > 0f)
         assertTrue("list scrolled before trying on ($list)", list > 0f)
-        compose.tap("palette-petal")
-        compose.drawn("palette-current-name").assertTextEquals("Petal")
+        compose.tap("palette-eclipse")
+        compose.drawn("palette-current-name").assertTextEquals("Eclipse")
         assertEquals(stage, compose.scrollValue("palette-stage-scroller"), 0.5f)
         assertEquals(list, compose.scrollValue("palette-scroller"), 0.5f)
         compose.tapScrolled("palette-cell-green")
-        compose.drawn("palette-adjust-title").assertTextEquals("Adjusting a copy of Petal")
+        compose.drawn("palette-adjust-title").assertTextEquals("Adjusting a copy of Eclipse")
         compose.drawn("palette-role-name").assertTextEquals("Green")
-        compose.drawn("palette-cell-green").assertContentDescriptionEquals("Green, added lines and success, #356040, selected")
+        compose.drawn("palette-cell-green").assertContentDescriptionEquals("Green, added lines and success, #4AE896, selected")
         assertEquals(1, h.pushes.size)
     }
 
@@ -1213,7 +1233,7 @@ class TerminalPaletteSettingsTest {
      */
     @Test fun useThisLookAfterATallerNoticeKeepsAdjustAndInUseClearOfTheSnackbar() {
         val where = "fold8-cover-landscape at 1.5x"
-        assertTrue(fake.settings.applyTerminalPalette(harbor))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, harbor))
         val h = host()
         RuntimeEnvironment.setQualifiers("w751dp-h475dp-420dpi")
         compose.openPalettes(fake, h, width = 751, height = 475, fontScale = 1.5f)
@@ -1259,7 +1279,7 @@ class TerminalPaletteSettingsTest {
 
     /** T8d D2: when the snackbar goes, the wide stage reaches down to the bottom of the look list again. */
     @Test fun theWideStageGetsItsFullHeightBackWhenTheSnackbarGoes() {
-        assertTrue(fake.settings.applyTerminalPalette(harbor))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, harbor))
         val h = host()
         RuntimeEnvironment.setQualifiers("w751dp-h475dp-420dpi")
         compose.openPalettes(fake, h, width = 751, height = 475)
@@ -1342,7 +1362,7 @@ class TerminalPaletteSettingsTest {
 
     @Test fun contrastMarksShowOnSuggestionsChipsStripAndAlsoCheckWithTheirSpokenNames() {
         val h = host()
-        compose.openPalettes(fake, h)
+        compose.openPalettes(fake, h, appearance = lightAppearance)
         compose.tapScrolled("palette-paper")
         compose.tap("palette-adjust")
         fun inside(tag: String, mark: String) =
@@ -1421,6 +1441,204 @@ class TerminalPaletteSettingsTest {
         assertEquals(InputType.TYPE_CLASS_TEXT, rename.inputType and InputType.TYPE_MASK_CLASS)
         assertEquals("the Rename name asks for no ASCII keyboard", 0, rename.imeOptions and EditorInfo.IME_FLAG_FORCE_ASCII)
         assertEquals(listOf("바다"), Settings(prefs).terminalPalettes.custom.map { it.name })
+    }
+
+    private val paper get() = terminalPresets.single { it.name == "Paper" }
+    private val linen get() = terminalPresets.single { it.name == "Linen" }
+    /** The app resolving to Light, as Auto does on a light system: the page opens on the Light slot (#1116). */
+    private val lightAppearance get() = AppAppearance(AppColorScheme.Light, isDark = false)
+
+    /** Each slot holds a look of its family, so the two name different looks. */
+    private fun bothSlotsHoldALook() {
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Light, paper))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, harbor))
+    }
+
+    @Test fun theSegmentsNameEachSlotsLookAndTheListShowsOnlyTheShownSlotsFamily() {
+        assertTrue(fake.settings.saveTerminalPalette(TerminalPalette("Day", paper.colors)))
+        assertTrue(fake.settings.saveTerminalPalette(TerminalPalette("Night", harbor.colors)))
+        bothSlotsHoldALook()
+        val h = host()
+        // The app resolves to Dark, so the page opens on the Dark slot.
+        compose.openPalettes(fake, h)
+        compose.segment("dark").assertIsSelected()
+        compose.segment("light").assertIsNotSelected()
+        compose.drawn("palette-slot-look-dark").assertTextEquals("Harbor").assertContentDescriptionEquals("Dark: Harbor")
+        compose.drawn("palette-slot-look-light").assertTextEquals("Paper").assertContentDescriptionEquals("Light: Paper")
+        compose.drawn("palette-section-default").assertExists()
+        compose.drawn("palette-section-dark").assertExists()
+        compose.drawn("palette-section-light").assertDoesNotExist()
+        compose.drawn("palette-harbor").assertContentDescriptionEquals("Harbor, dark look, in use")
+        compose.drawn("palette-eclipse").assertExists()
+        compose.drawn("palette-paper").assertDoesNotExist()
+        compose.drawn("palette-linen").assertDoesNotExist()
+        compose.drawn("palette-saved-0").assertContentDescriptionEquals("Night, saved look")
+        compose.drawn("palette-saved-1").assertDoesNotExist()
+        compose.drawn("palette-server-note").assertDoesNotExist()
+
+        compose.tapSegment("light")
+        compose.segment("light").assertIsSelected()
+        compose.segment("dark").assertIsNotSelected()
+        compose.drawn("palette-current-name").assertTextEquals("Paper")
+        compose.drawn("palette-status").assertTextEquals("In use on every pane when the app is Light")
+        compose.drawn("palette-section-light").assertExists()
+        compose.drawn("palette-section-dark").assertDoesNotExist()
+        compose.drawn("palette-paper").assertContentDescriptionEquals("Paper, light look, in use")
+        compose.drawn("palette-harbor").assertDoesNotExist()
+        compose.drawn("palette-saved-0").assertContentDescriptionEquals("Day, saved look")
+        compose.drawn("palette-saved-1").assertDoesNotExist()
+        assertTrue(h.pushes.isEmpty())
+    }
+
+    @Test fun aNoteUnderTheListExplainsServerColorsWhileTheShownSlotHoldsThem() {
+        val h = host()
+        compose.openPalettes(fake, h)
+        compose.drawn("palette-server-note").assertTextEquals(
+            "Uses the colors the Rex server sends for each pane, which may not match this appearance.",
+        )
+        assertTrue("the note is under the list's looks", compose.laidOut("palette-server-note").top >= compose.laidOut("palette-section-dark").bottom)
+        compose.tapScrolled("palette-ember")
+        compose.tap("palette-apply")
+        compose.drawn("palette-server-note").assertDoesNotExist()
+        compose.tapSegment("light")
+        compose.drawn("palette-status").assertTextEquals("In use when the app is Light. Each pane shows its server’s own colors")
+        compose.drawn("palette-server-note").assertExists()
+        // Back to returns Dark to Server colors, and the note is back under its list.
+        compose.tapSegment("dark")
+        compose.tap("palette-back")
+        compose.drawn("palette-server-note").assertExists()
+        assertEquals(listOf(wire(terminalPresets.single { it.name == "Ember" }.colors), wire(emptyList())), h.pushes)
+    }
+
+    @Test fun useThisLookBackToAndUndoActOnTheShownSlotAndOnlyTheAppsOwnSlotReachesThePanes() {
+        val h = host()
+        compose.openPalettes(fake, h)
+        compose.tapSegment("light")
+        compose.drawn("palette-status").assertTextEquals("In use when the app is Light. Each pane shows its server’s own colors")
+        compose.tapScrolled("palette-paper")
+        compose.drawn("palette-status").assertTextEquals("Trying on. Light still uses Server colors")
+        compose.tap("palette-apply")
+        // Stored for Light alone: the panes draw with Dark's look, so nothing is sent.
+        active("Paper", PaletteSlot.Light)
+        active("Server colors")
+        assertTrue(h.pushes.isEmpty())
+        compose.drawn("palette-status").assertTextEquals("In use on every pane when the app is Light")
+        compose.drawn("palette-snackbar-message").assertTextEquals("Paper is set for Light")
+        compose.drawn("palette-back").assertContentDescriptionEquals("Back to Server colors, the look Light used before")
+        compose.tap("palette-back")
+        active("Server colors", PaletteSlot.Light)
+        compose.drawn("palette-back").assertDoesNotExist()
+        assertTrue(h.pushes.isEmpty())
+        // The snackbar's Undo goes with the apply it names, whichever slot is shown when it is tapped.
+        compose.tapScrolled("palette-paper")
+        compose.tap("palette-apply")
+        compose.tapSegment("dark")
+        compose.drawn("palette-snackbar-message").assertTextEquals("Paper is set for Light")
+        compose.tap("palette-undo")
+        active("Server colors", PaletteSlot.Light)
+        compose.drawn("palette-snackbar-message").assertTextEquals("Back to Server colors")
+        assertTrue(h.pushes.isEmpty())
+        // Dark is the app's appearance: applying there reaches the panes, and its Undo does too.
+        compose.tapScrolled("palette-harbor")
+        compose.tap("palette-apply")
+        assertEquals(listOf(wire(harbor.colors)), h.pushes)
+        compose.drawn("palette-snackbar-message").assertTextEquals("Harbor is now on every pane")
+        compose.tap("palette-undo")
+        assertEquals(listOf(wire(harbor.colors), wire(emptyList())), h.pushes)
+        active("Server colors")
+        active("Server colors", PaletteSlot.Light)
+    }
+
+    @Test fun inALightAppThePageOpensOnLightAndWhatIsAppliedThereReachesThePanes() {
+        val h = host()
+        compose.openPalettes(fake, h, appearance = lightAppearance)
+        compose.segment("light").assertIsSelected()
+        compose.drawn("palette-section-light").assertExists()
+        compose.drawn("palette-section-dark").assertDoesNotExist()
+        compose.tapScrolled("palette-linen")
+        compose.tap("palette-apply")
+        assertEquals(listOf(wire(linen.colors)), h.pushes)
+        active("Linen", PaletteSlot.Light)
+        compose.drawn("palette-snackbar-message").assertTextEquals("Linen is now on every pane")
+        // Dark is the other slot here: its look is set without reaching the panes.
+        compose.tapSegment("dark")
+        compose.drawn("palette-status").assertTextEquals("In use when the app is Dark. Each pane shows its server’s own colors")
+        compose.tapScrolled("palette-harbor")
+        compose.tap("palette-apply")
+        assertEquals(listOf(wire(linen.colors)), h.pushes)
+        compose.drawn("palette-snackbar-message").assertTextEquals("Harbor is set for Dark")
+        compose.drawn("palette-back").assertContentDescriptionEquals("Back to Server colors, the look Dark used before")
+        active("Harbor", PaletteSlot.Dark)
+    }
+
+    @Test fun theTerminalRowNamesTheLookOfTheSlotsOfTheAppsOwnAppearance() {
+        bothSlotsHoldALook()
+        val h = host()
+        compose.openPalettes(fake, h, direct = false, appearance = lightAppearance)
+        compose.segment("light").assertIsSelected()
+        h.forbidTerminalText = false
+        compose.drawn("settings-back").performClick()
+        compose.drawn("settings-page-title").assertTextEquals("Terminal")
+        compose.drawn("appearance-terminal-palette-value").assertTextEquals("Paper")
+    }
+
+    @Test fun anEditedLookThatTurnsToTheOtherFamilySaysSoAndIsSavedIntoThatFamilysList() {
+        val day = TerminalPalette("Day", paper.colors)
+        assertTrue(fake.settings.saveTerminalPalette(day))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Light, day))
+        val h = host()
+        compose.openPalettes(fake, h)
+        compose.tapSegment("light")
+        compose.tapScrolled("palette-saved-0")
+        compose.tap("palette-adjust")
+        compose.drawn("palette-family-note").assertDoesNotExist()
+        compose.textInside("palette-save", "Save…").assertExists()
+        // Paper's white behind Ember's text is a dark look.
+        compose.scrollTap("palette-chip-foreground")
+        compose.hexField("#FFE7D1")
+        compose.scrollTap("palette-chip-background")
+        compose.hexField("#271819")
+        compose.drawn("palette-family-note").assertTextEquals("This theme is now Dark")
+        compose.textInside("palette-save", "Save as Dark theme").assertExists()
+        compose.tap("palette-save")
+        compose.nameInput().assertTextContains("Day")
+        compose.drawn("palette-sheet-confirm").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        // Saved in place as a dark look: the page follows it into Dark's list, and Light keeps the look it had.
+        compose.segment("dark").assertIsSelected()
+        compose.drawn("palette-status").assertTextEquals("Trying on. Panes still use Server colors")
+        compose.textInside("palette-saved-0", "Day").assertExists()
+        val turned = Settings(prefs).terminalPalettes.custom.single()
+        assertEquals("Day", turned.name)
+        assertEquals(0x271819, turned.colors[TerminalRole.Background.ordinal])
+        assertEquals(paper.colors, Settings(prefs).terminalPalettes.light.active.colors)
+        compose.tapSegment("light")
+        compose.drawn("palette-saved-0").assertDoesNotExist()
+        compose.drawn("palette-current-name").assertTextEquals("Day")
+        // The earlier Day is still Light's look, and nothing offers the dark Day to Light.
+        compose.drawn("palette-status").assertTextEquals("In use on every pane when the app is Light")
+        compose.drawn("palette-apply").assertIsNotEnabled()
+        assertTrue(h.pushes.isEmpty())
+    }
+
+    @Test fun recreationKeepsTheSlotThePersonPicked() {
+        val h = host()
+        val restoration = StateRestorationTester(compose)
+        val start = SettingsRoute(SettingsCategory.Terminal, SettingsLevel.TerminalPalette)
+        restoration.setContent {
+            SettingsShellFrame(h, fake, 393, rememberSettingsSession(start), start = start, height = 894)
+        }
+        compose.waitForIdle()
+        h.forbidTerminalText = true
+        compose.tapSegment("light")
+        compose.tapScrolled("palette-linen")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        compose.segment("light").assertIsSelected()
+        compose.drawn("palette-linen").performScrollTo().assertIsSelected()
+        compose.drawn("palette-current-name").assertTextEquals("Linen")
+        compose.drawn("palette-section-dark").assertDoesNotExist()
+        active("Server colors")
     }
 }
 
@@ -1589,10 +1807,10 @@ class TerminalPaletteLargeTypeTest(private val name: String, private val width: 
         compose.tapReveal("palette-apply")
         compose.waitForIdle()
         compose.drawn("palette-snackbar").assertIsDisplayed()
-        assertEquals("Ember", fake.settings.terminalPalettes.active.name)
+        assertEquals("Ember", fake.settings.terminalPalettes.dark.active.name)
         compose.drawn("palette-undo").assertIsDisplayed().performClick()
         compose.waitForIdle()
-        assertEquals("Server colors", fake.settings.terminalPalettes.active.name)
+        assertEquals("Server colors", fake.settings.terminalPalettes.dark.active.name)
         assertTrue(h.pushes.isNotEmpty())
     }
 
@@ -1657,7 +1875,7 @@ class TerminalPaletteWindowTest(
 
     @Test fun stageAndAdjustControlsAreReachableWholeAndTheLooksKeepARow() {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-420dpi")
-        assertTrue(fake.settings.applyTerminalPalette(terminalPresets.single { it.name == "Harbor" }))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.name == "Harbor" }))
         val h = PaletteHost(fake)
         compose.openPalettes(fake, h, width, height, fontScale = fontScale)
         compose.tapScrolled("palette-ember")
@@ -1703,13 +1921,13 @@ class TerminalPaletteWindowTest(
         whole("palette-cancel")
         whole("palette-save")
         assertEquals("Cancel stays pinned on $where", cancelTop, compose.drawn("palette-cancel").fetchSemanticsNode().boundsInRoot.top, 0.5f)
-        assertEquals("Harbor", fake.settings.terminalPalettes.active.name)
+        assertEquals("Harbor", fake.settings.terminalPalettes.dark.active.name)
         assertTrue(h.pushes.isEmpty())
     }
 
     @Test fun aSecondUseThisLookKeepsAdjustAndUseThisLookClearOfTheSnackbar() {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-420dpi")
-        assertTrue(fake.settings.applyTerminalPalette(terminalPresets.single { it.name == "Harbor" }))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.name == "Harbor" }))
         val h = PaletteHost(fake)
         compose.openPalettes(fake, h, width, height, fontScale = fontScale)
         compose.tapScrolled("palette-ember")
@@ -1739,7 +1957,7 @@ class TerminalPaletteWindowTest(
         }
         compose.drawn("palette-apply").performClick()
         compose.waitForIdle()
-        assertEquals("Orchard", fake.settings.terminalPalettes.active.name)
+        assertEquals("Orchard", fake.settings.terminalPalettes.dark.active.name)
         compose.drawn("palette-snackbar-message").assertTextEquals("Orchard is now on every pane")
         whole("palette-adjust")
         clearOfSnackbar("palette-adjust")
@@ -1752,7 +1970,7 @@ class TerminalPaletteWindowTest(
     /** T8d D3: a page restored with the snackbar showing keeps the stage where it was; it is not scrolled again. */
     @Test fun recreationWithTheSnackbarShowingKeepsTheStageWhereItWas() {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-420dpi")
-        assertTrue(fake.settings.applyTerminalPalette(terminalPresets.single { it.name == "Harbor" }))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.name == "Harbor" }))
         val h = PaletteHost(fake)
         val restoration = StateRestorationTester(compose)
         compose.openPalettes(fake, h, width, height, fontScale = fontScale, restoration = restoration)
@@ -1775,7 +1993,7 @@ class TerminalPaletteWindowTest(
         compose.revealThroughScrollers("palette-current-name")
         restoredInPlace("palette-current-name")
         compose.tap("palette-undo")
-        assertEquals("Harbor", fake.settings.terminalPalettes.active.name)
+        assertEquals("Harbor", fake.settings.terminalPalettes.dark.active.name)
         assertEquals(2, h.pushes.size)
     }
 
@@ -1788,7 +2006,7 @@ class TerminalPaletteWindowTest(
      */
     @Test fun theGridFitsTheSampleAndAWideStageShowsTheLookWithItsActions() {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-420dpi")
-        assertTrue(fake.settings.applyTerminalPalette(terminalPresets.single { it.name == "Harbor" }))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.name == "Harbor" }))
         val h = PaletteHost(fake)
         compose.openPalettes(fake, h, width, height, fontScale = fontScale)
         val wide = width >= 700
@@ -1825,7 +2043,7 @@ class TerminalPaletteWindowTest(
         compose.drawn("palette-save").assertIsNotEnabled()
         compose.assertGridInsideSample(48f, "Adjust with Text blocked on $where")
         compose.assertEveryRoleHasA48dpControl("Adjust with Text blocked on $where")
-        assertEquals("Ember", fake.settings.terminalPalettes.active.name)
+        assertEquals("Ember", fake.settings.terminalPalettes.dark.active.name)
         assertEquals(1, h.pushes.size)
     }
 
@@ -1880,7 +2098,7 @@ class TerminalPaletteKeyboardTest(
 
     @Test fun theReasonSaveIsOffAndItsFixStayInViewWhileTyping() {
         RuntimeEnvironment.setQualifiers("w${width}dp-h${down}dp-420dpi")
-        assertTrue(fake.settings.applyTerminalPalette(terminalPresets.single { it.name == "Ember" }))
+        assertTrue(fake.settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.name == "Ember" }))
         val h = PaletteHost(fake)
         val tall = androidx.compose.runtime.mutableIntStateOf(down)
         var focus: androidx.compose.ui.focus.FocusManager? = null
@@ -1924,7 +2142,7 @@ class TerminalPaletteKeyboardTest(
         compose.waitForIdle()
         compose.drawn("palette-save").assertIsEnabled()
         reasonInView("a Cursor warning", "Hard to see", "Make clearer")
-        assertEquals("Ember", fake.settings.terminalPalettes.active.name)
+        assertEquals("Ember", fake.settings.terminalPalettes.dark.active.name)
         assertTrue(h.pushes.isEmpty())
     }
 

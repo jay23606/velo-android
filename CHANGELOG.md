@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- Terminal palette now keeps one look for Light and one for Dark, and switches with the app’s Color scheme.
+
 ### Fixed
 
 - The pane handle and the corner grip take their color from the applied terminal palette, so they stay visible over a light palette with the Light color scheme.

@@ -43,9 +43,11 @@ class Settings internal constructor(
     internal fun saveTerminalPalette(palette: TerminalPalette, editing: TerminalPalette? = null) =
         changePalettes(terminalPalettes.saving(palette, editing))
 
-    internal fun applyTerminalPalette(palette: TerminalPalette) = changePalettes(terminalPalettes.applying(palette))
+    internal fun applyTerminalPalette(slot: PaletteSlot, palette: TerminalPalette) =
+        changePalettes(terminalPalettes.applying(slot, palette))
 
-    internal fun undoTerminalPalette() = changePalettes(terminalPalettes.undoing())
+    internal fun undoTerminalPalette(slot: PaletteSlot) = changePalettes(terminalPalettes.undoing(slot))
+
     internal fun renameTerminalPalette(palette: TerminalPalette, name: String) =
         changePalettes(terminalPalettes.renaming(palette, name))
 

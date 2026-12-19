@@ -531,7 +531,7 @@ class SettingsShellTest {
                 hasAnyDescendant(hasTestTag("palette-remote")),
         )
         fun scrolled() = paletteScroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
-        paletteScroll.performScrollToNode(hasTestTag("palette-paper"))
+        paletteScroll.performScrollToNode(hasTestTag("palette-eclipse"))
         compose.waitForIdle()
         val down = scrolled()
         assertTrue(down > 0f)
@@ -544,7 +544,7 @@ class SettingsShellTest {
         compose.waitForIdle()
         assertEquals("found again while open: its top", 0f, scrolled(), 0.5f)
 
-        paletteScroll.performScrollToNode(hasTestTag("palette-paper"))
+        paletteScroll.performScrollToNode(hasTestTag("palette-eclipse"))
         compose.runOnIdle { session.select(SettingsCategory.Keyboard) }
         hit.performClick()
         compose.waitForIdle()

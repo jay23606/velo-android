@@ -146,8 +146,8 @@ class TerminalPaletteCaptureTest(private val device: String, private val width: 
         compose.drawn("palette-ember").assertIsSelected()
         compose.drawn("palette-status").assertTextEquals("Trying on. Panes still use Server colors")
         assertTrue("Try-on paints Ember's background", 0xFF271819.toInt() in pixels("palette-preview"))
-        assertEquals("Server colors", fake.settings.terminalPalettes.active.name)
-        assertEquals("Server colors", Settings(prefs).terminalPalettes.active.name)
+        assertEquals("Server colors", fake.settings.terminalPalettes.dark.active.name)
+        assertEquals("Server colors", Settings(prefs).terminalPalettes.dark.active.name)
         assertTrue(pushes.isEmpty())
         shot("terminal-palette-try-on")
 
@@ -195,15 +195,15 @@ class TerminalPaletteCaptureTest(private val device: String, private val width: 
         compose.drawn("palette-snackbar-message").assertTextEquals(
             "Saved “Ember copy”. Panes keep their colors until you choose Use this look",
         )
-        assertEquals("Server colors", fake.settings.terminalPalettes.active.name)
+        assertEquals("Server colors", fake.settings.terminalPalettes.dark.active.name)
         assertTrue(pushes.isEmpty())
 
         // Apply Ember: persisted before broadcast, previous look tagged, Undo snackbar shown.
         compose.drawn("palette-ember").performScrollTo().assertIsDisplayed().performClick()
         compose.waitForIdle()
         compose.tapReveal("palette-apply")
-        assertEquals("Ember", fake.settings.terminalPalettes.active.name)
-        assertEquals("Ember", Settings(prefs).terminalPalettes.active.name)
+        assertEquals("Ember", fake.settings.terminalPalettes.dark.active.name)
+        assertEquals("Ember", Settings(prefs).terminalPalettes.dark.active.name)
         val ember = terminalPresetsForCapture().single { it.name == "Ember" }
         assertEquals(listOf("terminalPalette" to JsonArray(ember.colors.map(::JsonPrimitive))), pushes)
         compose.drawn("palette-snackbar-message").assertTextEquals("Ember is now on every pane")

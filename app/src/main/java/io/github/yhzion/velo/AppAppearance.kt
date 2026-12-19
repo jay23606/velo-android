@@ -9,8 +9,11 @@ import androidx.compose.runtime.compositionLocalOf
 /** The saved choice and its current result for app chrome. */
 internal data class AppAppearance(val scheme: AppColorScheme, val isDark: Boolean)
 
+/** Dark, as the app is before its saved choice is read and as a controller or a composition made without one starts. */
+internal val DarkAppearance = AppAppearance(AppColorScheme.Dark, isDark = true)
+
 /** MainActivity publishes this above the existing theme without replacing the screen tree. */
-internal val LocalAppAppearance = compositionLocalOf { AppAppearance(AppColorScheme.Dark, isDark = true) }
+internal val LocalAppAppearance = compositionLocalOf { DarkAppearance }
 
 internal fun AppColorScheme.resolveAppearance() =
     AppAppearance(this, isDark(Resources.getSystem().configuration.uiMode))

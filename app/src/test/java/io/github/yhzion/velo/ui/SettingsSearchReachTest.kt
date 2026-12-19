@@ -326,6 +326,7 @@ class SettingsSearchReachTest {
         "alert-types-sounds-note" to "a status: why the alert kinds' sounds cannot be changed, found by the switch it names (#921)",
         "palette-current-name" to "the look shown in the sample, which changes as looks are tried on",
         "palette-hint" to "how to use the sample, which changes with the look tried on",
+        "palette-server-note" to "what Server colors is, which may not match the appearance shown (#1116)",
     )
 
     /**
