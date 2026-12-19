@@ -13,6 +13,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 - In the tab overview, the session strip lights the focused card in row layout and the row nearest the middle in grid layout, with grid haptics as focus crosses tabs and sessions; the pane caption stays hidden throughout.
 - In the tab overview, when New Tab cards are hidden, sessions with no tabs add no cards or headers, and the overview says “No tabs in this session” when no cards remain.
 
+## 2.49.3 - 2026-12-19
+
 ### Fixed
 
 - Settings › Interface and Open source licenses use the same heading spacing as the other pages.
