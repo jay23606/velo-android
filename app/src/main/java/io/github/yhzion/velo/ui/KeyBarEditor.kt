@@ -781,7 +781,7 @@ internal fun OneRowPreview(
 
 /** The fade at each edge of the bar that has more keys beyond it, as the workspace's bar has. */
 @Composable
-private fun BoxScope.ScrollFades(scroll: ScrollState, surface: Color = KeyCapColors.strip) {
+private fun BoxScope.ScrollFades(scroll: ScrollState, surface: Color = VeloTheme.colors.chrome.surface) {
     if (!scroll.canScrollBackward && !scroll.canScrollForward) return
     val clear = surface.copy(alpha = 0f)
     val toStart = remember(surface) { Brush.horizontalGradient(listOf(surface, clear)) }
