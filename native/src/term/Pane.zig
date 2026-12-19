@@ -780,13 +780,18 @@ pub const Pane = struct {
     theme_changes_len: usize = 0,
     /// The palettes this client asked the server for since it last sent Rex's theme back for
     /// the block, the oldest first and at most `sent_themes_max` (#1158). A `theme` message that
-    /// says one of them, or the local palette, is the server sending this client's colors back:
-    /// no Rex theme.
+    /// says one of them, the local palette or a look of `device_looks` is a palette of this
+    /// device's on the block: no Rex theme.
     theme_sent: [sent_themes_max]SentTheme = undefined,
     theme_sent_len: usize = 0,
-    /// The server stores a theme this client sent for the block (#1158): from a palette sent,
-    /// or said back on the stream, until Rex's theme is sent back. While it is true, clearing
-    /// the local palette sends Rex's theme back.
+    /// The look of each appearance's slot, Light then Dark, as the app holds them (setting
+    /// `terminalLooks`, #1158): a palette this device may have asked the server for a
+    /// block before its pane, or its process, existed. Null where a slot holds Server colors.
+    device_looks: [2]?TerminalPalette = .{ null, null },
+    /// The block shows a palette of this device's, which the server keeps until Rex's theme is
+    /// sent back for it (#1158): from a palette sent, or one of this device's said back on the
+    /// stream, until the server ran the request that sent Rex's back. While it is true and no
+    /// palette is applied, Rex's theme is sent back.
     theme_ours: bool = false,
     /// The block's stream said its first `resize` since the pane's last snapshot (#1158). Rex
     /// announces the theme it had for the block right after it, unless every color is built
@@ -985,7 +990,8 @@ pub const Pane = struct {
         self.applyCursorStyleLocked();
         // FINISH neither cancels an unseen READY nor re-arms a reveal after a pan.
         if (part == .screen) self.reveal_ready_cursor = true;
-        self.applyThemeLocked();
+        self.drawRecordLocked();
+        self.applyThemeLocked(self.themeDefaults());
         self.bump();
         return used;
     }
@@ -1098,55 +1104,69 @@ pub const Pane = struct {
     pub fn setTheme(self: *Pane, theme: Theme) void {
         self.lock.lock();
         defer self.lock.unlock();
-        // The server tells every client of the block the colors this client asked for. They say
-        // nothing about what Rex had for the block, so they are not its Rex theme. They do say
-        // the server stores them for this client (#1158).
-        if (self.isOwnThemeLocked(theme)) {
-            self.theme_ours = true;
-            return;
+        // The block shows a palette of this device's: one this client asked the server for, or
+        // a look it holds. The block shows it, so the pane draws with it. It says nothing about
+        // what Rex had for the block, so it is not kept as its Rex theme (#1158).
+        const own = self.isOwnThemeLocked(theme);
+        if (own) self.theme_ours = true;
+        if (!own) {
+            // Another client's theme, or Rex's own: it is what goes back once the palette is
+            // cleared. Whether the block shows a palette of this device's is not its business.
+            self.theme_fg = theme.foreground;
+            self.theme_bg = theme.background;
+            self.theme_cursor = theme.cursor;
+            self.theme_scheme = theme.scheme;
+            const n = @min(theme.palette.len, self.theme_changes.len);
+            @memcpy(self.theme_changes[0..n], theme.palette[0..n]);
+            self.theme_changes_len = n;
         }
-        // Another client's theme, or Rex's own: it is what the block shows from now on. Whether
-        // the server stores a theme of this client's for the block is not its business.
-        self.theme_fg = theme.foreground;
-        self.theme_bg = theme.background;
-        self.theme_cursor = theme.cursor;
-        self.theme_scheme = theme.scheme;
-        const n = @min(theme.palette.len, self.theme_changes.len);
-        @memcpy(self.theme_changes[0..n], theme.palette[0..n]);
-        self.theme_changes_len = n;
         c.ghostty_color_palette_default(&self.palette);
         for (theme.palette) |e| self.palette[e[0]] = rgb(e[1]);
         self.palette_set = theme.palette.len > 0;
-        self.applyThemeLocked();
+        self.applyThemeLocked(.{ theme.foreground, theme.background, theme.cursor });
         self.bump();
     }
 
-    /// Whether a `theme` message says a palette of this client's whole: the local palette, or
-    /// one this client asked the server for since it last sent Rex's theme back, which the
-    /// server then sends back to every client (#1158). Called with the lock held.
+    /// Whether a `theme` message says a palette of this device's whole: the local palette, a
+    /// look of either appearance's slot, or one this client asked the server for since it last
+    /// sent Rex's theme back for the block (#1158). The server sends the last kind back to every
+    /// client of the block. Called with the lock held.
     fn isOwnThemeLocked(self: *const Pane, theme: Theme) bool {
         if (self.terminal_palette) |local| if (SentTheme.of(local).saidBy(theme)) return true;
+        for (self.device_looks) |look| if (look) |held| if (SentTheme.of(held).saidBy(theme)) return true;
         for (self.theme_sent[0..self.theme_sent_len]) |sent| if (sent.saidBy(theme)) return true;
         return false;
     }
 
-    /// This client asked the server for the local palette (#1158): the server stores it for
-    /// this client from now on, and its echo on the stream is this client's own.
+    /// The look of each appearance's slot, Light then Dark (setting `terminalLooks`,
+    /// #1158): what a `theme` message is read against as a palette of this device's.
+    pub fn setDeviceLooks(self: *Pane, looks: [2]?TerminalPalette) void {
+        self.lock.lock();
+        defer self.lock.unlock();
+        self.device_looks = looks;
+    }
+
+    /// This client asked the server for the local palette (#1158): the server keeps it on the
+    /// block from now on, and its echo on the stream is this client's own.
     pub fn noteThemeSent(self: *Pane, palette: TerminalPalette) void {
         self.lock.lock();
         defer self.lock.unlock();
+        const sent = SentTheme.of(palette);
+        self.theme_ours = true;
+        // Asked for again, as after a reconnect: once watched for is enough.
+        if (self.theme_sent_len > 0 and std.meta.eql(self.theme_sent[self.theme_sent_len - 1], sent)) return;
         // The oldest makes room: it is the one least likely to come back late.
         if (self.theme_sent_len == self.theme_sent.len) {
             std.mem.copyForwards(SentTheme, self.theme_sent[0 .. self.theme_sent.len - 1], self.theme_sent[1..]);
             self.theme_sent_len -= 1;
         }
-        self.theme_sent[self.theme_sent_len] = SentTheme.of(palette);
+        self.theme_sent[self.theme_sent_len] = sent;
         self.theme_sent_len += 1;
-        self.theme_ours = true;
     }
 
-    /// This client sent Rex's theme back for the block (#1158): the server stores nothing of
-    /// this client's for it any more, and nothing sent before is watched for on its stream.
+    /// The server ran this client's request that sent Rex's theme back for the block (#1158): it
+    /// stores nothing of this device's on it any more, and nothing sent before is watched for on
+    /// its stream.
     pub fn noteThemeRestored(self: *Pane) void {
         self.lock.lock();
         defer self.lock.unlock();
@@ -1182,7 +1202,8 @@ pub const Pane = struct {
         defer self.lock.unlock();
         if (std.meta.eql(self.terminal_palette, local)) return;
         self.terminal_palette = local;
-        self.applyThemeLocked();
+        self.drawRecordLocked();
+        self.applyThemeLocked(self.themeDefaults());
         self.force_full = true;
         self.bump();
     }
@@ -1231,7 +1252,8 @@ pub const Pane = struct {
         return if (self.preedit_visible) self.preedit_buf[0..self.preedit_len] else "";
     }
 
-    fn applyThemeLocked(self: *Pane) void {
+    /// `defaults`: foreground, background and cursor to draw with where no local palette is set.
+    fn applyThemeLocked(self: *Pane, defaults: [3]?[3]u8) void {
         const opts = [3]c_int{ c.GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, c.GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, c.GHOSTTY_TERMINAL_OPT_COLOR_CURSOR };
         // Without a local palette the Rex theme's defaults, unset where the theme has none, as in
         // 2.48.0. Where a default is unset the renderer draws libghostty-vt's last pair as 2.48.0
@@ -1239,7 +1261,7 @@ pub const Pane = struct {
         const vals: [3]?[3]u8 = if (self.terminal_palette) |*local|
             .{ local.foreground, local.background, local.cursor }
         else
-            .{ self.theme_fg, self.theme_bg, self.theme_cursor };
+            defaults;
         for (opts, vals) |o, v| {
             var col: c.GhosttyColorRgb = undefined;
             const p: ?*const anyopaque = if (v) |x| blk: {
@@ -1258,6 +1280,21 @@ pub const Pane = struct {
         } else {
             _ = c.ghostty_terminal_set(self.term, c.GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, if (self.palette_set) @ptrCast(&self.palette) else null);
         }
+    }
+
+    /// What Rex announced for the block last (#1158): the defaults `applyThemeLocked` takes.
+    /// Called with the lock held.
+    fn themeDefaults(self: *const Pane) [3]?[3]u8 {
+        return .{ self.theme_fg, self.theme_bg, self.theme_cursor };
+    }
+
+    /// The 256 colors over the defaults are what Rex announced for the block last again (#1158),
+    /// not a palette of this device's the block showed since and the pane drew with. Called with
+    /// the lock held.
+    fn drawRecordLocked(self: *Pane) void {
+        c.ghostty_color_palette_default(&self.palette);
+        for (self.theme_changes[0..self.theme_changes_len]) |e| self.palette[e[0]] = rgb(e[1]);
+        self.palette_set = self.theme_changes_len > 0;
     }
 
     /// OSC 0/2 title, or null. Copies into `buf`.

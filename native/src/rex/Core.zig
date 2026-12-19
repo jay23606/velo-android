@@ -916,6 +916,10 @@ const MadeSplit = struct {
     }
 };
 
+/// The theme Rex had for a block whose pane went away while nothing could be sent (#1158): it
+/// goes back for the block on the next link. Owned.
+const OwedRestore = struct { session: []u8, block: []u8, args: []u8 };
+
 const Pending = union(enum) {
     bootstrap,
     pane_baseline: u64,
@@ -965,8 +969,10 @@ const Pending = union(enum) {
     clear_terminal,
     /// `com.superlogical.terminal.reset`: a server without the method has no Reset Terminal (#647).
     reset_terminal,
-    /// `com.superlogical.terminal.set_theme`, the colors of a block (#1158). Only a refusal matters.
-    set_theme,
+    /// Entry serial: `com.superlogical.terminal.set_theme`, the colors of a block (#1158). A
+    /// refusal retires the method for the connection; the answer to the restore the entry waits
+    /// for confirms it.
+    set_theme: u64,
     /// Entry serial: `com.superlogical.terminal.input_mode`, for the pane's composition.
     input_mode: u64,
     /// Entry serial: `com.superlogical.terminal.process`, for the pane's composition.
@@ -2184,6 +2190,11 @@ pub const Core = struct {
     /// Counts the changes of the terminal palette (#1158): what a block was last told is
     /// compared with it.
     palette_generation: u32 = 0,
+    /// The look of each appearance's slot, Light then Dark (setting `terminalLooks`,
+    /// #1158): a palette this device may have asked the server for a block before its pane existed.
+    device_looks: [2]?pane.TerminalPalette = .{ null, null },
+    /// Rex's theme still to go back for blocks whose panes went away while the link was down (#1158).
+    owed_restores: std.ArrayList(OwedRestore) = .empty,
     /// Colours for search match highlights and the active match (setting `searchColors`, #911).
     search_colors: pane.SearchColors = .{},
 
@@ -2244,6 +2255,7 @@ pub const Core = struct {
         for (self.creates_again.items) |kept| freeCreateAgain(gpa, kept);
         self.creates_again.deinit(gpa);
         self.creates_sent.deinit(gpa);
+        self.owed_restores.deinit(gpa);
         self.outbox.deinit(gpa);
         self.pending.deinit(gpa);
         self.awaited.deinit(gpa);
@@ -6027,6 +6039,19 @@ pub const Core = struct {
             // Every block is told the new colors, or the theme Rex had for it again (#1158).
             it = self.entries.valueIterator();
             while (it.next()) |entry| self.syncTheme(entry.*);
+        } else if (std.mem.eql(u8, name, "terminalLooks")) {
+            // The look of the Light and of the Dark slot (#1158), an empty array where a slot
+            // holds Server colors. Anything else keeps what the panes were given last.
+            if (value != .array or value.array.items.len != 2) return;
+            var looks: [2]?pane.TerminalPalette = .{ null, null };
+            for (value.array.items, &looks) |item, *look| {
+                if (item != .array) return;
+                look.* = if (item.array.items.len == 0) null else parseTerminalPalette(item.array.items) orelse return;
+            }
+            if (std.meta.eql(self.device_looks, looks)) return;
+            self.device_looks = looks;
+            var looks_at = self.entries.valueIterator();
+            while (looks_at.next()) |entry| entry.*.pane.setDeviceLooks(looks);
         } else if (std.mem.eql(u8, name, "searchColors")) {
             // Colours for search match highlights and the active match (#911). Every pane draws
             // its rows again when they change; an absent object or any malformed colour keeps
@@ -6777,6 +6802,8 @@ pub const Core = struct {
             entry.write_inflight = false;
             entry.input.clearRetainingCapacity();
             entry.size.linkLost();
+            // What was told for the block may not have reached the server: it is told again.
+            entry.theme.linkLost();
         }
     }
 
@@ -7739,8 +7766,10 @@ pub const Core = struct {
                 self.resume_records_offered = offered;
                 if (newly_listed) self.requestAllResume();
                 // It can come first and make them owned too: they are told the palette now (#1158).
+                // A server whose terminals lack the method is owed no restore either.
                 const newly_told = theme and !self.theme_offered;
                 self.theme_offered = theme;
+                if (!theme) self.forgetOwedRestores();
                 if (newly_told) self.syncAllThemes();
                 if (drawn) self.dirty = true;
             },
@@ -7759,9 +7788,15 @@ pub const Core = struct {
             },
             // The colors are not something the user asked for: a server without the method, or
             // too old for the request, is asked no more on this connection, and nothing is shown (#1158).
-            .set_theme => {
-                const e = err orelse return;
-                if (std.mem.eql(u8, e.code, "method_not_found") or std.mem.eql(u8, e.code, "revision_too_low")) self.theme_offered = false;
+            .set_theme => |serial| {
+                if (err) |e| {
+                    if (std.mem.eql(u8, e.code, "method_not_found") or std.mem.eql(u8, e.code, "revision_too_low")) self.theme_offered = false;
+                    return;
+                }
+                // The server ran the request that sent Rex's theme back, and no palette went
+                // after it: it keeps nothing of this client's for the block from then on.
+                const entry = self.entryBySerial(serial) orelse return;
+                if (entry.theme.restored(request_id)) entry.pane.noteThemeRestored();
             },
             .input_mode => |serial| {
                 const entry = self.entryBySerial(serial) orelse return;
@@ -9479,6 +9514,8 @@ pub const Core = struct {
         // Its blocks are this server's: before the panes go, so that none stays for it.
         freeDemand(self.gpa, &self.demanded);
         self.clearView();
+        // What their panes still owed the server is this server's.
+        self.forgetOwedRestores();
         self.clearFollows();
         // The made splits and the asks are this server's too: a different server's splits
         // cannot come back, and one this phone asked a server it left for is gone with it.
@@ -10780,6 +10817,8 @@ pub const Core = struct {
         entry.preedit_ask = null;
         _ = entry.pane.hidePreedit();
         self.dirty = true;
+        // Its block was this client's until now: the colors this device asked for it go back (#1158).
+        self.leaveTheme(entry);
     }
 
     fn setEntrySession(self: *Core, entry: *Entry, session: []const u8) void {
@@ -10822,6 +10861,7 @@ pub const Core = struct {
         p.setTextContrast(self.text_contrast);
         p.setBoldBright(self.bold_bright);
         p.setTerminalPalette(self.terminal_palette);
+        p.setDeviceLooks(self.device_looks);
         p.setSearchColors(self.search_colors);
         p.setCursorStyle(self.cursor_style, self.cursor_force);
         p.setCursorLook(self.cursor_look);
@@ -10885,6 +10925,8 @@ pub const Core = struct {
     fn removeEntry(self: *Core, entry: *Entry) void {
         self.cancelResumeRead(entry.last_resume_request);
         self.unawait(.{ .serial = entry.serial });
+        // The block shows this device's palette until Rex's theme is sent back for it (#1158).
+        self.leaveTheme(entry);
         _ = self.entries.remove(entry.id);
         _ = self.blocks.remove(entry.id);
         entry.removed = true;
@@ -11032,8 +11074,9 @@ pub const Core = struct {
 
     // ----------------------------------------------------------- terminal theme
 
-    /// `syncTheme` for every block.
+    /// The restores owed while the link was down go first (#1158), then `syncTheme` for every block.
     fn syncAllThemes(self: *Core) void {
+        self.sendOwedRestores(null);
         var it = self.entries.valueIterator();
         while (it.next()) |entry| self.syncTheme(entry.*);
     }
@@ -11041,18 +11084,19 @@ pub const Core = struct {
     /// Tell the server the colors of `entry`'s block, as far as this client may now (#1158):
     /// the phone's terminal palette while this client owns the block, and with no palette the
     /// theme Rex had before this client's own, whether or not this client owns the block (the
-    /// server keeps it for this client). Called with `lock` held, by everything that can
-    /// change the answer: the setting, the block's owner, what the server offers and what the
-    /// block's stream said about the block.
+    /// server keeps it for this client). A watched pane owns nothing, so it is told no palette,
+    /// and gets Rex's theme back like any block this client gave up. Called with `lock` held, by
+    /// everything that can change the answer: the setting, the block's owner, what the server
+    /// offers and what the block's stream said about the block.
     fn syncTheme(self: *Core, entry: *Entry) void {
-        if (!self.theme_offered or entry.minimized_preview or entry.watched) return;
+        if (!self.theme_offered or entry.minimized_preview) return;
         if (!(self.ready and !self.resume_pending) or self.selected == null) return;
+        // A restore owed for the block goes first, whatever is sent for it now (#1158).
+        self.sendOwedRestores(entry.id);
         // The block follows its owner's colors: what this client asked for it is not what the
         // server shows now. The palette is asked for again when this client owns it once more.
         const owned = entry.size.owned;
         if (!owned) entry.theme.lost();
-        const session = self.selected.?;
-        const gpa = self.gpa;
         const palette: ?u32 = if (self.terminal_palette == null) null else self.palette_generation;
         switch (entry.theme.action(owned, entry.pane.streamOpen(), palette, entry.pane.themeIsOurs())) {
             .none => {},
@@ -11060,30 +11104,94 @@ pub const Core = struct {
                 const local = self.terminal_palette.?;
                 var changes: [local.ansi.len]protocol.PaletteChange = undefined;
                 for (&changes, local.ansi, 0..) |*change, color, index| change.* = .{ @intCast(index), color };
-                const args = protocol.themeArgs(gpa, local.foreground, local.background, local.cursor, &changes, local.scheme() == .light) catch return;
-                if (!self.sendSetTheme(session, entry.id, args)) return;
+                const args = protocol.themeArgs(self.gpa, local.foreground, local.background, local.cursor, &changes, local.scheme() == .light) catch return;
+                if (!self.sendSetTheme(entry.session, entry.id, args, .{ .set_theme = entry.serial })) return;
                 entry.theme.toldPalette(self.palette_generation);
                 entry.pane.noteThemeSent(local);
             },
-            .restore => {
-                var changes: [256]protocol.PaletteChange = undefined;
-                const record = entry.pane.rexTheme(&changes);
-                const light = if (record.scheme) |scheme| scheme == .light else null;
-                const args = protocol.themeArgs(gpa, record.foreground, record.background, record.cursor, changes[0..record.n], light) catch return;
-                if (!self.sendSetTheme(session, entry.id, args)) return;
-                // Owned or not: the server keeps it for this client, and shows it when the block is this client's.
-                entry.theme.restored();
-                entry.pane.noteThemeRestored();
-            },
+            // Owned or not: the server keeps it for this client, and shows it when the block is
+            // this client's. It counts as sent back when the server says it ran the request.
+            .restore => self.restoreTheme(entry),
+        }
+    }
+
+    /// This client gives `entry`'s block up, or the pane goes (#1158): Rex's theme goes back for
+    /// it, palette or not, as for any block this client does not own. Now, or on the next link
+    /// when nothing can be sent. A block that is gone answers not_found, which is nothing.
+    fn leaveTheme(self: *Core, entry: *Entry) void {
+        if (!entry.pane.themeIsOurs() or entry.theme.restore_request != null) return;
+        if (self.ready and self.theme_offered and !self.quit) return self.restoreTheme(entry);
+        const args = self.rexThemeArgs(entry) orelse return;
+        self.oweRestore(entry.session, entry.id, args);
+    }
+
+    /// The `args` of `com.superlogical.terminal.set_theme` that send Rex's theme back for
+    /// `entry`'s block, as its pane recorded it, or `{}` where none was announced (#1158). Caller
+    /// frees.
+    fn rexThemeArgs(self: *Core, entry: *Entry) ?[]u8 {
+        var changes: [256]protocol.PaletteChange = undefined;
+        const record = entry.pane.rexTheme(&changes);
+        const light = if (record.scheme) |scheme| scheme == .light else null;
+        return protocol.themeArgs(self.gpa, record.foreground, record.background, record.cursor, changes[0..record.n], light) catch null;
+    }
+
+    /// Queue Rex's theme back for `entry`'s block (#1158), and wait for the answer to its request.
+    fn restoreTheme(self: *Core, entry: *Entry) void {
+        const args = self.rexThemeArgs(entry) orelse return;
+        const id = self.next_id;
+        if (self.sendSetTheme(entry.session, entry.id, args, .{ .set_theme = entry.serial })) entry.theme.restoreQueued(id);
+    }
+
+    /// Free the restores owed to the server: they cannot be sent to it any more (#1158).
+    fn forgetOwedRestores(self: *Core) void {
+        for (self.owed_restores.items) |owed| {
+            self.gpa.free(owed.session);
+            self.gpa.free(owed.block);
+            self.gpa.free(owed.args);
+        }
+        self.owed_restores.clearRetainingCapacity();
+    }
+
+    /// Keep a restore of Rex's theme for a block whose pane went away while nothing could be
+    /// sent (#1158). Takes `args`.
+    fn oweRestore(self: *Core, session: []const u8, block: []const u8, args: []u8) void {
+        const gpa = self.gpa;
+        const s = gpa.dupe(u8, session) catch return gpa.free(args);
+        const b = gpa.dupe(u8, block) catch {
+            gpa.free(s);
+            return gpa.free(args);
+        };
+        self.owed_restores.append(gpa, .{ .session = s, .block = b, .args = args }) catch {
+            gpa.free(s);
+            gpa.free(b);
+            gpa.free(args);
+        };
+    }
+
+    /// Send the restores owed for `block`, or for every block where it is null (#1158). The link
+    /// is up and the server offers the method.
+    fn sendOwedRestores(self: *Core, block: ?[]const u8) void {
+        const gpa = self.gpa;
+        var i: usize = 0;
+        while (i < self.owed_restores.items.len) {
+            const owed = self.owed_restores.items[i];
+            if (block) |id| if (!std.mem.eql(u8, owed.block, id)) {
+                i += 1;
+                continue;
+            };
+            _ = self.sendSetTheme(owed.session, owed.block, owed.args, .silent);
+            _ = self.owed_restores.orderedRemove(i);
+            gpa.free(owed.session);
+            gpa.free(owed.block);
         }
     }
 
     /// Queue `com.superlogical.terminal.set_theme` for `block` with `args`, which is freed here.
     /// Whether it was queued.
-    fn sendSetTheme(self: *Core, session: []const u8, block: []const u8, args: []u8) bool {
+    fn sendSetTheme(self: *Core, session: []const u8, block: []const u8, args: []u8, pending: Pending) bool {
         defer self.gpa.free(args);
         const payload = protocol.terminalSetTheme(self.gpa, session, block, args) catch return false;
-        return self.sendRequest(protocol.methods.terminalSetTheme, payload, .set_theme);
+        return self.sendRequest(protocol.methods.terminalSetTheme, payload, pending);
     }
 
     // ------------------------------------------- data stream callbacks (its thread)

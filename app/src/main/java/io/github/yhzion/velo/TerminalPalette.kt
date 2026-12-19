@@ -9,6 +9,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.pow
 
 internal const val TERMINAL_PALETTE_SETTING = "terminalPalette"
+/** Each slot's look, Light then Dark: what a core reads a block's colors against as this phone's own (#1158). */
+internal const val TERMINAL_LOOKS_SETTING = "terminalLooks"
 private const val STORE = "terminalPalettesV1"
 internal const val OLD_REMOTE_NAME = "Remote default"
 internal const val LIGHT_REPRESENTATIVE_ID = "paper"
@@ -191,6 +193,9 @@ internal data class TerminalPalettes(
 
     /** Returns the active palette for the resolved dark flag (#1116). */
     fun activeFor(isDark: Boolean): TerminalPalette = slot(isDark).active
+
+    /** The value of [TERMINAL_LOOKS_SETTING]: each slot's look as [TerminalPalette.wire] has it, Light then Dark (#1158). */
+    fun looksWire() = JsonArray(listOf(light.active.wire(), dark.active.wire()))
 
     fun nameError(name: String, editing: TerminalPalette?): String? = when {
         name.isEmpty() -> "Enter a name"
