@@ -113,6 +113,8 @@ pub const methods = struct {
     /// Takes `blockCall`. Whether the terminal echoes typed input; not_found on Windows.
     pub const terminalInputMode = "com.superlogical.terminal.input_mode";
     pub const terminalResize = "com.superlogical.terminal.resize";
+    /// Takes `terminalSetTheme`: the colors of one terminal, as `com.superlogical.terminal.resize` takes its size (#1158).
+    pub const terminalSetTheme = "com.superlogical.terminal.set_theme";
     /// Takes no payload.
     pub const whoami = "server.whoami";
     /// Takes no payload. The reply names the running server's version.
@@ -1275,6 +1277,59 @@ pub fn terminalResize(gpa: Allocator, session: Id, block: Id, cols: u16, rows: u
     b.end();
     b.end();
     return b.finish();
+}
+
+/// `com.superlogical.terminal.set_theme`: replaces the terminal's default colors. They apply
+/// at once if the caller owns the block or no client does, and otherwise when the caller
+/// becomes the owner. `args_json` is what [`themeArgs`] wrote (#1158).
+pub fn terminalSetTheme(gpa: Allocator, session: Id, block: Id, args_json: []const u8) Allocator.Error![]u8 {
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    b.begin();
+    b.field("session_id", session);
+    b.field("block_id", block);
+    b.key("args");
+    b.raw(args_json);
+    b.end();
+    return b.finish();
+}
+
+/// A change to one of the 256 palette colors: its index and its RGB.
+pub const PaletteChange = struct { u8, [3]u8 };
+
+/// The `args` of `com.superlogical.terminal.set_theme` (#1158): each default color only when
+/// it is given, as `#RRGGBB`; `palette` lists `changes` as `index=#RRGGBB`, and is left out
+/// when there are none; `light` says whether `scheme` is `light` or `dark`, and null leaves it
+/// out, so the terminal decides from the background. `{}` is every built-in color.
+pub fn themeArgs(gpa: Allocator, foreground: ?[3]u8, background: ?[3]u8, cursor: ?[3]u8, changes: []const PaletteChange, light: ?bool) Allocator.Error![]u8 {
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    var color: [7]u8 = undefined;
+    var entry: [11]u8 = undefined;
+    b.begin();
+    if (foreground) |c| b.field("foreground", hexColor(&color, c));
+    if (background) |c| b.field("background", hexColor(&color, c));
+    if (cursor) |c| b.field("cursor", hexColor(&color, c));
+    if (changes.len > 0) {
+        b.key("palette");
+        b.beginArray();
+        for (changes) |change| b.string(paletteChange(&entry, change));
+        b.endArray();
+    }
+    if (light) |is_light| b.field("scheme", if (is_light) "light" else "dark");
+    b.end();
+    return b.finish();
+}
+
+/// `#RRGGBB` in `buf`.
+fn hexColor(buf: *[7]u8, color: [3]u8) []const u8 {
+    return std.fmt.bufPrint(buf, "#{x:0>2}{x:0>2}{x:0>2}", .{ color[0], color[1], color[2] }) catch unreachable;
+}
+
+/// `index=#RRGGBB` in `buf`.
+fn paletteChange(buf: *[11]u8, change: PaletteChange) []const u8 {
+    var color: [7]u8 = undefined;
+    return std.fmt.bufPrint(buf, "{d}={s}", .{ change[0], hexColor(&color, change[1]) }) catch unreachable;
 }
 
 /// A block method that takes no arguments of its own, such as

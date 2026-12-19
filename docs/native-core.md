@@ -1054,7 +1054,19 @@ Behaviour:
   background in contrast is drawn in a color that reads, the rule of `term/Contrast.zig`). The
   [Terminal › Typography](settings-design.md#typography) and [Terminal › Colors](settings-design.md#colors)
   controls affect terminal rendering. The server supplies the pane palette. Interface › Appearance
-  controls the size and color scheme of the Android interface independently.
+  controls the size and color scheme of the Android interface independently. With a terminal
+  palette applied (`terminalPalette`, below) the core also sends
+  `com.superlogical.terminal.set_theme` for each block this client owns — foreground,
+  background, cursor, ANSI 0–15 and a `scheme` (light when the background is the lighter of the
+  two defaults) — because a program can ask the terminal for its colors (#1158). It is sent again
+  when the palette or the block's owner changes, only while the server's `block_creator.list`
+  names `set_theme`, and for a block only once its stream said its first `resize`, which carries
+  the theme Rex had for it. Clearing the palette sends that theme back as Rex announced it, or no
+  arguments for the built-in colors, whether or not this client owns the block: the server keeps
+  it for this client and shows it when the block is this client's. A `theme` message that says a
+  palette this client sent for the block since its last restore, or the applied palette, whole,
+  is this client's echo: it is not recorded, and it says the server stores that palette for
+  this client.
 - Clear and Reset Terminal (#647; see "Clear or reset a terminal"): both ask the server by block ID.
 - Stashing panes. A stashed pane is a block of a minimized floating layer: hidden, still
   running. Each request is checked against the held view of the selected session right

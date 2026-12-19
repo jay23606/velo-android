@@ -890,7 +890,8 @@ private fun SlotControl(slot: PaletteSlot, palettes: io.github.yhzion.velo.Termi
 
 /**
  * The looks [slot] can take (#1116): Server colors, then the saved looks and the built-ins of the slot's family. While
- * the slot holds Server colors, a note under the list says where those colors come from.
+ * the slot holds Server colors, a note under the list says where those colors come from. A note for every look says
+ * that programs which paint their own background keep their colors (#1158).
  */
 @Composable
 private fun LookScroller(
@@ -934,6 +935,12 @@ private fun LookScroller(
                 style = VeloTheme.type.caption, color = VeloTheme.surface.secondary,
             )
         }
+        Text(
+            "Programs that set their own background, like btop with its theme background on, keep their colors.",
+            Modifier.fillMaxWidth().testTag("palette-program-note")
+                .padding(start = VeloTheme.space.s2, end = VeloTheme.space.s2, top = VeloTheme.space.s16, bottom = VeloTheme.space.s8),
+            style = VeloTheme.type.caption, color = VeloTheme.surface.secondary,
+        )
     }
 }
 
