@@ -876,13 +876,13 @@ private fun PinnedColumn(
 private fun SlotControl(slot: PaletteSlot, palettes: io.github.yhzion.velo.TerminalPalettes, onPick: (PaletteSlot) -> Unit) {
     VeloSegmented(PaletteSlot.entries, slot, { it.name }, Modifier.fillMaxWidth().testTag("palette-slots"),
         optionTag = { "palette-slot-${it.name.lowercase()}" }, stretch = true, onPick = onPick)
-    // The segments take equal shares of the row, so each look's name sits under its own. A screen reader hears the other
-    // slot's look with its appearance; the shown slot's look it hears once, from the stage's heading.
+    // The segments take equal shares of the row, so each look's name sits under its own. The names are for the eye: a
+    // screen reader hears a slot's look from the stage's heading once that slot is picked, and a name read here beside
+    // it, or beside the other slot's same look, would be said twice (#147).
     Row(Modifier.fillMaxWidth().padding(top = VeloTheme.space.s4, bottom = VeloTheme.space.s10)) {
         for (choice in PaletteSlot.entries) {
             val look = palettes.activeFor(choice)
-            Text(look.name, Modifier.weight(1f).testTag("palette-slot-look-${choice.name.lowercase()}")
-                .then(if (choice == slot) Modifier.clearAndSetSemantics {} else Modifier.semantics { contentDescription = "${choice.name}: ${look.name}" }),
+            Text(look.name, Modifier.weight(1f).testTag("palette-slot-look-${choice.name.lowercase()}").saidElsewhere(look.name),
                 style = VeloTheme.type.caption, color = VeloTheme.surface.secondary, textAlign = TextAlign.Center)
         }
     }

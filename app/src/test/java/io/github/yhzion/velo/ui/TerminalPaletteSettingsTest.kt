@@ -40,6 +40,7 @@ import io.github.yhzion.velo.TerminalRole
 import io.github.yhzion.velo.VeloApplication
 import io.github.yhzion.velo.terminalContrast
 import io.github.yhzion.velo.terminalPresets
+import io.github.yhzion.velo.ui.theme.ShownText
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.fidelity.Devices
 import io.github.yhzion.velo.fidelity.FakeSettingsHost
@@ -1463,10 +1464,12 @@ class TerminalPaletteSettingsTest {
         compose.openPalettes(fake, h)
         compose.segment("dark").assertIsSelected()
         compose.segment("light").assertIsNotSelected()
-        // The shown slot's look is said once, by the stage's heading; its caption under the segment is silent.
-        val shownCaption = compose.drawn("palette-slot-look-dark").fetchSemanticsNode().config
-        assertFalse(shownCaption.contains(SemanticsProperties.Text) || shownCaption.contains(SemanticsProperties.ContentDescription))
-        compose.drawn("palette-slot-look-light").assertTextEquals("Paper").assertContentDescriptionEquals("Light: Paper")
+        // Each segment's look is named under it for the eye; a screen reader hears a slot's look from the stage's heading.
+        for ((choice, name) in listOf("dark" to "Harbor", "light" to "Paper")) {
+            val caption = compose.drawn("palette-slot-look-$choice").fetchSemanticsNode().config
+            assertEquals("$choice caption", name, caption[ShownText])
+            assertFalse("$choice caption is silent", caption.contains(SemanticsProperties.Text) || caption.contains(SemanticsProperties.ContentDescription))
+        }
         compose.drawn("palette-section-default").assertExists()
         compose.drawn("palette-section-dark").assertExists()
         compose.drawn("palette-section-light").assertDoesNotExist()
