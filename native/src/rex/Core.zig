@@ -7789,13 +7789,21 @@ pub const Core = struct {
             // The colors are not something the user asked for: a server without the method, or
             // too old for the request, is asked no more on this connection, and nothing is shown (#1158).
             .set_theme => |serial| {
+                const entry = self.entryBySerial(serial) orelse return;
                 if (err) |e| {
-                    if (std.mem.eql(u8, e.code, "method_not_found") or std.mem.eql(u8, e.code, "revision_too_low")) self.theme_offered = false;
+                    if (std.mem.eql(u8, e.code, "method_not_found") or std.mem.eql(u8, e.code, "revision_too_low")) {
+                        self.theme_offered = false;
+                        return;
+                    }
+                    // A block that is gone keeps nothing of this client's, so its restore needs no
+                    // repeating. Any other error asks again at the next trigger (#1158).
+                    if (std.mem.eql(u8, e.code, "not_found")) {
+                        if (entry.theme.restored(request_id)) entry.pane.noteThemeRestored();
+                    } else entry.theme.restoreFailed(request_id);
                     return;
                 }
                 // The server ran the request that sent Rex's theme back, and no palette went
                 // after it: it keeps nothing of this client's for the block from then on.
-                const entry = self.entryBySerial(serial) orelse return;
                 if (entry.theme.restored(request_id)) entry.pane.noteThemeRestored();
             },
             .input_mode => |serial| {
@@ -11119,8 +11127,9 @@ pub const Core = struct {
     /// it, palette or not, as for any block this client does not own. Now, or on the next link
     /// when nothing can be sent. A block that is gone answers not_found, which is nothing.
     fn leaveTheme(self: *Core, entry: *Entry) void {
-        if (!entry.pane.themeIsOurs() or entry.theme.restore_request != null) return;
-        if (self.ready and self.theme_offered and !self.quit) return self.restoreTheme(entry);
+        if (!entry.pane.themeIsOurs()) return;
+        // A restore still on its way is owed: its answer may be lost with the pane (#1158).
+        if (entry.theme.restore_request == null and self.ready and self.theme_offered and !self.quit) return self.restoreTheme(entry);
         const args = self.rexThemeArgs(entry) orelse return;
         self.oweRestore(entry.session, entry.id, args);
     }

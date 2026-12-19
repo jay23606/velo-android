@@ -68,6 +68,12 @@ pub const State = struct {
         return true;
     }
 
+    /// The server answered request `id` with an error that retires nothing (`not_found` aside):
+    /// the restore this client waits for is asked again at its next trigger.
+    pub fn restoreFailed(s: *State, id: u64) void {
+        if (s.restore_request == id) s.restore_request = null;
+    }
+
     /// What to send for the block now. `owned`: this client owns it. `open`: its stream said
     /// what Rex had for it. `palette`: the generation of the phone's terminal palette, null
     /// when none is applied. `ours`: the block shows a palette of this device's, which the server
