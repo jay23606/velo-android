@@ -1380,12 +1380,12 @@ private suspend fun PointerInputScope.stageGestures(
                 if (before > 0f) ratio *= now / before
             }
             if (mode == Touch.Pane && maxOf(abs(travelX), abs(travelY)) > slop) fullScreenAtDown = null
-            // This classification shares the legacy Swipe stream; there is no wait for a fourth finger.
+            // Four fingers can take over an undecided swipe; an established one keeps the stream.
             if (mode == Touch.Swipe && pressed.size == 4 && fourFinger == null) {
                 fullScreenAtDown?.let { fourFinger = FullScreenSpread(pressed, enter = !it, slop = slop) }
             }
-            fourFinger?.sample(pressed, translating = maxOf(abs(travelX), abs(travelY)) > slop)
-            if (fourFinger?.claimed == true) {
+            fourFinger?.sample(pressed)
+            if (fourFinger?.defersSwipe == true) {
                 event.changes.forEach(PointerInputChange::consume)
                 continue
             }

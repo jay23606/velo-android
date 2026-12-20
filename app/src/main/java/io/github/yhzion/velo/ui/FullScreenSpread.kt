@@ -11,37 +11,51 @@ internal class FullScreenSpread(
     private val origins = changes.map { it.position }
     private val ids = changes.map { it.id }
     private val centre = origins.reduce(Offset::plus) / 4f
-    private val span = origins.sumOf { (it - centre).getDistance().toDouble() }.toFloat() / 4f
+    private val reach = max(2f * slop, .16f * origins.sumOf { (it - centre).getDistance().toDouble() }.toFloat() / 4f)
     private var lostContact = false
-    var claimed = false
+    private var claimed = false
+    var defersSwipe = false
         private set
     var clear = false
         private set
 
-    fun cancel() { clear = false; lostContact = true }
+    fun cancel() {
+        clear = false
+        lostContact = true
+        defersSwipe = claimed
+    }
 
-    fun sample(pressed: List<PointerInputChange>, translating: Boolean) {
-        if (pressed.size < 4) {
-            lostContact = true
+    fun sample(pressed: List<PointerInputChange>) {
+        if (lostContact) {
+            if (clear && pressed.any { !it.previousPressed }) cancel()
             return
         }
-        if (lostContact || pressed.size != 4) return cancel()
-        val now = ids.map { id -> pressed.firstOrNull { it.id == id }?.position ?: return cancel() }
-        val middle = now.reduce(Offset::plus) / 4f
+        if (pressed.size < 4) {
+            lostContact = true
+            defersSwipe = claimed
+            return
+        }
+        if (pressed.size != 4) return cancel()
+        var middle = Offset.Zero
+        for (change in pressed) middle += change.position
+        middle /= 4f
         val direction = if (enter) 1f else -1f
         var distance = 0f
         var agreeing = 0
-        for (i in now.indices) {
+        for (i in ids.indices) {
+            val position = pressed.firstOrNull { it.id == ids[i] }?.position ?: return cancel()
             val from = origins[i] - centre
-            val to = now[i] - middle
+            val to = position - middle
             val radius = from.getDistance()
             val radial = if (radius > 0f) ((to.x * from.x + to.y * from.y) / radius - radius) * direction else 0f
             distance += radial
             if (radial >= slop / 2f) agreeing++
         }
         distance /= 4f
-        clear = agreeing >= 3 && distance >= max(2f * slop, .16f * span) &&
-            distance > 2.5f * (middle - centre).getDistance() && (claimed || !translating)
+        val drift = (middle - centre).getDistance()
+        clear = agreeing >= 3 && distance >= reach && distance > drift
         claimed = claimed || clear
+        // Give the swipe only the movement the change in span doesn't explain.
+        defersSwipe = claimed || drift > 0f && drift <= slop + max(0f, distance) || distance > 0f && drift == 0f
     }
 }
