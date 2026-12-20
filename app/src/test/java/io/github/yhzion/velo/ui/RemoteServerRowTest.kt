@@ -55,7 +55,7 @@ class RemoteServerRowTest {
     private val remotes = listOf(
         Remote("w", "workstation", "https://rex.example.ts.net"),
         Remote("m", "macbook-pro-rex", "https://macbook-pro-rex.example.ts.net"),
-        Remote("f", "fold8", "ssh://u0_a321@z-fold8:8022"),
+        Remote("f", "fold8", "ssh://u0_a321@phone-8:8022"),
         Remote("v", "velvet", "https://velvet-rex.example.ts.net"),
     )
     private val servers = mapOf(
