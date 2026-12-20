@@ -9,6 +9,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 - Open Rex Blocks from the command palette to browse remote files, transfer a file or folder, follow a setup guide, or forward a remote port to this phone.
 - On servers with Rex audio, send your microphone or listen to Rex Speaker. Start and stop each separately. Leaving the audio dialog stops both.
 
+### Changed
+
+- In Tab Full Screen, the tab controls sit beside minimized windows at the top right and hide after a moment; tap a pane to show them. Minimized windows that do not fit scroll and fade at the edge.
+
 ## 2.52.0 - 2026-12-20
 
 ### Added

@@ -86,7 +86,6 @@ import io.github.yhzion.velo.ui.theme.VeloDialog
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.veloSizes
-import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.feel
 
 /** Fold posture as observed by the activity. */
@@ -819,16 +818,17 @@ internal fun Workspace(
     // Whether the overview shows, which its motion writes only when it comes or goes (#335, #347).
     val overviewVisible = overview.showing
     var fullScreenMenu by remember(conn, state.session, window?.id) { mutableStateOf(false) }
-    var revealExit by remember(conn, state.session, window?.id) { mutableStateOf(false) }
+    var revealControls by remember(conn, state.session, window?.id) { mutableStateOf(false) }
     val selectingText = remember(conn, state.session, window?.id) { mutableStateMapOf<String, Unit>() }
-    var exitPulse by remember { mutableIntStateOf(0) }
-    var exitFocused by remember { mutableStateOf(false) }
+    var controlsPulse by remember { mutableIntStateOf(0) }
+    var controlsFocused by remember { mutableStateOf(false) }
     val exploringTouch = rememberTouchExploration()
-    fun revealFullScreenExit() { revealExit = true; exitPulse++ }
-    LaunchedEffect(fullScreen, exitPulse, exitFocused, exploringTouch) {
-        if (fullScreen && !exitFocused && !exploringTouch) {
-            delay(FullScreenExitDelayMs.toLong())
-            revealExit = false
+    fun revealFullScreenControls() { revealControls = true; controlsPulse++ }
+    // The tab controls hide a while after they were last shown, and not while their menu is open (#1250).
+    LaunchedEffect(fullScreen, controlsPulse, controlsFocused, exploringTouch, fullScreenMenu) {
+        if (fullScreen && !controlsFocused && !exploringTouch && !fullScreenMenu) {
+            delay(FullScreenControlsDelayMs.toLong())
+            revealControls = false
         }
     }
     val canEnterFullScreen = connected && window != null && !overview.wheel && !overview.pinching && overview.paneMove == null && overview.tabDrag == null
@@ -843,11 +843,11 @@ internal fun Workspace(
             if (!canEnterFullScreen || !conn.connected || app.active !== conn) return
             if (!s.fullScreenKeyboard && input.acceptsFocusedInput && input.finishBarComposition()) return
             keyboardBeforeFullScreen = if (!s.fullScreenKeyboard && keyboardWasShown) imeTarget(input.target()) else null
-            revealFullScreenExit()
+            revealFullScreenControls()
         } else {
             if (covers && (overview.isOpen || overviewVisible)) sidebar = false
-            revealExit = false
-            exitFocused = false
+            revealControls = false
+            controlsFocused = false
         }
         overview.keepPositionAfterFullScreen()
         fullScreenMenu = false
@@ -1168,7 +1168,9 @@ internal fun Workspace(
         setFullScreen(enter)
         if (fullScreen == enter) haptic(Feel.Confirm)
     }) else null
-    val fullScreenTap: (() -> Unit)? = if (fullScreen && viewingTerminals && !overlayOpen && !fullScreenMenu && !settingsOpen && windowFocused) ::revealFullScreenExit else null
+    val fullScreenTap: (() -> Unit)? = if (fullScreen && viewingTerminals && !overlayOpen && !fullScreenMenu && !settingsOpen && windowFocused) ::revealFullScreenControls else null
+    // Another tab, or the tab again after Tab Overview, shows the tab controls for a while too (#1250).
+    LaunchedEffect(window?.id, viewingTerminals) { if (fullScreen && viewingTerminals) revealFullScreenControls() }
     fun toggleKeyboard() {
         if (keyboard) input.hideTerminalKeyboard() else if (canType && terminalKeyboardAllowed) input.showTerminalKeyboard()
     }
@@ -1515,14 +1517,12 @@ internal fun Workspace(
                     )
                     if (fullScreen && overviewVisible && !overview.forMove && !overview.wheel)
                         FullScreenOverviewHeader(overview, { setFullScreen(false) })
-                    if (fullScreen && window != null && connected && viewingTerminals && !overlayOpen && !fullScreenMenu && !settingsOpen &&
-                        windowFocused && selectingText.isEmpty() && !anyNotice && moveNotice == null && closeNotice == null) {
-                        FullScreenPaneExit(revealExit || exploringTouch, window, gap, handles = showsMoveHandle(state.windows),
-                            capsules = corner.takeIf { hasMinimized }, onFocus = { exitFocused = it }, onExit = { setFullScreen(false) })
-                    }
                     // The row of capsules is a child of this box: a drag drops it at the nearest of its four places in this box.
                     // At a top corner the row starts below the panes' move handles and the input-paused capsule (top centre).
                     val topClearance = maxOf(PaneHandleStrip, sizes.overlayMargin + sizes.capsule)
+                    val lineInsets = CapsuleInsets(side = sizes.overlayPadding, top = topClearance + sizes.gapCompact)
+                    // In full screen the tab controls end the capsules' line, shown or not (#1250).
+                    val capsuleInsets = if (fullScreen) fullScreenCapsuleInsets(lineInsets) else lineInsets
                     // One row per tab: another tab shown during a drag ends it, and the row goes back with nothing saved.
                     if (window != null && hasMinimized) key(window.id) {
                         ShownMinimizedPanes(
@@ -1533,9 +1533,23 @@ internal fun Workspace(
                             corner = corner,
                             onMoveTo = s::saveCapsuleCorner,
                             haptics = s.haptics,
-                            insets = CapsuleInsets(side = sizes.overlayPadding, top = topClearance + sizes.gapCompact),
+                            insets = capsuleInsets,
                             modifier = Modifier.align(corner.alignment()),
                         )
+                    }
+                    if (fullScreen) {
+                        // The tab controls stay while their menu is open; else they give way to what covers or speaks over the panes.
+                        val controlsShown = connected && viewingTerminals && !settingsOpen && (fullScreenMenu || !overlayOpen && windowFocused &&
+                            selectingText.isEmpty() && !anyNotice && moveNotice == null && closeNotice == null) &&
+                            (revealControls || exploringTouch || controlsFocused || fullScreenMenu || window == null)
+                        FullScreenTabControls(controlsShown, fullScreenMenu, { fullScreenMenu = it }, onFocus = { controlsFocused = it },
+                            onExit = { setFullScreen(false) }, onOverview = if (window != null || emptyRow) overview::open else null,
+                            onPalette = ::openPalette, onSidebar = { setFullScreen(false); sidebar = true }, keyboard = keyboard,
+                            onKeyboard = if (terminalKeyboardAllowed && canType) ({
+                                if (keyboard) imeRestore?.suppressRestore()
+                                paletteImeRequest = !keyboard
+                            }) else null,
+                            modifier = fullScreenControlsPlace(lineInsets))
                     }
                     if (window != null) openPaneMenu?.let { b ->
                         PaneMenu(window, b, onDismiss = { menuFor = null }, conn = conn,
@@ -1550,15 +1564,6 @@ internal fun Workspace(
                     captionGaveWayUnderHinge = captionGivesWayUnderHinge(hingeSqueezedNow && imeInsets.getBottom(density) > 0,
                         captionGaveWayUnderHinge, it.size.height / density.density, captionRoom.intValue / density.density)
                 })
-                val fullScreenActions: (@Composable RowScope.() -> Unit)? = if (fullScreen) ({
-                    FullScreenTabMenu(fullScreenMenu, { fullScreenMenu = it }, { setFullScreen(false) },
-                        onOverview = if (window != null || emptyRow) overview::open else null, onPalette = ::openPalette,
-                        onSidebar = { setFullScreen(false); sidebar = true }, keyboard = keyboard,
-                        onKeyboard = if (terminalKeyboardAllowed && canType) ({
-                            if (keyboard) imeRestore?.suppressRestore()
-                            paletteImeRequest = !keyboard
-                        }) else null)
-                }) else null
                 CaptionPlace({ !fullScreen && (squeezed && captionGaveWay || hingeSqueezed && captionGaveWayUnderHinge) }) {
                     if (overviewVisible) {
                         if (captionRoom.intValue == 0) {
@@ -1566,7 +1571,6 @@ internal fun Workspace(
                             ShownCaption(conn, connected, host = hostLabel, hidden = true,
                                 modifier = Modifier.onSizeChanged { captionRoom.intValue = it.height }.then(captionSlot(gap)),
                                 compact = compactStyle, notification = notification,
-                                fullScreen = fullScreen,
                                 minimized = if (compact) minimizedTerminals else emptyList(), local = openLocalView,
                                 viewLocal = { localView = it })
                         } else {
@@ -1579,7 +1583,7 @@ internal fun Workspace(
                             compact = compactStyle, notification = notification,
                             // On a narrow screen (a folded phone, a split-screen half) the minimap lists the minimized panes too, opened on this device alone (#667).
                             minimized = if (compact) minimizedTerminals else emptyList(), local = openLocalView,
-                            viewLocal = { localView = it }, actions = fullScreenActions)
+                            viewLocal = { localView = it })
                     }
                 }
                 if (keyBarShown) {
@@ -2225,7 +2229,6 @@ private data class UploadToastKey(val said: String)
 private fun ShownCaption(
     conn: HostConnection, connected: Boolean, host: String, modifier: Modifier, compact: Boolean, notification: PaneNotificationGate?,
     minimized: List<String>, local: String?, viewLocal: (String?) -> Unit, hidden: Boolean = false,
-    fullScreen: Boolean = false, actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     // Derived: a title that leaves the tab's row as it was (a tab named by its label) composes nothing again.
     val row by remember(conn) {
@@ -2248,8 +2251,7 @@ private fun ShownCaption(
             }
         }
     }
-    val caption = if (hidden && fullScreen) modifier.heightIn(min = VeloTheme.sizes.control.coerceAtLeast(MinTouch)) else modifier
-    PaneCaption(row, connected, conn.activityReadState, host = host, modifier = caption, compact = compact, hidden = hidden, actions = actions,
+    PaneCaption(row, connected, conn.activityReadState, host = host, modifier = modifier, compact = compact, hidden = hidden,
         zoom = if (hidden) null else zoom, paneName = { block -> conn.state.let { s -> shownWindow(s)?.let { zoomPaneName(s, it, block) }.orEmpty() } },
         paneResumes = { block -> conn.state.let { s -> shownWindow(s)?.let { zoomPaneResumeLine(s, it, block) } } },
         // A zoom moves the focus, so it leaves the pane a notification opened, as a tap on another pane does.
