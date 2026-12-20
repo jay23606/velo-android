@@ -320,8 +320,8 @@ fn plainRefusal(buf: []u8, status: u16) []const u8 {
     return std.fmt.bufPrint(buf, "the server refused the connection (HTTP {d})", .{status}) catch "the server refused the connection";
 }
 
-/// Android `KeyEvent` action → Pane key action (0 down, 1 up, 2 repeat).
-/// ACTION_MULTIPLE (2) is a repeat. Null for anything else.
+/// The app reports a held key as 2, including Android's repeated down events (#1234).
+/// The pane and block encoders both use 0 down, 1 up, 2 repeat. Reject other actions.
 pub fn keyAction(android_action: u8) ?u8 {
     return switch (android_action) {
         0 => 0,
@@ -529,7 +529,7 @@ const Entry = struct {
     /// (`Core.demanded`): it is drawn and nothing else. No input goes to it, the size rules
     /// send nothing for it, and it has no record in `Core.blocks`: what its tab shows comes
     /// from its lead (`Core.leads`). Showing its session makes it a pane like any other,
-    /// on the same stream (`promote`), and the other way round (`demote`).
+    /// on the same stream (`reconcile`), and the other way round (`demote`).
     watched: bool = false,
     /// Names the entry in pending requests (an id would dangle once the block is gone).
     serial: u64,
@@ -3965,7 +3965,7 @@ pub const Core = struct {
         return self.writeText(block, input);
     }
 
-    /// An Android key event for a terminal block (action: 0 down, 1 up, 2 multiple).
+    /// An Android key event for a terminal block (action: 0 down, 1 up, 2 repeat).
     pub fn key(self: *Core, block: []const u8, key_code: i32, meta: i32, unicode: u32, action: u8) void {
         const pane_action = keyAction(action) orelse return;
         self.lock.lock();
@@ -8536,11 +8536,17 @@ pub const Core = struct {
             // its stream opens again: it may present another interface now.
             .block_availability_changed => {
                 const s = session orelse return;
+                const block = model.str(model.get(payload, "block_id")) orelse "";
                 if ((model.get(payload, "availability") orelse .null) == .null) {
-                    const block = model.str(model.get(payload, "block_id")) orelse "";
                     if (self.entries.get(block)) |entry| if (std.mem.eql(u8, entry.session, s)) {
                         entry.recovered = true;
                     };
+                }
+                // Stop background reads immediately. The next view recreates the row with a
+                // fresh serial even when the restart fits between two reads of the view.
+                for ([_]*std.StringHashMapUnmanaged(*Lead){ &self.leads, &self.beside, &self.stashed }) |map| {
+                    const lead = map.get(block) orelse continue;
+                    if (std.mem.eql(u8, lead.session, s)) self.destroyLead(map, lead);
                 }
                 if (mine) {
                     self.requestView();
@@ -9547,9 +9553,13 @@ pub const Core = struct {
     /// of another creator has no terminal methods to ask (#1220); its title comes on its stream.
     fn requestBlockInfo(self: *Core, entry: *Entry) void {
         if (!entry.shell or entry.unavailable) return;
+        self.requestCaption(entry);
+        self.requestResume(entry);
+    }
+
+    fn requestCaption(self: *Core, entry: *Entry) void {
         self.requestProcess(entry);
         self.requestProgramStatus(entry);
-        self.requestResume(entry);
         if (self.resume_pending) return;
         entry.has_control_title = false;
         self.requestEntryTitle(entry);
@@ -10767,7 +10777,7 @@ pub const Core = struct {
             }
             // A minimized pane goes on saying what resumes (#800); nothing asks a block beside a lead.
             if (map == &self.stashed) self.copyResumeRecord(&lead.resume_record, entry.resume_record);
-            lead.asked = self.ready and entry.program.len > 0;
+            lead.asked = self.ready and !entry.recovered and !entry.unavailable and entry.program.len > 0;
             // Outstanding pane requests still address the old serial after handover.
             if (lead.asked) {
                 if (full and self.pending.contains(entry.last_status_request)) self.requestLeadStatus(lead);
@@ -10937,7 +10947,7 @@ pub const Core = struct {
                 }
                 if (entry.seen) continue;
                 entry.seen = true;
-                const refresh = reattached or entry.watched or entry.unavailable or entry.recovered or !entry.shell;
+                const refresh = reattached or entry.watched or entry.unavailable or entry.recovered or (!entry.shell and b.shellApi());
                 if (entry.watched) {
                     entry.watched = false;
                     self.inherit(entry);
@@ -10968,8 +10978,11 @@ pub const Core = struct {
                 if (entry.*.seen) continue;
                 if (entry.*.minimized_preview) if (self.minimizedTerminal(entry.*.id)) |hidden| {
                     const caps: Caps = .of(hidden.asBlock());
-                    if (reattached or entry.*.recovered or entry.*.unavailable != caps.unavailable)
+                    const back = entry.*.recovered or entry.*.unavailable;
+                    if (reattached or back or caps.unavailable or entry.*.shell != caps.shell)
                         self.followBlock(entry.*, caps, reattached);
+                    // The open viewer has its own caption, but shares the row's resume read.
+                    if (back and caps.shell and !caps.unavailable) self.requestCaption(entry.*);
                     continue;
                 };
                 self.removeEntry(entry.*);
@@ -11252,7 +11265,7 @@ pub const Core = struct {
             return (if (view) |v| hiddenOf(v, block) else null) orelse .{ .id = block, .layer = "", .terminal = true };
         const v = view orelse return null;
         const hidden = hiddenOf(v, block) orelse return null;
-        if (!hidden.terminal or hidden.shellApi()) return null;
+        if (!hidden.terminal or (hidden.shellApi() and hidden.unavailable == null)) return null;
         for (v.windows) |w| for (w.blocks) |b| if (std.mem.eql(u8, b.id, block)) return null;
         return hidden;
     }
@@ -11795,8 +11808,8 @@ pub const Core = struct {
     }
 
     /// The entry's stream was told to stop: its block is unavailable, or came back and gets a
-    /// stream afresh (#1220). Its wait for a ticket ends now rather than at its time. Called on
-    /// the stream's own thread, with `lock` held: `entry.stream` is the stream asking.
+    /// stream afresh (#1220). Neither the ticket wait nor a reply may outlive that stream.
+    /// Called with `lock` held; a new stream starts only after the old one's thread exits.
     fn streamStopped(entry: *const Entry) bool {
         const stream = entry.stream orelse return false;
         return stream.stopping.load(.acquire);

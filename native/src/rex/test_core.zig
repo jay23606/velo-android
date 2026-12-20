@@ -28137,14 +28137,18 @@ test "Core: recovery reads a shown shell's details once without reattaching (#12
     try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
     const methods = [_][]const u8{ process_method, protocol.methods.terminalProgramStatus, protocol.methods.terminalTitle, resume_method };
     for (methods) |method| try testing.expectEqual(@as(usize, 0), queuedFor(core, method, term_block));
-    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:t\"}");
-    try answer(core, (try pendingId(core, .view)).?, try pluginView(&buf, 1, term_block, ""));
     try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
     try answer(core, (try pendingId(core, .view)).?, try pluginView(&buf, 2, term_block, ""));
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":3}");
+    try answer(core, (try pendingId(core, .view)).?, try pluginView(&buf, 3, term_block, ""));
     for (methods) |method| {
         try testing.expectEqual(@as(usize, 1), queuedFor(core, method, term_block));
         try testing.expectEqual(@as(usize, 0), queuedFor(core, method, plugin_block));
     }
+    // A fast restart instead keeps the same revision and never installs a down view.
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:t\"}");
+    try answer(core, (try pendingId(core, .view)).?, try pluginView(&buf, 3, term_block, ""));
+    for (methods) |method| try testing.expectEqual(@as(usize, 2), queuedFor(core, method, term_block));
 }
 
 test "Core: followed leads and their neighbors defer reads and reject the old instance's answers (#1234)" {
@@ -28166,11 +28170,17 @@ test "Core: followed leads and their neighbors defer reads and reject the old in
     const back = "{\"block_id\":\"lead\"}";
     try sessionEvent(core, "session:b", "block_availability_changed", back);
     try answer(core, try requestId(core, view_method, "session:b"), live);
-    const stale = try requestId(core, process_method, "\"lead\"");
+    const first = try requestId(core, process_method, "\"lead\"");
+    const stale = try requestId(core, process_method, "\"other\"");
     try blockEvent(core, "session:b", "lead", "process_changed", "{}");
     try sessionEvent(core, "session:b", "block_availability_changed", "{\"block_id\":\"lead\"" ++ plugin_crashed ++ "}");
+    // An outstanding refresh must not queue its follow-up before the view arrives.
+    try answer(core, first, "{}");
+    try testing.expectEqual(@as(usize, 1), queuedFor(core, process_method, "lead"));
     try answer(core, try requestId(core, view_method, "session:b"), down);
     try blockEvent(core, "session:b", "lead", "program_status_changed", "{}");
+    try expectAwaitedHeld(core);
+    try testing.expectEqual(@as(usize, 1), queuedFor(core, process_method, "lead"));
     try sessionEvent(core, "session:b", "block_availability_changed", back);
     try answer(core, try requestId(core, view_method, "session:b"), live);
     for (blocks) |block| try testing.expectEqual(@as(usize, 2), queuedFor(core, process_method, block));
@@ -28178,9 +28188,14 @@ test "Core: followed leads and their neighbors defer reads and reject the old in
         try testing.expectEqual(@as(usize, 2), queuedFor(core, method, "lead"));
         try testing.expectEqual(@as(usize, 0), queuedFor(core, method, "other"));
     }
-    try answer(core, try requestId(core, process_method, "\"lead\""), "{\"foreground\":{\"name\":\"vim\"}}");
+    try answer(core, try requestId(core, process_method, "\"other\""), "{\"foreground\":{\"name\":\"vim\"}}");
     try answer(core, stale, "{\"foreground\":{\"name\":\"old\"}}");
-    try testing.expectEqualStrings("vim", core.leads.get("lead").?.program);
+    try testing.expectEqualStrings("vim", core.beside.get("other").?.program);
+    // A second restart with no intervening unavailable view only refreshes this block.
+    try sessionEvent(core, "session:b", "block_availability_changed", back);
+    try answer(core, try requestId(core, view_method, "session:b"), live);
+    try testing.expectEqual(@as(usize, 3), queuedFor(core, process_method, "lead"));
+    try testing.expectEqual(@as(usize, 2), queuedFor(core, process_method, "other"));
 }
 
 test "Core: an unavailable minimized shell keeps its message and refreshes on return (#1234)" {
@@ -28205,6 +28220,40 @@ test "Core: an unavailable minimized shell keeps its message and refreshes on re
     try answer(core, (try pendingId(core, .view)).?, live);
     for (methods) |method| try testing.expectEqual(@as(usize, 1), queuedFor(core, method, "block:m"));
     try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.dataConnect, "block:m"));
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:m\"}");
+    try answer(core, (try pendingId(core, .view)).?, live);
+    for (methods) |method| try testing.expectEqual(@as(usize, 2), queuedFor(core, method, "block:m"));
+    try expectAwaitedHeld(core);
+}
+
+test "Core: a minimized preview and its row refresh their captions across a fast restart (#1234)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withResumeRow(&recorder);
+    defer core.destroy();
+    const block = "block:m";
+    try answer(core, try requestId(core, process_method, block), "{\"foreground\":{\"name\":\"bash\"}}");
+    core.minimizedPreview(block, &fake_window, 600, 400);
+    const resumes = queuedFor(core, resume_method, block);
+    const previous = try requestId(core, process_method, block);
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:m\"}");
+    var buf: [1024]u8 = undefined;
+    try answer(core, (try pendingId(core, .view)).?, try stashedView(&buf, 1, true));
+    const row = (try pendingId(core, .lead_process)) orelse return error.NoRowRead;
+    const preview = try requestId(core, process_method, block);
+    try testing.expect(preview != previous and preview != row);
+    try testing.expectEqual(resumes + 1, queuedFor(core, resume_method, block));
+    const current = "{\"foreground\":{\"name\":\"vim\"}}";
+    try answer(core, row, current);
+    try answer(core, preview, current);
+    try answer(core, previous, "{\"foreground\":{\"name\":\"old\"}}");
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    try testing.expectEqualStrings("vim", field(try blockOf(&recorder, arena.allocator(), block), "program"));
+    core.minimizedPreview(block, null, 0, 0);
+    core.requestState();
+    try testing.expectEqualStrings("vim", field(try blockOf(&recorder, arena.allocator(), block), "program"));
+    try expectAwaitedHeld(core);
 }
 
 test "Core: an abandoned ticket cannot answer the replacement stream's wait (#1234)" {
