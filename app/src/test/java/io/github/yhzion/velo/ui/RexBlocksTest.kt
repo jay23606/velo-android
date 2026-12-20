@@ -7,6 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.core.BlockInfo
+import io.github.yhzion.velo.core.ForwardInfo
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.fidelity.CorePackage
@@ -448,5 +449,29 @@ class RexBlocksTest {
             shadowOf(Looper.getMainLooper()).idle()
             ShadowVeloCore.rexRuns.size == 2 && ShadowVeloCore.rexRunning.isEmpty()
         }
+    }
+
+    @Test
+    fun theWayBackInTheGuideSendsThePreviousStep() {
+        open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
+        waitFor("Setup Guide")
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":true,"generation":4,"step":"tabs"}""" }
+        compose.onNodeWithText("Setup Guide").performScrollTo().performClick()
+        waitFor("2 of 5 · Use your existing session")
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRuns.size == 2
+        }
+        compose.onNodeWithText("Previous step").performScrollTo().performClick()
+        compose.waitForIdle()
+        val token = ShadowVeloCore.rexRuns.last { "\"action\":\"guide\"" in it.third }.first
+        assertEquals(listOf(Triple(token, 4L, "")), ShadowVeloCore.rexSteps)
+    }
+
+    @Test
+    fun aForwardIsNamedAsTheRemotesAboveItsRow() {
+        open("""{"shell":true}""", uiState().copy(forwards = listOf(ForwardInfo("block:t", "127.0.0.1", 3000, 3000))))
+        waitFor("Forwards to this remote, from any of its sessions")
+        compose.onNodeWithText("Stop forwarding port 3000").performScrollTo().assertIsDisplayed()
     }
 }
