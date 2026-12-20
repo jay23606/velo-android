@@ -89,7 +89,7 @@ A fresh install opened on Auto. An in-place update of the test app with its data
 
 On the same emulator with the separate debug package at `33657948`, changing only the app locale from the default `en-US` to `en-GB` and clearing the override recreated the activity both times (`27ed927` → `bddbf39` → `70e0dc`, same process). The open Interface page and saved Dark choice survived both changes without reopening Settings. In a separate Dark run, the emulated fold, half-open and unfold kept the same client activity identity and the same Settings page. Neither result establishes what happens on the physical Fold8.
 
-With Don't keep activities active on a disposable API 37 Fold emulator, the same debug build of `33657948` went to Android's `DESTROYED` activity state after Home. Returning through the launcher created a new client Activity (`f0cb3b2` → `65c3570`) in the same process and restored the open Interface › Color scheme page and saved Dark choice. Writing `always_finish_activities` alone did not activate the mode on that guest; the check ran after rebooting it and confirming `mAlwaysFinishActivities=true`.
+With Don't keep activities active on a disposable API 37 Fold emulator, Android reported the activity as `DESTROYED` after Home. Relaunching debug build `33657948` with the `MAIN`/`LAUNCHER` intent created a new client Activity (`f0cb3b2` → `65c3570`) in the same process and restored the open Interface › Color scheme page and saved Dark choice. Writing `always_finish_activities` alone did not activate the mode on that guest; the check ran after rebooting it and confirming `mAlwaysFinishActivities=true`.
 
 **Fixed choices while Android changes.** With Light saved, the workspace and the Settings sheet stayed light while Android turned dark, and with Dark saved they stayed dark while Android turned light (`api37-fixed-under-system-change.png`, inner landscape on the API 37 emulator). On the API 30 emulator's own display (cover portrait) the same held: Light saved with the system in night mode kept a light rail (mean RGB 231, 235, 239), Dark saved with the system in light mode kept a dark rail (20, 24, 26). The same captures on the Fold8 did not complete.
 
@@ -103,7 +103,12 @@ With Don't keep activities active on a disposable API 37 Fold emulator, the same
 
 On that build, with Android set to light and the IME enabled for the emulated hardware keyboard, one press of the rail's Keyboard button opened the IME from hidden and Back dismissed it in Auto, Light and Dark on the cover and inner displays, in portrait and landscape (12 sequences). At system font scales 1.0 and 1.3 on the inner display, the chosen Light or Dark cell showed its check, the Tint switch was off and disabled under Server colors, and the address screen showed a focus ring and an inline error for an invalid address without submitting it. These are representative controls, not coverage of every focus or error state. [Settings and address control states](media/appearance/fold-emulator-controls.png).
 
-**Still missing:** on the physical Fold8, the hinge and activity instance across a real fold, fixed choices during a system change, and touch and keyboard behavior beyond the earlier virtual-display captures. The emulator does not replace those checks. Visible navigation indicator contrast on API 30 and the full keyboard and posture matrix outside the cases above are also not verified. The Color scheme device milestone remains open.
+**Still missing:**
+
+- **Physical Fold8:** hinge and client Activity across a real fold, fixed Light and Dark choices during a system-mode change, and touch and Samsung keyboard behavior beyond the earlier virtual-display captures.
+- **Other Android emulators:** visible navigation-indicator contrast on API 30; showing and dismissing the keyboard on API 31–34 and 36; keyboard checks outside cover portrait on API 30 and 35; and appearance checks outside cover portrait on API 31–36. These can be tested on other emulators; they were not run during the Fold-only follow-up.
+
+The Color scheme device milestone remains open.
 
 ### Toolbar
 
