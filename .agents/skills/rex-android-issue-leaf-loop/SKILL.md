@@ -17,7 +17,7 @@ Current repository: `~/yhzion/velo-android` (public `yhzion/velo-android`), pack
 - Parallel small-fix waves: `velo-android-parallel-fix-wave-to-prs`.
 - Mutation evidence for new or changed tests: `velo-android-kotlin-mutation-proofs`.
 - Fold8 build/install/capture checks: `rex-fold8-android-live-verification`; notification, reply and watch checks: `rex-fold8-notification-reply-live-test`.
-- Releases: `velo-android-direct-stable-release` (stable) and `velo-android-edge-release-publish` (edge/preview); release contract `docs/releasing.md`. The public versionCode sequence is `3,000,035 + GITHUB_RUN_NUMBER` (not `3,000,000 +`).
+- Releases: `velo-android-release`; release contract `docs/releasing.md`. The public versionCode sequence is `3,000,035 + GITHUB_RUN_NUMBER` (not `3,000,000 +`).
 
 ## Current repo facts
 

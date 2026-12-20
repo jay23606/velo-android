@@ -1,6 +1,6 @@
 ---
 name: velo-android-release-publish-verify-and-emulator-smoke
-description: "Retired. Current owners: velo-android-direct-stable-release (stable), velo-android-edge-release-publish (edge), docs/releasing.md (contract). Retains the verified status-board/velotop dashboard procedure."
+description: "Retired. Use velo-android-release for publication and docs/releasing.md for the contract. Retains the verified status-board/velotop dashboard procedure."
 x-omp-provenance:
   generator: manage_skill
   created: 2026-11-30T00:25:33.376Z
@@ -16,8 +16,7 @@ x-omp-provenance:
 
 The duplicated release procedure in this skill is retired. Do not follow it. Current owners:
 
-- **Stable release:** `velo-android-direct-stable-release` — preparation PR, independent review in parallel with CI, emulator smoke with the `velo-fold` AVD and lock, fast-forward merge, annotated tag, publish verification.
-- **Edge release:** `velo-android-edge-release-publish` — edge channel versioning, notes PR, tag, asset verification, optional Fold8 install.
+- **Release procedure:** `velo-android-release` covers Edge, promotion of a tested Edge commit, direct stable releases, emulator smoke and public asset verification.
 - **Release contract:** `docs/releasing.md` — VERSION and CHANGELOG rules, `changelog.sh order` and `section X.Y.Z` on the commit about to be tagged, versionCode sequence, runner layout, cutover check. The release workflow runs both `order` and `section` before signing.
 - **Release-build ABI/R8 smoke on the x86_64 emulator:** `velo-android-release-apk-on-emulator`.
 - **Generic multi-PR merge and cleanup:** `velo-android-sequential-pr-merge`.

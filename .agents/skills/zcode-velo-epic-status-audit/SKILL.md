@@ -38,7 +38,7 @@ x-omp-provenance:
 5. Worktrees: `git worktree list`, each worktree's HEAD vs PR head, dirty state, unpushed commits, last activity.
 6. Other epics in scope: sub-issue dependencies and blocking/waiting reasons via the GitHub API for whatever epics the user names.
 7. Issue campaign: staged work, PR rounds, remaining P1/P2, and CodeRabbit findings for the campaign epic in scope.
-8. Releases: `gh api repos/yhzion/velo-android/git/matching-refs/tags`, `gh release list`, release runs, versionCode, batch inclusion, gaps. Release owners: `velo-android-direct-stable-release` (stable), `velo-android-edge-release-publish` (edge), `docs/releasing.md` (contract).
+8. Releases: `gh api repos/yhzion/velo-android/git/matching-refs/tags`, `gh release list`, release runs, versionCode, batch inclusion, gaps. Release procedure: `velo-android-release`; contract: `docs/releasing.md`.
 9. Models and quotas: per-provider/model requests and errors, 1302/1308/429 timeline, model switch history, concurrency.
 10. main/CI and comments: `origin/main` HEAD (not local `main`), push CI, verification gaps from non-fast-forward merges, duplicate or reversed epic comments.
 

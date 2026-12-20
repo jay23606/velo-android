@@ -13,7 +13,7 @@ x-omp-provenance:
 
 # velo-android follow-up rally loop
 
-Use when one or more yhzion/velo-android follow-up issues must go from brief to merged and closed in one session. The shared campaign setup, one-leaf loop, review dispatch, and ship contract are owned by `velo-epic-rally-campaign-infra`; read that skill and `reviews/REVIEW-WORKPOOL.md` first and apply them here. Release hand-off is owned by `velo-android-direct-stable-release` (stable) and `velo-android-edge-release-publish` (edge), with `docs/releasing.md` as the release contract.
+Use when one or more yhzion/velo-android follow-up issues must go from brief to merged and closed in one session. The shared campaign setup, one-leaf loop, review dispatch, and ship contract are owned by `velo-epic-rally-campaign-infra`; read that skill and `reviews/REVIEW-WORKPOOL.md` first and apply them here. Hand releases off to `velo-android-release`, with `docs/releasing.md` as the release contract.
 
 ## Follow-up conventions
 
@@ -34,4 +34,4 @@ Use when one or more yhzion/velo-android follow-up issues must go from brief to 
 
 ## Release hand-off
 
-Do not repeat the release procedure here. Follow `velo-android-direct-stable-release` for a stable release (or `velo-android-edge-release-publish` for an edge channel); the contract is `docs/releasing.md`. Note for the emulator smoke owned there: the saved remote port in `shared_prefs/velo.xml` changes per run (measured v2.37.0 = `8680`, v2.40.0 = `18300`); read it from prefs and run `adb -s emulator-5554 reverse tcp:<measured-port> tcp:47301` — never hard-code `8680`.
+Do not repeat the release procedure here. Follow `velo-android-release` for Edge, promotion of a tested Edge commit, or a direct stable release. For the emulator smoke, the saved remote port in `shared_prefs/velo.xml` changes per run (measured v2.37.0 = `8680`, v2.40.0 = `18300`); read it from prefs and run `adb -s emulator-5554 reverse tcp:<measured-port> tcp:47301`. Never hard-code `8680`.
