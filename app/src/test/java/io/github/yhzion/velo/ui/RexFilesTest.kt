@@ -353,6 +353,22 @@ class RexFilesTest {
     }
 
     @Test
+    fun aReceiveWithNoPathSaysWhatIsMissing() {
+        open("""{"receive":true}""")
+        openPanel("Save to This Device…")
+        waitFor("Enter the remote file or folder to receive.")
+        compose.onNodeWithText("Receive").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput("~/reports")
+        compose.waitUntil(10_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.onAllNodesWithText("Enter the remote file or folder to receive.")
+                .fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isEmpty()
+        }
+        compose.onNodeWithText("Receive").assertIsEnabled()
+    }
+
+    @Test
     fun aPickThatEndsAfterItsSessionWentAwayNamesTheChangeAndKeepsNoItem() {
         open("""{"send":true}""")
         openPanel("Send to Remote…")
