@@ -12,6 +12,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import io.github.yhzion.velo.HostConnection
+import io.github.yhzion.velo.core.shellBlock
+import io.github.yhzion.velo.core.takesInput
 
 /** A keyboard paste ([keyboardTextIsPaste]) into [block] of [conn] that waits for the user: the dialog's [title] ([pasteQuestion]) and the [text]. */
 internal class KeyboardPaste(val conn: HostConnection, val block: String, val title: String, val text: String)
@@ -243,6 +245,13 @@ class TerminalInputView(context: Context) : View(context) {
             retireComposition()
             return text.isEmpty() || sendFieldText(destination, block, text)
         }
+        // Lines go to a shell as one atomic send of Compose's; a pane of another creator has no such send (#1220), and
+        // takes them as a paste, asked about first as the keyboard's paste of them is.
+        if (!destination.state.shellBlock(block)) {
+            retireComposition()
+            pasteTextIntoPane(destination, block, text)
+            return true
+        }
         val epoch = destination.composerTarget(session, block, requirePaste = true)
         if (epoch == 0L) return false
 
@@ -418,7 +427,7 @@ class TerminalInputView(context: Context) : View(context) {
             }
         }
         val file = keyboardContentFile(info.contentUri, info.description)
-        return pasteClipboardFile(context, host, block, file, onReadDone = { if (granted) info.releasePermission() })
+        return pasteFileIntoPane(context, host, block, file, onReadDone = { if (granted) info.releasePermission() })
     }
 
     /**
@@ -441,19 +450,24 @@ class TerminalInputView(context: Context) : View(context) {
 
     /**
      * Shared by keyboard and clipboard paste: the core frames text for bracketed paste; unsafe
-     * unbracketed text must be confirmed. Without a confirmation handler the core refuses it.
+     * unbracketed text must be confirmed. Without a confirmation handler the core refuses it. A pane that
+     * takes no input now (#1220) gets nothing, and a pane of another creator is asked about as an unbracketed
+     * terminal is ([pastesBracketed]).
      */
     internal fun pasteTextIntoPane(destination: HostConnection, block: String, text: String) {
+        if (!destination.state.takesInput(block)) return
         hardwareDeadKey.clear()
         forgetImeContext()
-        val title = pasteQuestion(text, destination.bracketedPaste(block))
+        val title = pasteQuestion(text, destination.pastesBracketed(block))
         val ask = onPasteQuestion
         if (title == null || ask == null) return sendPanePaste(destination, block, text, confirmed = false)
         pasteAsking = true
         ask(KeyboardPaste(destination, block, title, text))
     }
 
+    /** The paste goes, once asked about where it was ([pasteTextIntoPane]): read at the send, a pane that takes no input since gets none (#1220). */
     internal fun sendPanePaste(destination: HostConnection, block: String, text: String, confirmed: Boolean) {
+        if (!destination.state.takesInput(block)) return
         if (destination.paste(block, text, confirmed) && text.isNotEmpty()) notifyFieldChange(destination, block)
     }
 

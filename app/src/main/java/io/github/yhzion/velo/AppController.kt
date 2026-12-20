@@ -15,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.UriHandler
 import io.github.yhzion.velo.core.DefaultNetwork
+import io.github.yhzion.velo.core.BlockInfo
+import io.github.yhzion.velo.core.shellBlock
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.ConnectionEnds
 import io.github.yhzion.velo.core.Remote
@@ -456,7 +458,7 @@ class AppController(
             onCloseSettled = closeOffers::settled,
             onServerSaid = { state -> rexServers.seen(remote.id, state, System.currentTimeMillis()) },
             updateActivityTargets = update@{ conn, state ->
-                val targets = activityTargets.update(state.sessions) ?: return@update
+                val targets = activityTargets.update(state.sessions, state.blocks) ?: return@update
                 conn.activityReadState.manual.retain(state.sessions)
                 conn.activityReadState.retainTargets(targets)
                 conn.watchPanes(targets)
@@ -499,8 +501,12 @@ class AppController(
                 return
             }
             if (!foreground && settings.activityNotices && enabled) {
-                // A notification that can be answered shows what the pane's screen ends with (#32).
-                notifications.post(alert, screen = { lines -> conn.paneScreen(sub.target.session, sub.target.block, lines) }) {
+                // A notification that can be answered shows what the pane's screen ends with (#32). Only Rex's own terminal
+                // has that text to read (#1220); for any other pane the notification goes without it, as for one unread.
+                notifications.post(alert, screen = { lines ->
+                    if (conn.state.shellBlock(sub.target.block)) conn.paneScreen(sub.target.session, sub.target.block, lines)
+                    else main.post { lines(null) }
+                }) {
                     paneAlerts.rememberRoute(alert.subscription, notifications.activeTokens())
                 }
             }
@@ -1459,42 +1465,71 @@ internal data class SessionPanes(val id: String, val tabsKnown: Boolean, val tab
 /** The panes to watch of a remote's sessions. Titles and reports change many times a second; this does not. */
 internal data class PaneStructure(val sessions: List<SessionPanes>)
 
-/** The panes a remote's session list watches, as the structure alone says them, so a title change does not rebuild them. */
-internal fun paneStructure(sessions: List<SessionInfo>): PaneStructure =
-    PaneStructure(sessions.map { s -> SessionPanes(s.id, s.tabs != null, s.tabs.orEmpty().map { t -> t.id to t.terminalBlocks }) })
+/**
+ * The panes a remote's session list watches, as the structure alone says them, so a title change does not rebuild them.
+ * The blocks of [foreign] are left out (#1220): a pane of another creator than Rex's terminal is drawn as a terminal,
+ * but reports nothing of its programs to watch.
+ */
+internal fun paneStructure(sessions: List<SessionInfo>, foreign: Set<String> = emptySet()): PaneStructure =
+    PaneStructure(sessions.map { s -> SessionPanes(s.id, s.tabs != null, s.tabs.orEmpty().map { t -> t.id to t.terminalBlocks.watched(foreign) }) })
+
+/** These blocks without those of [foreign]; the same list while there is none. */
+private fun List<String>.watched(foreign: Set<String>): List<String> = if (foreign.isEmpty()) this else filter { it !in foreign }
+
+/**
+ * The blocks [blocks] (the shown session's) says are no terminal of Rex's own creator ([BlockInfo.terminalApi], #1220);
+ * the empty set, made once, while there is none. A block of another session is not described there, and stays watched
+ * as before.
+ */
+internal fun foreignBlocks(blocks: Map<String, BlockInfo>): Set<String> {
+    var found: HashSet<String>? = null
+    for ((id, info) in blocks) if (!info.terminalApi) (found ?: HashSet<String>().also { found = it }).add(id)
+    return found ?: emptySet()
+}
 
 /** Per connection. Only sessions with unknown tabs may borrow names and addresses from an older state. */
 internal class PaneAlertTargets(private val remoteId: String, private val store: PaneAlertStore) {
     private var structure: PaneStructure? = null
     private var latestSessions = emptyList<SessionInfo>()
+    private var latestBlocks = emptyMap<String, BlockInfo>()
+    private var foreign = emptySet<String>()
     private data class TabName(val session: String, val title: String)
     private val remembered = mutableMapOf<PaneAddress, TabName>()
 
-    /** Null means the watch list need not be updated. A title-only update still replaces the last known names. */
-    fun update(sessions: List<SessionInfo>): Set<PaneAddress>? {
+    /**
+     * Null means the watch list need not be updated. A title-only update still replaces the last known names. The panes
+     * [blocks] says are of another creator than Rex's terminal ([foreignBlocks], #1220) are not watched, nor kept by an
+     * explicit subscription: none of them reports what a subscription waits for.
+     */
+    fun update(sessions: List<SessionInfo>, blocks: Map<String, BlockInfo> = emptyMap()): Set<PaneAddress>? {
         val previous = latestSessions
         latestSessions = sessions
-        if (sessions === previous && structure != null) return null
-        val next = paneStructure(sessions)
+        // The blocks change with every title: they are looked through only when they are new, and count only by those they leave out.
+        val known = if (blocks === latestBlocks) foreign else foreignBlocks(blocks)
+        latestBlocks = blocks
+        if (sessions === previous && known == foreign && structure != null) return null
+        foreign = known
+        val next = paneStructure(sessions, known)
         if (structure == next) return null
         structure = next
 
         val unknown = sessions.filter { it.tabs == null }.mapTo(mutableSetOf()) { it.id }
-        remembered.keys.removeAll { it.session !in unknown }
+        remembered.keys.removeAll { it.session !in unknown || it.block in known }
         for (session in previous) {
             if (session.id !in unknown) continue
             for (tab in session.tabs.orEmpty()) {
-                if (tab.terminalBlocks.isEmpty()) continue
+                val watched = tab.terminalBlocks.watched(known)
+                if (watched.isEmpty()) continue
                 val name = TabName(session.label, tab.displayName(session.id))
-                for (block in tab.terminalBlocks) remembered[PaneAddress(session.id, tab.id, block)] = name
+                for (block in watched) remembered[PaneAddress(session.id, tab.id, block)] = name
             }
         }
         val targets = buildSet {
             addAll(remembered.keys)
             for (session in sessions) for (tab in session.tabs.orEmpty()) {
-                for (block in tab.terminalBlocks) add(PaneAddress(session.id, tab.id, block))
+                for (block in tab.terminalBlocks.watched(known)) add(PaneAddress(session.id, tab.id, block))
             }
-            store.forRemote(remoteId).mapTo(this) { it.target }
+            for (sub in store.forRemote(remoteId)) if (sub.target.block !in known) add(sub.target)
         }
         store.retainTargets(remoteId, targets)
         return targets

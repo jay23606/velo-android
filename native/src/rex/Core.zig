@@ -16,6 +16,7 @@ const reach = @import("../net/Reach.zig");
 const model = @import("model.zig");
 const tab_meta = @import("TabMetadata.zig");
 const protocol = @import("protocol.zig");
+const block_keys = @import("BlockKeys.zig");
 const tokens_mod = @import("Tokens.zig");
 const ds = @import("DataStream.zig");
 const size_rules = @import("SizeRules.zig");
@@ -514,8 +515,10 @@ pub fn worstActivity(result: json.Value) Report {
 
 // ------------------------------------------------------------------------- Core
 
-/// One terminal block with a pane and a data stream: a block of the selected session, or
-/// a block of another session that the app demands (`watched`).
+/// One block drawn as a terminal, with a pane and a data stream: a block of the selected session,
+/// or a block of another session that the app demands (`watched`). Most are Rex's own terminals
+/// (`shell`); a block of another creator that presents a terminal (#1220) is drawn the same way
+/// and takes its input through `block.event`.
 const Entry = struct {
     core: *Core,
     /// Block id; also the key in `Core.entries`.
@@ -535,6 +538,21 @@ const Entry = struct {
     stream: ?*ds.DataStream = null,
     /// A locally viewed minimized terminal has no input, ownership or resize requests.
     minimized_preview: bool = false,
+    /// Rex's own terminal (`model.Block.shellApi`), copied from the view: the
+    /// `com.superlogical.terminal` methods, and everything the core asks them for (its title,
+    /// process, status, size, colors, ports, files), are for it alone. A block of another
+    /// creator has its stream, `session.own_block` and `block.event` input (#1220).
+    shell: bool = true,
+    /// The server says the block takes no calls or input now (`model.Block.unavailable`), copied
+    /// from the view (the words stay the view's): it has no stream and gets no input until a view
+    /// says it is back (#1220).
+    unavailable: bool = false,
+    /// A `block_availability_changed` said the block is available again: the next view that
+    /// still draws it as a terminal opens a stream for it afresh, once (#1220).
+    recovered: bool = false,
+    /// A fresh stream is to start once the stopped one's thread ends (`streamExited`): the
+    /// block came back while its old stream was still going away (#1220).
+    restream: bool = false,
     /// The block left the view: the entry is out of `Core.entries` and is destroyed
     /// when its stream thread ends.
     removed: bool = false,
@@ -1073,6 +1091,9 @@ const Pending = union(enum) {
     url_mark: u64,
     /// `com.superlogical.terminal.clipboard_read` of `Core.clipboard_read`, named by its request id.
     clipboard_read,
+    /// Entry serial: a `block.event` of input for a block of another creator (#1220). A block that
+    /// went unavailable on the way has its view read again; one that is gone says nothing.
+    block_input: u64,
     /// Nothing to do with the answer.
     silent,
 };
@@ -2557,12 +2578,16 @@ pub const Core = struct {
             // Reports about a pane, not requests of the user: never an error.
             .fit => |block| if (self.entries.get(block)) |entry| self.sizeStep(entry, .fit),
             .touch => |block| if (self.entries.get(block)) |entry| self.sizeStep(entry, .used),
+            // A block known to be no terminal of Rex's own has neither: nothing is sent, and no
+            // refusal is reported for what the menus do not offer it (#1220).
             .clear_terminal => |block| if (self.sessionForCommand()) |session| {
+                if (self.knownNoShell(block)) return;
                 const call = protocol.blockCall(gpa, session, block) catch return;
                 _ = self.sendRequest(protocol.methods.terminalClear, call, .clear_terminal);
             },
             // The program in the terminal goes on running; the server sends the reset on the stream.
             .reset_terminal => |block| if (self.sessionForCommand()) |session| {
+                if (self.knownNoShell(block)) return;
                 const call = protocol.blockCall(gpa, session, block) catch return;
                 _ = self.sendRequest(protocol.methods.terminalReset, call, .reset_terminal);
             },
@@ -2570,7 +2595,8 @@ pub const Core = struct {
                 self.sendCommand(protocol.methods.resizePane, protocol.resizePane(gpa, session, resize)),
             .balance_splits => |window| if (self.sessionForCommand()) |session| self.balanceSplits(session, window, false),
             .split => |s| if (self.sessionForCommand()) |session| {
-                if (self.shownEntry(s.block) != null or self.stashed.contains(s.block)) {
+                // A block of another creator has no directory to ask: split at once, as below (#1220).
+                if (self.shellEntry(s.block) != null or self.stashed.contains(s.block)) {
                     var buf: [2 * (std.fs.max_path_bytes + 1)]u8 = undefined;
                     const cwd = self.newTabCwd(s.block, &buf);
                     self.askNewSplit(session, s.block, s.direction, cwd);
@@ -2625,8 +2651,11 @@ pub const Core = struct {
                 }
             },
             .close_other_panes => |target| self.closeOtherPanes(target),
-            .focus => |block| if (self.sessionForCommand()) |session|
-                self.sendCommand(protocol.methods.focusBlock, protocol.focusBlock(gpa, session, block)),
+            .focus => |block| if (self.sessionForCommand()) |session| {
+                const before = focusedBlock(self.view);
+                self.sendCommand(protocol.methods.focusBlock, protocol.focusBlock(gpa, session, block));
+                self.focusBlocks(before, block);
+            },
             .new_session => |s| {
                 if (!self.ready) return self.noteError("not_connected", "not connected to the server");
                 const payload = protocol.createSession(gpa, s.label, &self.createKey()) catch return;
@@ -3709,10 +3738,13 @@ pub const Core = struct {
     }
 
     /// Write `text` to the terminal of `block` in the selected session, which the caller
-    /// has checked (`sessionForCommand`).
+    /// has checked (`sessionForCommand`). A block of another creator is typed into instead
+    /// (`typeIntoBlock`, #1220).
     fn writeText(self: *Core, block: []const u8, text: []const u8) bool {
-        if (self.entries.get(block)) |entry| return self.queueInput(entry, text);
+        if (self.entries.get(block)) |entry| return if (entry.shell) self.queueInput(entry, text) else self.typeIntoBlock(entry, text);
         if (self.resume_pending or self.shellPathHeld(block)) return false;
+        // A block a view names as no terminal of Rex's own takes no terminal write (#1220).
+        if (self.knownNoShell(block)) return false;
         // Not a terminal this core mirrors: let the server decide.
         const payload = protocol.terminalWrite(self.gpa, self.selected.?, block, text) catch return false;
         return self.sendRequest(protocol.methods.terminalWrite, payload, .command);
@@ -3738,6 +3770,8 @@ pub const Core = struct {
     fn paneWrite(self: *Core, w: protocol.PaneWrite) void {
         if (!self.ready) return self.notePaneWrite(w.tag, .not_sent, "not connected to the server");
         if (!self.exists(w.session)) return self.notePaneWrite(w.tag, .not_sent, "the session is gone");
+        // No program status to check, and no terminal to write to (#1220).
+        if (self.knownNoShell(w.block)) return self.notePaneWrite(w.tag, .not_sent, "the pane is not a terminal");
         if (w.text.len == 0 or w.text.len > protocol.max_composer_text) return self.notePaneWrite(w.tag, .not_sent, "the answer is empty or too long");
         const gpa = self.gpa;
         const op = PaneWriteOp.create(gpa, w) catch return self.notePaneWrite(w.tag, .not_sent, "out of memory");
@@ -3823,7 +3857,8 @@ pub const Core = struct {
     /// exists only for the selected session's. Nothing is queued while the link is down. One
     /// answer for `tag` follows through onPaneScreen, with no lines when they could not be read.
     fn paneScreen(self: *Core, s: protocol.PaneScreen) void {
-        if (!self.ready or !self.exists(s.session)) return self.notePaneScreen(s.tag, "");
+        // A block known to be no terminal of Rex's own has no screen to format (#1220).
+        if (!self.ready or !self.exists(s.session) or self.knownNoShell(s.block)) return self.notePaneScreen(s.tag, "");
         const gpa = self.gpa;
         const op = PaneScreenOp.create(gpa, s.tag, s.session, s.block) catch return self.notePaneScreen(s.tag, "");
         const payload = protocol.terminalFormat(gpa, s.session, s.block, screen_tail_bytes, .live_screen) catch {
@@ -3900,13 +3935,21 @@ pub const Core = struct {
 
     fn pasteLocked(self: *Core, block: []const u8, text: []const u8, confirmed: bool) bool {
         if (self.sessionForCommand() == null) return false;
+        const entry = self.entries.get(block);
         // Recheck the mode here: it can change after the UI decides whether to ask.
-        const bracketed = if (self.entries.get(block)) |entry| pasteMode(entry) else false;
+        const bracketed = if (entry) |e| pasteMode(e) else false;
         const input = protocol.pasteInput(self.gpa, text, bracketed, confirmed) catch |err| {
             if (err == error.NeedsConfirm) self.noteError("paste_needs_confirm", "the terminal has bracketed paste off; paste again to confirm");
             return false;
         };
         defer self.gpa.free(input);
+        // A block of another creator takes the text itself, in one `paste` event: the server
+        // frames it for the block's program, so it goes as it is, never in paste marks (#1220).
+        if (entry) |e| if (!e.shell) {
+            const session = self.blockInputSession(e) orelse return false;
+            self.sizeStep(e, .used);
+            return self.sendBlockInput(e, protocol.blockPaste(self.gpa, session, e.id, text));
+        };
         return self.writeText(block, input);
     }
 
@@ -3916,9 +3959,96 @@ pub const Core = struct {
         self.lock.lock();
         defer self.release();
         const entry = self.entries.get(block) orelse return;
+        if (!entry.shell) return self.keyIntoBlock(entry, key_code, meta, unicode, pane_action);
         var buf: [128]u8 = undefined;
         const bytes = entry.pane.encodeKey(&buf, key_code, meta, unicode, pane_action);
         if (bytes.len > 0) _ = self.queueInput(entry, bytes);
+    }
+
+    // ------------------------------------- input for a block of another creator (#1220)
+    //
+    // A block of another creator drawn as a terminal reads no bytes encoded for a terminal and
+    // takes no `com.superlogical.terminal.write`. Its input goes as `block.event`s, which run in
+    // the order they are sent: each key as `client.key` names it, text as `paste`, and the
+    // pointer as the `mouse` and `wheel` a terminal's program gets. None of it is kept for
+    // later: nothing typed goes again on a new link, or to a plugin that started over.
+
+    /// The session input for `entry`'s block of another creator goes to now; null when none may:
+    /// a watched or minimized pane takes none, nor a block the server says is unavailable, nor
+    /// any while the link is down or its session reattaches.
+    fn blockInputSession(self: *const Core, entry: *const Entry) ?[]const u8 {
+        if (entry.shell or entry.watched or entry.minimized_preview or entry.unavailable or entry.removed) return null;
+        if (!self.ready or self.resume_pending) return null;
+        return self.selected;
+    }
+
+    /// Queue `block.event` `payload` for `entry`'s block. Whether it was queued.
+    fn sendBlockInput(self: *Core, entry: *const Entry, payload: Allocator.Error![]u8) bool {
+        const text = payload catch return false;
+        return self.sendRequest(protocol.methods.blockEvent, text, .{ .block_input = entry.serial });
+    }
+
+    /// A key pressed, let go or held on `entry`'s block of another creator, with every field
+    /// `client.key` names (`block_keys.key`). A key Velo cannot name that types nothing tells the
+    /// block nothing. A press takes the block, as typing into a terminal does.
+    fn keyIntoBlock(self: *Core, entry: *Entry, key_code: i32, meta: i32, unicode: u32, action: u8) void {
+        const session = self.blockInputSession(entry) orelse return;
+        const act = block_keys.action(action) orelse return;
+        var scratch: block_keys.Scratch = .{};
+        const k = block_keys.key(&scratch, key_code, meta, unicode, act);
+        if (std.mem.eql(u8, k.key, "unidentified") and k.text.len == 0 and !k.composing) return;
+        if (action != 1) self.sizeStep(entry, .used);
+        _ = self.sendBlockInput(entry, protocol.blockKey(self.gpa, session, entry.id, k));
+    }
+
+    /// `named` pressed and let go on `entry`'s block. Whether both went.
+    fn pressIntoBlock(self: *Core, entry: *Entry, session: []const u8, named: block_keys.Named) bool {
+        for ([_][]const u8{ "press", "release" }) |act| {
+            const k: protocol.BlockKey = .{
+                .key = named.key,
+                .mods = named.mods,
+                .consumed_mods = "",
+                .text = "",
+                .unshifted_codepoint = named.unshifted,
+                .composing = false,
+                .action = act,
+            };
+            if (!self.sendBlockInput(entry, protocol.blockKey(self.gpa, session, entry.id, k))) return false;
+        }
+        return true;
+    }
+
+    /// Text typed into `entry`'s block of another creator, as the keyboard or the IME commits
+    /// it: its runs as pastes, and the control characters a keyboard types as their keys
+    /// (`block_keys.Typed`). A text that holds a key encoded for a terminal sends nothing.
+    fn typeIntoBlock(self: *Core, entry: *Entry, text: []const u8) bool {
+        const session = self.blockInputSession(entry) orelse return false;
+        if (!block_keys.typable(text)) return false;
+        self.sizeStep(entry, .used);
+        var steps: block_keys.Typed = .{ .text = text };
+        while (steps.next()) |step| {
+            const sent = switch (step) {
+                .text => |run| self.sendBlockInput(entry, protocol.blockPaste(self.gpa, session, entry.id, run)),
+                .key => |named| self.pressIntoBlock(entry, session, named),
+            };
+            if (!sent) return false;
+        }
+        return true;
+    }
+
+    /// The focus moved from pane `from` to pane `to` (intent `focus`): a block of another
+    /// creator among them is told, `in` or `out`, as a terminal's program is told by its
+    /// terminal. Rex's own terminals are told nothing here, as before.
+    fn focusBlocks(self: *Core, from: ?[]const u8, to: []const u8) void {
+        if (from) |old| {
+            if (std.mem.eql(u8, old, to)) return;
+            if (self.entries.get(old)) |entry| if (self.blockInputSession(entry)) |session| {
+                _ = self.sendBlockInput(entry, protocol.blockFocus(self.gpa, session, entry.id, false));
+            };
+        }
+        if (self.entries.get(to)) |entry| if (self.blockInputSession(entry)) |session| {
+            _ = self.sendBlockInput(entry, protocol.blockFocus(self.gpa, session, entry.id, true));
+        };
     }
 
     /// Attach (`window` = ANativeWindow) or detach (null) the pane's render surface.
@@ -3949,16 +4079,17 @@ pub const Core = struct {
             if (self.entries.get(block)) |entry| if (entry.minimized_preview) self.removeEntry(entry);
             return;
         };
-        if (!self.quit and self.ready and self.stashed.contains(block)) {
+        // A minimized terminal no tab draws: Rex's own with its row, or another creator's (#1220).
+        if (!self.quit and self.ready) if (self.minimizedTerminal(block)) |hidden| {
             if (!self.entries.contains(block)) {
-                // A stashed block is one of the selected session's view.
-                if (self.selected) |session| self.createEntry(block, session, null, .minimized_preview);
+                // A minimized block is one of the selected session's view.
+                if (self.selected) |session| self.createEntry(block, session, null, .minimized_preview, .of(hidden.asBlock()));
             }
             if (self.entries.get(block)) |entry| if (entry.minimized_preview) {
                 entry.pane.attachSurface(win, w, h) catch {};
                 return;
             };
-        }
+        };
         if (pane.is_android) ANativeWindow_release(win);
     }
 
@@ -4043,6 +4174,7 @@ pub const Core = struct {
     fn sendScroll(self: *Core, entry: *Entry, block: []const u8, input: pane.Pane.ScrollInput) void {
         // A watched pane scrolls what it holds; nothing goes to its program.
         if (entry.watched) return;
+        if (!entry.shell) return self.scrollBlock(entry, input);
         const session = self.selected orelse return;
         const stream = entry.stream orelse return;
         if (!self.ready or self.resume_pending or !stream.live_snapshot.load(.acquire)) return;
@@ -4052,12 +4184,29 @@ pub const Core = struct {
         };
     }
 
+    /// `sendScroll` for a block of another creator (#1220): the wheel reports go as they are,
+    /// and the rows a terminal would read as cursor keys go as the arrow keys themselves.
+    fn scrollBlock(self: *Core, entry: *Entry, input: pane.Pane.ScrollInput) void {
+        const session = self.blockInputSession(entry) orelse return;
+        const stream = entry.stream orelse return;
+        if (!stream.live_snapshot.load(.acquire)) return;
+        for (0..input.count) |_| {
+            const sent = switch (input.event) {
+                .wheel => |w| self.sendBlockInput(entry, protocol.wheel(self.gpa, session, entry.id, w.x, w.y, w.delta_y)),
+                .cursor => |bytes| self.pressIntoBlock(entry, session, .{ .key = if (bytes[bytes.len - 1] == 'A') "arrow_up" else "arrow_down" }),
+            };
+            if (!sent) return;
+        }
+    }
+
     /// A tap at (x, y) of a pane whose program takes the mouse: a left click at the tapped cell.
     /// False, with nothing sent, when the program does not take the mouse or there is no cell there.
     pub fn paneClick(self: *Core, block: []const u8, x: f32, y: f32) bool {
         self.lock.lock();
         defer self.release();
         const entry = self.shownEntry(block) orelse return false;
+        // A block the server says takes no input now is clicked by nothing (#1220).
+        if (entry.unavailable) return false;
         // A terminal another device sized is taken by this very tap (the `touch` op): the program is
         // refitted before a click could reach it, and the cell would hold something else then.
         // That tap only takes the terminal; the next one clicks.
@@ -4067,6 +4216,12 @@ pub const Core = struct {
         const stream = entry.stream orelse return false;
         // As for the wheel: a held picture may be an old program's, which never asked for the mouse.
         if (!self.ready or self.resume_pending or !stream.live_snapshot.load(.acquire)) return false;
+        if (!entry.shell) {
+            if (self.blockInputSession(entry) == null) return false;
+            _ = self.sendBlockInput(entry, protocol.mouse(self.gpa, session, block, "press", cell.x, cell.y));
+            _ = self.sendBlockInput(entry, protocol.mouse(self.gpa, session, block, "release", cell.x, cell.y));
+            return true;
+        }
         self.sendCommand(protocol.methods.blockEvent, protocol.mouse(self.gpa, session, block, "press", cell.x, cell.y));
         self.sendCommand(protocol.methods.blockEvent, protocol.mouse(self.gpa, session, block, "release", cell.x, cell.y));
         return true;
@@ -4227,7 +4382,8 @@ pub const Core = struct {
             pending.again = true;
             return;
         }
-        if (!self.ready or self.resume_pending or entry.watched) return;
+        // A block of another creator has no input mode to ask: its composition stays unshown (#1220).
+        if (!self.ready or self.resume_pending or entry.watched or !entry.shell) return;
         const session = self.selected orelse return;
         const mode = protocol.blockCall(self.gpa, session, entry.id) catch return;
         const mode_id = self.next_id;
@@ -4289,7 +4445,9 @@ pub const Core = struct {
         const id = session orelse self.selected orelse return null;
         const view = if (self.viewOf(id)) |v| v.* else return null;
         const block = focusedBlock(view) orelse return null;
-        const known = self.entries.contains(block) or self.leads.contains(block) or
+        // Only Rex's own terminal has a directory to inherit: a tab opened from a block of
+        // another creator starts in the home directory, as from a pane the core does not know (#1220).
+        const known = if (self.entries.get(block)) |entry| entry.shell else self.leads.contains(block) or
             self.beside.contains(block) or self.stashed.contains(block);
         return if (known) block else null;
     }
@@ -4348,6 +4506,13 @@ pub const Core = struct {
     /// that directory, or with `cwd` when the answer names none. A new tab runs `start` when given (#672).
     fn askNewTab(self: *Core, session: []const u8, block: []const u8, cwd: ?[]const u8, tag: ?i64, floating: bool, window: ?[]const u8, start: ?protocol.TabStart) void {
         const gpa = self.gpa;
+        // A block of another creator has no directory to ask (#1220): the tab, or the floating
+        // pane, comes at once in the home directory, as for a pane the core does not know.
+        if (self.knownNoShell(block)) {
+            if (!floating) return self.sendNewTab(session, null, tag, start);
+            const tab = window orelse self.floatingTab(session, block);
+            return self.sendCreateFor(session, protocol.methods.newLayer, protocol.newLayer(gpa, session, tab, float_move.floated, null, &self.createKey()), .command);
+        }
         const owner = gpa.dupe(u8, session) catch return;
         const shown = gpa.dupe(u8, cwd orelse "") catch {
             gpa.free(owner);
@@ -4422,7 +4587,10 @@ pub const Core = struct {
 
     fn composerGeneration(self: *Core, session: []const u8, block: []const u8) u64 {
         if (self.quit or !self.ready or self.status != .connected or self.resume_pending or
-            !self.isSelected(session) or self.shownEntry(block) == null) return 0;
+            !self.isSelected(session)) return 0;
+        // A block the server says takes no input now is no target to hold (#1220).
+        const entry = self.shownEntry(block) orelse return 0;
+        if (entry.unavailable) return 0;
         const focused = focusedBlock(self.view) orelse return 0;
         return if (std.mem.eql(u8, focused, block)) self.composer_gen else 0;
     }
@@ -4452,6 +4620,9 @@ pub const Core = struct {
 
     /// Only a live, restored terminal can vouch for a mode-dependent paste.
     fn pasteMode(entry: *Entry) bool {
+        // A block of another creator reads a paste itself, never in paste marks: it counts as a
+        // terminal without bracketed paste, whatever its picture says (#1220).
+        if (!entry.shell) return false;
         const stream = entry.stream orelse return false;
         return stream.live_snapshot.load(.acquire) and entry.pane.bracketedPaste();
     }
@@ -4463,7 +4634,8 @@ pub const Core = struct {
         self.lock.lock();
         defer self.lock.unlock();
         if (self.download_cancel.load(.acquire) != generation) return error.Canceled;
-        if (self.shownEntry(block) == null) return error.UnknownBlock;
+        // Files are a terminal of Rex's own to give (#1220).
+        if (self.shellEntry(block) == null) return error.UnknownBlock;
         if (self.download != null) return error.Busy;
         const session = self.selected orelse return error.NotConnected;
         var random: [16]u8 = undefined;
@@ -4629,7 +4801,8 @@ pub const Core = struct {
         const session = while (true) {
             self.lock.lock();
             errdefer self.lock.unlock();
-            if (self.shownEntry(block) == null) return error.UnknownBlock;
+            // Only a terminal of Rex's own names its ports (#1220).
+            if (self.shellEntry(block) == null) return error.UnknownBlock;
             if (!self.ready) return error.NotConnected;
             if (callback == null) if (self.findForward(host, port)) |f| {
                 if (!f.gone) {
@@ -4650,7 +4823,7 @@ pub const Core = struct {
                 if (self.callback_consent.?.watch == null) return error.Canceled;
                 callback_epoch = self.epoch;
                 try self.ask(&ports, protocol.methods.terminalPorts, try protocol.blockCall(self.gpa, selected, block), null, 3000);
-                if (!self.callbackAllowed(c.call) or self.epoch != callback_epoch or !self.isSelected(selected) or self.shownEntry(block) == null) return error.Canceled;
+                if (!self.callbackAllowed(c.call) or self.epoch != callback_epoch or !self.isSelected(selected) or self.shellEntry(block) == null) return error.Canceled;
                 const expected = self.callback_consent.?.watch orelse return error.Canceled;
                 const matched = url_open.callbackListener(ports.ports_payload orelse .null, c.hint) orelse return error.ListenerUnavailable;
                 if (!sameCallback(expected, matched)) return error.ListenerUnavailable;
@@ -4839,7 +5012,7 @@ pub const Core = struct {
         {
             self.lock.lock();
             defer self.release();
-            if (self.shownEntry(block) == null) return error.UnknownBlock;
+            if (self.shellEntry(block) == null) return error.UnknownBlock;
             if (!self.ready) return error.NotConnected;
             const session = try self.gpa.dupe(u8, self.selected orelse return error.NotConnected);
             defer self.gpa.free(session);
@@ -5257,6 +5430,8 @@ pub const Core = struct {
         // Nothing is written yet: the app may say so, unlike a TargetChanged that ends a write's wait.
         if (generation == 0 or generation != self.composerGeneration(session, block)) return error.TargetChangedBeforeWrite;
         const entry = self.entries.get(block).?;
+        // Compose types into Rex's own terminals and uploads to their machine (#1220).
+        if (!entry.shell) return error.TargetChangedBeforeWrite;
         if (self.shellPathHeld(block)) return error.InputBusy;
         if (self.composer != null or self.shell_upload != null or entry.write_inflight or entry.input.items.len != 0) return error.InputBusy;
         var op: Composer = .{ .core = self, .generation = generation, .session = session, .block = block };
@@ -5443,6 +5618,8 @@ pub const Core = struct {
         if (!self.ready or !self.can_upload_to_shell_folder) return self.shellRefusal(error.Unsupported);
         if (self.composer != null or self.shell_upload != null) return self.shellRefusal(error.Busy);
         if (epoch == 0 or epoch != self.composerGeneration(session, block)) return self.shellRefusal(error.TargetChanged);
+        // Only a terminal of Rex's own has a shell and a folder to upload to (#1220).
+        if (self.shellEntry(block) == null) return self.shellRefusal(error.Unsupported);
         var op: ShellUploadOp = .{ .core = self, .session = session, .block = block, .generation = epoch, .link_epoch = self.epoch };
         var random: [16]u8 = undefined;
         self.io.random(&random);
@@ -8046,6 +8223,18 @@ pub const Core = struct {
             // `handleIncoming` takes a mark's answer: it knows the answer's count.
             .url_mark => {},
             .clipboard_read => self.clipboardReadAnswered(request_id, payload, err),
+            // Input for a block of another creator (#1220). Typed while its plugin went down, it
+            // fails until a view says so: the view is read again, once for many keys, and none
+            // of them is reported. A block or session that is gone is told by its own event.
+            .block_input => |serial| {
+                const e = err orelse return;
+                if (std.mem.eql(u8, e.code, "block_unavailable")) {
+                    if (self.entryBySerial(serial)) |entry| if (!entry.watched) self.requestView();
+                    return;
+                }
+                if (std.mem.eql(u8, e.code, "not_found") or std.mem.eql(u8, e.code, "session_not_found")) return;
+                self.noteResponseError(e);
+            },
             .silent => {},
         }
     }
@@ -8212,6 +8401,7 @@ pub const Core = struct {
             block_owner_changed,
             block_event,
             block_closed,
+            block_availability_changed,
             event_dropped,
         };
         const kind = std.meta.stringToEnum(Kind, kind_name) orelse return;
@@ -8286,6 +8476,22 @@ pub const Core = struct {
                     if (std.mem.eql(u8, w.target.session, session orelse return)) w.revision = @max(w.revision, revision);
                 };
                 self.sessionRevision(session orelse return, revision);
+            },
+            // A block of the session went unavailable, or is back (#1220). The event changes no
+            // revision, so the view is read whatever revision is held, and many such events read
+            // it once (`requestView`, `requestFollowView`). A block back reads the view before
+            // its stream opens again: it may present another interface now.
+            .block_availability_changed => {
+                const s = session orelse return;
+                if ((model.get(payload, "availability") orelse .null) == .null) {
+                    const block = model.str(model.get(payload, "block_id")) orelse "";
+                    if (self.entries.get(block)) |entry| if (std.mem.eql(u8, entry.session, s)) {
+                        entry.recovered = true;
+                    };
+                }
+                if (mine) {
+                    self.requestView();
+                } else if (self.follows.get(s)) |follow| self.requestFollowView(follow);
             },
             // The server freed a block. One it kept for an undo sends this only at the end of
             // its hold (#631).
@@ -8640,7 +8846,8 @@ pub const Core = struct {
                 var target = through;
                 if (perform == .link and perform.link == .callback) {
                     const pane_id = block orelse return self.replyPerformed(call, wrongCallbackPane, .null);
-                    if (self.composerGeneration(session orelse "", pane_id) == 0)
+                    // A sign-in callback is found among the ports of a terminal of Rex's own (#1220).
+                    if (self.composerGeneration(session orelse "", pane_id) == 0 or self.shellEntry(pane_id) == null)
                         return self.replyPerformed(call, wrongCallbackPane, .null);
                     target = pane_id;
                 }
@@ -8830,12 +9037,13 @@ pub const Core = struct {
     /// session), and the one its file is downloaded through (`downloadBegin` takes the same):
     /// the one the request names when it is shown, else the focused one, else any. Null while
     /// this remote shows no pane, as a parked core does.
+    /// Only a terminal of Rex's own: a block of another creator neither forwards nor gives files (#1220).
     fn forwardPane(self: *const Core, named: ?[]const u8) ?[]const u8 {
         if (!self.ready or self.selected == null) return null;
-        if (named) |block| if (self.shownEntry(block) != null) return block;
-        if (focusedBlock(self.view)) |block| if (self.shownEntry(block) != null) return block;
+        if (named) |block| if (self.shellEntry(block) != null) return block;
+        if (focusedBlock(self.view)) |block| if (self.shellEntry(block) != null) return block;
         var it = self.entries.iterator();
-        while (it.next()) |kv| if (!kv.value_ptr.*.watched) return kv.key_ptr.*;
+        while (it.next()) |kv| if (!kv.value_ptr.*.watched and kv.value_ptr.*.shell) return kv.key_ptr.*;
         return null;
     }
 
@@ -9127,7 +9335,8 @@ pub const Core = struct {
     }
 
     fn requestPaneBaseline(self: *Core, w: *pane_events.Watch) void {
-        if (!self.exists(w.target.session)) return;
+        // A block known to be no terminal of Rex's own has no program status to read (#1220).
+        if (!self.exists(w.target.session) or self.knownNoShell(w.target.block)) return;
         const payload = protocol.blockCall(self.gpa, w.target.session, w.target.block) catch return;
         w.baseline_pending = self.sendRequest(protocol.methods.terminalProgramStatus, payload, .{ .pane_baseline = w.serial });
     }
@@ -9169,7 +9378,9 @@ pub const Core = struct {
     }
 
     /// A terminal reported a new foreground process or program status. Both events carry
-    /// only part of what the methods return, so each one asks for the whole answer.
+    /// only part of what the methods return, so each one asks for the whole answer. Only the
+    /// events of Rex's own terminals count: one of another creator's block asks nothing,
+    /// whatever it is called (#1220).
     fn handleBlockEvent(self: *Core, payload: json.Value) void {
         const block = model.str(model.get(payload, "block_id")) orelse return;
         const name = model.str(model.get(payload, "name")) orelse return;
@@ -9182,6 +9393,7 @@ pub const Core = struct {
             self.terminal_alerts.hold(self.gpa, notice) catch {};
             return;
         }
+        if (!terminalEvent(payload)) return;
         // Before the pane is looked up: one the app follows is read again also while it is minimized.
         if (std.mem.eql(u8, name, "ports_changed")) self.portsChanged(block);
         const entry = self.shownEntry(block) orelse {
@@ -9189,6 +9401,7 @@ pub const Core = struct {
             if (self.stashed.get(block)) |lead| self.leadEvent(lead, payload);
             return;
         };
+        if (!entry.shell) return;
         if (std.mem.eql(u8, name, "process_changed")) {
             self.requestProcess(entry);
             if (entry.pane.hidePreedit()) self.checkPreedit(entry);
@@ -9203,6 +9416,15 @@ pub const Core = struct {
             const title = model.str(model.get(model.get(payload, "payload") orelse .null, "title")) orelse return;
             self.setEntryTitle(entry, title);
         }
+    }
+
+    /// Whether a `block_event` may be a terminal's (#1220): one that names its creator names Rex's
+    /// own terminal creator. An event of another creator's block is no terminal's by its name
+    /// alone: its `process_changed` or `title_changed` reads nothing of a terminal. One that names
+    /// no creator is judged by its block, as before.
+    fn terminalEvent(payload: json.Value) bool {
+        const creator = model.str(model.get(payload, "creator_name")) orelse return true;
+        return std.mem.eql(u8, creator, model.terminal_creator);
     }
 
     fn noteTerminal(self: *Core, notice: pane_events.TerminalNotice, session: []const u8, tab: []const u8) void {
@@ -9265,7 +9487,10 @@ pub const Core = struct {
         self.notes.append(self.gpa, .{ .pane_report = report }) catch self.gpa.free(report);
     }
 
+    /// What a pane made now, or one back on a new connection, asks about its terminal. A block
+    /// of another creator has no terminal methods to ask (#1220); its title comes on its stream.
     fn requestBlockInfo(self: *Core, entry: *Entry) void {
+        if (!entry.shell) return;
         self.requestProcess(entry);
         self.requestProgramStatus(entry);
         self.requestResume(entry);
@@ -9275,7 +9500,7 @@ pub const Core = struct {
     }
 
     fn requestEntryTitle(self: *Core, entry: *Entry) void {
-        if (self.resume_pending) return;
+        if (self.resume_pending or !entry.shell) return;
         const session = self.selected orelse return;
         const payload = protocol.blockCall(self.gpa, session, entry.id) catch return;
         // A newer query or title event supersedes every earlier query for this entry.
@@ -9287,7 +9512,7 @@ pub const Core = struct {
     }
 
     fn requestProcess(self: *Core, entry: *Entry) void {
-        if (self.resume_pending) return;
+        if (self.resume_pending or !entry.shell) return;
         const session = self.selected orelse return;
         const payload = protocol.blockCall(self.gpa, session, entry.id) catch return;
         const id = self.next_id;
@@ -9297,7 +9522,7 @@ pub const Core = struct {
     }
 
     fn requestProgramStatus(self: *Core, entry: *Entry) void {
-        if (self.resume_pending) return;
+        if (self.resume_pending or !entry.shell) return;
         const session = self.selected orelse return;
         const payload = protocol.blockCall(self.gpa, session, entry.id) catch return;
         const id = self.next_id;
@@ -9337,7 +9562,7 @@ pub const Core = struct {
     /// server whose terminals lack the method (`resume_records_offered`), nor for a demanded
     /// pane of a session the core does not show, which has no record in `blocks`.
     fn requestResume(self: *Core, entry: *Entry) void {
-        if (!self.resume_records_offered or self.resume_pending or entry.watched or entry.removed) return;
+        if (!self.resume_records_offered or self.resume_pending or entry.watched or entry.removed or !entry.shell) return;
         if (entry.minimized_preview) {
             // Refresh immediately as for a shown pane, but address the answer to the row:
             // it outlives the preview. Retire only the superseded read and its timeout.
@@ -10404,8 +10629,9 @@ pub const Core = struct {
     }
 
     /// Make `leads` match the tabs of `follow`'s view: one per tab whose lead block is a
-    /// terminal. A new lead asks the server what its terminal runs. Make `beside` match the
-    /// other terminal blocks the tabs draw: a new one asks only for its process (#226).
+    /// terminal of Rex's own. A new lead asks the server what its terminal runs. Make `beside`
+    /// match the other such terminals the tabs draw: a new one asks only for its process (#226).
+    /// A block of another creator is asked nothing: its tab shows its label (#1220).
     fn syncLeads(self: *Core, follow: *Follow) void {
         for ([_]*std.StringHashMapUnmanaged(*Lead){ &self.leads, &self.beside }) |map| {
             var it = map.valueIterator();
@@ -10416,7 +10642,7 @@ pub const Core = struct {
         if (follow.view) |*view| for (view.windows) |*w| {
             const face = model.leadBlock(w);
             for (w.blocks) |*block| {
-                if (!block.terminal) continue;
+                if (!block.shellApi()) continue;
                 if (face != null and block == face.?) {
                     const lead = self.leads.get(block.id) orelse self.createLead(&self.leads, follow.session, block.id) orelse continue;
                     lead.seen = true;
@@ -10599,6 +10825,7 @@ pub const Core = struct {
     /// followed, a pane beside it asks only when its process changes (#226).
     fn followedBlockEvent(self: *Core, payload: json.Value) void {
         const block = model.str(model.get(payload, "block_id")) orelse return;
+        if (!terminalEvent(payload)) return;
         if (self.leads.get(block)) |lead| return self.leadEvent(lead, payload);
         const other = self.beside.get(block) orelse return;
         if (std.mem.eql(u8, model.str(model.get(payload, "name")) orelse "", "process_changed")) self.requestLeadProcess(other);
@@ -10629,9 +10856,11 @@ pub const Core = struct {
 
     // ------------------------------------------------------------------- panes
 
-    /// Make `entries` match the terminal blocks of the view: new blocks get a pane and
+    /// Make `entries` match the blocks the view draws as terminals: new blocks get a pane and
     /// a data stream, blocks that left every window lose theirs. The demanded blocks of
-    /// the other sessions keep theirs (`keepDemanded`).
+    /// the other sessions keep theirs (`keepDemanded`). A block of another creator that
+    /// presents a terminal is one of them (#1220); what the view says of it is copied into its
+    /// entry (`followBlock`).
     fn reconcile(self: *Core, tickets: ?json.Value, reattached: bool) void {
         var it = self.entries.valueIterator();
         while (it.next()) |entry| entry.*.seen = false;
@@ -10651,19 +10880,16 @@ pub const Core = struct {
                 if (entry.watched) self.promote(entry, view.session);
                 // Its tickets are asked for in the session that draws it.
                 self.setEntrySession(entry, view.session);
-                // Its stream ended (say, a server restart): open a new one.
-                if (entry.stream) |stream| {
-                    if (reattached) stream.restart();
-                } else {
-                    self.startStream(entry, null);
-                }
+                // Its stream ended (say, a server restart): open a new one. One of a block the
+                // server says is unavailable stops, and one of a block back starts afresh.
+                self.followBlock(entry, .of(b), reattached);
                 // Block events sent while the link was down are gone.
                 if (reattached) {
                     self.requestBlockInfo(entry);
                     if (entry.pane.hidePreedit()) self.checkPreedit(entry);
                 }
             } else {
-                self.createEntry(b.id, view.session, ticketFor(tickets, b.id), .shown);
+                self.createEntry(b.id, view.session, ticketFor(tickets, b.id), .shown, .of(b));
             }
             // The view names each block's owner; a block this client made is its own.
             if (self.entries.get(b.id)) |entry| entry.size.owned = self.isMe(b.owner);
@@ -10677,12 +10903,12 @@ pub const Core = struct {
             var rest = self.entries.valueIterator();
             while (rest.next()) |entry| {
                 if (entry.*.seen) continue;
-                if (entry.*.minimized_preview and self.stashed.contains(entry.*.id)) {
-                    if (reattached) {
-                        if (entry.*.stream) |stream| stream.restart() else self.startStream(entry.*, null);
-                    }
+                if (entry.*.minimized_preview) if (self.minimizedTerminal(entry.*.id)) |hidden| {
+                    const caps: Caps = .of(hidden.asBlock());
+                    if (reattached or entry.*.recovered or entry.*.unavailable != caps.unavailable)
+                        self.followBlock(entry.*, caps, reattached);
                     continue;
-                }
+                };
                 self.removeEntry(entry.*);
                 continue :sweep;
             }
@@ -10690,7 +10916,7 @@ pub const Core = struct {
         }
     }
 
-    /// Make `stashed` match the terminal blocks of the view's minimized layers that no tab
+    /// Make `stashed` match Rex's own terminals of the view's minimized layers that no tab
     /// draws. A new one asks what its terminal runs, reports and is titled (three requests), and
     /// of a server whose terminals list them, what resumes (#800), unless the pane it was until
     /// now knew already (#233). On a new connection
@@ -10700,7 +10926,8 @@ pub const Core = struct {
         var it = self.stashed.valueIterator();
         while (it.next()) |l| l.*.seen = false;
         if (self.view) |view| for (view.windows) |w| for (w.hidden) |h| {
-            if (!h.terminal) continue;
+            // Only a terminal of Rex's own has a row: its methods say what it runs (#1220).
+            if (!h.shellApi()) continue;
             if (self.entries.get(h.id)) |entry| if (entry.seen) continue;
             const lead = self.stashed.get(h.id) orelse self.createLead(&self.stashed, view.session, h.id) orelse continue;
             lead.seen = true;
@@ -10727,12 +10954,13 @@ pub const Core = struct {
     // block's own session, which is attached as every session is (#505). Such an entry is
     // `watched`: looked at only. What its tab shows in the state stays its lead's.
 
-    /// The followed view of `view` draws `block` as a terminal (not in a minimized layer).
-    fn drawsTerminal(view: *const model.View, block: []const u8) bool {
-        for (view.windows) |w| for (w.blocks) |b| {
-            if (b.terminal and std.mem.eql(u8, b.id, block)) return true;
+    /// The block of the followed view `view` that draws `block` as a terminal (not in a
+    /// minimized layer); null when it does not.
+    fn drawnTerminal(view: *const model.View, block: []const u8) ?*const model.Block {
+        for (view.windows) |w| for (w.blocks) |*b| {
+            if (b.terminal and std.mem.eql(u8, b.id, block)) return b;
         };
-        return false;
+        return null;
     }
 
     /// Mark the entries of the demanded blocks that the views of their sessions draw, and
@@ -10748,9 +10976,9 @@ pub const Core = struct {
             if (selected and self.view != null) continue;
             // Selected and not shown yet: the view it was followed with still holds.
             const view = self.viewOf(session) orelse continue;
-            if (!drawsTerminal(view, block)) continue;
+            const drawn = drawnTerminal(view, block) orelse continue;
             const entry = self.entries.get(block) orelse {
-                self.createEntry(block, session, null, .watched);
+                self.createEntry(block, session, null, .watched, .of(drawn.*));
                 continue;
             };
             // The local viewer of a minimized pane is the shown session's.
@@ -10761,14 +10989,14 @@ pub const Core = struct {
                 if (selected and std.mem.eql(u8, entry.session, session)) continue;
                 // A pane the shown session's view draws stays its pane, whatever session
                 // the demand names for the block (a tab on its way to another session).
-                if (self.view) |*own| if (drawsTerminal(own, block)) continue;
+                if (self.view) |*own| if (drawnTerminal(own, block) != null) continue;
                 // A pane of the session shown until now. When the demand names the one
                 // shown from here on (the tab went there), that session's view makes it a
                 // pane again, in its own name (`promote`).
                 self.demote(entry);
             }
             self.setEntrySession(entry, session);
-            if (entry.stream == null) self.startStream(entry, null);
+            self.followBlock(entry, .of(drawn.*), false);
         }
     }
 
@@ -10797,7 +11025,7 @@ pub const Core = struct {
     fn restartWatched(self: *Core) void {
         var it = self.entries.valueIterator();
         while (it.next()) |entry| {
-            if (!entry.*.watched) continue;
+            if (!entry.*.watched or entry.*.unavailable) continue;
             if (entry.*.stream) |stream| stream.restart() else self.startStream(entry.*, null);
         }
     }
@@ -10860,6 +11088,98 @@ pub const Core = struct {
         return if (entry.watched) null else entry;
     }
 
+    /// The pane of `block` in the selected session when it is Rex's own terminal (`Entry.shell`):
+    /// one the `com.superlogical.terminal` methods may be asked of. A block of another creator
+    /// drawn as a terminal takes none of them (#1220).
+    fn shellEntry(self: *const Core, block: []const u8) ?*Entry {
+        const entry = self.shownEntry(block) orelse return null;
+        return if (entry.shell) entry else null;
+    }
+
+    /// Whether `block` is known to take no `com.superlogical.terminal` method (#1220): a pane of
+    /// another creator, or a block a held view names with another creator (`model.Block.shell`).
+    /// None is sent for it, and nothing is reported for the refusal it would earn. A block no
+    /// view names, or one whose creator an older server left out, is the server's to judge, as
+    /// before.
+    fn knownNoShell(self: *const Core, block: []const u8) bool {
+        if (self.entries.get(block)) |entry| return !entry.shell;
+        if (self.view) |*v| if (model.findBlock(v, block)) |b| return !b.shell;
+        var it = self.follows.valueIterator();
+        while (it.next()) |follow| if (follow.*.view) |*v| if (model.findBlock(v, block)) |b| return !b.shell;
+        return false;
+    }
+
+    /// What a view says of a block an entry draws (#1220), copied into the entry: the view's
+    /// memory is not the entry's to keep.
+    const Caps = struct {
+        shell: bool = true,
+        unavailable: bool = false,
+
+        fn of(b: model.Block) Caps {
+            return .{ .shell = b.shellApi(), .unavailable = b.unavailable != null };
+        }
+    };
+
+    /// Make `entry` follow what a view now says of its block (#1220). A block the server says is
+    /// unavailable loses its stream, and with it every way for input to reach it. One that is
+    /// back, or that an event said is back (`Entry.recovered`), gets a stream made afresh once
+    /// the old one's thread is gone: never the old one resumed, which the plugin that started
+    /// over does not know. Otherwise a stream that ended is opened again for Rex's own terminal,
+    /// as always, and for another creator's block only on a new connection (`reattached`): such
+    /// a block closes its stream when it has no terminal data to give, and opening it at every
+    /// view would ask for it in a loop.
+    fn followBlock(self: *Core, entry: *Entry, caps: Caps, reattached: bool) void {
+        const was_unavailable = entry.unavailable;
+        entry.shell = caps.shell;
+        entry.unavailable = caps.unavailable;
+        if (was_unavailable != caps.unavailable) {
+            // An action begun on the pane as it was does not reach it as it is now.
+            self.invalidateComposerLocked();
+            self.dirty = true;
+        }
+        if (caps.unavailable) {
+            entry.recovered = false;
+            entry.restream = false;
+            if (entry.stream) |stream| {
+                stream.stop();
+                // Its thread may be waiting here for a ticket.
+                self.lock.signal();
+            }
+            return;
+        }
+        const back = was_unavailable or entry.recovered;
+        entry.recovered = false;
+        if (entry.stream) |stream| {
+            if (back) {
+                stream.stop();
+                entry.restream = true;
+                self.lock.signal();
+            } else if (reattached) stream.restart();
+        } else if (back or reattached or entry.shell) {
+            self.startStream(entry, null);
+        }
+    }
+
+    /// The block of a minimized layer of the selected session's view that a local viewer may
+    /// draw (`minimizedPreview`): a terminal no tab draws. One of Rex's own is one with a row
+    /// (`stashed`, #233); a block of another creator drawn as a terminal has none, having nothing
+    /// to ask (#1220).
+    fn minimizedTerminal(self: *const Core, block: []const u8) ?model.HiddenBlock {
+        const view: ?*const model.View = if (self.view) |*v| v else null;
+        if (self.stashed.contains(block))
+            return (if (view) |v| hiddenOf(v, block) else null) orelse .{ .id = block, .layer = "", .terminal = true };
+        const v = view orelse return null;
+        const hidden = hiddenOf(v, block) orelse return null;
+        if (!hidden.terminal or hidden.shellApi()) return null;
+        for (v.windows) |w| for (w.blocks) |b| if (std.mem.eql(u8, b.id, block)) return null;
+        return hidden;
+    }
+
+    fn hiddenOf(view: *const model.View, block: []const u8) ?model.HiddenBlock {
+        for (view.windows) |w| for (w.hidden) |h| if (std.mem.eql(u8, h.id, block)) return h;
+        return null;
+    }
+
     fn ticketFor(tickets: ?json.Value, block: []const u8) ?[]const u8 {
         for (model.items(tickets)) |t| {
             const id = model.str(model.get(t, "block_id")) orelse continue;
@@ -10869,8 +11189,9 @@ pub const Core = struct {
     }
 
     /// Set the pane's role before its first requests, including a minimized preview's
-    /// read through its row. A watched block asks nothing about its terminal.
-    fn createEntry(self: *Core, block: []const u8, session: []const u8, ticket: ?[]const u8, role: enum { shown, watched, minimized_preview }) void {
+    /// read through its row. A watched block asks nothing about its terminal, nor does a block
+    /// of another creator (`caps`, #1220), which also has no stream while it is unavailable.
+    fn createEntry(self: *Core, block: []const u8, session: []const u8, ticket: ?[]const u8, role: enum { shown, watched, minimized_preview }, caps: Caps) void {
         const gpa = self.gpa;
         const p = pane.Pane.create(gpa, self.host.glyphs) catch return;
         p.setThreadTag(pane.Trace.blockTag(block));
@@ -10902,6 +11223,8 @@ pub const Core = struct {
             .minimized_preview = role == .minimized_preview,
             .serial = self.next_serial,
             .pane = p,
+            .shell = caps.shell,
+            .unavailable = caps.unavailable,
         };
         self.entries.put(gpa, id, entry) catch return self.destroyEntry(entry);
         self.next_serial += 1;
@@ -10909,7 +11232,7 @@ pub const Core = struct {
             self.inherit(entry);
             self.requestBlockInfo(entry);
         }
-        self.startStream(entry, ticket);
+        if (!entry.unavailable) self.startStream(entry, ticket);
     }
 
     /// A tab of a session followed until now, or a pane shown again: `entry` starts from
@@ -11070,8 +11393,9 @@ pub const Core = struct {
     fn sizeStep(self: *Core, entry: *Entry, event: size_rules.Event) void {
         if (entry.minimized_preview) return;
         // Taking a block needs the attached session. A watched block is never taken or
-        // sized: the rules hear of its surface and send nothing, as without a connection.
-        const session: ?[]const u8 = if (self.ready and !self.resume_pending and !entry.watched) self.selected else null;
+        // sized: the rules hear of its surface and send nothing, as without a connection. Nor
+        // is a block the server says takes no calls now (#1220).
+        const session: ?[]const u8 = if (self.ready and !self.resume_pending and !entry.watched and !entry.unavailable) self.selected else null;
         const actions = entry.size.step(event, wantedSize(entry), session != null);
         const to = session orelse return;
         const gpa = self.gpa;
@@ -11082,13 +11406,16 @@ pub const Core = struct {
                 false;
             if (!sent) entry.size.take_inflight = false;
         }
-        if (actions.resize) |size| {
+        // A block of another creator has no `resize`: its stream says its grid, which the pane
+        // takes and pans and scales within the surface, as it does any grid it did not ask for
+        // (#1220). It is taken all the same, as a pane of this device.
+        if (actions.resize) |size| if (entry.shell) {
             const sent = if (protocol.terminalResize(gpa, to, entry.id, size.cols, size.rows, size.cell_w, size.cell_h)) |payload|
                 self.sendRequest(protocol.methods.terminalResize, payload, .{ .resize = entry.serial })
             else |_|
                 false;
             if (!sent) entry.size.asked = null;
-        }
+        };
     }
 
     // ----------------------------------------------------------- terminal theme
@@ -11108,7 +11435,8 @@ pub const Core = struct {
     /// everything that can change the answer: the setting, the block's owner, what the server
     /// offers and what the block's stream said about the block.
     fn syncTheme(self: *Core, entry: *Entry) void {
-        if (!self.theme_offered or entry.minimized_preview) return;
+        // Only Rex's own terminal takes colors (`set_theme`, #1220).
+        if (!self.theme_offered or entry.minimized_preview or !entry.shell) return;
         if (!(self.ready and !self.resume_pending) or self.selected == null) return;
         // A restore owed for the block goes first, whatever is sent for it now (#1158).
         self.sendOwedRestores(entry.id);
@@ -11256,7 +11584,7 @@ pub const Core = struct {
         const self = entry.core;
         self.lock.lock();
         defer self.lock.unlock();
-        if (self.quit or entry.removed) return .gone;
+        if (self.quit or entry.removed or streamStopped(entry)) return .gone;
         // Tickets need the attached session: the selected one's attach may be on its way
         // (`resume_pending`); a watched block's session is attached as every session is.
         if (entry.watched) {
@@ -11269,7 +11597,7 @@ pub const Core = struct {
         defer entry.ticket_state = .none;
         const deadline = ds.nowMs(self.io) + ticket_wait_ms;
         while (entry.ticket_state == .waiting) {
-            if (self.quit or entry.removed) return .gone;
+            if (self.quit or entry.removed or streamStopped(entry)) return .gone;
             const now = ds.nowMs(self.io);
             if (now >= deadline) return .retry;
             ds.timedWait(&self.lock, @intCast(@min(deadline - now, 500)));
@@ -11344,9 +11672,24 @@ pub const Core = struct {
         self.lock.lock();
         if (entry.stream) |s| s.destroy();
         entry.stream = null;
-        if (entry.removed) self.destroyEntry(entry);
         self.live_streams -= 1;
+        if (entry.removed) {
+            self.destroyEntry(entry);
+        } else if (entry.restream) {
+            // The block came back while this stream went away: a stream of its own starts now
+            // (`followBlock`, #1220).
+            entry.restream = false;
+            if (!self.quit and !entry.unavailable) self.startStream(entry, null);
+        }
         self.lock.signal();
         self.lock.unlock();
+    }
+
+    /// The entry's stream was told to stop: its block is unavailable, or came back and gets a
+    /// stream afresh (#1220). Its wait for a ticket ends now rather than at its time. Called on
+    /// the stream's own thread, with `lock` held: `entry.stream` is the stream asking.
+    fn streamStopped(entry: *const Entry) bool {
+        const stream = entry.stream orelse return false;
+        return stream.stopping.load(.acquire);
     }
 };

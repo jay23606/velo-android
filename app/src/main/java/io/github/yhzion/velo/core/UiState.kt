@@ -431,4 +431,36 @@ data class BlockInfo(
     val resumeEligible: Boolean = false,
     /** Exact catalog ID from the core. An older snapshot or an unknown program has none. */
     val glyph: String? = null,
+    /**
+     * The block draws a terminal this phone renders (#1220): Rex's own shell, or a block of another creator whose
+     * `ui` names a terminal. False for one that draws none (audio, an unknown kind), which gets no stream and takes
+     * no keys. A core or a snapshot from before it says nothing, and every block was a shell then.
+     */
+    val terminalUi: Boolean = true,
+    /**
+     * The block is a terminal of Rex's own creator, `com.superlogical.terminal` (#1220): its title, size, typed input,
+     * Compose, uploads, clearing and resetting, port forwards and pane notifications are that creator's methods. A
+     * terminal of another creator draws and takes keys and pastes through the server's generic events alone. True
+     * when nothing is said, as for [terminalUi].
+     */
+    val terminalApi: Boolean = true,
+    /**
+     * What the server says of a plugin block that cannot run now (#1220), in its own words; null while it is
+     * available, and for every block the server says nothing of. The pane keeps its place and takes no input.
+     */
+    val unavailableReason: String? = null,
 )
+
+/**
+ * Whether [block] takes the methods of Rex's own terminal creator ([BlockInfo.terminalApi], #1220). A block this state
+ * does not describe (one of a session not shown) is taken for a shell, as every pane was before, so that a feature
+ * that reaches such a pane keeps doing what it did.
+ */
+fun UiState.shellBlock(block: String): Boolean = blocks[block]?.terminalApi != false
+
+/**
+ * Whether [block] takes keys and pastes now (#1220): it draws a terminal ([BlockInfo.terminalUi]) and the server does
+ * not say it is unavailable ([BlockInfo.unavailableReason]). A block this state does not describe takes them, as
+ * [shellBlock] says of it.
+ */
+fun UiState.takesInput(block: String): Boolean = blocks[block]?.let { it.terminalUi && it.unavailableReason == null } ?: true

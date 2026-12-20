@@ -209,6 +209,14 @@ sealed interface PaneAction {
     data object CloseOthers : PaneAction
 }
 
+/**
+ * Whether the pane menu's [this] works through Rex's own terminal creator alone (#1220): Compose types into a shell and
+ * sends its files to the shell's host, and Forward Port… reads the ports of the shell's programs. A pane of another
+ * creator ([io.github.yhzion.velo.core.BlockInfo.terminalApi]) lists neither, and a tap made as the pane changed does
+ * nothing.
+ */
+internal val PaneAction.needsShell: Boolean get() = this == PaneAction.Compose || this == PaneAction.ForwardPort
+
 private const val DockPaneLabel = "Dock Pane in Split Layout"
 private const val RestoreInNewTabLabel = "Restore Pane in New Tab"
 private const val MoveToTabLabel = "Move Pane to Tab…"
@@ -239,12 +247,16 @@ const val NewFloatingPaneCommand = "New Floating Pane"
  * sends the server nothing; it is disabled without a connection only to match the items beside it (#665).
  * [canNewFloating] (the server has `session.new_layer`) lists `New Floating Pane` right after the item
  * that floats or docks the pane (Float, Dock, or Restore Pane in New Tab); a server without it has no such item at all (#664).
+ * A pane that is no [shell] of Rex's own terminal creator (#1220) does not list what works through that creator alone
+ * ([needsShell]); its layout items, Rename, Copy, Paste and the text size stay. Paste is greyed out while the pane is
+ * not [available] (its plugin cannot run now), as it takes no input then.
  */
 fun paneMenu(
     floating: Boolean, zoomed: Boolean, paneCount: Int, canCompose: Boolean = true, hasTiledPane: Boolean = true, minimized: Boolean = false,
     connected: Boolean = true, canMoveToNewTab: Boolean = false, canMoveToTab: Boolean = false, canStash: Boolean = false,
     tiledPanes: Int = 0, tabZoomed: Boolean = zoomed, unread: Boolean = false, muted: Boolean = false,
     tunnels: Boolean = true, otherPanes: Int? = null, canRename: Boolean = false, canNewFloating: Boolean = false,
+    shell: Boolean = true, available: Boolean = true,
 ): List<MenuItem<PaneAction>> = PaneSplit.entries.map { MenuItem<PaneAction>(it, it.label, connected) } + listOf<MenuItem<PaneAction>?>(
     when {
         !floating -> MenuItem(PaneAction.Float, "Float", connected)
@@ -269,7 +281,7 @@ fun paneMenu(
     if (canRename) MenuItem(PaneAction.Rename, RenamePaneCommand, connected) else null,
     MenuItem(PaneAction.Copy, "Copy"),
     MenuItem(PaneAction.CopyId, CopyPaneIdCommand, connected),
-    MenuItem(PaneAction.Paste, "Paste", connected),
+    MenuItem(PaneAction.Paste, "Paste", connected && available),
     if (connected && !tunnels) null else MenuItem(PaneAction.ForwardPort, ForwardPortCommand, connected && tunnels),
     MenuItem(PaneAction.Compose, "Compose…", canCompose && connected),
     MenuItem(PaneAction.TextLarger, "Text Size Larger"),
@@ -281,7 +293,7 @@ fun paneMenu(
         else -> null
     },
     otherPanes?.let { MenuItem(PaneAction.CloseOthers, CloseOtherPanesCommand, connected && it > 0) },
-).filterNotNull()
+).mapNotNull { item -> item?.takeIf { shell || !it.action.needsShell } }
 
 /** Panes drawn in the tab, in layout order followed by floating panes. */
 internal fun keyboardPaneBlocks(window: WindowInfo): List<String> {
@@ -411,6 +423,11 @@ data class PaletteUnits(
     val canResetTerminal: Boolean = false,
     /** The connected server takes uploads to a pane's shell folder, which `Upload to Shell Folder…` needs ([UiState.canUploadToShellFolder], #1057). */
     val canUploadToShellFolder: Boolean = false,
+    /**
+     * The focused pane is a shell of Rex's own terminal creator ([io.github.yhzion.velo.core.shellBlock], #1220): the
+     * commands that work through that creator alone ([needsShell]) are listed only then.
+     */
+    val shellPane: Boolean = true,
 )
 
 sealed interface PaletteAction {
@@ -485,6 +502,19 @@ sealed interface PaletteAction {
     data class CloseAllForwards(val targets: List<PaletteForward>) : PaletteAction
 }
 
+/**
+ * Whether the palette's [this] works through Rex's own terminal creator alone (#1220): the inserts and the upload go
+ * to a shell's host and type there, Clear and Reset are that creator's methods, Forward Port… reads a shell's ports,
+ * and the prompt jumps follow the marks a shell sets. Scroll to Top and Scroll to Bottom move over what the phone
+ * keeps of any pane, so they are not among them.
+ */
+internal val PaletteAction.needsShell: Boolean get() = when (this) {
+    PaletteAction.InsertPhoto, PaletteAction.InsertFile, PaletteAction.UploadToShellFolder, PaletteAction.ClearTerminal,
+    PaletteAction.ResetTerminal, PaletteAction.ForwardPort -> true
+    is PaletteAction.Jump -> to == PaneJump.PromptPrevious || to == PaneJump.PromptNext
+    else -> false
+}
+
 const val AddRemoteCommand = "Add Remote…"
 const val RemoveRemoteCommand = "Remove Remote…"
 const val RenameSessionCommand = "Rename Session…"
@@ -527,13 +557,15 @@ const val ResetTerminalConfirm = "Reset"
  * a connected remote whose server has none does not list it. Clear Terminal and Reset Terminal
  * are each listed only if the server's terminal creator advertises the corresponding method, and
  * `Upload to Shell Folder…` only where the server takes shell-folder uploads ([PaletteUnits.canUploadToShellFolder]).
+ * A focused pane that is no shell of Rex's own terminal creator ([PaletteUnits.shellPane], #1220) has none of the
+ * commands that work through that creator alone ([needsShell]).
  */
 fun paletteItems(u: PaletteUnits): List<MenuItem<PaletteAction>> {
     val session = u.connected && u.session
     val tab = session && u.tab
     val pane = tab && u.pane
     val shownPane = u.session && u.tab && u.pane
-    return u.saved.map { MenuItem<PaletteAction>(PaletteAction.GoToRemote(it), "Go to Remote: ${it.label.ifEmpty { "Remote" }}") } + listOf<MenuItem<PaletteAction>>(
+    val unitItems = u.saved.map { MenuItem<PaletteAction>(PaletteAction.GoToRemote(it), "Go to Remote: ${it.label.ifEmpty { "Remote" }}") } + listOf<MenuItem<PaletteAction>>(
         MenuItem(PaletteAction.AddRemote, AddRemoteCommand),
         MenuItem(PaletteAction.RemoveRemote, RemoveRemoteCommand, u.removable),
         MenuItem(PaletteAction.Reconnect, "Reconnect", u.canReconnect),
@@ -587,7 +619,8 @@ fun paletteItems(u: PaletteUnits): List<MenuItem<PaletteAction>> {
         if (u.canResetTerminal) MenuItem(PaletteAction.ResetTerminal, ResetTerminalCommand, pane) else null,
         if (u.connected && !u.tunnels) null else MenuItem(PaletteAction.ForwardPort, ForwardPortCommand, pane && u.tunnels),
         MenuItem(PaletteAction.Settings, "Settings…"),
-    ).filterNotNull() + u.acrossRemotes
+    ).filterNotNull()
+    return (if (u.shellPane) unitItems else unitItems.filter { !it.action.needsShell }) + u.acrossRemotes
 }
 
 /**

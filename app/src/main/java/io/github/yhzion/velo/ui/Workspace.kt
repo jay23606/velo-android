@@ -74,6 +74,8 @@ import io.github.yhzion.velo.core.SshRouteDraft
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.WindowInfo
 import io.github.yhzion.velo.core.UiState
+import io.github.yhzion.velo.core.shellBlock
+import io.github.yhzion.velo.core.takesInput
 import io.github.yhzion.velo.ui.theme.ButtonKind
 import io.github.yhzion.velo.ui.theme.Feel
 import io.github.yhzion.velo.ui.theme.ToastSurface
@@ -259,14 +261,17 @@ internal fun Workspace(
     // Upload to Shell Folder… of the palette (#1057): the focused pane it was chosen for, taken as Compose takes it.
     var shellUpload by remember { mutableStateOf<ShellUploadTarget?>(null) }
     fun openShellUpload(session: String, block: String) {
+        // A shell's folder alone takes an upload (#1220): a pane of another creator has none.
         if (notification?.canUsePane() == false || shellUpload != null || composer != null || app.active !== conn || app.removed != null ||
-            !conn.state.showsComposerPane(session, block)) return
+            !conn.state.showsComposerPane(session, block) || !conn.state.shellBlock(block)) return
         val epoch = conn.composerTarget(session, block)
         if (epoch == 0L) conn.error = "The pane is no longer available. Reopen the command here."
         else shellUpload = ShellUploadTarget(conn, session, block, epoch, composerTargetLabel(app.activeRemote?.label, conn.state))
     }
     fun openComposer(session: String, block: String) {
-        if (notification?.canUsePane() != false && composer == null && shellUpload == null && app.active === conn && app.removed == null && conn.state.showsComposerPane(session, block)) {
+        // Compose types into a shell and sends its files to the shell's host (#1220): a pane of another creator takes neither.
+        if (notification?.canUsePane() != false && composer == null && shellUpload == null && app.active === conn && app.removed == null &&
+            conn.state.showsComposerPane(session, block) && conn.state.shellBlock(block)) {
             val epoch = conn.composerTarget(session, block)
             if (epoch != 0L) {
                 launches.draftOpened()
@@ -286,6 +291,8 @@ internal fun Workspace(
     fun insert(mime: String?, session: String?, block: String?) {
         if (mime == null) return
         if (session == null || block == null) return
+        // Before the picker opens (#1220): what it picks would go to a shell's host and be typed there.
+        if (!conn.state.shellBlock(block)) return
         val epoch = conn.composerTarget(session, block)
         if (epoch == 0L) {
             conn.error = "The pane is no longer available."
@@ -309,8 +316,9 @@ internal fun Workspace(
     var forwardPort by remember(conn) { mutableStateOf<ForwardTarget?>(null) }
     var workspaceLive by remember(conn) { mutableStateOf(true) }
     DisposableEffect(conn) { onDispose { workspaceLive = false } }
+    // A forward is made through a shell's programs (#1220): a pane of another creator ends the picker and its question.
     fun current(target: ForwardTarget) = workspaceLive && app.active === conn && app.removed == null &&
-        target.isCurrent(conn.linkGeneration, conn.steady)
+        target.isCurrent(conn.linkGeneration, conn.steady) && conn.steady.shellBlock(target.block)
     fun forwardPortFor(block: String) {
         if (linkQuestion != null || forwardPort != null) return
         conn.steady.session?.let { ForwardTarget(conn.linkGeneration, it, block) }?.takeIf(::current)?.let { forwardPort = it }
@@ -676,7 +684,8 @@ internal fun Workspace(
     var alertTarget by remember(conn) { mutableStateOf<PaneAddress?>(null) }
     fun editAlerts(block: String) {
         val session = state.session ?: return
-        if (window != null && block in tabBlocks(window)) alertTarget = PaneAddress(session, window.id, block)
+        // A pane's notifications follow what Rex's terminal reports of its programs (#1220).
+        if (window != null && block in tabBlocks(window) && conn.state.shellBlock(block)) alertTarget = PaneAddress(session, window.id, block)
     }
     var menuFor by remember(conn, state.session, window?.id) { mutableStateOf<String?>(null) }
     var copyModeFor by remember(conn, state.session, window?.id) { mutableStateOf<String?>(null) }
@@ -1003,10 +1012,10 @@ internal fun Workspace(
                     !overview.awaitingPage && notification?.canUsePane() != false && app.active === conn && live.session == state.session && live.window == state.window &&
                     live.focused == state.focused && tab != null && block in tabBlocks(tab)
             }
-            // No key goes to a pane the sidebar covers, nor to one whose connection is down. The
-            // status is read when a key comes, so the keys reach the pane again as soon as it is
-            // connected, without another tap.
-            inputTarget(panesHidden, paneInputPaused(live.status), pane)
+            // No key goes to a pane the sidebar covers, nor to one whose connection is down, nor to one that takes no
+            // input (a plugin the server says cannot run now, #1220). The status is read when a key comes, so the keys
+            // reach the pane again as soon as it is connected, without another tap.
+            inputTarget(panesHidden, paneInputPaused(live.status), pane?.takeIf { live.takesInput(it) })
         }
         // Panes on screen whose connection is down: a hardware key then goes nowhere
         // (`hardwareKeyRoute`). [shownFirstPane] reads the tab drawn here ([shownWindow]).
@@ -1119,8 +1128,10 @@ internal fun Workspace(
         }
     }
 
-    val canType = keyboardPanes.isNotEmpty() && focused != null
-    val canAutoOpen = canAcceptInput && !sidebarShown && focused != null
+    // A focused pane that takes no input (#1220) has no keyboard to open.
+    val focusedTakesInput = focused != null && state.takesInput(focused)
+    val canType = keyboardPanes.isNotEmpty() && focusedTakesInput
+    val canAutoOpen = canAcceptInput && !sidebarShown && focusedTakesInput
     var initialKeyboardHandled by remember(conn) { mutableStateOf(false) }
     LaunchedEffect(canAutoOpen) {
         if (canAutoOpen && !initialKeyboardHandled) {
@@ -1396,6 +1407,9 @@ internal fun Workspace(
                             val linkTaps = remember(linkContext, files) {
                                 LinkTaps { c, block, tapped, notAFile ->
                                     fun remote() = app.activeRemote?.label?.ifEmpty { null } ?: "the remote"
+                                    // A file is downloaded, and a loopback link forwarded, through a shell of Rex's terminal
+                                    // (#1220): on a pane of another creator either tap is the pane's, as one on no link is.
+                                    val shell = c.state.shellBlock(block)
                                     // The remote's loopback: forwarded to the phone first, then opened there. A new forward
                                     // lets every app on this phone reach that port of the remote, so it asks first (#28).
                                     fun forward(link: LoopbackLink, hidden: Boolean) {
@@ -1412,20 +1426,21 @@ internal fun Workspace(
                                             is LinkTap.Ask -> linkQuestion = LinkQuestion(linkQuestionTitle(tap), linkQuestionText(tap)) {
                                                 openTerminalLink(linkContext, c, tap.uri)
                                             }
-                                            is LinkTap.File -> files.open(c, block, tap.target, notAFile)
+                                            is LinkTap.File -> if (shell) files.open(c, block, tap.target, notAFile) else notAFile()
                                             // A `rex://` link: Velo opens it, or says that it does not; no other app is asked for it (#860).
                                             is RexTap -> openRexTap(c, tap, settings = { onSettings(it) },
                                                 session = { launches.open(it.url(), LaunchKind.RexSession) }) { launches.open(it, LaunchKind.RexTab) }
-                                            is LinkTap.Forward -> forward(tap.link, hidden = false)
+                                            is LinkTap.Forward -> if (shell) forward(tap.link, hidden = false) else notAFile()
                                             // The terminal did not show where it goes: the question does, and Open goes on as for a shown link.
                                             is LinkTap.Hidden -> when (val then = tap.then) {
                                                 is LinkTap.Open -> linkQuestion = LinkQuestion(hiddenLinkTitle(then), hiddenLinkText(then)) { open(then) }
                                                 is LinkTap.File -> {
+                                                    if (!shell) return notAFile()
                                                     // A link to another machine's file is no file here, as for a shown one.
                                                     val path = remoteFilePath(then.target, remoteNames(c.url)) ?: return notAFile()
                                                     linkQuestion = LinkQuestion(HIDDEN_FILE_TITLE, hiddenFileText(path, remote())) { open(then) }
                                                 }
-                                                is LinkTap.Forward -> forward(then.link, hidden = true)
+                                                is LinkTap.Forward -> if (shell) forward(then.link, hidden = true) else notAFile()
                                                 else -> open(then)
                                             }
                                         }
@@ -1619,7 +1634,7 @@ internal fun Workspace(
                             // a file as its upload, text through the paste question. An armed modifier waits for a key.
                             val block = input.target()
                             if (block != null && input.connection === conn && input.workspaceAcceptsInput && conn.connected)
-                                pasteClipboardIntoPane(fileContext, input, conn, block)
+                                pasteIntoPane(fileContext, input, conn, block)
                         } else if (!input.finishBarComposition()) {
                             // A composition that was a paste waits for its question; the key waits with it, unsent.
                             val code = KEY_CODES[k]
@@ -1867,6 +1882,7 @@ internal fun Workspace(
             canClearTerminal = live.canClearTerminal,
             canResetTerminal = live.canResetTerminal,
             canUploadToShellFolder = connected && state.canUploadToShellFolder,
+            shellPane = pane == null || live.shellBlock(pane),
         )
         fun textSize(scale: (Float) -> Float) { pane?.let { conn.textSize(it, scale) } }
         fun runAcrossRemote(action: PaletteAction) = runAcrossRemoteAction(
@@ -1894,6 +1910,9 @@ internal fun Workspace(
             newSession = { remote -> app.connectionOf(remote)?.op("newSession") },
         )
         fun run(action: PaletteAction) {
+            // Read at the run (#1220): a command that works through Rex's terminal alone does not reach a pane of
+            // another creator, though the list was drawn before the focus moved to one.
+            if (action.needsShell && pane?.let { conn.state.shellBlock(it) } != true) return
             when (action) {
                 is PaletteAction.GoToRemote -> {
                     if (action.remote != activeRemote) notification?.leave?.invoke()
@@ -1980,7 +1999,7 @@ internal fun Workspace(
             // Only the move to the other side: the side the rail is on now is no command.
             PaletteCommand(moveRailCommand(railOnLeft), run = ::onFlipRail),
             PaletteCommand(ShowTabOverview, state.windows.isNotEmpty()) { overview.open() },
-        ) + listOfNotNull(if (terminalKeyboardAllowed && focused != null && focused in terminalPanes) {
+        ) + listOfNotNull(if (terminalKeyboardAllowed && focused != null && focused in terminalPanes && focusedTakesInput) {
             PaletteCommand(if (terminalKeyboardBeforePalette) "Hide Keyboard" else "Show Keyboard") {
                 if (terminalKeyboardBeforePalette) imeRestore?.suppressRestore()
                 paletteImeRequest = !terminalKeyboardBeforePalette
@@ -2034,8 +2053,9 @@ internal fun Workspace(
     }
     resetting?.let { block ->
         // Asked about the pane chosen in the palette. Once that pane is gone from the shown tab, the
-        // remote is down or its server cannot reset after all, the question ends unsent.
-        if (block !in visiblePanes || !connected || !conn.state.canResetTerminal) {
+        // remote is down or its server cannot reset after all, the question ends unsent; so for a pane
+        // that is no shell of Rex's terminal (#1220).
+        if (block !in visiblePanes || !connected || !conn.state.canResetTerminal || !conn.state.shellBlock(block)) {
             LaunchedEffect(block) { if (resetting == block) resetting = null }
         } else {
             ResetTerminalDialog(onDismiss = { resetting = null }) { conn.op("resetTerminal", "block" to block) }
@@ -2089,12 +2109,14 @@ internal fun Workspace(
             input.pasteAnswered()
             return true
         }
-        // Asked about the pane it was typed into: once that pane takes no keys, the question ends unsent.
-        if (asked.conn !== conn || asked.block !in keyboardPanes) LaunchedEffect(asked) { end() }
+        // Asked about the pane it was typed into: once that pane takes no keys, the question ends unsent; so once its
+        // plugin cannot run (#1220).
+        if (asked.conn !== conn || asked.block !in keyboardPanes || !asked.conn.steady.takesInput(asked.block)) LaunchedEffect(asked) { end() }
         else VeloDialog(asked.title, { end() }, confirmText = "Paste", focusCancel = true, text = PasteRunsLinesText, onConfirm = {
             // Read again at the tap: the pane may have gone from the shown tab since the dialog was drawn.
             val live = asked.conn.state
-            val shown = !paneInputPaused(live.status) && shownWindow(live)?.let { asked.block in keyboardPaneBlocks(it) } == true
+            val shown = !paneInputPaused(live.status) && shownWindow(live)?.let { asked.block in keyboardPaneBlocks(it) } == true &&
+                live.takesInput(asked.block)
             // A pane a notification opened takes keys only while that notification allows it, as typed keys do.
             if (end() && shown && app.active === asked.conn && notification?.canUsePane() != false) {
                 input.sendPanePaste(asked.conn, asked.block, asked.text, confirmed = true)
