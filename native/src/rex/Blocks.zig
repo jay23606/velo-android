@@ -1302,6 +1302,8 @@ test "Rex Blocks: a service this run made is closed unless another client owns i
         .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\",\"placement\":\"detached\"}", .err = null, .created = true },
         // A server that leaves `placement` out says nothing of it.
         .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\"}", .err = null, .created = true },
+        // A server that says nothing of the owner does not name another client: still this run's.
+        .{ .listed = "{\"block_id\":\"b\",\"placement\":\"detached\"}", .err = null, .created = true },
         // Listed in a form this run cannot use: refused, and still closed with the run.
         .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\",\"placement\":\"tiled\"}", .err = error.Unavailable, .created = true },
         .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\",\"availability\":{\"state\":\"unavailable\"}}", .err = error.Unavailable, .created = true },
