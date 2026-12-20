@@ -154,6 +154,8 @@ cards and compact category list. Child menus and dialogs, the terminal search pa
 keep their own colours. Tint defaults to on when no choice was saved; a saved off choice survives an upgrade. The
 other appearance's slot is not consulted.
 
+Start and the drawn splash keep their branded Dark colours. In a tinted page a terminal sample or a keycap still shows its own colours; the surrounding card or strip follows its surface's palette. Program tiles and minimap marks retain their icon and state colours while their surroundings can be tinted. Android draws the input method, permission UI and transient system bars; the app requests bar icon contrast for the surface beneath them.
+
 The fills (`surface`, `selected`, `glass`, `glassSelected`, `raised`) and the hairline edges (`glassEdge`, `selectedEdge`)
 keep the lightness they have in the standard Light or Dark palette, so the steps between surfaces stay (the backdrop a
 step below the sidebar, both below the pane header), and take the hue and chroma of the look's Background, lowered only
@@ -872,7 +874,7 @@ The two appearances were checked on devices for #1107 on 19 and 20 December 2026
 | Launch window | The system splash on `velo_splash_background`, `#0B0C11` in every choice | The theme's `velo_window_background` by the system's night mode: `#F0F2F6` on a light system, also when Dark is chosen |
 | Workspace `backdrop`, `sidebar`, `chrome` and the Settings `sheet` | The palette of the resolved choice at every Fold8 posture on the phone, at a cold start, after a live switch and across the fold emulator's hinge | The same on the virtual displays |
 | Start screen and drawn splash | The dark sidebar's colours in both | The same |
-| System bars | Seen once, on the fold emulator's own display while the app launched in Light: dark icons on the Light workspace. Velo hides both bars after launch and a virtual display has none, so the bars are not verified per choice | Not verified |
+| System bars | Hidden after launch. On API 35, a swipe-in showed a dark gesture handle in Light and a light one in Dark, and white status glyphs over the system's darkened strip | On API 30 a swipe-in showed white status glyphs over the system's darkened strip. Visible navigation-indicator contrast was not verified |
 | Keyboard | The input method's own theme, never these tokens | The input method's own theme, never these tokens |
 
 The workspace and sheet colours are therefore device-verified for both appearances; `light.toml`'s reference measurements stay what they were.
