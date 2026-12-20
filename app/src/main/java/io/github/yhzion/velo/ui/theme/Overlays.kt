@@ -545,8 +545,8 @@ fun DialogSurface(
                 // A dialog with fields gives its confirming button 28 at each side, a question 24 (DlgAddRemote and Overlays boards).
                 DialogButton(
                     confirmText, onConfirm, gate.then(confirmFocus).part("confirm"),
-                    fill = if (destructive) VeloTheme.colors.sheet.danger else c.accent,
-                    label = if (destructive) VeloTheme.colors.sheet.onDanger else c.onAccent, enabled = confirmEnabled,
+                    fill = if (destructive) VeloTheme.standardSheet.danger else c.accent,
+                    label = if (destructive) VeloTheme.standardSheet.onDanger else c.onAccent, enabled = confirmEnabled,
                     padding = if (content != null) VeloTheme.medium(28.dp) else VeloTheme.space.s24,
                 )
             }

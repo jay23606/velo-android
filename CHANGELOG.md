@@ -4,9 +4,9 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
-### Fixed
+### Changed
 
-- With Tint with theme on in Dark, the tab title strip below the panes takes the active terminal look’s tint instead of staying black.
+- Tint with theme is on by default unless you turned it off. The terminal look now also tints Settings pages and the modal header.
 
 ## 2.50.0 - 2026-12-20
 
