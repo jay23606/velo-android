@@ -54,7 +54,7 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, back: () -> Unit) 
         "Rex Audio", ::leave, "Stop all", { mic.stop(); speaker.stop() }, cancelText = "Back", text = panel.target,
         confirmEnabled = mic.running || speaker.running, focusCancel = true
     ) {
-        BlockNote("Only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send.")
+        BlockNote("Audio runs only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send.")
         if (options.microphone) AudioControl(panel, mic, true, !asking) {
             if (!context.canRecord()) {
                 asking = true

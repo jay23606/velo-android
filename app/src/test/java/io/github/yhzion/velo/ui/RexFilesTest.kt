@@ -319,6 +319,23 @@ class RexFilesTest {
     }
 
     @Test
+    fun aSendWithAFolderAndNoItemSaysWhatIsMissing() {
+        open("""{"send":true}""", safeFolder = true)
+        openPanel("Send to Remote…")
+        compose.onNode(hasSetTextAction()).performTextInput("/tmp")
+        waitFor("Choose a file or folder to send.")
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        pickFile("notes".byteInputStream())
+        compose.waitUntil(10_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.onAllNodesWithText("Choose a file or folder to send.")
+                .fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isEmpty()
+        }
+        compose.onNodeWithText("Send").assertIsEnabled()
+    }
+
+    @Test
     fun aPickThatEndsAfterItsSessionWentAwayNamesTheChangeAndKeepsNoItem() {
         open("""{"send":true}""")
         openPanel("Send to Remote…")
