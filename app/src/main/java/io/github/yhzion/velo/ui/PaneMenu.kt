@@ -36,6 +36,8 @@ import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.R
 import io.github.yhzion.velo.core.BlockInfo
 import io.github.yhzion.velo.core.WindowInfo
+import io.github.yhzion.velo.core.shellBlock
+import io.github.yhzion.velo.core.takesInput
 import io.github.yhzion.velo.ui.theme.MenuDivider
 import io.github.yhzion.velo.ui.theme.MenuItem
 import io.github.yhzion.velo.ui.theme.VeloDialog
@@ -52,7 +54,9 @@ private class PasteAsked(val title: String, val text: String)
  * moves the pane out as the overview's New Tab card does, so that its notice and Undo follow.
  * Forward Port… only closes the menu: [onForwardPort] opens the workspace's dialog for the pane.
  * [onCloseOthers] asks before the tab's other panes close (#663). [onRename] opens the dialog that names the pane
- * (#665); without it the menu has no Rename Pane….
+ * (#665); without it the menu has no Rename Pane…. A pane of another creator than Rex's terminal (#1220) has none of
+ * what works through that creator alone: Compose…, Forward Port… ([needsShell]) and Pane notifications…. Its Paste
+ * takes text alone, asked about as a terminal without bracketed paste is, and none while its plugin is unavailable.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,11 +80,12 @@ internal fun PaneMenu(
     val muted = mutedTabs.isMuted(conn.url, window.id)
     val canCompose = expanded && session != null && conn.steady.showsComposerPane(session, block)
     val paneRow = if (expanded && session != null) window.paneRow(conn.steady, session, block) else null
+    val shell = conn.steady.shellBlock(block)
     // Kept by the menu, which stays open (unseen) while it asks; closing the menu, or another pane, ends the question.
     var pasteAsked by remember(block, expanded) { mutableStateOf<PasteAsked?>(null) }
     // Every action changes or reads the panes, so it follows the compact rule; Close only opens its dialog.
     fun act(f: () -> Unit) = showing { onDismiss(); f() }()
-    fun run(action: PaneAction) = when (action) {
+    fun perform(action: PaneAction) = when (action) {
         is PaneSplit, PaneAction.Float, PaneAction.Dock, PaneAction.RestoreInNewTab, PaneAction.NewFloating,
         PaneAction.Minimize, PaneAction.Zoom, PaneAction.Restore -> act { runPaneLayoutAction(action, block, conn::op, onClose, onAutoSplit) }
         // On the tab, not the pane: the core works the ratios out from the tab's layout (#324).
@@ -106,11 +111,12 @@ internal fun PaneMenu(
         // What the keyboard composes goes first ([TerminalInputView.finishCompositionBeforePaste]); a keyboard
         // paste that waits for its question keeps the pane, and the menu only closes.
         PaneAction.Paste -> if (beforePaste()) onDismiss() else {
-            // A file another app copied goes as the toolbar's Paste sends it (#109); a text clip as before.
+            // A file another app copied goes as the toolbar's Paste sends it (#109); a text clip as before. A pane of
+            // another creator takes no upload (#1220): it is told so, and nothing is sent.
             val file = clipboardFile(context)
-            if (file != null) act { pasteClipboardFile(context, conn, block, file) } else {
+            if (file != null) act { pasteFileIntoPane(context, conn, block, file) } else {
                 val text = clipboardText(context)
-                val title = pasteQuestion(text, conn.bracketedPaste(block))
+                val title = pasteQuestion(text, conn.pastesBracketed(block))
                 if (title != null) pasteAsked = PasteAsked(title, text)
                 else act { if (text.isNotEmpty()) conn.paste(block, text, confirmed = false) }
             }
@@ -124,10 +130,19 @@ internal fun PaneMenu(
         PaneAction.Close -> { onDismiss(); runPaneLayoutAction(action, block, conn::op, onClose, onAutoSplit) }
         PaneAction.CloseOthers -> { onDismiss(); onCloseOthers(window.id, block) }
     }
+    fun run(action: PaneAction) {
+        // Read at the tap (#1220): a menu drawn a moment before the pane's state changed does not reach a pane that
+        // no longer takes the item. It only closes.
+        if (action.needsShell && !conn.state.shellBlock(block) || action == PaneAction.Paste && !conn.state.takesInput(block)) onDismiss()
+        else perform(action)
+    }
     pasteAsked?.let { asked ->
-        // Asked while connected: a connection lost meanwhile has nothing to paste into.
-        VeloDialog(asked.title, onDismiss, confirmText = "Paste", focusCancel = true, onConfirm = { act { conn.paste(block, asked.text, confirmed = true) } },
-            text = PasteRunsLinesText, confirmEnabled = conn.connected)
+        // Asked while connected: a connection lost meanwhile has nothing to paste into, nor has a pane whose plugin
+        // became unavailable (#1220); either is read again at the tap.
+        val takes = conn.connected && conn.steady.takesInput(block)
+        VeloDialog(asked.title, onDismiss, confirmText = "Paste", focusCancel = true, onConfirm = {
+            act { if (conn.connected && conn.state.takesInput(block)) conn.paste(block, asked.text, confirmed = true) }
+        }, text = PasteRunsLinesText, confirmEnabled = takes)
     }
     VeloMenu(expanded && pasteAsked == null, onDismissRequest = onDismiss, anchor = if (keyboard) ({ null }) else null, keepImeTarget = true,
         modifier = if (keyboard) Modifier.dismissWithEscape(onDismiss) else Modifier,
@@ -144,7 +159,8 @@ internal fun PaneMenu(
             canMoveToTab = onMoveToTab != null && showsMoveHandle(conn.steady.windows), canStash = canStash(window, block),
             tiledPanes = window.layout?.blocks()?.size ?: 0, tabZoomed = window.zoomed != null, unread = unread, muted = muted,
             tunnels = conn.steady.canForwardPorts(), otherPanes = otherPanes(window, block)?.size ?: 0,
-            canRename = onRename != null, canNewFloating = conn.steady.canNewFloating)
+            canRename = onRename != null, canNewFloating = conn.steady.canNewFloating,
+            shell = shell, available = conn.steady.takesInput(block))
         Text("Split", Modifier.padding(horizontal = VeloTheme.sizes.rowPadding), style = VeloTheme.type.caption)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             for (direction in listOf(PaneSplit.Left, PaneSplit.Right, PaneSplit.Above, PaneSplit.Below, PaneSplit.Auto)) {
@@ -168,7 +184,8 @@ internal fun PaneMenu(
         MenuItem("Copy mode", { act { onCopyMode(block) } }, icon = Icons.Default.ContentCopy, enabled = connected)
         MenuItem("Find in Pane…", { act { onFind(block) } }, icon = Icons.Default.Search,
             enabled = connected)
-        MenuItem("Pane notifications…", { onDismiss(); onNotifications(block) }, icon = Icons.Default.Notifications,
+        // A pane's notifications follow what Rex's terminal reports of its programs (#1220).
+        if (shell) MenuItem("Pane notifications…", { onDismiss(); onNotifications(block) }, icon = Icons.Default.Notifications,
             enabled = connected)
         val closes = items.filter { it.action == PaneAction.Close || it.action == PaneAction.CloseOthers }
         if (closes.isNotEmpty()) MenuDivider()

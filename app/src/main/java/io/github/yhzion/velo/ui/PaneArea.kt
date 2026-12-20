@@ -6,6 +6,7 @@ import android.content.Context
 import android.view.View
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -46,6 +48,8 @@ import io.github.yhzion.velo.core.FloatingLayer
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
+import io.github.yhzion.velo.core.shellBlock
+import io.github.yhzion.velo.core.takesInput
 import io.github.yhzion.velo.ui.theme.ButtonKind
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.glass
@@ -161,6 +165,35 @@ internal fun InputPausedCapsule(mark: ConnectionMark, icon: String, modifier: Mo
             Text(inputPausedText(mark), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 color = VeloTheme.surface.onGlass, style = VeloTheme.type.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** What a pane whose plugin the server says cannot run now shows over its place, when the server gave no words (#1220). */
+internal const val PaneUnavailableText = "This pane is not available right now."
+
+/** The words of [PaneUnavailableCover]: the server's own [reason], else [PaneUnavailableText]. */
+internal fun paneUnavailableText(reason: String): String = reason.trim().ifEmpty { PaneUnavailableText }
+
+/**
+ * Over the place of a pane whose plugin the server says cannot run now (#1220): its words on the glass card of the
+ * paused panes' cover ([InputPausedCover]), in the pane and not in a dialog. The pane keeps its place, and its handle
+ * and grip, drawn after this, stay above it. On the workspace a screen reader hears the words once, as they come, and
+ * a tap only selects the pane ([onTap]): the pane takes no click, key or paste. A preview says nothing and takes no
+ * touch, as its pane does.
+ */
+@Composable
+private fun BoxScope.PaneUnavailableCover(reason: String, radius: Dp, preview: Boolean, onTap: () -> Unit) {
+    val sizes = VeloTheme.sizes
+    val tap by rememberUpdatedState(onTap)
+    val touch = if (preview) Modifier.clearAndSetSemantics {} else Modifier.pointerInput(Unit) { detectTapGestures { tap() } }
+    Box(Modifier.matchParentSize().clip(rounded(radius)).background(VeloTheme.colors.scrim).then(touch).testTag("pane-unavailable"),
+        contentAlignment = Alignment.Center) {
+        Text(paneUnavailableText(reason),
+            Modifier.padding(sizes.overlayMargin).widthIn(max = 360.dp).glass(rounded(VeloTheme.radii.card))
+                .padding(horizontal = sizes.rowPadding, vertical = sizes.menuPadding)
+                .then(if (preview) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }),
+            color = VeloTheme.surface.onGlass, style = VeloTheme.type.body, textAlign = TextAlign.Center,
+            maxLines = 4, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -577,7 +610,11 @@ private fun PaneCard(
     val selectionChanged = LocalPaneSelectionChanged.current
     val paneSearch = LocalPaneSearch.current
     var reading by remember(conn, block, preview) { mutableStateOf(false) }
-    val label = (paneLabel(tabBlocks(window), block) ?: "Pane") + if (focused) ", input target" else ""
+    // What the server says of the pane's plugin that cannot run now (#1220): read in a derived state, so that a new
+    // title or report of the tab does not compose the card again.
+    val unavailable by remember(conn, block) { derivedStateOf { conn.steady.blocks[block]?.unavailableReason } }
+    // A pane that takes no input is not the input target, though it keeps the focus for the layout's commands.
+    val label = (paneLabel(tabBlocks(window), block) ?: "Pane") + if (focused && unavailable == null) ", input target" else ""
     if (reading && !preview) {
         TerminalReader(conn, block, label) { reading = false }
     }
@@ -614,35 +651,36 @@ private fun PaneCard(
                 // Before the block: a view never tells the core "shown" for a pane that is a preview.
                 v.onArrivalSwaps = { arrivedAt = it }
                 v.returns = block in returning
-                v.inputTarget = focused && !preview
+                v.unavailable = unavailable != null
+                v.inputTarget = focused && !preview && unavailable == null
                 v.preview = preview
                 v.block = block
                 v.haptics = haptics
-                v.importantForAccessibility = if (preview) View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                v.importantForAccessibility = if (preview || unavailable != null) View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     else View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                v.spokenLabel = if (preview) null else label
+                v.spokenLabel = if (preview || unavailable != null) null else label
                 // The caption's words are read here, in the view's update, so that they change it and compose nothing.
                 // The view keeps them as they were while a screen reader's focus is on it.
-                v.captionWords = if (!preview && focused) captionSaid() else null
-                v.onRead = { reading = true }
+                v.captionWords = if (!preview && focused && unavailable == null) captionSaid() else null
+                v.onRead = { if (unavailable == null) reading = true }
                 v.onFinger = {
                     input.forgetImeContext()
                     onFinger(block)
                 }
                 v.onTap = {
                     onFocus(block)
-                    input.focusAfterPaneTap(focused, tapOpensKeyboard)
+                    if (unavailable == null) input.focusAfterPaneTap(focused, tapOpensKeyboard)
                 }
-                v.onShortTap = fullScreenTap.takeUnless { preview }
-                v.onSelectionChanged = if (preview) null else selectionChanged?.let { changed -> { active -> changed(block, active) } }
+                v.onShortTap = fullScreenTap.takeUnless { preview || unavailable != null }
+                v.onSelectionChanged = if (preview || unavailable != null) null else selectionChanged?.let { changed -> { active -> changed(block, active) } }
                 // The app's run of tap gestures: it counts only on the pane that takes keys.
                 v.taps = input.taps
-                v.onTextFocus = { onFocus(block) }
-                v.onCopySelection = { copyToClipboard(context, conn.selectedText(block)) }
-                v.onLink = { tap, notAFile -> linkTaps.tap(conn, block, tap, notAFile) }
+                v.onTextFocus = { if (unavailable == null) onFocus(block) }
+                v.onCopySelection = { if (unavailable == null) copyToClipboard(context, conn.selectedText(block)) }
+                v.onLink = { tap, notAFile -> if (unavailable == null) linkTaps.tap(conn, block, tap, notAFile) }
                 v.onPasteSelection = {
                     // A file another app copied goes as Compose's attachment (#109); a text clip as before.
-                    if (input.connection === conn && input.workspaceAcceptsInput && conn.connected) pasteClipboardIntoPane(context, input, conn, block)
+                    if (unavailable == null && input.connection === conn && input.workspaceAcceptsInput && conn.connected) pasteIntoPane(context, input, conn, block)
                 }
             },
             onRelease = { v -> v.block = "" },
@@ -674,6 +712,8 @@ private fun PaneCard(
         // what they drew, and this one shows its screen when its first frame has come. The cover lies over the pane's
         // view, so its stream draws underneath all the while, and lifts without a view made anew.
         if (covered) Box(Modifier.matchParentSize().clip(rounded(radius)).background(VeloTheme.surface.glass).testTag("pane-cover-$block"))
+        // Under the handle and the grip, which keep moving, resizing and opening the menu of the pane in its place (#1220).
+        unavailable?.let { reason -> PaneUnavailableCover(reason, radius, preview) { onFocus(block) } }
         // After the terminal view, so that it lies above it and takes its touches. A preview draws none.
         if (handles != null && !preview) {
             PaneHandle(paneLabel(tabBlocks(window), block) ?: "Pane", haptics, onTap = { handles.onTap(block) }, onLongPress = { handles.onLongPress(block, it) },
@@ -709,4 +749,37 @@ internal fun copyToClipboard(context: Context, value: String) {
 internal fun clipboardText(context: Context): String {
     val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return ""
     return if (clip.itemCount == 0) "" else clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+}
+
+/**
+ * Whether a paste into [block] goes to its program as one bracketed paste ([pasteQuestion]). Only Rex's own terminal
+ * says so of itself; the server of any other pane takes the text as it likes, so it is asked about as a terminal
+ * without bracketed paste is (#1220).
+ */
+internal fun HostConnection.pastesBracketed(block: String): Boolean = state.shellBlock(block) && bracketedPaste(block)
+
+/** Why a file on the clipboard is not pasted into a pane of another creator than Rex's terminal (#1220). */
+internal const val FilePasteNeedsShell = "Only a shell pane takes a pasted file."
+
+/**
+ * [file] sent to [block] of [conn] as Compose's attachment ([pasteClipboardFile]) when the pane is a shell of Rex's
+ * terminal. Any other pane takes no upload (#1220): the notice says so, nothing is sent and [onReadDone] runs at once.
+ */
+internal fun pasteFileIntoPane(context: Context, conn: HostConnection, block: String, file: ClipboardFile, onReadDone: () -> Unit = {}): Boolean {
+    if (conn.state.shellBlock(block)) return pasteClipboardFile(context, conn, block, file, onReadDone)
+    conn.error = FilePasteNeedsShell
+    onReadDone()
+    return false
+}
+
+/**
+ * The clipboard pasted into [block] of [conn] through [input], from the key bar's Paste or a selection's toolbar: only
+ * while the pane takes input (#1220). A shell takes it as [pasteClipboardIntoPane] puts it; any other pane takes a text
+ * clip through the paste question, and no file ([FilePasteNeedsShell]).
+ */
+internal fun pasteIntoPane(context: Context, input: TerminalInputView, conn: HostConnection, block: String) {
+    if (!conn.state.takesInput(block)) return
+    if (conn.state.shellBlock(block)) return pasteClipboardIntoPane(context, input, conn, block)
+    pasteClipboard(clipboardFile(context), { clipboardText(context) }, input::finishCompositionBeforePaste,
+        sendFile = { conn.error = FilePasteNeedsShell }, sendText = { input.pasteTextIntoPane(conn, block, it) })
 }

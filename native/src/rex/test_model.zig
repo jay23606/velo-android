@@ -7,6 +7,7 @@ const model = @import("model.zig");
 const protocol = @import("protocol.zig");
 const float_move = @import("FloatMove.zig");
 const StreamFilter = @import("StreamFilter.zig");
+const block_keys = @import("BlockKeys.zig");
 
 const welcome_json = @embedFile("testdata/welcome.json");
 const bootstrap_json = @embedFile("testdata/bootstrap.json");
@@ -1099,17 +1100,17 @@ test "terminalFormat: area only for the live screen (#624)" {
     , try protocol.terminalFormat(a, "session:a", "block:a", 100, .live_screen));
 }
 
-test "hello: under 512 bytes, announces api_revision 37 (#624)" {
+test "hello: under 512 bytes, announces the shipped api_revision (#624, #1220)" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
 
     // 37 for terminal.format's area (#624); window transfer still needs only 22.
-    try testing.expectEqual(37, protocol.api_revision);
+    try testing.expectEqual(37, protocol.format_area_revision);
     try testing.expectEqual(22, protocol.transfer_revision);
     const plain = try protocol.hello(a, "0.1.0", null, null);
     try testing.expect(plain.len < 512);
-    try testing.expect(std.mem.find(u8, plain, "\"api_revision\":37") != null);
+    try testing.expect(std.mem.find(u8, plain, std.fmt.comptimePrint("\"api_revision\":{d}", .{protocol.api_revision})) != null);
     const root = try parseValue(a, plain);
     try expectFields(root, &.{ "type", "api_revision", "client" });
     try expectStr(root, "type", "hello");
@@ -1143,9 +1144,9 @@ test "hello: omitted labels preserve the unlabeled wire bytes" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const original =
-        \\{"type":"hello","api_revision":37,"reconnect_token":"resume","client":{"kind":"app","platform":"other","name":"Velo","version":"fixture"}}
-    ;
+    const original = std.fmt.comptimePrint(
+        \\{{"type":"hello","api_revision":{d},"reconnect_token":"resume","client":{{"kind":"app","platform":"other","name":"Velo","version":"fixture"}}}}
+    , .{protocol.api_revision});
     const huge: [512]u8 = @splat('x');
     for ([_]?[]const u8{ null, "", "line\nbreak", "tab\there", "nul\x00here", "del\x7f", "c1\u{85}", "broken\xff", &huge }) |label| {
         try testing.expectEqualStrings(original, try protocol.hello(a, "fixture", "resume", label));
@@ -2344,4 +2345,231 @@ test "every create builder writes the idempotency_key it is given, and only that
         try protocol.createSession(a, null, "ffffffffffffffffffffffffffffffff"),
         "\"idempotency_key\":\"ffffffffffffffffffffffffffffffff\"",
     ) != null);
+}
+
+// ------------------------------------------- blocks of other creators (#1220)
+
+/// A revision-47 view: Rex's own terminal `block:t`, whose `ui` names `terminal`; the file
+/// browser `block:p` of another creator, whose `ui` names a kind Velo does not know before
+/// `terminal`; the speaker `block:s`, which presents no interface; a terminal block `block:e`
+/// whose `ui` is empty; a terminal block `block:m` whose `ui` names only an unknown kind; an older
+/// server's terminal `block:o` with no `ui`; and, in a minimized layer, the browser `block:h`,
+/// unavailable, and the speaker `block:k`, with `ui` naming no terminal.
+const view_with_plugins =
+    \\{"session_id":"session:a","label":"a","revision":3,"active_window_id":"window:w","windows":[
+    \\{"window_id":"window:w","label":"w","focused_block_id":"block:t","layers":[
+    \\{"layer_id":"layer:l","kind":"tiled","bounds":[0,0,1,1],"layout":{"rect":[0,0,1,1],"block_id":"block:t"},"blocks":[
+    \\{"block_id":"block:t","creator_name":"com.superlogical.terminal","label":"shell","ui":["terminal"]},
+    \\{"block_id":"block:p","creator_name":"com.superlogical.fs","label":"browser","ui":["map","terminal"]},
+    \\{"block_id":"block:s","creator_name":"com.superlogical.audio","label":"speaker"},
+    \\{"block_id":"block:e","creator_name":"com.superlogical.terminal","label":"shell","ui":[]},
+    \\{"block_id":"block:m","creator_name":"com.superlogical.terminal","label":"shell","ui":["map"]},
+    \\{"block_id":"block:o","creator_name":"com.superlogical.terminal","label":"shell"}]},
+    \\{"layer_id":"layer:min","state":"minimized","kind":"floating","bounds":[0.1,0.1,0.5,0.5],"blocks":[
+    \\{"block_id":"block:h","creator_name":"com.superlogical.fs","label":"browser","ui":["terminal"],
+    \\"availability":{"state":"unavailable","reason":"plugin_crashed","message":"  the plugin crashed  ","retry_at":"2026-12-20T10:00:00Z"}},
+    \\{"block_id":"block:k","creator_name":"com.superlogical.audio","label":"speaker","ui":["audio"]}]}]}]}
+;
+
+fn drawnBlock(view: model.View, id: []const u8) !model.Block {
+    for (view.windows) |w| for (w.blocks) |b| if (std.mem.eql(u8, b.id, id)) return b;
+    return error.NoSuchBlock;
+}
+
+fn hiddenBlock(view: model.View, id: []const u8) !model.HiddenBlock {
+    for (view.windows) |w| for (w.hidden) |h| if (std.mem.eql(u8, h.id, id)) return h;
+    return error.NoSuchBlock;
+}
+
+test "parseView: a block is drawn as a terminal when its ui names one, and takes terminal methods only of Rex's own creator (#1220)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const view = try model.parseView(a, try parseValue(a, view_with_plugins));
+
+    // Rex's own terminal: drawn as one, and the terminal methods are its.
+    const shell = try drawnBlock(view, "block:t");
+    try testing.expect(shell.terminal and shell.shellApi());
+    // Another creator's block with `terminal` after a kind Velo does not know: drawn as a
+    // terminal all the same, but it takes none of the terminal methods.
+    const browser = try drawnBlock(view, "block:p");
+    try testing.expect(browser.terminal);
+    try testing.expect(!browser.shellApi());
+    try testing.expect(browser.unavailable == null);
+    // No interface at all, or an interface Velo does not know, is no terminal, whichever the creator.
+    const speaker = try drawnBlock(view, "block:s");
+    try testing.expect(!speaker.terminal and !speaker.shellApi());
+    const empty = try drawnBlock(view, "block:e");
+    try testing.expect(!empty.terminal and !empty.shellApi());
+    const unknown = try drawnBlock(view, "block:m");
+    try testing.expect(!unknown.terminal and !unknown.shellApi());
+    // An older server names no `ui`: the creator decides, as before.
+    const older = try drawnBlock(view, "block:o");
+    try testing.expect(older.terminal and older.shellApi());
+
+    // The minimized layer is read the same way, and says what keeps its browser unavailable.
+    const crashed = try hiddenBlock(view, "block:h");
+    try testing.expect(crashed.terminal and !crashed.shellApi());
+    try testing.expectEqualStrings("the plugin crashed", crashed.unavailable.?);
+    const muted = try hiddenBlock(view, "block:k");
+    try testing.expect(!muted.terminal and !muted.shellApi());
+    try testing.expect(muted.unavailable == null);
+}
+
+test "parseView: an unavailable block is told by its message, else its reason, else in plain words (#1220)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cases = [_]struct { availability: []const u8, want: ?[]const u8 }{
+        .{ .availability = "", .want = null },
+        .{ .availability = ",\"availability\":null", .want = null },
+        .{ .availability = ",\"availability\":{\"state\":\"starting\",\"reason\":\"plugin_starting\"}", .want = "plugin_starting" },
+        .{ .availability = ",\"availability\":{\"state\":\"gone_fishing\",\"reason\":\"   \",\"message\":\"\"}", .want = "unavailable" },
+        .{ .availability = ",\"availability\":\"down\"", .want = "unavailable" },
+    };
+    for (cases) |case| {
+        const text = try std.fmt.allocPrint(a,
+            \\{{"session_id":"session:a","windows":[{{"window_id":"window:w","layers":[{{"kind":"tiled",
+            \\"layout":{{"block_id":"block:p"}},"blocks":[{{"block_id":"block:p","creator_name":"com.superlogical.fs","ui":["terminal"]{s}}}]}}]}}]}}
+        , .{case.availability});
+        const view = try model.parseView(a, try parseValue(a, text));
+        const got = (try drawnBlock(view, "block:p")).unavailable;
+        if (case.want) |want| try testing.expectEqualStrings(want, got.?) else try testing.expect(got == null);
+    }
+}
+
+test "stateJson: a pane says terminalUi, terminalApi and unavailableReason only away from Rex's own terminal's defaults (#1220)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const view = try model.parseView(a, try parseValue(a, view_with_plugins));
+    const infos: std.StringHashMapUnmanaged(model.BlockInfo) = .empty;
+    const sessions = [_]model.Session{.{ .id = "session:a", .label = "a", .view = &view }};
+    const text = try model.stateJson(a, .{
+        .status = .connected,
+        .server = "rex.test.example",
+        .sessions = &sessions,
+        .session = "session:a",
+        .view = &view,
+        .blocks = &infos,
+    });
+    const root = try parseValue(a, text);
+    const blocks = model.get(root, "blocks").?;
+    const fields = [_][]const u8{ "terminalUi", "terminalApi", "unavailableReason" };
+
+    // Rex's own terminals, new and old, read as they always did: none of the three.
+    for ([_][]const u8{ "block:t", "block:o" }) |id| {
+        const pane = blocks.object.get(id).?;
+        for (fields) |name| try testing.expect(model.get(pane, name) == null);
+    }
+    // The browser is drawn as a terminal but takes no terminal methods.
+    const browser = blocks.object.get("block:p").?;
+    try testing.expect(model.get(browser, "terminalUi") == null);
+    try testing.expectEqual(false, model.boolean(model.get(browser, "terminalApi")).?);
+    try testing.expect(model.get(browser, "unavailableReason") == null);
+    // The speaker and the terminal block with no terminal interface are neither.
+    for ([_][]const u8{ "block:s", "block:e", "block:m", "block:k" }) |id| {
+        const pane = blocks.object.get(id).?;
+        try testing.expectEqual(false, model.boolean(model.get(pane, "terminalUi")).?);
+        try testing.expectEqual(false, model.boolean(model.get(pane, "terminalApi")).?);
+    }
+    // The minimized browser says why it is unavailable.
+    const crashed = blocks.object.get("block:h").?;
+    try expectStr(crashed, "unavailableReason", "the plugin crashed");
+    try testing.expectEqual(false, model.boolean(model.get(crashed, "terminalApi")).?);
+
+    // A tab's terminalBlocks lists what is drawn as a terminal, not what takes terminal methods.
+    const tab = model.items(model.get(model.items(model.get(root, "sessions"))[0], "tabs"))[0];
+    var listed: std.ArrayList([]const u8) = .empty;
+    for (model.items(model.get(tab, "terminalBlocks"))) |id| try listed.append(a, model.str(id).?);
+    const want = [_][]const u8{ "block:t", "block:p", "block:o", "block:h" };
+    try testing.expectEqual(want.len, listed.items.len);
+    for (want, listed.items) |w, got| try testing.expectEqualStrings(w, got);
+}
+
+test "block.event: a key carries every field client.key names, in its order, and a paste carries its text as it is (#1220)" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // The arrow key a file browser was driven with on a 1.1.0-preview.1 server.
+    try testing.expectEqualStrings(
+        \\{"session_id":"session:a","block_id":"block:p","event":{"type":"key","payload":{"key":"arrow_down","mods":"","consumed_mods":"","text":"","unshifted_codepoint":0,"composing":false,"action":"press"}}}
+    , try protocol.blockKey(a, "session:a", "block:p", .{ .key = "arrow_down", .mods = "", .consumed_mods = "", .text = "", .unshifted_codepoint = 0, .composing = false, .action = "press" }));
+    // Never wrapped in paste marks, and a line break stays one.
+    try testing.expectEqualStrings(
+        \\{"session_id":"session:a","block_id":"block:p","event":{"type":"paste","payload":{"text":"one\ntwo"}}}
+    , try protocol.blockPaste(a, "session:a", "block:p", "one\ntwo"));
+    try testing.expectEqualStrings(
+        \\{"session_id":"session:a","block_id":"block:p","event":{"type":"focus","payload":{"action":"out"}}}
+    , try protocol.blockFocus(a, "session:a", "block:p", false));
+}
+
+test "BlockKeys: Android key events are named as client.key names them (#1220)" {
+    var scratch: block_keys.Scratch = .{};
+    // KEYCODE_DPAD_DOWN, nothing held.
+    var k = block_keys.key(&scratch, 20, 0, 0, "press");
+    try testing.expectEqualStrings("arrow_down", k.key);
+    try testing.expectEqualStrings("", k.mods);
+    try testing.expectEqualStrings("", k.text);
+    try testing.expectEqual(@as(u21, 0), k.unshifted_codepoint);
+    // Shift with KEYCODE_A types `A`: shift is held and is what the layout used; a is what the key types without it.
+    k = block_keys.key(&scratch, 29, 0x1 | 0x40, 'A', "press");
+    try testing.expectEqualStrings("key_a", k.key);
+    try testing.expectEqualStrings("shift", k.mods);
+    try testing.expectEqualStrings("shift", k.consumed_mods);
+    try testing.expectEqualStrings("A", k.text);
+    try testing.expectEqual(@as(u21, 'a'), k.unshifted_codepoint);
+    // Letting it go types nothing.
+    k = block_keys.key(&scratch, 29, 0x1 | 0x40, 'A', "release");
+    try testing.expectEqualStrings("", k.text);
+    try testing.expectEqualStrings("", k.consumed_mods);
+    // Right Ctrl with C, Num Lock on: in the server's order, with the side named last.
+    k = block_keys.key(&scratch, 31, 0x1000 | 0x4000 | 0x200000, 0, "press");
+    try testing.expectEqualStrings("key_c", k.key);
+    try testing.expectEqualStrings("ctrl+num_lock+ctrl_side", k.mods);
+    try testing.expectEqualStrings("", k.text);
+    // A dead key starts a composition and types nothing yet.
+    k = block_keys.key(&scratch, 75, 0, 0x8000_0000 | 0x00B4, "press");
+    try testing.expectEqualStrings("quote", k.key);
+    try testing.expect(k.composing);
+    try testing.expectEqualStrings("", k.text);
+    // A key with no name of its own still types what it types.
+    k = block_keys.key(&scratch, 0, 0, 0xAC00, "press");
+    try testing.expectEqualStrings("unidentified", k.key);
+    try testing.expectEqualStrings("\u{AC00}", k.text);
+    try testing.expectEqualStrings("repeat", block_keys.action(2).?);
+    try testing.expect(block_keys.action(3) == null);
+}
+
+test "BlockKeys: typed text pastes its runs and presses the keys of its control characters, and a terminal sequence is not typable (#1220)" {
+    const text = "ls\r\nx\ty\x7f\x03";
+    try testing.expect(block_keys.typable(text));
+    var steps: block_keys.Typed = .{ .text = text };
+    const Want = union(enum) { text: []const u8, key: struct { []const u8, []const u8 } };
+    const want = [_]Want{
+        .{ .text = "ls" },           .{ .key = .{ "enter", "" } },     .{ .text = "x" }, .{ .key = .{ "tab", "" } },
+        .{ .text = "y" },            .{ .key = .{ "backspace", "" } }, .{ .key = .{ "key_c", "ctrl" } },
+    };
+    for (want) |w| {
+        const step = steps.next() orelse return error.TestExpectedEqual;
+        switch (w) {
+            .text => |expected| try testing.expectEqualStrings(expected, step.text),
+            .key => |named| {
+                try testing.expectEqualStrings(named[0], step.key.key);
+                try testing.expectEqualStrings(named[1], step.key.mods);
+            },
+        }
+    }
+    try testing.expect(steps.next() == null);
+    // Escape alone is the Escape key.
+    try testing.expect(block_keys.typable("\x1b"));
+    var escape: block_keys.Typed = .{ .text = "\x1b" };
+    try testing.expectEqualStrings("escape", escape.next().?.key.key);
+    try testing.expect(escape.next() == null);
+    // Keys a terminal encodes, and controls no key types, are not typed as text.
+    try testing.expect(!block_keys.typable("\x1b[A"));
+    try testing.expect(!block_keys.typable("a\x1bb"));
+    try testing.expect(!block_keys.typable("nul\x00"));
+    try testing.expect(!block_keys.typable("c1\u{85}"));
+    try testing.expect(block_keys.typable("한글 text"));
 }

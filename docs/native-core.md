@@ -378,7 +378,7 @@ pub const Session = struct { id: Id, label: []const u8, view: ?*const View = nul
 /// (a fraction of the window, like `bounds`); each carries the layer's `bounds`, and the
 /// layer's tree goes to `floating_layouts` (#572), unless the layer has neither `bounds` nor
 /// a `rect` at its layout's root (#594): its panes are then drawn each on its own `rect`.
-/// `terminal` = creator_name == "com.superlogical.terminal".
+/// A block offers a terminal when `ui` lists `terminal`; with no `ui`, use the creator name as before.
 pub fn parseView(arena: std.mem.Allocator, value: std.json.Value) !View;
 
 pub const Status = enum { idle, connecting, connected, reconnecting, @"error" };
@@ -454,7 +454,8 @@ pub fn stateJson(gpa: std.mem.Allocator, state: UiState) ![]u8;
 ```zig
 pub const transfer_revision = 22; // session.transfer_window
 pub const format_area_revision = 37; // terminal.format honours area (#624)
-pub const api_revision = format_area_revision; // what the hello announces
+pub const block_ui_revision = 47; // block and flavor terminal UI declarations (#1220)
+pub const api_revision = block_ui_revision; // what the hello announces
 pub fn hello(gpa, version: []const u8, reconnect_token: ?[]const u8, label: ?[]const u8) ![]u8; // < 512 bytes
 pub fn clientLabel(node_name: ?[]const u8, device_name: ?[]const u8, device_model: ?[]const u8) ?[]const u8; // the label the hello names the client by (#640)
 pub fn request(gpa, id: u64, method: []const u8, payload_json: []const u8) ![]u8; // payload_json is a JSON object text
@@ -569,8 +570,8 @@ throwaway client that sent each revision in its hello (evidence in #626).
 
 - The welcome carries two numbers. `api_revision` is the revision this connection runs at: the lower of the revision
   the hello announced and the newest the server supports. `api_server_revision` is the newest the server supports.
-  Velo announces 37 (`protocol.api_revision`, since #624; 22 before), so the welcome's `api_revision` is 37 on an
-  API 37 server and the server's own revision on an older one.
+  Velo announces 47 (`protocol.api_revision`, #1220; 37 since #624, 22 before). The welcome's `api_revision`
+  is 47 on newer servers and the server's own revision on an older one.
   A hello above the server's revision is lowered to the server's (37 and 99 on the API 31 server both gave 31).
 - `server.version` and `server.status` report the server's own `api_revision` (and `api_min_revision`). They do not
   depend on what the hello announced.
@@ -587,6 +588,19 @@ throwaway client that sent each revision in its hello (evidence in #626).
 | 35 | `terminal.input` works: `parts` `text` plus `key` `enter`, and `paste` plus `key` `enter`, each answer `{"bytes_written": N}`. A part of an unknown kind fails with `bad_request` and sends nothing. `area` is still ignored. |
 | 36 | `block_created` and `block_closed` gain `creator_name`, `flavor` and `label`. `block_closed` also gains `reason`: `request` (block.close), `exit` (the program ended), `session` (the session was destroyed). Below 36 `block_closed` is `{block_id}` only. |
 | 37 | `terminal.format` honours `area`: `{"from":{"tag":"active","x":0,"y":0}}` returned the 24 live rows (87 lines, 436 bytes without it). |
+
+On isolated Rex Server 1.1.0-preview.1 (server API 57, #1220), a sweep starting at 37 first received `ui` on the
+file browser block and terminal-capable flavors at 47. In that fixture the welcome changed only its negotiated
+revision, and the observed `server.status`, data-ticket and audio block event shapes did not change after
+normalizing instance IDs and other volatile values. This did not exercise a remote host or a third-party plugin
+crash. `drag` and `drop` first appeared at 49 and are not used by Velo.
+
+`ui` describes rendering, not support for the shell creator's methods. A file browser advertises `ui: ["terminal"]`
+but rejects shell `format`, `resize`, `title`, `write` and `input` calls. Velo uses its terminal stream and generic
+`block.event` instead, and the pane follows the grid size Rex sends. A bootstrap ticket requested for
+`com.superlogical.terminal` does not cover the file browser; the stream obtains one through `data.connect`.
+Shell-only actions are not offered on that pane. An availability change refreshes the view, including when its
+layout revision has not changed, so the pane can show the server's reason and resume with its current UI kind.
 
 Answers measured the same at every revision from 22 to 37: `server.version`, `session.create`, `session.attach`,
 `session.view`, `session.new_window`, `block.close`, `session.destroy`, `session.list`, `session.bootstrap` (shape).
@@ -1402,7 +1416,7 @@ Behaviour:
 
 A create is a request that makes something: `session.create`, `session.new_window`, `session.new_split`, `session.new_layer` and, for a
 forward's dial tunnel, `session.new_block`. Each carries an `idempotency_key` of its own: 16 random bytes in lowercase hex, 32 characters
-(`protocol.createKey`, from `Io.random`). No gate tells a server that knows no key: Velo announces 37, a server below 26 ignores the member,
+(`protocol.createKey`, from `Io.random`). No gate tells a server that knows no key: a server below 26 ignores the member,
 and the request behaves as before.
 
 - `Core.sendCreate` and `Core.sendCreateFor` queue the creates whose answer the person waits for: a new session (`newSession`), a tab

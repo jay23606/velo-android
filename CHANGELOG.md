@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- Velo shows and accepts input in terminal-style blocks from newer Rex servers, including the file browser in Rex Server 1.1.0 Preview.
+
 ### Changed
 
 - When a Velo update is available, its button appears in the sidebar's action group, just before the Activity eye.

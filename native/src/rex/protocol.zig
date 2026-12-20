@@ -1,4 +1,4 @@
-//! Rex control/data protocol (API revision 37): message builders and parsers. No I/O.
+//! Rex control/data protocol (API revision 47): message builders and parsers. No I/O.
 //! Argument names follow the Method Reference of the server's /llms.txt.
 
 const std = @import("std");
@@ -21,9 +21,14 @@ pub const create_key_revision = 26;
 /// `terminal.input` (text and a key in one write) from revision 35; below it, the method fails
 /// with `revision_too_low` and a 31 server has none (#797).
 pub const terminal_input_revision = 35;
+/// From revision 47 a block names the kinds of interface it presents (`ui`) and whether it can
+/// take calls now (`availability`), and `block_availability_changed` says when that changes: a
+/// block of another creator that presents a terminal is drawn and used as one (#1220). Below it
+/// the server leaves both out, and only Rex's own terminals are drawn, as before.
+pub const block_ui_revision = 47;
 /// The revision the hello announces: the highest one a shipped feature uses, and no higher,
 /// because the server changes what it sends to a connection at a higher revision (#626).
-pub const api_revision = format_area_revision;
+pub const api_revision = block_ui_revision;
 pub const control_protocol = "rex.control.v1";
 pub const terminal_subprotocol = "rex.data.terminal.v1";
 pub const terminal_creator = model.terminal_creator;
@@ -1181,6 +1186,87 @@ pub fn mouse(gpa: Allocator, session: Id, block: Id, action: []const u8, x: u16,
         .block_id = block,
         .event = .{ .type = "mouse", .payload = .{ .action = action, .button = "left", .x = x, .y = y } },
     }, .{});
+}
+
+/// A key as `client.key` names it (#1220): `key` is the physical key after its W3C
+/// KeyboardEvent code in snake_case (`key_a`, `arrow_down`), `mods` the modifiers held and
+/// `consumed_mods` those the layout used for `text`, each joined with `+` in the server's order,
+/// `unshifted_codepoint` what the key types without shift (0 for none), and `action` one of
+/// `press`, `release` or `repeat`.
+pub const BlockKey = struct {
+    key: []const u8,
+    mods: []const u8,
+    consumed_mods: []const u8,
+    text: []const u8,
+    unshifted_codepoint: u21,
+    composing: bool,
+    action: []const u8,
+};
+
+/// `block.event` key (#1220): a key straight to a block of another creator, with every field
+/// `client.key` takes, in its order. Lua key bindings never see it, as they never see a key
+/// written to a terminal.
+pub fn blockKey(gpa: Allocator, session: Id, block: Id, key: BlockKey) Allocator.Error![]u8 {
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    b.begin();
+    b.field("session_id", session);
+    b.field("block_id", block);
+    b.key("event");
+    b.begin();
+    b.field("type", "key");
+    b.key("payload");
+    b.begin();
+    b.field("key", key.key);
+    b.field("mods", key.mods);
+    b.field("consumed_mods", key.consumed_mods);
+    b.field("text", key.text);
+    b.fieldValue("unshifted_codepoint", key.unshifted_codepoint);
+    b.fieldValue("composing", key.composing);
+    b.field("action", key.action);
+    b.end();
+    b.end();
+    b.end();
+    return b.finish();
+}
+
+/// `block.event` paste (#1220): `text` as it is. The server frames it for the block's program,
+/// so it is never wrapped in paste marks here.
+pub fn blockPaste(gpa: Allocator, session: Id, block: Id, text: []const u8) Allocator.Error![]u8 {
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    b.begin();
+    b.field("session_id", session);
+    b.field("block_id", block);
+    b.key("event");
+    b.begin();
+    b.field("type", "paste");
+    b.key("payload");
+    b.begin();
+    b.field("text", text);
+    b.end();
+    b.end();
+    b.end();
+    return b.finish();
+}
+
+/// `block.event` focus (#1220): the block got the focus (`in`) or lost it.
+pub fn blockFocus(gpa: Allocator, session: Id, block: Id, in: bool) Allocator.Error![]u8 {
+    var b: Builder = .init(gpa);
+    defer b.deinit();
+    b.begin();
+    b.field("session_id", session);
+    b.field("block_id", block);
+    b.key("event");
+    b.begin();
+    b.field("type", "focus");
+    b.key("payload");
+    b.begin();
+    b.field("action", if (in) "in" else "out");
+    b.end();
+    b.end();
+    b.end();
+    return b.finish();
 }
 
 /// `com.superlogical.terminal.write`: block methods take their own arguments under `args`.
