@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- The APK is 18 MB smaller to download. Android now unpacks Velo's native libraries and code while installing, which takes about 13 MB more storage on the phone.
+
 ### Fixed
 
 - Four-finger spreads and pinches still switch Tab Full Screen when the fingers drift together. Spreading also works beside an open sidebar.

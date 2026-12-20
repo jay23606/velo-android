@@ -121,6 +121,12 @@ android {
     buildFeatures { compose = true }
     // Robolectric reads the merged resources; the fidelity capture tests (docs/fidelity.md) need them.
     testOptions { unitTests { isIncludeAndroidResources = true } }
+    // Velo is installed from its APK, so it is the download that is kept small: the installer extracts the native
+    // libraries and the dex instead of Android mapping them from the APK.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+        dex { useLegacyPackaging = true }
+    }
     sourceSets["main"].assets.directories.add(noticeAssets.get().asFile.path)
     sourceSets["main"].jniLibs.directories.add(layout.buildDirectory.dir("zig/jniLibs").get().asFile.path)
     sourceSets["main"].jniLibs.directories.add(layout.buildDirectory.dir("tailscale/jniLibs").get().asFile.path)
