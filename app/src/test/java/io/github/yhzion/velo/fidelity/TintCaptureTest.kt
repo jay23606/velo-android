@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -55,6 +56,7 @@ import io.github.yhzion.velo.ui.drawn
 import io.github.yhzion.velo.ui.tabOf
 import io.github.yhzion.velo.ui.theme.OverlayLayer
 import io.github.yhzion.velo.ui.theme.OverlayLayerBox
+import io.github.yhzion.velo.ui.theme.SurfaceColors
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
@@ -62,7 +64,6 @@ import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.rootColors
 import io.github.yhzion.velo.ui.theme.veloSizes
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,10 +76,9 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Tint with theme (#1115) in both appearances: the workspace with the sidebar open beside two panes, and Settings ›
- * Interface, whose row switches it. The backdrop and the sidebar are read where only they paint, as the app's root
- * palette has them and, the switch off, as the standard palettes do. Assertions run always, at every device; only the
- * PNG write is gated by -Pvelo.fidelity.out=<dir>, as [TerminalPaletteCaptureTest]'s is.
+ * Tint with theme on the workspace and Settings in both appearances. The backdrop, sidebar, Settings header and
+ * detail are checked against the colors they actually paint while the active slot or switch changes. Only the PNG
+ * writes are gated by -Pvelo.fidelity.out=<dir>.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -173,6 +173,21 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         return pixels("sidebar-toolbar").let { it[it.width / 2, it.height - 1 - under].toArgb() }
     }
 
+    private fun assertPaint(tag: String, color: Color) {
+        val image = pixels(tag)
+        assertTrue("$device $tag does not paint $color", (0 until image.height).any { y ->
+            (0 until image.width).any { x -> image[x, y] == color }
+        })
+    }
+
+    private fun assertSettingsSurface(sheet: SurfaceColors, group: String, label: String) {
+        assertPaint("settings-header", sheet.surface)
+        assertPaint("settings-page-title", sheet.surface)
+        assertPaint("settings-page-title", sheet.text)
+        assertPaint(group, sheet.raised)
+        assertPaint(label, sheet.text)
+    }
+
     /** The backdrop and the sidebar as [colors] has them, once compose is idle. */
     private fun assertSurfaces(colors: VeloColors, what: String) {
         compose.waitForIdle()
@@ -197,14 +212,14 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         fake = FakeSettingsHost(RuntimeEnvironment.getApplication())
         val settings = fake.settings
         fun look(id: String) = terminalPresets.single { it.id == id }
-        // A fresh store has Server colors in both slots and the switch off. Linen goes in the Light slot, the switch goes on.
+        // With no saved choice, tint is on but has nothing to use until a look is applied.
         assertEquals(TerminalPalette.Remote, settings.terminalPalettes.activeFor(PaletteSlot.Light))
         assertEquals(TerminalPalette.Remote, settings.terminalPalettes.activeFor(PaletteSlot.Dark))
-        assertFalse(settings.tintWithTheme)
+        assertTrue(settings.tintWithTheme)
         assertTrue(settings.applyTerminalPalette(PaletteSlot.Light, look("linen")))
-        settings.saveTintWithTheme(true)
         var page by mutableStateOf(Page.Workspace)
-        var appearance by mutableStateOf(AppAppearance(AppColorScheme.Light, isDark = false))
+        val lightAppearance = AppAppearance(AppColorScheme.Light, isDark = false)
+        var appearance by mutableStateOf(lightAppearance)
         compose.setContent {
             when (page) {
                 Page.Workspace -> TintedWorkspace(appearance)
@@ -216,7 +231,7 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         }
 
         // Linen's colors on the light workspace; with the switch off, the same pixels are the standard Light palette's.
-        val light = AppAppearance(AppColorScheme.Light, isDark = false).rootColors(settings)
+        val light = lightAppearance.rootColors(settings)
         assertSurfaces(light, "Linen, tint on")
         assertTrue("Linen's tint changes the light backdrop on $device", light.backdrop.surface != VeloPalettes.light.backdrop.surface)
         assertTrue("Linen's tint changes the light sidebar on $device", light.sidebar.surface != VeloPalettes.light.sidebar.surface)
@@ -227,26 +242,47 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         // The row says what takes the look's colors while the appearance's slot has a look.
         compose.runOnIdle { settings.saveTintWithTheme(true); page = Page.Interface }
         assertInterface(TintCaption)
+        assertTrue(light.sheet.surface != VeloPalettes.light.sheet.surface)
+        assertSettingsSurface(light.sheet, "appearance-interface-group", "appearance-color-scheme-label")
+        assertPaint("appearance-tint-with-theme-switch", light.sheet.switchKnob)
         shot("tint-light-interface")
 
         // Dark still has Server colors in its slot, as a fresh store does: it has no colors to give.
         compose.runOnIdle { appearance = DarkAppearance }
         assertEquals(TerminalPalette.Remote, settings.terminalPalettes.activeFor(PaletteSlot.Dark))
         assertInterface(TintServerColorsNote, enabled = false)
+        assertSettingsSurface(VeloPalettes.dark.sheet, "appearance-interface-group", "appearance-color-scheme-label")
         shot("tint-dark-interface")
+
+        // Open a real detail page, then change both the switch and the appearance without reopening Settings.
+        compose.runOnIdle { appearance = lightAppearance }
+        compose.drawn("workspace-customize-tabs-row").performScrollTo().performClick()
+        compose.drawn("settings-page-title").assertTextEquals("Customize tabs")
+        fun detail(sheet: SurfaceColors) = assertSettingsSurface(sheet, "appearance-icons-group", "appearance-icon-color-label")
+        detail(light.sheet)
+        shot("tint-light-settings-detail")
+        compose.runOnIdle { settings.saveTintWithTheme(false) }
+        detail(VeloPalettes.light.sheet)
+        shot("tint-off-light-settings-detail")
 
         // Harbor's colors on the dark workspace. Its background is near black, which has no room for chroma: the backdrop
         // stays the black it is without a tint, and the sidebar takes the harbor blue.
         compose.runOnIdle {
             assertTrue(settings.applyTerminalPalette(PaletteSlot.Dark, look("harbor")))
-            page = Page.Workspace
+            settings.saveTintWithTheme(true)
+            appearance = DarkAppearance
         }
         val dark = DarkAppearance.rootColors(settings)
+        assertTrue(dark.sheet.surface != VeloPalettes.dark.sheet.surface)
+        detail(dark.sheet)
+        shot("tint-dark-settings-detail")
+        compose.runOnIdle { page = Page.Workspace }
         assertSurfaces(dark, "Harbor, tint on")
         assertTrue("Harbor's tint changes the dark sidebar on $device", dark.sidebar.surface != VeloPalettes.dark.sidebar.surface)
         shot("tint-dark-workspace")
         compose.runOnIdle { settings.saveTintWithTheme(false) }
         assertSurfaces(VeloPalettes.dark, "Harbor, tint off")
+        shot("tint-off-dark-workspace")
     }
 
     companion object {

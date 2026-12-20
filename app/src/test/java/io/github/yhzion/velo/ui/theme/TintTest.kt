@@ -31,7 +31,7 @@ private fun opaque(rgb: Int) = Color(0xFF000000.toInt() or rgb)
 /** How far apart two hues in radians are, the short way round. */
 private fun hueGap(a: Double, b: Double): Double = (abs(a - b) % (2 * Math.PI)).let { minOf(it, 2 * Math.PI - it) }
 
-/** Tint with theme (#1115): the workspace groups of a palette under the terminal look of the appearance's slot. */
+/** Tint with theme (#1115) under the terminal look of the appearance's slot. */
 class TintTest {
     private fun look(id: String) = terminalPresets.single { it.id == id }
     private val lightLooks = listOf("linen", "glacier", "petal", "paper").map(::look)
@@ -51,7 +51,7 @@ class TintTest {
         it[TerminalRole.Cursor.ordinal] = cursor
     }
 
-    private val groups = listOf("backdrop", "sidebar", "chrome", "settingsNav")
+    private val groups = listOf("backdrop", "sidebar", "chrome", "settingsNav", "sheet")
     private val fills = listOf("surface", "selected", "glass", "glassSelected", "raised")
 
     private fun base(look: TerminalPalette) = if (look.isLight) VeloPalettes.light else VeloPalettes.dark
@@ -60,7 +60,9 @@ class TintTest {
         "backdrop" -> colors.backdrop
         "sidebar" -> colors.sidebar
         "chrome" -> colors.chrome
-        else -> colors.settingsNav
+        "settingsNav" -> colors.settingsNav
+        "sheet" -> colors.sheet
+        else -> error("Unknown surface $name")
     }
 
     private fun SurfaceColors.role(name: String): Color = when (name) {
@@ -110,6 +112,13 @@ class TintTest {
             val onGlass = if (name != "backdrop") listOf(c.glass) else emptyList()
             for ((what, mark) in listOf("accent" to c.accent, "ok" to c.ok, "warning" to c.warning, "danger" to c.danger, "focus" to c.focus)) {
                 for (fill in listOf(c.surface, c.selected, c.raised) + onGlass) need(what, mark, fill, TintMarkFloor)
+            }
+            if (name == "sheet") {
+                for (fill in listOf(c.surface, c.glass, c.glassSelected)) need("supporting label", c.textOnRaised, fill, TintTextFloor)
+                need("error label", c.dangerText, c.glass, TintTextFloor)
+                need("error ring", c.danger, c.glassSelected, TintMarkFloor)
+                need("focus ring", c.focus, c.glassSelected, TintMarkFloor)
+                need("switch thumb", c.switchKnob, c.accent, TintMarkFloor)
             }
         }
         colors.paneFocus.compositeOver(colors.backdrop.surface).let { over ->
@@ -300,11 +309,10 @@ class TintTest {
         assertEquals(sidebar.onAccent, sidebar.sliderKnob)
     }
 
-    @Test fun theSheetTheOverlaysTheSearchAndTheMarksStay() {
+    @Test fun theOverlaysTheSearchAndTheMarksStay() {
         val look = look("harbor")
         val plain = VeloPalettes.dark.withTerminalLook(look)
         val tinted = plain.withTint(look)
-        assertEquals(plain.sheet, tinted.sheet)
         assertEquals(plain.overlay, tinted.overlay)
         assertEquals(plain.overlayAnchor, tinted.overlayAnchor)
         assertEquals(plain.overlayLight, tinted.overlayLight, 0f)

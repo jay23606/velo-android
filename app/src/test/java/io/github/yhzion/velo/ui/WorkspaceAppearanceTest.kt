@@ -175,23 +175,41 @@ class WorkspaceAppearanceTest {
         }
     }
 
-    /** #1113: the caption under the panes lies on the backdrop, so its ink is the appearance's, not Dark's. */
-    @Test fun thePaneCaptionReadsOnTheBackdropInBothAppearances() {
+    @Test fun thePaneCaptionPaintsDarkTintWithoutChangingTheWorkspaceBackdrop() {
+        val light = AppAppearance(AppColorScheme.Light, isDark = false)
+        val dark = AppAppearance(AppColorScheme.Dark, isDark = true)
+        val linen = terminalPresets.single { it.id == "linen" }
+        val harbor = terminalPresets.single { it.id == "harbor" }
+        val tinted = dark.rootColors(harbor, tint = true)
+        val cases = listOf(
+            Triple("Dark / Harbor", tinted, tinted.chrome),
+            Triple("Dark / tint off", dark.rootColors(harbor, tint = false), VeloPalettes.dark.backdrop),
+            Triple("Dark / Server colors", dark.rootColors(TerminalPalette.Remote, tint = true), VeloPalettes.dark.backdrop),
+            Triple("Light / Linen", light.rootColors(linen, tint = true), light.rootColors(linen, tint = true).backdrop),
+            Triple("Light / tint off", light.rootColors(linen, tint = false), VeloPalettes.light.backdrop),
+        )
+        assertEquals(Color.Black, tinted.backdrop.surface)
+        assertNotEquals(tinted.backdrop.surface, tinted.chrome.surface)
+        var compact by mutableStateOf(false)
         val tab = TabInfo("w", label = "build", program = "zsh", panes = 1)
         val row = sessionGroups(UiState(status = "connected", sessions = listOf(SessionInfo("s", tabs = listOf(tab)))), false, emptySet(), false, "")
             .single().rows.single()
         compose.setContent {
             VeloTheme(colors = colors) {
-                Box(Modifier.width(360.dp).background(colors.backdrop.surface)) {
-                    PaneCaption(row, connected = true, ActivityReadState(), host = "studio")
+                Box(Modifier.width(360.dp).background(colors.backdrop.surface).testTag("caption-slot")) {
+                    PaneCaption(row, connected = true, ActivityReadState(), host = "studio", modifier = captionSlot(6.dp), compact = compact)
                 }
             }
         }
-        for (palette in listOf(VeloPalettes.dark, VeloPalettes.light)) {
-            compose.runOnIdle { colors = palette }
-            val drawn = pixels("pane-caption-title")
-            assertTrue("${palette.dark} caption ink", palette.textOnRaised.toArgb() in drawn)
-            assertTrue("${palette.dark} caption on the backdrop", contrast(palette.textOnRaised, palette.backdrop.surface) >= 4.5f)
+        for (narrow in listOf(false, true)) for ((label, palette, caption) in cases) {
+            compose.runOnIdle { colors = palette; compact = narrow }
+            val what = "$label, compact=$narrow"
+            val image = compose.onNodeWithTag("pane-caption", useUnmergedTree = true).captureToImage().toPixelMap()
+            assertEquals("$what title fill", caption.surface, image[image.width - 2, image.height / 2])
+            val slot = compose.onNodeWithTag("caption-slot", useUnmergedTree = true).captureToImage().toPixelMap()
+            assertEquals("$what backdrop above the title", palette.backdrop.surface, slot[slot.width / 2, 1])
+            assertTrue("$what caption ink", caption.textOnRaised.toArgb() in pixels("pane-caption-title"))
+            assertTrue("$what caption contrast", contrast(caption.textOnRaised, caption.surface) >= 4.5f)
         }
     }
 

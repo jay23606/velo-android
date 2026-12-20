@@ -196,8 +196,9 @@ private class Tint(look: TerminalPalette) {
     /**
      * [base] under the look. [glassText] says whether the group writes text on its glass controls; the backdrop's discs
      * carry glyphs only, so there nothing is asked of them.
+     * [settingsControls] covers the sheet's unselected labels on glass and its switch thumb on the accent.
      */
-    fun group(base: SurfaceColors, glassText: Boolean = true): SurfaceColors {
+    fun group(base: SurfaceColors, glassText: Boolean = true, settingsControls: Boolean = false): SurfaceColors {
         val accent = accentFor(base)
         val surface = fill(base.surface)
         val selected = fill(base.selected)
@@ -206,6 +207,7 @@ private class Tint(look: TerminalPalette) {
         val glassSelected = fill(base.glassSelected)
         val onGlassGrounds = if (glassText) listOf(glass, glassSelected) else emptyList()
         val behind = listOf(surface, selected, raised) + if (glassText) listOf(glass) else emptyList()
+        val controlGrounds = if (settingsControls) behind + glassSelected else behind
         val divider = nearest(filled(base.divider.toArgb()), listOf(surface, selected, raised).map { Floor(it, TintDividerFloor) }).argb
         val text = reading(ink, inkSide, textFloors(listOf(surface, selected, raised))).argb
         val onGlass = if (glassText) reading(ink, inkSide, textFloors(onGlassGrounds)).argb else base.onGlass.toArgb()
@@ -230,12 +232,12 @@ private class Tint(look: TerminalPalette) {
         val accentRgb = accentFit!!.argb
         val onAccent = reading(onAccentInk.toOklch(), away(onAccentInk.toOklch(), accentRgb), textFloors(listOf(accentRgb))).argb
         // The state colours keep their own hue: a danger stays red and an ok stays green.
-        fun state(color: Color) = reading(own(color), inkSide, markFloors(behind)).argb
+        fun state(color: Color) = reading(own(color), inkSide, markFloors(controlGrounds)).argb
         val ok = state(base.ok)
         val warning = state(base.warning)
         val danger = state(base.danger)
         val onDanger = reading(own(base.onDanger), away(own(base.onDanger), danger), textFloors(listOf(danger))).argb
-        val dangerText = reading(own(base.dangerText), inkSide, textFloors(listOf(surface, selected, raised))).argb
+        val dangerText = reading(own(base.dangerText), inkSide, textFloors(if (settingsControls) behind else listOf(surface, selected, raised))).argb
         // An unfilled action's label sits on every surface a button can be drawn on, glass included (PaneArea's Reconnect),
         // so it is the accent moved in lightness until it reads as text there, where the accent itself only clears marks.
         val buttonGrounds = textFloors(listOf(surface, selected, raised) + onGlassGrounds)
@@ -260,8 +262,11 @@ private class Tint(look: TerminalPalette) {
             onDanger = Color(onDanger),
             selectedEdge = Color(fill(base.selectedEdge)),
             raised = Color(raised),
-            textOnRaised = if (base.textOnRaised == base.secondary) Color(secondary)
-                else Color(reading(own(base.textOnRaised), inkSide, textFloors(listOf(raised))).argb),
+            textOnRaised = when {
+                settingsControls -> Color(reading(own(base.textOnRaised), inkSide, textFloors(controlGrounds)).argb)
+                base.textOnRaised == base.secondary -> Color(secondary)
+                else -> Color(reading(own(base.textOnRaised), inkSide, textFloors(listOf(raised))).argb)
+            },
             actionText = if (base.actionText == base.accent) Color(reading(accentRgb.toOklch(), inkSide, buttonGrounds).argb)
                 else Color(reading(own(base.actionText), inkSide, buttonGrounds).argb),
             placeholder = if (base.placeholder == base.secondary) Color(secondary)
@@ -270,6 +275,7 @@ private class Tint(look: TerminalPalette) {
             fieldFocus = Color(accentRgb),
             sliderKnob = knob,
             sliderKnobEdge = if (base.sliderKnobEdge == base.sliderKnob) knob else Color(fill(base.sliderKnobEdge)),
+            switchKnob = if (settingsControls) Color(onAccent) else base.switchKnob,
         )
     }
 }
@@ -279,12 +285,11 @@ private const val PaneFocusAlpha = 0.70f
 private const val ActivityWellAlpha = 0.07f
 
 /**
- * [VeloColors] with Tint with theme on, under the terminal look of the appearance's slot (#1115): the workspace groups
- * (`backdrop`, `sidebar`, `chrome`, and `settingsNav`, which is the sidebar's own column) keep the lightness steps of
- * their fills and take the hue and chroma of the look's Background; text is the look's Foreground and the accent its
- * Cursor; every other ink keeps its colour. Each is moved in lightness, and only there, as far as it takes to read
- * where it is drawn. The sheet, overlays, the search payload and [markOnTerminal][VeloColors.markOnTerminal] stay as
- * they are. Server colors has no colours to take, so the palette stays as it is too.
+ * [VeloColors] under the terminal look of the appearance's slot (#1115). The workspace, Settings sheet and its
+ * navigation column keep their fill lightness steps and take the look's Background hue and chroma. Text takes the
+ * look's Foreground and the accent follows [Tint]; the other inks keep their colour. Lightness is adjusted for
+ * contrast. Overlays, terminal search and [VeloColors.markOnTerminal] keep their own colours. Server colors has no
+ * look to take, so the palette stays as it is.
  */
 internal fun VeloColors.withTint(look: TerminalPalette): VeloColors {
     if (look.colors.size != TerminalRole.entries.size) return this
@@ -292,11 +297,19 @@ internal fun VeloColors.withTint(look: TerminalPalette): VeloColors {
     val sidebar = tint.group(sidebar)
     val chrome = tint.group(chrome)
     val backdrop = tint.group(backdrop, glassText = false)
+    val sheet = tint.group(sheet, settingsControls = true)
     return copy(
         backdrop = backdrop,
         sidebar = sidebar,
         chrome = chrome,
-        settingsNav = if (settingsNav === this.sidebar) sidebar else tint.group(settingsNav),
+        // Black cannot take a hue without lifting the whole backdrop. Color just the caption with chrome's tint.
+        paneCaptionTint = chrome.takeIf { dark },
+        sheet = sheet,
+        settingsNav = when {
+            settingsNav === this.sidebar -> sidebar
+            settingsNav === this.sheet -> sheet
+            else -> tint.group(settingsNav)
+        },
         paneFocus = tint.paneFocus(backdrop.surface.toArgb(), listOf(chrome.accent.toArgb(), sidebar.accent.toArgb())),
     )
 }
