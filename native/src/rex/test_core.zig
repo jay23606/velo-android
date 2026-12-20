@@ -27391,11 +27391,14 @@ test "shell upload: a late fs create is closed after cancellation while still th
     const gpa = testing.allocator;
     const archive = try shellTar(gpa, shell_name, shell_bytes);
     defer gpa.free(archive);
-    for ([_]struct { owner: []const u8, closes: usize }{
+    for ([_]struct { owner: []const u8, closes: usize, refused: bool = false }{
         .{ .owner = "", .closes = 1 },
         .{ .owner = ",\"owner\":\"client:other\"", .closes = 0 },
-        // An empty owner says nothing: still this phone's to close.
+        // An empty owner says nothing: still this phone's to close. One that cannot be read is no proof.
         .{ .owner = ",\"owner\":\"\"", .closes = 1 },
+        .{ .owner = ",\"owner\":7", .closes = 0 },
+        // A listing the server refused says nothing against this phone's own request.
+        .{ .owner = "", .closes = 1, .refused = true },
     }) |case| {
         var fake: ShellFake = .{};
         defer fake.deinit();
@@ -27412,9 +27415,13 @@ test "shell upload: a late fs create is closed after cancellation while still th
         try answer(core, late_id, "{\"block_id\":\"block:late-fs\"}");
         // The listing is asked for first: a block another client holds by then is left to it.
         const listing = try requestId(core, protocol.methods.listBlocks, "session:a");
-        const listed = try std.fmt.allocPrint(gpa, "{{\"blocks\":[{{\"block_id\":\"block:late-fs\"{s}}}]}}", .{case.owner});
-        defer gpa.free(listed);
-        try answer(core, listing, listed);
+        if (case.refused) {
+            try answerError(core, listing, "internal");
+        } else {
+            const listed = try std.fmt.allocPrint(gpa, "{{\"blocks\":[{{\"block_id\":\"block:late-fs\"{s}}}]}}", .{case.owner});
+            defer gpa.free(listed);
+            try answer(core, listing, listed);
+        }
         try testing.expectEqual(case.closes, shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:late-fs\""));
         try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.fsUploadBegin));
         try testing.expectEqual(@as(usize, 0), fake.uploadCount());

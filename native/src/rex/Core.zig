@@ -4896,7 +4896,10 @@ pub const Core = struct {
         for (model.items(model.get(value, "blocks") orelse return false)) |b| {
             const named = model.str(model.get(b, "block_id")) orelse continue;
             if (!std.mem.eql(u8, named, block)) continue;
-            const owner = model.str(model.get(b, "owner")) orelse return true;
+            // An owner that cannot be read is no proof that the block is this client's.
+            const field = model.get(b, "owner") orelse return true;
+            if (field == .null) return true;
+            const owner = model.str(field) orelse return false;
             return owner.len == 0 or std.mem.eql(u8, owner, client_id);
         }
         return false;
@@ -7915,8 +7918,10 @@ pub const Core = struct {
                 const block = model.str(model.get(payload orelse .null, "block_id")) orelse return;
                 self.askLateOwner(session, block);
             },
-            .late_owned => |kept| if (err == null) {
-                if (listedAsOurs(payload, kept.block, self.client_id)) {
+            .late_owned => |kept| {
+                // A listing that was refused says nothing against a block this phone's own
+                // request made: it is closed, as before the listing was asked for.
+                if (err != null or listedAsOurs(payload, kept.block, self.client_id)) {
                     const close = protocol.closeBlock(gpa, kept.session, kept.block) catch return;
                     _ = self.sendRequest(protocol.methods.closeBlock, close, .close);
                 }
