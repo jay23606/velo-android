@@ -21,7 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import io.github.yhzion.velo.ui.theme.MenuItem
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloDialog
@@ -138,8 +139,16 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
             BoxWithConstraints {
                 val choices =
                     listOf("Choose file…" to { file.launch(arrayOf("*/*")) }, "Choose folder…" to { tree.launch(null) })
-                val sideBySide = maxWidth >= 372.dp * LocalDensity.current.fontScale
-                if (sideBySide) Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
+                // Both names are measured in the font the phone shows, as a button's words are drawn. Side by side
+                // takes each button's side padding twice and the gap. A width in dp alone read the Fold8 in landscape
+                // as too narrow for side by side.
+                val style = VeloTheme.type.body.copy(fontWeight = FontWeight.Medium)
+                val measurer = rememberTextMeasurer()
+                val widest =
+                    remember(measurer, style) { choices.maxOf { measurer.measure(it.first, style).size.width } }
+                val needed =
+                    with(LocalDensity.current) { widest.toDp() } * 2 + VeloTheme.space.s20 * 4 + VeloTheme.sizes.gap
+                if (maxWidth >= needed) Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
                     for ((label, open) in choices) VeloButton(label, open, Modifier.weight(1f), enabled = !reading)
                 } else Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
                     for ((label, open) in choices) VeloButton(label, open, Modifier.fillMaxWidth(), enabled = !reading)

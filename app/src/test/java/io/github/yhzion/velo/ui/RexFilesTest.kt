@@ -338,6 +338,30 @@ class RexFilesTest {
     }
 
     @Test
+    @Config(qualifiers = "w876dp-h555dp-360dpi")
+    fun theTwoChoicesOfASendSitSideBySideWhereBothNamesKeepOneLine() {
+        open("""{"send":true}""")
+        openPanel("Send to Remote…")
+        val file = compose.onNodeWithText("Choose file…").getBoundsInRoot()
+        val folder = compose.onNodeWithText("Choose folder…").getBoundsInRoot()
+        assertEquals(file.top.value, folder.top.value, 1f)
+        assertEquals((file.bottom - file.top).value, (folder.bottom - folder.top).value, 1f)
+        assertTrue("the two choices do not touch", file.right < folder.left)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-420dpi")
+    fun theTwoChoicesOfASendSitOneUnderTheOtherWhereBothNamesWouldNotFit() {
+        open("""{"send":true}""")
+        openPanel("Send to Remote…")
+        val file = compose.onNodeWithText("Choose file…").getBoundsInRoot()
+        val folder = compose.onNodeWithText("Choose folder…").getBoundsInRoot()
+        assertTrue("one under the other", file.bottom <= folder.top)
+        assertEquals(file.left.value, folder.left.value, 1f)
+        assertEquals((file.right - file.left).value, (folder.right - folder.left).value, 1f)
+    }
+
+    @Test
     fun aSendWithAnItemAndNoFolderSaysWhatIsMissing() {
         open("""{"send":true}""", safeFolder = true)
         openPanel("Send to Remote…")
