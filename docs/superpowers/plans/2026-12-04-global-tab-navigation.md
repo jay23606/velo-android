@@ -20,7 +20,7 @@
 - UI text is English. Every haptic goes through the settings' haptics switch (`Settings.haptics`).
 - Feel table (spec, [Feel]): Tick = `wheelTickFeedback(sdk)`; Boundary = `SEGMENT_TICK` on API ≥ 34, `CONTEXT_CLICK` below; End = `wheelEndFeedback(sdk)`; letting go on another tab = `CONFIRM`.
 - Sizes: row card gap 24 dp (`CardGap`), session gap 64 dp (`SessionGap`); grid gap 12 dp, grid header 32 dp (`GridHeaderHeight`).
-- Tests: `cd native && zig build test`; `ANDROID_HOME=$HOME/Android/Sdk gradle :app:testDebugUnitTest` (a new worktree needs `local.properties` with `sdk.dir=/home/feel_so_good/Android/Sdk`).
+- Tests: `cd native && zig build test`; `ANDROID_HOME=$HOME/Android/Sdk gradle :app:testDebugUnitTest` (a new worktree needs `local.properties` with `sdk.dir=$HOME/Android/Sdk`).
 
 ## Review Focus
 

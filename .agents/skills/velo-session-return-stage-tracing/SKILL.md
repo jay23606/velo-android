@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a23b84-6700-7325-983b-6699ba5455a6
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Velo session-return stage tracing (LG Velvet)

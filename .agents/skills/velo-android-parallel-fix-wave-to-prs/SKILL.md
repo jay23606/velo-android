@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a22822-df80-75df-920b-a07331d57d77
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Parallel fix wave to PRs (velo-android)

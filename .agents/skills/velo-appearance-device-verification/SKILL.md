@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a28e5d-b125-750d-a90c-575e9e2a40c8
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Velo appearance device verification (#1107)
@@ -24,7 +24,7 @@ Use this for Velo Color scheme / Tint with theme device verification on emulator
 ## Verify, don't trust filenames
 - `matrix.py`'s `selected=` shot field is empty on every capture; after a run measure appearance from the PNG itself. Rail region crop x 94.5–99.5%, y 8–40%: light rail mean RGB ~231/235/239, dark ~20/24/26. Use these numbers as evidence.
 - Live switch/restore: `*-live-switch-workspace.png` must show the other appearance; `*-restore-workspace.png` the saved one. Auto: system night no → light, set night yes/dark, restore light; cold dark under night.
-- Check screenshot tail/footer content before committing: API 36 captures showed the workstation zsh prompt `youngho%` — do not commit them (#1107 requires no private data). Use a neutral shell session (`PS1='$ '` / zsh-newuser screen) or record text+measurements only.
+- Check screenshot tail/footer content before committing: API 36 captures showed the workstation zsh prompt `<user>%` — do not commit them (#1107 requires no private data). Use a neutral shell session (`PS1='$ '` / zsh-newuser screen) or record text+measurements only.
 
 ## Token / capture work in the main repo
 - Worktree at latest `origin/main` (fetch first); copy `native/.zig-cache` (6.4 GB) into the worktree to cut the first Gradle run.

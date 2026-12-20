@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - ec66cf5f-ee5e-4cbe-91fa-8acabf3daa28
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Velo JNI boundary census

@@ -9,7 +9,7 @@ x-omp-provenance:
     - 01a26e2f-8322-7685-9dd4-2f8bff61952c
     - 2d73be74-7d62-463b-96f9-cfafe83fcff7
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Changing and reviewing user-visible wording in velo-android

@@ -10,7 +10,7 @@ This procedure checks app behavior on the physical Fold8 while the user may be u
 ## Prerequisites
 
 - Repository: `~/yhzion/velo-android`. Package `io.github.yhzion.velo`, launcher component `io.github.yhzion.velo/.MainActivity`, app label `Velo`.
-- Device: Galaxy Z Fold8 (`SM-F971N`) over Tailscale ADB. Discover the current serial with `adb devices -l` (on 2026-12-19 it was `100.105.97.3:43911`; the wireless debugging port changes). Set `SERIAL` and prefix every command with `-s "$SERIAL"`. If it is offline, see `finding-adb-port-over-tailscale` and `fold8-tailscale-adb-rearm-via-mac-usb`.
+- Device: Galaxy Z Fold8 (`SM-F971N`) over Tailscale ADB. Discover the current serial with `adb devices -l` (on 2026-12-19 it was `<fold8-ip>:<port>`; the wireless debugging port changes). Set `SERIAL` and prefix every command with `-s "$SERIAL"`. If it is offline, see `finding-adb-port-over-tailscale` and `fold8-tailscale-adb-rearm-via-mac-usb`.
 - Screen: `2448x1848`, density override `360` (physical 420). Check with `adb -s "$SERIAL" shell wm size` and `wm density`.
 - scrcpy is not on PATH. Use `~/.cache/scrcpy/scrcpy-linux-x86_64-v5.0.1/scrcpy` (5.0.1).
 - The predecessor repository's helper scripts (`dev/fold8-adb`, `dev/emulator/test-session.sh`, `dev/fold8-virtual-display.sh`, `dev/fold8-shot.sh`, `rexfold-fold8-lease.timer`, `FOLD8_LEASE_MIN`) do **not** exist in `~/yhzion/velo-android`; `dev/` contains only `public-secrets-howto.md` and `release-runtime.init.gradle`. There is no scripted test-session guard or lease timer. Do not launch the app if doing so would take over a user's live session (the app attaches to a stored session and can resize that terminal); use a test session or the emulator instead.
@@ -70,7 +70,7 @@ This procedure checks app behavior on the physical Fold8 while the user may be u
 - If the server shows an odd state (client not attached to a session, terminal without owner, changed size), check whether the user used the phone before filing a defect:
   - Phone: `adb -s "$SERIAL" shell dumpsys usagestats | grep io.github.yhzion.velo | grep ACTIVITY_`
   - Server: `journalctl --user -u rex --since '-30min' -o cat | grep -E 'ownership changed|terminal.resize|session.attach'`
-  - Current Tailscale nodes (2026-12-19): `z-fold8` is the phone's Android Tailscale node at `100.105.97.3`; `rex-fold` (100.82.126.5) is the app's own node and was offline.
+  - Current Tailscale nodes (2026-12-19): `<fold8-node>` is the phone's Android Tailscale node at `<fold8-ip>`; `rex-fold` (<rex-fold-ip>) is the app's own node and was offline.
 - `uiautomator dump --display-id N` returns node bounds as `[0,0][0,0]` on most nodes. Do not take coordinates from it.
 - Get tap coordinates from an emulator at the same resolution (2448x1848) via `uiautomator dump`. Do not reuse old hard-coded coordinates: the values measured on the predecessor app (HISTORICAL 2026-11-19: sidebar button (2362,1728), toolbar (446/536/626, 95)) may not match the current layout.
 - A `Could not initialize SDL video` warning with `--no-window` is harmless.

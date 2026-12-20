@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a248db-0ded-716f-8ace-5f923c8873b2
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Rebase a stacked leaf chain onto a moved main (velo-android)

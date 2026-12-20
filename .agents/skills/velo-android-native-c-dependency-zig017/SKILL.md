@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 8cfb1f0f-85e7-4a1b-87a0-e6cbcf48b0cf
   projects:
-    - /home/feel_so_good/yhzion/velo-wt/928-search-options
+    - ~/yhzion/velo-wt/928-search-options
 ---
 
 # Adding a C library to velo-android `native/` (Zig 0.17.1)

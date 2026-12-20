@@ -10,7 +10,7 @@ terminal input. Notification text, Approve/Deny/Answer replies, Galaxy Watch but
 background-connection acceptance live in `rex-fold8-notification-reply-live-test`.
 
 Prerequisites: the Fold8 attached over Tailscale wireless ADB (`adb devices -l` shows
-`100.105.97.3:43911 ... model:SM_F971N`) and the `rex` CLI on this workstation. The repository
+`<fold8-ip>:<port> ... model:SM_F971N`) and the `rex` CLI on this workstation. The repository
 `yhzion/velo-android` has **no** `dev/fold8-adb` or `dev/run-on-fold8.sh` wrapper (`dev/` contains
 only `public-secrets-howto.md` and `release-runtime.init.gradle`); use `adb -s <serial>` directly.
 The serial can change; confirm it with `adb devices -l`. The app is Velo, package
@@ -19,7 +19,7 @@ The serial can change; confirm it with `adb devices -l`. The app is Velo, packag
 ## 1. Connection and build
 
 ```sh
-S=100.105.97.3:43911
+S=<fold8-ip>:<port>
 adb -s "$S" shell getprop ro.product.model     # SM-F971N
 (cd native && zig build test)                  # when native (Renderer.zig etc.) changed
 gradle :app:assembleDebug --console=plain -q
@@ -41,7 +41,7 @@ HISTORICAL: other sessions overwrote it five times in one hour on 2026-11-21.
 - **Before and after every test**, compare the device APK hash with your local build. Check this
   first when a result looks wrong.
   ```sh
-  S=100.105.97.3:43911
+  S=<fold8-ip>:<port>
   remote=$(adb -s "$S" shell pm path io.github.yhzion.velo | tr -d '\r' | sed -n 's/^package://p' | head -1)
   adb -s "$S" shell sha256sum "$remote"; sha256sum app/build/outputs/apk/debug/app-debug.apk
   adb -s "$S" shell dumpsys package io.github.yhzion.velo | grep lastUpdateTime
@@ -76,7 +76,7 @@ Pixel coordinates from `screencap -d <displayId>` match `input -d 0 tap` coordin
 (unfolded landscape 2448x1848).
 
 ```sh
-S=100.105.97.3:43911
+S=<fold8-ip>:<port>
 id=$(adb -s "$S" shell dumpsys SurfaceFlinger --display-id | tr -d '\r' \
   | sed -n 's/^Display \([0-9]*\) (HWC display 0).*/\1/p' | head -1)
 adb -s "$S" exec-out screencap -p -d "$id" > build/captures/shot.png

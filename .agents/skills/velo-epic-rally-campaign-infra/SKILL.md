@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a25db7-56f2-77b9-a27d-b9f557402712
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # velo-android epic rally (campaign infrastructure, in-session controller)

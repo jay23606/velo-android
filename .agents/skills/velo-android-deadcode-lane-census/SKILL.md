@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - c004762e-1f32-4174-9d2c-0c338cf55f68
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # velo-android dead-code lane census

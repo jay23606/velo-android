@@ -9,8 +9,8 @@ x-omp-provenance:
     - fe4b21e6-b830-4fa9-9556-a5c822d103d4
     - 04d60add-a50a-4613-8ec6-49949419b816
   projects:
-    - /home/feel_so_good/yhzion/velo-wt/917-settings-tokens
-    - /home/feel_so_good/yhzion/velo-wt/918-settings-shell
+    - ~/yhzion/velo-wt/917-settings-tokens
+    - ~/yhzion/velo-wt/918-settings-shell
 ---
 
 # Mutation proof harness for Velo Kotlin leaves

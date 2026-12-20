@@ -8,12 +8,12 @@ x-omp-provenance:
   sessions:
     - 01a230e8-a7a9-7697-a1a3-04dfdcc2469e
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Velo frame cost measurement (LG Velvet)
 
-Measure the cost of one Velo Android frame — RenderThread and main-thread CPU, SurfaceFlinger's share, GPU op counts — on the LG Velvet (`100.70.107.18:5555`, LineageOS Android 16, 60 Hz), and split region costs with ablation builds. This skill owns the shared device-isolation and trace setup also used by `velo-session-return-stage-tracing`. Measurements in section 7 are HISTORICAL (2026-12-02).
+Measure the cost of one Velo Android frame — RenderThread and main-thread CPU, SurfaceFlinger's share, GPU op counts — on the LG Velvet (`<velvet-ip>:5555`, LineageOS Android 16, 60 Hz), and split region costs with ablation builds. This skill owns the shared device-isolation and trace setup also used by `velo-session-return-stage-tracing`. Measurements in section 7 are HISTORICAL (2026-12-02).
 
 ## 1. Measurement build
 

@@ -5,7 +5,7 @@ description: "Verify Velo pane notification text, Approve/Deny, Answer replies, 
 
 # Fold8 notification and reply live test (Velo)
 
-Prerequisites: the Fold8 over Tailscale wireless ADB (`adb -s 100.105.97.3:43911`, model SM-F971N;
+Prerequisites: the Fold8 over Tailscale wireless ADB (`adb -s <fold8-ip>:<port>`, model SM-F971N;
 confirm the serial with `adb devices -l`) and the `rex` CLI. There is no `dev/fold8-adb` wrapper in
 `yhzion/velo-android`; use raw `adb -s <serial>`. The app is Velo, package
 `io.github.yhzion.velo`. The phone is the user's: do not bring the app to the front or tap it
@@ -60,7 +60,7 @@ Samsung `dumpsys notification` does not show the Action list. Find the key, then
 `cmd notification get`:
 
 ```sh
-S=100.105.97.3:43911
+S=<fold8-ip>:<port>
 k=$(adb -s "$S" shell cmd notification list | tr -d '\r' | grep '^0|io.github.yhzion.velo|0|' | grep -v Aggregate | head -1)
 adb -s "$S" shell "cmd notification get '$k'" | grep -E 'android\.(title|text)=|\] "|EXTENSIONS'
 ```
@@ -122,7 +122,7 @@ user taps.
 ## 6. Background connection
 
 ```sh
-S=100.105.97.3:43911
+S=<fold8-ip>:<port>
 pid=$(adb -s "$S" shell pidof io.github.yhzion.velo)
 adb -s "$S" shell dumpsys activity processes | awk -v p="$pid" '/ProcessRecord\{/ {cur=($0 ~ p":io.github.yhzion.velo")} cur && /isFrozen|curProcState=/'
 adb -s "$S" shell dumpsys activity services io.github.yhzion.velo | grep isForeground

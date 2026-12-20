@@ -8,12 +8,12 @@ x-omp-provenance:
   sessions:
     - 01a27d4c-1199-7128-bbc5-59d3748d9400
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Static Rex Server artifact audit
 
-This is the no-execution supplement to `rex-api-change-audit`, not a replacement for an isolated server test. It establishes compiled revision history and request field names, not which fields a negotiated connection receives or what a real client accepts.
+This is the no-execution supplement to `follow-up-rex-changelog`, not a replacement for an isolated server test. It establishes compiled revision history and request field names, not which fields a negotiated connection receives or what a real client accepts.
 
 ## Locate Go functions
 

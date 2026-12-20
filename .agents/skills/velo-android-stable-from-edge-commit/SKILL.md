@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a28caf-8e12-742d-b2b5-0e75e6d5b77a
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Velo stable release from an already prepared, Edge-tested commit

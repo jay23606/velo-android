@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a26882-1af3-7143-ad29-f41b36d3a71e
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Visual gap comparison: design mockup vs. real Compose render (velo-android)
@@ -53,13 +53,13 @@ Serve the mockup with `python3 -m http.server <port> --bind 0.0.0.0 --directory 
 
 ```js
 import { createRequire } from 'module';
-import { playwrightGpuLaunchOptions } from '/home/feel_so_good/.config/playwright-gpu.mjs';
-const { chromium } = createRequire('/home/feel_so_good/package.json')('playwright-core');
+const { playwrightGpuLaunchOptions } = await import(`${process.env.HOME}/.config/playwright-gpu.mjs`);
+const { chromium } = createRequire(`${process.env.HOME}/package.json`)('playwright-core');
 const browser = await chromium.launch(playwrightGpuLaunchOptions());   // do not pass executablePath
 const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
 ```
 
-- `playwright-core` resolves from `/home/feel_so_good/node_modules` via `/home/feel_so_good/package.json` (verified with `node -e` and `createRequire`). Do not use `/home/feel_so_good/tmp/pw-nav/`: that directory is empty.
+- `playwright-core` resolves from `$HOME/node_modules` via `$HOME/package.json` (verified with `node -e` and `createRequire`). Do not use `$HOME/tmp/pw-nav/`: that directory is empty.
 - Drive the mockup through its state functions in `page.evaluate` (`go('<page id>')`, `setView('folded')`). Read page ids from the mockup's JS (`pageMeta`, `BODY`, search index). Screenshot only the device frame element (`.phone`) with `el.screenshot()`.
 - Record `getComputedStyle` and `scrollHeight`/`clientHeight` metrics — sidebar width, background color, font sizes, full page length — into `metrics.json`. Compare numbers against the Compose `.json`. Mockup CSS px equal dp.
 
