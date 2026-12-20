@@ -314,6 +314,8 @@ class RexFilesTest {
         assertEquals("/tmp/link", sentFolder("""{"status":"ok"}""", "/tmp/link"))
         assertEquals("/tmp/link", sentFolder("not an answer", "/tmp/link"))
         assertEquals("/", sentFolder("""{"status":"saved","path":"/notes.txt"}""", "/tmp/link"))
+        assertEquals("/tmp/link", sentFolder("""{"status":"saved","path":"notes.txt"}""", "/tmp/link"))
+        assertEquals("/tmp/link", sentFolder("""{"status":"saved","path":""}""", "/tmp/link"))
     }
 
     @Test

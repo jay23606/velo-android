@@ -37,7 +37,9 @@ private data class RexSent(val path: String? = null)
 
 /** The folder a sent item is reported in: the one the server's answer confirms, else the folder as typed. */
 internal fun sentFolder(answer: String, typed: String): String {
-    val path = runCatching { answerJson.decodeFromString<RexSent>(answer).path }.getOrNull() ?: return typed
+    // The core confirms an absolute path. Anything else is no confirmation.
+    val path = runCatching { answerJson.decodeFromString<RexSent>(answer).path }.getOrNull()
+        ?.takeIf { it.startsWith('/') } ?: return typed
     return path.substringBeforeLast('/').ifEmpty { "/" }
 }
 

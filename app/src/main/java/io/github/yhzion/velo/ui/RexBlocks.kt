@@ -92,7 +92,7 @@ internal fun rexFailure(code: String?) = when (code) {
     "TargetChanged", "NotConnected" -> "The connection changed. Open Rex Blocks again."
     "Busy" -> "This service is busy. Stop it on the other client first."
     "NotOwner" -> "Another client took control. Velo stopped."
-    "NoDevice", "Starting" -> "The remote audio device isn't ready. Check the audio driver on the remote."
+    "NoDevice", "NoSource", "Starting" -> "The remote audio device isn't ready. Check the audio driver on the remote."
     "Unsupported", "NoHelper" -> "This server doesn't support that action."
     "BadPath", "BadFileName" -> "Check the remote path and file name."
     "FileExists" -> "That name is already in use. Nothing was replaced."

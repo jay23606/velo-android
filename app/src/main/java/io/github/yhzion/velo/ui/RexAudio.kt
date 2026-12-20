@@ -263,18 +263,12 @@ internal class RexAudioDevice(
                 output.addOnRoutingChangedListener(routing, main)
                 output.play()
                 rules.started(output.routedDevice?.id)
-                var empty = 0
                 while (rules.running) {
                     val count = pcm(packet)
                     if (count < 0) return rules.fail("Speaker stream ended.")
                     if (count == 0) {
-                        // Silence is asked for less often: the buffer holds 100 ms of sound, so a slower
-                        // ask after a few empty ones loses nothing when the sound starts again.
-                        empty++
-                        Thread.sleep(if (empty > 4) 20 else 5)
-                        continue
+                        Thread.sleep(5); continue
                     }
-                    empty = 0
                     var offset = 0
                     while (offset < count && rules.running) {
                         val n = output.write(packet, offset, count - offset, AudioTrack.WRITE_NON_BLOCKING)
