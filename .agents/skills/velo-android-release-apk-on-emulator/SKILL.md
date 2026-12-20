@@ -37,7 +37,7 @@ Release-only behavior (R8, resource shrinking, `useLegacyPackaging`, etc.) is ch
    $HOME/Android/Sdk/build-tools/36.0.0/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android \
      --ks-key-alias androiddebugkey --out /tmp/<name>.apk app/build/outputs/apk/release/app-release-unsigned.apk
    ```
-4. Emulator: use the current `velo-fold` launch procedure owned by `velo-android-direct-stable-release` §3. In short:
+4. Emulator: follow “Emulator smoke” in `velo-android-release` to launch `velo-fold`. In short:
    - Start the AVD as a bash service (`name:`): `$HOME/Android/Sdk/emulator/emulator -avd velo-fold -no-window -no-snapshot-save -no-audio -no-boot-anim -gpu swiftshader_indirect` with `ready.log: "Boot completed"` (first boot about 80 s). A `nohup` job dies when the session jobs end.
    - Take the shared emulator lock with `bash ~/yhzion/velo-android-status-378/lock.sh take emulator <label>` and release it with `lock.sh release emulator <label>`.
    - Always pass `-s emulator-5554` to adb; a phone over Tailscale adb may also be attached.
