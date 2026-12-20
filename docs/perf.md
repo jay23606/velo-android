@@ -81,7 +81,7 @@ uv run --with perfetto python tools/perf/analyze.py build/perf/traces/new-title.
   that each install says `Success` before you record.
 - Run each build at least twice, alternating. The cold start's order varies: other tabs'
   streams can arrive inside a trace.
-- The app runs from the APK with JIT after a sideloaded install, until Android compiles it in
+- The app runs with JIT after a sideloaded install, until Android compiles it in
   the background with its profiles. `adb shell cmd package compile -m speed-profile -f
   io.github.yhzion.velo` does that at once, and `-m speed` compiles all of it. `--reset`
   undoes either, and deletes the profile the app wrote at its first start: the app writes it
