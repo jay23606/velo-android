@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Looper
 import android.provider.Settings.Global
 import android.view.KeyEvent
@@ -19,6 +20,7 @@ import androidx.activity.ComponentDialog
 import androidx.compose.runtime.CompositionLocalMap
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
@@ -341,6 +343,7 @@ class MainWindowAppearanceTest {
     private fun Window.checkEdges(
         top: Color, status: Boolean, bottom: Color = top, navigation: Boolean = status,
         left: Color? = null, right: Color? = null, bottomFill: Color? = null, bottomX: Int? = null,
+        bottomPixelTolerance: Int = 0,
     ) {
         compose.runOnIdle {
             val view = decorView
@@ -349,7 +352,15 @@ class MainWindowAppearanceTest {
             try {
                 view.draw(Canvas(image))
                 assertEquals("top pixel", top.toArgb(), image.getPixel(view.width / 2, 0))
-                assertEquals("bottom pixel", bottom.toArgb(), image.getPixel(bottomX ?: (view.width / 2), view.height - 1))
+                val actual = image.getPixel(bottomX ?: (view.width / 2), view.height - 1)
+                val expected = bottom.toArgb()
+                if (bottomPixelTolerance == 0) assertEquals("bottom pixel", expected, actual)
+                else for (shift in 0..24 step 8) {
+                    val channel = expected ushr shift and 0xFF
+                    val drawn = actual ushr shift and 0xFF
+                    assertTrue("bottom pixel channel $shift: expected $channel, drew $drawn",
+                        drawn in (channel - bottomPixelTolerance)..(channel + bottomPixelTolerance))
+                }
                 if (left != null) assertEquals("left pixel", left.toArgb(), image.getPixel(0, view.height / 2))
                 if (right != null) assertEquals("right pixel", right.toArgb(), image.getPixel(view.width - 1, view.height / 2))
                 if (bottomFill != null) for (x in 1..3) {
@@ -369,6 +380,7 @@ class MainWindowAppearanceTest {
 
     private fun Window.insets(
         top: Int = 0, bottom: Int = 0, ime: Int = 0, left: Int = 0, right: Int = 0, cutoutLeft: Int = 0,
+        hiddenNavigation: Insets? = null, tappable: Insets? = null,
     ) {
         compose.runOnIdle {
             val root = (decorView as ViewGroup).descendants.filterIsInstance<DialogWindowProvider>().single()
@@ -378,6 +390,13 @@ class MainWindowAppearanceTest {
                 .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(cutoutLeft, 0, 0, 0))
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, ime))
                 .setVisible(WindowInsetsCompat.Type.ime(), ime > 0)
+                .apply {
+                    if (hiddenNavigation != null) {
+                        setInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars(), hiddenNavigation)
+                        setVisible(WindowInsetsCompat.Type.navigationBars(), false)
+                    }
+                    if (tappable != null) setInsetsIgnoringVisibility(WindowInsetsCompat.Type.tappableElement(), tappable)
+                }
                 .build()
             // Changing the icon flags can request another dispatch from the window. Keep
             // supplying these insets until the next change, upstream of Compose's listener.
@@ -1125,6 +1144,39 @@ class MainWindowAppearanceTest {
                 assertEquals(main.resources.displayMetrics.widthPixels, window.decorView.width)
                 assertEquals(main.resources.displayMetrics.heightPixels, window.decorView.height)
             }
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w393dp-h894dp-port-notnight-420dpi")
+    fun android11SettingsShadesOnlyTheHiddenButtonBarEdge() {
+        // Keep the SDK 34 renderer and exercise the Android 11 decision with dispatched insets.
+        val sdk = Build.VERSION.SDK_INT
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.R)
+        try {
+            SplashSeen.inProcess = true
+            val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+            try {
+                compose.onNodeWithTag("start-settings-link").performClick()
+                compose.onNodeWithTag("settings-nav-workspace").performClick()
+                val sheet = latest()
+                val panel = VeloPalettes.light.sheet.surface
+                val nav = Insets.of(0, 0, 0, 90)
+                val settings = compose.onNodeWithTag("screen-settings")
+                sheet.insets(hiddenNavigation = nav)
+                sheet.checkEdges(panel, true, navigation = false, bottomX = 0)
+                val unshadedBounds = settings.fetchSemanticsNode().boundsInRoot
+
+                sheet.insets(hiddenNavigation = nav, tappable = nav)
+                val expected = Color.Black.copy(alpha = .08f).compositeOver(panel)
+                // Skia can round the 8-bit blend one channel value differently from Compose.
+                sheet.checkEdges(panel, true, bottom = expected, navigation = false, bottomX = 0, bottomPixelTolerance = 1)
+                assertEquals(unshadedBounds, settings.fetchSemanticsNode().boundsInRoot)
+            } finally {
+                activity.pause().stop().destroy()
+            }
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk)
         }
     }
 

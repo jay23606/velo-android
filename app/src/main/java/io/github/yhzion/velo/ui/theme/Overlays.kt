@@ -111,8 +111,8 @@ private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this a
 
 /**
  * The window of an overlay: as large as the screen's, the scrim over all of it, [content]
- * placed inside the safe area. It keeps the host's bar visibility and chooses icon contrast
- * from the paint behind each bar. Back and a tap on the scrim call
+ * placed inside the safe area. It keeps the host's bar visibility and chooses icon contrast for
+ * each edge. Back and a tap on the scrim call
  * [onDismissRequest], unless [closesOnBack] or [closesOnTapOutside] is false: then they do nothing.
  */
 @Composable
@@ -171,7 +171,7 @@ internal fun OverlayHost(
                     isAppearanceLightNavigationBars = darkNavigationAllowed && (navigation ?: host?.isAppearanceLightNavigationBars ?: false)
                 }
             }
-            OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, scrim, content)
+            OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, scrim, content, Modifier.android11ButtonBarContrast())
         }
         // Last in the overlay's window, over its scrim and content: this window's picture of the old look while a switch
         // between Light and Dark shows one (#1116). The tap that switches comes from the Settings sheet, which is one.
@@ -181,12 +181,15 @@ internal fun OverlayHost(
 
 /** The scrim of an overlay's window, with the overlay's [content] inside the safe area. */
 @Composable
-private fun OverlayScrim(onDismissRequest: () -> Unit, closesOnTapOutside: Boolean, scrimTag: String?, scrim: Color, content: @Composable BoxScope.() -> Unit) {
+private fun OverlayScrim(
+    onDismissRequest: () -> Unit, closesOnTapOutside: Boolean, scrimTag: String?, scrim: Color,
+    content: @Composable BoxScope.() -> Unit, modifier: Modifier = Modifier,
+) {
     CompositionLocalProvider(LocalOverlayWindow provides true) {
         // This window has haptics of its own: the setting gates them here too.
         ProvideHaptics {
             Box(
-                Modifier.fillMaxSize().then(if (scrimTag != null) Modifier.testTag(scrimTag) else Modifier).background(scrim)
+                modifier.fillMaxSize().then(if (scrimTag != null) Modifier.testTag(scrimTag) else Modifier).background(scrim)
                     .pointerInput(onDismissRequest, closesOnTapOutside) { detectTapGestures { if (closesOnTapOutside) onDismissRequest() } }
                     .windowInsetsPadding(WindowInsets.screenSafeDrawing),
                 content = content,

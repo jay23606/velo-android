@@ -5,7 +5,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.areNavigationBarsVisible
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.tappableElementIgnoringVisibility
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -105,6 +111,34 @@ internal fun allowsDarkNavigationIcons(): Boolean {
     val sdk = Build.VERSION.SDK_INT
     val visible = sdk == Build.VERSION_CODES.R && WindowInsets.areNavigationBarsVisible
     return allowsDarkNavigationIcons(sdk, visible)
+}
+
+/**
+ * On Android 11, the system's transient scrim leaves white buttons below 3:1 over a white card.
+ * Give the hidden button bar's edge a little more shade. Android does not report a transient
+ * reveal as visible to the app, so keep this paint in place without moving the dialog's content.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun Modifier.android11ButtonBarContrast(): Modifier {
+    if (Build.VERSION.SDK_INT != Build.VERSION_CODES.R || VeloTheme.colors.dark || WindowInsets.areNavigationBarsVisible) return this
+    val bars = WindowInsets.navigationBarsIgnoringVisibility
+    val buttons = WindowInsets.tappableElementIgnoringVisibility
+    return drawWithContent {
+        drawContent()
+        // The tappable source includes the status bar; only the navigation edges can hold buttons.
+        val shade = Color.Black.copy(alpha = 0.08f)
+        val left = bars.getLeft(this, layoutDirection).toFloat()
+        val right = bars.getRight(this, layoutDirection).toFloat()
+        val bottom = bars.getBottom(this).toFloat()
+        when {
+            left > 0f && buttons.getLeft(this, layoutDirection) > 0 -> drawRect(shade, size = Size(left, size.height))
+            right > 0f && buttons.getRight(this, layoutDirection) > 0 ->
+                drawRect(shade, Offset(size.width - right, 0f), Size(right, size.height))
+            bottom > 0f && buttons.getBottom(this) > 0 ->
+                drawRect(shade, Offset(0f, size.height - bottom), Size(size.width, bottom))
+        }
+    }
 }
 
 /** Register in window order, keeping that order when the insets, layout or palette change. */
