@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- When a Velo update is available, its button appears in the sidebar's action group, just before the Activity eye.
+
 ### Fixed
 
 - Four-finger spreads and pinches still switch Tab Full Screen when the fingers drift together. Spreading also works beside an open sidebar.
