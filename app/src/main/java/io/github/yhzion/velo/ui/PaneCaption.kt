@@ -2,6 +2,7 @@ package io.github.yhzion.velo.ui
 
 import io.github.yhzion.velo.ui.icon.TabTilePlace
 import io.github.yhzion.velo.ui.icon.tileConfiguration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -37,6 +38,7 @@ internal const val CaptionTile = 18f
  * at the chosen UI size, whatever the focused pane's text size (#46). It lies on the backdrop between the panes and
  * the key bar, 40 high as the board draws it. In the [compact] pane style it is as high as its line, or as the
  * tile's box when it draws a tile.
+ * Dark tint colors the row itself; the gap above it still belongs to the workspace backdrop.
  *
  * While the tab is zoomed ([zoom]) its end shows "Full Screen n/m" and the tab's minimap ([ZoomMinimap]), which
  * names each pane with [paneName] and shows its resume status ([paneResumes]) under its number (#800).
@@ -47,7 +49,8 @@ internal fun PaneCaption(
     row: TabRow?, connected: Boolean, readState: ActivityReadState, host: String, modifier: Modifier = Modifier,
     compact: Boolean = false, zoom: ZoomMap? = null, paneName: (String) -> String = { "" }, onZoom: (String) -> Unit = {},
     paneResumes: (String) -> String? = { null }, hidden: Boolean = false,
-) = VeloSurface(VeloTheme.colors.backdrop) {
+) = VeloSurface(VeloTheme.colors.run { paneCaptionTint ?: backdrop }) {
+    val colors = VeloTheme.surface
     val activity = row?.let { readState.activity(it, connected) }
     val tile = if (row != null && activity != null) tabTile(row, activity).let { if (zoom != null) it.copy(panes = 1) else it } else null
     // Laid out by its face, the tile's layers step above the face: the compact row keeps the tile's box high,
@@ -58,23 +61,24 @@ internal fun PaneCaption(
         else -> 0.dp
     }
     fun titled(name: String?) = listOf(host, name.orEmpty()).filter(String::isNotEmpty).joinToString(" · ")
-    // The ink of the surface it sits on. The palette's own alias is the sheet's, which a tint leaves alone (#1115).
+    val paint = if (!hidden && VeloTheme.colors.paneCaptionTint != null) Modifier.background(colors.surface) else Modifier
     TabCaption(
         tile, activity, titled(row?.name),
-        VeloTheme.surface.textOnRaised, VeloTheme.type.caption.naturalLines(), tag = "pane-caption", hidden = hidden,
+        colors.textOnRaised, VeloTheme.type.caption.naturalLines(), tag = "pane-caption", hidden = hidden,
         modifier = modifier.then(if (hidden) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier)
             .then(if (hidden) Modifier else Modifier.testTag("pane-caption")).fillMaxWidth().heightIn(min = least)
+            .then(paint)
             .padding(horizontal = VeloTheme.medium(8.dp)),
         drawnTitle = titled(row?.title),
         // The board's name for the caption's tile, which the fidelity tool pairs with the boards' elements.
         tileTag = if (hidden) "hidden-caption-tile" else "caption-tab-tile", place = TabTilePlace.Caption,
-        dotsBackdrop = VeloTheme.colors.backdrop.surface,
+        dotsBackdrop = colors.surface,
         trailing = zoom?.let { map ->
             {
                 val unit = VeloTheme.sizes.unit
                 // The screen reader hears it from the minimap, a button.
                 Text(zoomLabel(map), Modifier.testTag("caption-zoom-label").clearAndSetSemantics { },
-                    color = VeloTheme.surface.accent, style = VeloTheme.type.caption.naturalLines(), maxLines = 1)
+                    color = colors.accent, style = VeloTheme.type.caption.naturalLines(), maxLines = 1)
                 // As high as the board's 30 in the caption's 40; in the compact row, as high as the tile's box it keeps.
                 ZoomMinimap(map, unit, height = if (compact) tileBox(CaptionTile) else MinimapHeight, enabled = connected,
                     name = paneName, onZoom = onZoom, resumes = paneResumes)

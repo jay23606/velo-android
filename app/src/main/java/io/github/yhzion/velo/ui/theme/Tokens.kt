@@ -145,6 +145,8 @@ data class VeloColors(
      * both marks keep the standard Dark palette (#140, #1113).
      */
     val terminalMarks: TerminalMarks? = null,
+    /** The opaque tab title strip in tinted Dark; otherwise the title lies directly on the backdrop. */
+    internal val paneCaptionTint: SurfaceColors? = null,
 ) {
     // Existing sheet callers. A component on another surface reads the local pair instead.
     val raised: Color get() = sheet.raised

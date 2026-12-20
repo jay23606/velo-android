@@ -296,6 +296,8 @@ internal fun VeloColors.withTint(look: TerminalPalette): VeloColors {
         backdrop = backdrop,
         sidebar = sidebar,
         chrome = chrome,
+        // Black cannot take a hue without lifting the whole backdrop. Color just the caption with chrome's tint.
+        paneCaptionTint = chrome.takeIf { dark },
         settingsNav = if (settingsNav === this.sidebar) sidebar else tint.group(settingsNav),
         paneFocus = tint.paneFocus(backdrop.surface.toArgb(), listOf(chrome.accent.toArgb(), sidebar.accent.toArgb())),
     )
