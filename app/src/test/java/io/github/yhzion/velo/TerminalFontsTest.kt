@@ -21,7 +21,7 @@ class TerminalFontsTest {
         }
     }
 
-    @Test fun savedJetBrainsSelectionRestoresStockJetBrainsMono() {
+    @Test fun savedJetBrainsSelectionRestoresJetBrainsMono() {
         val prefs = FakePrefs()
         prefs.edit().putString("font", "jetbrains").apply()
         val font = Settings(prefs).font
@@ -32,13 +32,14 @@ class TerminalFontsTest {
             listOf("Regular", "Bold", "Italic", "BoldItalic").map { "fonts/JetBrainsMono-$it.ttf" },
             faces,
         )
-        val upstreamHashes = listOf(
-            "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
-            "5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb",
-            "9d0a1f7a708e6af183f1193b7e81d40da294f5c67682c085d8401c60aac8ded4",
-            "4039d5ce0ed225bf9c8b2c8c6436290ae2f356b7e90d70fa666227238324aa3b",
+        // The stock faces as tools/fonts/subset.py writes them, never the retired Jetendard composite.
+        val shippedHashes = listOf(
+            "b4fd43c1a9d7fa23c427be0ae8da6fd3c69e5022c25535521dc8268584eabcc6",
+            "b56bd622f2b32163de0fbb779a7112f52e9dbf70528b60658c58d749744a1350",
+            "df57ef545cab3fa7b74495b66f582b1633236d45db0ce2410acb56a4fe8bca5d",
+            "32daec8f9b12a57627083e563689220b389eb7eb3b39d69162afd9bcdb7f55e7",
         )
-        for ((face, hash) in faces.zip(upstreamHashes)) {
+        for ((face, hash) in faces.zip(shippedHashes)) {
             assertEquals(face, hash, sha256(File(assets, face)))
         }
     }
