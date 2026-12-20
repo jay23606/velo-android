@@ -203,7 +203,7 @@ The **Cursor** group's row shows the current style and opens the editor (#906).
 
 - **Open keyboard when a session connects** defaults to off. It opens the keyboard once, not whenever it closes.
 - **Open keyboard from its button only** defaults to off, and says "A tap on a pane only selects it." On, a tap on a pane selects it and never shows the keyboard; the rail's Keyboard button still does (#654).
-- **Show keyboard in tab full screen** defaults to off. Off hides the terminal's Android keyboard and Velo key bar in full screen; hardware keys and search fields still work. On follows the existing keyboard settings.
+- **Show keyboard in tab full screen** defaults to off. Off hides the terminal's Android keyboard and Velo key bar in full screen. Hardware keyboard input, including composed text, still works, and search fields can still open the Android keyboard. On follows the existing keyboard settings.
 
 ### Key bar
 

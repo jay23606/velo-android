@@ -54,7 +54,7 @@ private fun replayMatrix(activity: Activity) {
             error("Unexpected key $keyCode meta=$meta unicode=$unicode action=$action to $block instead of IME text")
         }
     }
-    fun replay(bar: Bar, buttonOnly: Boolean): List<String> {
+    fun replay(bar: Bar, buttonOnly: Boolean, softKeyboardAllowed: Boolean = true): List<String> {
         writes.clear()
         settings.saveKeyboardButtonOnly(buttonOnly)
         val view = TerminalInputView(activity)
@@ -64,10 +64,11 @@ private fun replayMatrix(activity: Activity) {
         view.target = { "pane" }
         view.workspaceAcceptsInput = true
         view.refreshEditorTarget()
-        view.focusAfterPaneTap(focused = true, tapOpensKeyboard = !settings.keyboardButtonOnly)
+        view.terminalKeyboardAllowed = softKeyboardAllowed
+        view.focusAfterPaneTap(focused = true, tapOpensKeyboard = softKeyboardAllowed && !settings.keyboardButtonOnly)
         if (settings.keyboardButtonOnly) view.showTerminalKeyboard() // the keyboard button
         check(view.acceptsFocusedInput)
-        val ime = checkNotNull(view.onCreateInputConnection(EditorInfo()))
+        val ime = view.onCreateInputConnection(EditorInfo())
         try {
             if (bar != Bar.Absent) {
                 var now = 1000L
@@ -93,6 +94,7 @@ private fun replayMatrix(activity: Activity) {
     try {
         val baseline = replay(Bar.Absent, false)
         check(baseline.joinToString("") == "1한글 2하 ls") { "Incorrect reference writes: $baseline" }
+        check(replay(Bar.Absent, false, softKeyboardAllowed = false) == baseline) { "Hiding the soft keyboard changed composition writes" }
         for (buttonOnly in listOf(false, true)) for (bar in listOf(Bar.Idle, Bar.LockedThenReleased)) {
             val actual = replay(bar, buttonOnly)
             check(actual == baseline) { "$bar, buttonOnly=$buttonOnly: expected writes $baseline, got $actual" }

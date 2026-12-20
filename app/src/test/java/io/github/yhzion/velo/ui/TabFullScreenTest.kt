@@ -358,26 +358,35 @@ class TabFullScreenTest {
         settle()
     }
 
-    @Test fun theHiddenTerminalImeCannotReopenOrWriteAndRestoresOnTheSamePane() {
+    @Test fun fullScreenHidesTheKeyboardButKeepsCompositionAndRestoresVisibilityOnTheSamePane() {
         workspace()
         click("rail-keyboard")
         assertTrue(keyboardVisible())
         reportKeyboard(true)
-        val editor = compose.runOnIdle { checkNotNull(input.onCreateInputConnection(EditorInfo())) }
+        val previous = compose.runOnIdle { input.onCreateInputConnection(EditorInfo()) }
         enter()
         assertFalse(keyboardVisible())
         reportKeyboard(false)
         compose.runOnIdle {
-            assertNull(input.onCreateInputConnection(EditorInfo()))
-            editor.commitText("stale", 1)
+            assertFalse(previous.commitText("stale", 1))
+            assertTrue(input.onCheckIsTextEditor())
+            val editor = input.onCreateInputConnection(EditorInfo())
+            assertTrue(editor.setComposingText("ㅎ", 1))
+            assertTrue(editor.setComposingText("한", 1))
+            assertTrue(ShadowVeloCore.texts.isEmpty())
+            assertTrue(editor.commitText("한", 1))
+            assertTrue(editor.finishComposingText())
             input.showTerminalKeyboard()
             assertTrue(input.hasFocus())
             assertTrue(input.dispatchHardwareKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE), true))
             assertTrue(input.dispatchHardwareKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE), true))
         }
-        assertTrue(ShadowVeloCore.texts.isEmpty())
+        assertEquals(listOf("build" to "한"), ShadowVeloCore.texts)
         assertEquals(listOf(Triple("build", KeyEvent.KEYCODE_ESCAPE, KeyEvent.ACTION_DOWN),
             Triple("build", KeyEvent.KEYCODE_ESCAPE, KeyEvent.ACTION_UP)), ShadowVeloCore.keys)
+        attachSurfaces()
+        tag("pane-1").performTouchInput { click(center) }
+        settle()
         assertFalse(keyboardVisible())
         tag("key-bar").assertDoesNotExist()
         click("full-screen-tab-controls")
