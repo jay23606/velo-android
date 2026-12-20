@@ -13,22 +13,21 @@ x-omp-provenance:
 
 # Parallel fix wave to PRs (velo-android)
 
-Scope: a small batch of independent fixes in `yhzion/velo-android` (package `io.github.yhzion.velo`, app label `Velo`). This skill owns only the parallel-wave delta. Base conventions — issue template and labels, `~/yhzion/velo-wt/<N>-<slug>` worktree and `feat/<N>-<slug>` branch, unit-test and changelog gates, commit and PR body conventions — are owned by `velo-android-local-gates-and-pr`. For campaign-driven multi-leaf work (`~/yhzion/velo-campaign-629`), use the campaign infrastructure instead; this is for small ad-hoc waves.
+Use for a small batch of independent Velo fixes, not a campaign. For each PR follow **Issue-driven flow**, **Commit and PR conventions** and **Change gate** in `velo-android-local-gates-and-pr`. This skill adds only the coordination steps. For an epic or follow-up rally use `velo-epic-rally-campaign-infra`.
 
 ## Procedure
 
-1. Register issues in order following `velo-android-local-gates-and-pr` (title in English, body `## What`·`## Measured`·`## Cause`·`## To do`, label `enhancement`). If there is no device measurement, write `Not measured on a device` and state that it is a code-reading inference.
-2. Create one worktree per issue using the convention from `velo-android-local-gates-and-pr`: `git fetch origin main && git worktree add ~/yhzion/velo-wt/<N>-<slug> -b feat/<N>-<slug> origin/main`.
+1. Complete intake in order. If there is no device measurement, write `Not measured on a device` and identify the code-reading inference.
+2. Assign one isolated worktree per issue. Give each implementer an explicit file scope; serialize overlapping edits.
 3. Dispatch implementers in parallel. Each brief must state:
    - the absolute worktree path;
    - do not modify the shared main checkout or other worktrees;
    - do not commit, push, or open a PR;
    - run only your own test class(es);
    - pass one `--tests` per class (repeat the flag).
-4. When implementers have stopped, validate each worktree yourself: full unit tests (`gradle --offline :app:testDebugUnitTest -x zigCore -x tailscale`; sum `tests`, `failures`, `errors` from `app/build/test-results/testDebugUnitTest/*.xml`), read the diff body directly, and run `bash .github/scripts/changelog.sh pr-check --skip-entry origin/main HEAD`.
-5. Commit each worktree with the eval flow from `velo-android-local-gates-and-pr`: `commit.draft(repo="../velo-wt/<N>-<slug>")` → `take("**")` (lines written by the shell show as Unrecorded) → inspect `diff()` → `commit(subject, body, fixes=N)`.
-6. Push and open the PR following `velo-android-local-gates-and-pr`. For non-user-visible changes use `gh pr create --label skip-changelog --body-file <absolute path>`; the first line of the body is `Fixes #N.`.
-7. Watch CI with `gh pr checks <PR> --watch`. For branches touching the same file, preflight conflicts with `git merge-tree --write-tree --name-only <a> <b>`.
+4. Wait for all implementers and their tests to stop. Read each diff and check the shared checkout for contamination. In each worktree run the full Kotlin unit gate (`gradle --offline :app:testDebugUnitTest -x zigCore -x tailscale`) and applicable native checks using the local gate skill. Require fresh XML with executed tests, no failures or errors, and a successful exit.
+5. Resume **Issue-driven flow** at **Commit** for each validated worktree. Run **Change gate** on that commit before **Submit**. A passing check on one head does not cover another.
+6. Watch each PR with `gh pr checks <PR> --watch`. For branches touching the same file, preflight conflicts with `git merge-tree --write-tree --name-only <a> <b>`. Report the PRs and conflicts; do not merge them.
 
 ## Parallel-wave pitfalls
 

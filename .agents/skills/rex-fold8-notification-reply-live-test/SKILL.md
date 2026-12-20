@@ -5,33 +5,19 @@ description: "Verify Velo pane notification text, Approve/Deny, Answer replies, 
 
 # Fold8 notification and reply live test (Velo)
 
-Prerequisites: the Fold8 over Tailscale wireless ADB (`adb -s <fold8-ip>:<port>`, model SM-F971N;
-confirm the serial with `adb devices -l`) and the `rex` CLI. There is no `dev/fold8-adb` wrapper in
-`yhzion/velo-android`; use raw `adb -s <serial>`. The app is Velo, package
-`io.github.yhzion.velo`. The phone is the user's: do not bring the app to the front or tap it
-yourself; ask the user to perform taps in order. Build/install, APK hash proof, device state and
-screen capture are owned by `rex-fold8-android-live-verification`.
+Prerequisites: the Fold8 over Tailscale wireless ADB (run **Select the Fold8** in
+`rex-fold8-android-live-verification` for the serial `S`; every command below uses `adb -s "$S"`)
+and the `rex` CLI. The app is Velo, package `io.github.yhzion.velo`. The phone is the user's: do
+not bring the app to the front or tap it yourself; ask the user to perform taps in order. A request
+to test replies is not permission for you to press Answer, Approve or Deny. This test takes only
+the sections it names from `rex-fold8-android-live-verification`; real-screen capture and typing
+stay there and are not part of it.
 
-## 1. Prove your build is installed first
+## 1. Prove which build is installed
 
-Other sessions constantly overwrite the Fold8 APK and rebuild the shared checkout's
-`app/build/outputs/apk/debug/app-debug.apk` (HISTORICAL: on 2026-11-21 it was overwritten 13 seconds
-later, 10 minutes later, and one minute after a build).
+Use **Identify the installed APK** in `rex-fold8-android-live-verification` before and after each test. Require **Proven** for a specific change. For installed-app observations, report **Unknown** provenance when there is no reference artifact. Do not install to resolve it.
 
-- Build your change in `git worktree add -b <branch> .worktrees/<name> origin/main`. Copy the
-  gitignored inputs `local.properties` and `native/zig-pkg` from the shared checkout (needed to
-  build). `.worktrees/` is ignored.
-- Do not install the shared checkout's APK. Copy your worktree APK to `/tmp/<name>.apk` and install
-  that file.
-- Compare device and local hashes right after install and before every test, following
-  `rex-fold8-android-live-verification` §2 (`pm path io.github.yhzion.velo`, `sha256sum`, `dumpsys
-  package io.github.yhzion.velo | grep lastUpdateTime`). Identify an overwriter by comparing each
-  worktree's `app-debug.apk` hash from `git worktree list`.
-- When grepping dex for class names, `strings | grep 'PaneReplyService'` can return 0 because of the
-  descriptor format. Use `grep -ac 'NotificationCompat$WearableExtender'` or `javap -p` on the
-  compiled output.
-- Installing kills the app process. Ask the user to open Velo once and return to the home screen
-  (restarts the background service and connection).
+Use **Install a private build** only if explicitly requested. After an install, ask the user to open Velo once and return home to restart its background service and connection. Use only your own synthetic session for the following tests. Observe replies; never submit one on the user's behalf.
 
 ## 2. Sending test state reports (OSC 7501)
 
@@ -60,7 +46,6 @@ Samsung `dumpsys notification` does not show the Action list. Find the key, then
 `cmd notification get`:
 
 ```sh
-S=<fold8-ip>:<port>
 k=$(adb -s "$S" shell cmd notification list | tr -d '\r' | grep '^0|io.github.yhzion.velo|0|' | grep -v Aggregate | head -1)
 adb -s "$S" shell "cmd notification get '$k'" | grep -E 'android\.(title|text)=|\] "|EXTENSIONS'
 ```
@@ -122,7 +107,6 @@ user taps.
 ## 6. Background connection
 
 ```sh
-S=<fold8-ip>:<port>
 pid=$(adb -s "$S" shell pidof io.github.yhzion.velo)
 adb -s "$S" shell dumpsys activity processes | awk -v p="$pid" '/ProcessRecord\{/ {cur=($0 ~ p":io.github.yhzion.velo")} cur && /isFrozen|curProcState=/'
 adb -s "$S" shell dumpsys activity services io.github.yhzion.velo | grep isForeground
@@ -134,17 +118,6 @@ adb -s "$S" shell dumpsys activity services io.github.yhzion.velo | grep isForeg
 - `rex client list`'s "Nm ago" may be the client ID creation time. Check real connection timing via
   request timestamps in `journalctl --user` for `node=velo`. Current client labels are Velo (for
   example `Velo 2.0.0`), not "Rex Fold".
-- `killDueToPackageUpdate` (events log `am_kill`) is another session's install.
+- `killDueToPackageUpdate` indicates an install. Discard evidence that spans the update.
 
-## 7. Merge
-
-The user approves merging to main after the PR is opened. The repository **does** run PR checks on
-`pull_request`: `.github/workflows/pr-check-android.yml`, `pr-check-native.yml`,
-`pr-check-changelog.yml`, `pr-check-scripts.yml` (path-filtered; on GitHub Free draft PRs and other
-paths start no job, per the workflow comments). A `mergeStateStatus` of `UNSTABLE` must be inspected,
-not ignored. `pr-check-changelog` requires a `## Unreleased` item or the `skip-changelog` label.
-
-Before merging, run in the worktree `(cd native && zig build test)`, `gradle :app:testDebugUnitTest`,
-`:app:assembleDebug`; if `origin/main` is ahead, commit, `git rebase origin/main`, and rerun. After
-merging, confirm the shared checkout's identical change matches main byte-for-byte (`cmp`), revert
-it, then `git merge --ff-only origin/main`.
+Stop at the test report. A test does not authorize a PR or merge. For a separately requested PR, follow **Issue-driven flow** and **Change gate** in `velo-android-local-gates-and-pr`.

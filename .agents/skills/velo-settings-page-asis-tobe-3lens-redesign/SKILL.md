@@ -20,11 +20,14 @@ Measured 2026-12-19 on Settings › Terminal. In round 1 As-Is failed all three 
 - A full audit of another page (such as #1120) uses the same harness and measurement table.
 
 ## 1. Attribute "the fix did not take"
-- Compare the bounds of text nodes in `uiautomator dump` output taken on the device before and after the fix. At the Fold8 override of 360 dpi, dp = px × 160 / 360. A delta of only a few dp means the fix changed tokens and left the structure as it was.
+- If authorized device captures already exist, compare text bounds from their `uiautomator dump` files before and after the fix (dp = px × 160 / measured dpi). A delta of only a few dp suggests a token change; verify against the source. A design request alone grants no device access or implementation approval.
 - Find the commit that introduced the structure with `git log -S'<composable>'` and `git show <sha> -- <page>.kt`. Find the tests that enforce that structure with `rg '720\.dp|600\.dp' app/src/test`. The page height budget is often what causes the token violation (Terminal: `bd6b255a` + AppearancePagesTest 720 dp).
 
 ## 2. Render harness (temporary, never commit)
 Create the worktree with `git worktree add --detach ~/yhzion/velo-wt/ux-<page>-review origin/main`. One temporary test renders several scenes in sequence.
+
+Use **Temporary render** and **Run the capture** in `velo-android-robolectric-ui-render` for the test lifecycle and Gradle invocation. Supply the settings-specific harness and matrix below. Keep the same test until all paired captures are complete; the proposal does not authorize landing a product change.
+
 ```kotlin
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w1100dp-h1700dp-420dpi")   // a root larger than any scene
@@ -40,14 +43,14 @@ class TmpUxShotTest {
   //   heights.txt: heights of *-content and settings-detail from getUnclippedBoundsInRoot (boundsInRoot is clipped)
 }
 ```
-- Run it with `UXSHOT_OUT=<dir> ANDROID_HOME=~/Android/Sdk JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 gradle --offline --console=plain :app:testDebugUnitTest -x zigCore -x tailscale --tests '…TmpUxShotTest' --rerun -i`. With a warm cache it takes 13–40 seconds.
+- Set `UXSHOT_OUT` to a fresh absolute directory for each variant, select the fully qualified `TmpUxShotTest` and add `-x zigCore -x tailscale --rerun -i` to the shared invocation.
 - Scene matrix:
   - Folded 393 renders both the real height 894 and a tall 1500 (the whole page). Read the viewport from the real-height scene.
   - Unfolded 821×1088, landscape 1088×821.
   - Small/Large, fontScale 1.3, Dark, no focused pane (zoom=null), zoom 2×.
   - Render the peer pages (Keyboard, Notifications, Interface, Remote Hosts, General) as well.
-- Render As-Is and To-Be with the same harness: edit for To-Be → `git diff --binary -- app/src/main > tobe.patch` → `git stash push -- app/src/main` → render As-Is → `git stash pop`.
-- When a lens asks for an alternative, run `git apply tobe.patch` in a second worktree, edit further and render.
+- Render As-Is first. For a prototype, use a second disposable worktree at the same SHA with the same test and matrix. Save only the prototype delta with `git diff --binary -- app/src/main > "$PATCH"` to a new path outside the worktree. Never stash changes across worktrees.
+- For an alternative, apply the saved patch in a fresh worktree at that SHA, make only the proposed differences there and render again. Label each image with its source revision, variant and qualifiers.
 - Peer baselines (2026-12-19, folded Medium, content height in dp): Keyboard 549, Notifications 562, Interface 580, Remote Hosts 370, General 669. Header heights are 35 for the first header and 43 after that. The standard is `GroupHeader(text, modifier, first)` (top medium 12/20, bottom s8).
 
 ## 3. Review packet
@@ -85,7 +88,7 @@ class TmpUxShotTest {
 - Layout: changed-points cards → As-Is | To-Be per posture → numbers table → review history table → implementation checklist → As-Is device capture.
 - Verify with node playwright (`~/.nvm/versions/node/*/lib/node_modules/playwright`, `executablePath: ~/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome`) at widths 1280 and 412: zero failed image loads and `scrollWidth == innerWidth`. Wrap tables in an `overflow-x:auto` wrapper.
 - Open it on the Mac with `ego-open <file>`. Put `<iframe src="<file>">` in the final answer.
-- Clean up: remove the worktree and keep the patch next to the HTML.
+- Keep the prototype patch with the proposal. Remove only your temporary tests and verified scratch changes, then remove your clean, unused worktrees. Preserve any unexpected work.
 
 ## Traps
 - **Coordinate taps on the Fold8 main screen**: before tapping, confirm that `dumpsys activity activities | grep topResumedActivity` names Velo. On 2026-12-19 Velo had gone to the background, so the tap hit a home-screen shortcut and Samsung Internet came to the front. Re-check after every batch of taps. Use the virtual display skill when possible.

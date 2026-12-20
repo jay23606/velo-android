@@ -24,32 +24,38 @@ Before adopting an externally produced HTML design mockup, render the actual vel
 
 ## 1. As-Is: real Compose capture
 
-The existing `app/src/test/java/io/github/yhzion/velo/fidelity/FidelityCaptureTest.kt` renders scenes (`*Scenes.kt`) with Robolectric NATIVE graphics. Narrow the screens with `-Pvelo.fidelity.plan` (or `-Pvelo.fidelity.screens`, a comma-separated screen id list; both forwarded by `app/build.gradle.kts`).
+For current-state captures only, use this section and return to the caller. Record the source revision, scene IDs and device dimensions. Use a fresh absolute output directory outside the checkout. Do not change tracked files or access a device.
 
-Plan file:
+The existing `app/src/test/java/io/github/yhzion/velo/fidelity/FidelityCaptureTest.kt` renders the scenes registered in `FidelityScenes.kt` (same folder, `*Scenes.kt`) with Robolectric NATIVE graphics, and only when Gradle gets `-Pvelo.fidelity.out` (the normal unit test run skips it). Narrow the screens with `-Pvelo.fidelity.plan` (or `-Pvelo.fidelity.screens`, a comma-separated screen id list; both forwarded by `app/build.gradle.kts`).
+
+Plan file (each capture's device, width and height in dp):
 
 ```json
 {"captures":[{"screen":"settings-home","device":"closed","w":475,"h":751}]}
 ```
 
 - `screen` is a scene id from `FidelityScenes` (`FidelityScenes.kt` composes `StartSplashScenes`, `WorkspaceScenes`, `SettingsScenes`, `SidebarOrderScenes`, `RailMarkScenes`, `KeyBarScenes`). Settings scenes in `SettingsScenes.kt`: `settings-home`, `settings-search`, `settings-interface` (Workspace; there is no `settings-appearance`), `settings-customize-tabs`, `settings-customize-panes`, `settings-rail-right`, `settings-rail-dynamic`, `settings-rail-menu`, `settings-rail-no-sensor`, `settings-terminal`, `settings-terminal-palette`, `settings-cursor`, `settings-font`, `settings-keyboard`, `settings-keybar`, `settings-macros`, `settings-keyfeel`, `settings-tap-gestures`, `settings-keyboard-one-row`, `settings-typing-sound`, `settings-typing-vibrate`, `settings-typing-mute`, `settings-typing-paused`, `settings-typing-sounds-off`, `settings-typing-off`, `settings-notif`, `settings-alerts`, `settings-alert-types`, `settings-remote-details`, `settings-remotes`, `settings-add-remote`, `settings-tailscale`, `settings-tailscale-cant-connect`, `settings-ssh`, `settings-about`, `settings-updates`, `settings-licenses`, `settings-license`.
-- `device` is a free string used only in the filename. Output is `<screen>@<device>.png` and `.json` (dp boxes of tagged nodes); density is 2.625 (420dpi).
+- `device` labels the output files. Use a unique screen/device pair for each size so a taller capture cannot overwrite the viewport.
 - Useful tags: `settings-sheet`, `settings-nav-column`, `settings-header`, `settings-nav-<id>`, `settings-nav-<id>-icon`, `settings-page-title`, `settings-back`.
 
-Command:
+Choose **one** input. For custom dimensions set `PLAN` to the absolute path to the JSON above. For the three default sizes set `SCREENS` to a comma-separated list of registered IDs. Pass only the chosen selector and a fresh `OUT` to the same test:
 
 ```bash
+selector="-Pvelo.fidelity.screens=${SCREENS:?Set the scene IDs}"  # screen list
+# For a plan, replace the preceding line with: selector="-Pvelo.fidelity.plan=${PLAN:?Set the plan path}"
 ANDROID_HOME="$HOME/Android/Sdk" JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
-  gradle --offline --console=plain :app:testDebugUnitTest \
-  --tests 'io.github.yhzion.velo.fidelity.FidelityCaptureTest' \
-  -Pvelo.fidelity.out=<output dir> -Pvelo.fidelity.plan=<plan file>
+  gradle --offline --no-daemon --console=plain :app:testDebugUnitTest \
+  -x zigCore -x tailscale --tests 'io.github.yhzion.velo.fidelity.FidelityCaptureTest' \
+  "-Pvelo.fidelity.out=${OUT:?Set the output directory}" "$selector"
 ```
 
-Current device constants in `FidelityPlan.kt:16`: `Devices = linkedMapOf("bar" to (393 to 894), "closed" to (475 to 751), "open" to (821 to 1088))` — LG Velvet bar phone, Fold8 closed, Fold8 open. `Metrics.kt:217` sets the settings sheet width to `medium(820f)` (820 of 1088; the canvas fills the unfolded Fold8's 805). To capture a full scrolling page, use the same width with a larger `h` (e.g. 2100, 2900).
+`FidelityPlan.kt` defines the default sizes in dp: `bar` 393×894, `closed` 475×751 and `open` 821×1088. Unregistered IDs are filtered out. Require a fresh `<screen>@<device>.png` and `.json` for **each** requested pair. Inspect the screen and verify its dimensions and density in the JSON (SDK 34, 420 dpi, 2.625 px/dp). Tagged boxes are unclipped and in dp; text and labels are optional. See `docs/fidelity.md`.
+
+For scrolling content, keep the original viewport and use a separate plan entry with the same width and a larger `h` (e.g. 2100 or 2900) until the last group's bottom border is visible. Only a comparison continues to the mockup steps.
 
 ## 2. To-Be: mockup capture
 
-Serve the mockup with `python3 -m http.server <port> --bind 0.0.0.0 --directory <dir>` (start it as a session service with the bash tool's `name`). Capture with GPU Chromium:
+Serve only the mockup directory on loopback with `python3 -m http.server <port> --bind 127.0.0.1 --directory <dir>` as a session service. Capture with GPU Chromium:
 
 ```js
 import { createRequire } from 'module';

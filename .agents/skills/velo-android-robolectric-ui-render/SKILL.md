@@ -20,9 +20,11 @@ Applies to `~/yhzion/velo-android`: after changing Compose UI, verify the actual
 
 HISTORICAL origin: measured 2026-12-10 (#845, PR #847), extended 2026-12-12 (#928), isolated element capture (close pill) added 2026-12-15.
 
-## Procedure
+## Temporary render
 
-1. Create a temporary test file (e.g. `app/src/test/java/io/github/yhzion/velo/ui/TmpXShotTest.kt`). Working directly in the shared checkout is acceptable, but delete the file when done so no tracked change remains. Do not commit it.
+Use an isolated worktree at the requested revision. Record the initial status, revision, qualifiers and screen state. This procedure permits only a temporary test, not product edits, device access or publication.
+
+1. Pick an unused test path (e.g. `app/src/test/java/io/github/yhzion/velo/ui/TmpXShotTest.kt`) and fresh PNG and log paths outside the checkout. Do not commit the test.
 2. Copy the skeleton from an existing workspace test that already draws the screen (`UndoCloseOffWorkspaceTest`, `SidebarTabSwipeTest`). Annotations:
    ```kotlin
    @RunWith(RobolectricTestRunner::class)
@@ -35,14 +37,16 @@ HISTORICAL origin: measured 2026-12-10 (#845, PR #847), extended 2026-12-12 (#92
    val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
    File("/tmp/<name>.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
    ```
-4. Open the PNG with the `read` tool. Delete the temporary test when done and verify `git status --short` shows no tracked change.
+4. Use **Run the capture** below. Require a successful test and a fresh image, then open and judge it. For a matrix, repeat with the same harness and distinct output paths. On every exit remove only your temporary test and confirm the original worktree status, preserving any unrelated changes.
 
-## Command
+## Run the capture
+
+Set `LOG` to the run's log path. Substitute your test class and supply any scene-specific environment variables. At 420 dpi, px = dp × 2.625.
 
 ```bash
 ANDROID_HOME="$HOME/Android/Sdk" JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
   gradle --offline --console=plain :app:testDebugUnitTest --tests 'io.github.yhzion.velo.ui.TmpXShotTest' \
-  > /tmp/<name>.log 2>&1; echo "exit=$?"
+  > "${LOG:?Set the log path}" 2>&1; echo "exit=$?"
 ```
 
 With a warm cache it takes about 10 s, under 2 minutes even with an import mistake. If the bash tool backgrounds a run over 60 s, collect it with `wait`. Glass blur effects do not render, but layout, size, and clipping are accurate.
@@ -89,7 +93,7 @@ Sidebar open/closed layouts (#662 move) toggle by clicking `onNodeWithTag("rail-
 - When adding an argument to a function with a trailing lambda (`NoticeRow`'s `onClick`), keep `onClick` last.
 - The sidebar on a 393dp-wide phone is the narrowest spot. The notification capsule is about 284dp, so one more 48dp control clipped the text (HISTORICAL #845 measurement, 2026-12-10).
 - **Narrow width budget (240dp, HISTORICAL #928 measurement, 2026-12-12):** a `weight(1f)` input sharing a row with fixed status text lets a long status push the input to 0 width. Add a `testTag` to the input viewport Box and measure with `getUnclippedBoundsInRoot()`. For `BasicTextField`, `GetTextLayoutResult`'s `maxWidth` constraint is `Int.MAX_VALUE` and cannot prove viewport width; use only `lineCount` and `size.width`.
-- To compare 240/320dp and dark/reference light without a new emulator, let real composables accept a small palette parameter defaulting to `VeloTheme.colors` and pass `ReferencePalettes.light` (the app is dark-only; light tokens are for reference).
+- To compare widths and palettes, vary the test's qualifiers and theme providers. Do not add parameters to production composables for a temporary render.
 
 ## First build in a worktree
 

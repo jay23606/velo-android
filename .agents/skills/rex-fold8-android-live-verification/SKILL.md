@@ -5,78 +5,70 @@ description: "Verify Velo changes on the physical Galaxy Z Fold8 over Tailscale 
 
 # Fold8 live verification (Velo)
 
-This skill owns connection, build/install, APK overwrite proof, device state, screen capture and
-terminal input. Notification text, Approve/Deny/Answer replies, Galaxy Watch buttons, Lockdown and
-background-connection acceptance live in `rex-fold8-notification-reply-live-test`.
+Use **Select the Fold8** and **Identify the installed APK** for a read-only build check. Stop there unless the request separately covers installation or interaction. Neither step grants permission to launch, stop or replace the app, send input or read notifications.
 
-Prerequisites: the Fold8 attached over Tailscale wireless ADB (`adb devices -l` shows
-`<fold8-ip>:<port> ... model:SM_F971N`) and the `rex` CLI on this workstation. The repository
-`yhzion/velo-android` has **no** `dev/fold8-adb` or `dev/run-on-fold8.sh` wrapper (`dev/` contains
-only `public-secrets-howto.md` and `release-runtime.init.gradle`); use `adb -s <serial>` directly.
-The serial can change; confirm it with `adb devices -l`. The app is Velo, package
-`io.github.yhzion.velo`, launcher activity `.MainActivity`.
+For an isolated display use `fold8-scrcpy-virtual-display-app-check`. For notification actions, watch replies, lock behavior or background acceptance use `rex-fold8-notification-reply-live-test`.
 
-## 1. Connection and build
+## Select the Fold8
+
+With permission to access the device, use `adb devices -l` to identify the intended Fold8 in state `device`. Set `S` to its current serial; wireless debugging ports change. Confirm `adb -s "$S" shell getprop ro.product.model` returns `SM-F971N`. Use `adb -s "$S"` for every device command, including the shell snippets below. There is no `dev/fold8-adb` wrapper.
+
+If missing, offline, unauthorized, ambiguous or the wrong model, stop and ask for the target. Do not scan for a port, reconfigure debugging or substitute another device.
+
+## Identify the installed APK
+
+Use the verified `S`. If testing specific bytes, set `APK` to the preserved local artifact of known provenance (source revision and build variant). Never use a mutable shared build output. For the already-installed app alone, leave `APK` unset.
 
 ```sh
-S=<fold8-ip>:<port>
-adb -s "$S" shell getprop ro.product.model     # SM-F971N
-(cd native && zig build test)                  # when native (Renderer.zig etc.) changed
-gradle :app:assembleDebug --console=plain -q
-adb -s "$S" install -r app/build/outputs/apk/debug/app-debug.apk
+paths=$(adb -s "$S" shell pm path io.github.yhzion.velo)
+remote=$(printf '%s\n' "$paths" | tr -d '\r' | sed -n 's/^package://p')
 ```
 
-Installation takes tens of seconds to about a minute and a half. Sending input right after install
-can land on the **old process**. Confirm installation in logcat (`adb -s "$S" logcat -d | grep
-PACKAGE_ADDED`) before driving the UI. To start cleanly:
-`adb -s "$S" shell am force-stop io.github.yhzion.velo`, then
-`adb -s "$S" shell am start -n io.github.yhzion.velo/.MainActivity`, and wait a few seconds for the
-first frame before capturing.
+Require one `package:` line with a readable path ending in `/base.apk`. Stop on an absent package, multiple paths (split installation) or a failed read. Record the time, hash, version and update time:
 
-## 2. Other sessions overwrite the APK (most common false verdict)
+```sh
+adb -s "$S" shell sha256sum "$remote"
+adb -s "$S" shell dumpsys package io.github.yhzion.velo | grep -E 'lastUpdateTime|versionName'
+if [ -n "${APK:-}" ]; then sha256sum "$APK"; fi
+```
 
-The shared checkout and several worktrees (`.worktrees/*`) install to the same Fold8 frequently.
-HISTORICAL: other sessions overwrote it five times in one hour on 2026-11-21.
+- **Proven:** the two SHA-256 values match. Version alone is not proof.
+- **Unknown:** no reference APK. Report the installed hash and version without attributing them to a change. This suffices only for an installed-app check.
+- **Mismatch:** stop. The installed bytes are not the expected build. Compare candidate worktree hashes before attributing a replacement. Log clues include `am_kill … killDueToPackageUpdate` and `notification_cancel_all … ,5,`.
 
-- **Before and after every test**, compare the device APK hash with your local build. Check this
-  first when a result looks wrong.
-  ```sh
-  S=<fold8-ip>:<port>
-  remote=$(adb -s "$S" shell pm path io.github.yhzion.velo | tr -d '\r' | sed -n 's/^package://p' | head -1)
-  adb -s "$S" shell sha256sum "$remote"; sha256sum app/build/outputs/apk/debug/app-debug.apk
-  adb -s "$S" shell dumpsys package io.github.yhzion.velo | grep lastUpdateTime
-  ```
-- The shared checkout's `app/build/outputs/apk/debug/app-debug.apk` is also rebuilt by other
-  sessions. Install right after building and check before installing that the dex has the new
-  symbol (`unzip -p APK 'classes*.dex' | strings | grep -c <new-function-name>`).
-- To find who installed: compare each worktree's APK hash with the device hash
-  (`git worktree list --porcelain`).
-- Overwrites appear in logs as `am_kill … killDueToPackageUpdate` and
-  `notification_cancel_all … ,5,` (package change). Installing kills the app process and background
-  service, so ask the user to open Velo once to reconnect.
-- If the shared checkout does not build because of another owner's unfinished changes, run
-  `git worktree add --detach /tmp/x HEAD`, copy only your files, and copy the gitignored inputs
-  `local.properties` and `native/zig-pkg` (both needed to build).
+Repeat after installation, before and after each test, and when a result looks wrong. Discard results if the hash or update time changed. Never install merely to resolve missing proof. HISTORICAL (2026-11-21): five overwrites in one hour.
 
-## 3. Check device state first
+## Install a private build
 
+Only when the user requests installation. Confirm `S` again and explain that an update replaces the installed build and stops the app and its background service across displays. Do not interrupt a live session.
+
+1. Build in an isolated worktree containing the intended change. If needed, use `git worktree add --detach <new-path> <target-sha>` and supply the ignored `local.properties` and `native/zig-pkg`. Run `(cd native && zig build test)` for native changes, then `gradle :app:assembleDebug --console=plain -q` there.
+2. Copy `app/build/outputs/apk/debug/app-debug.apk` to a private path as `APK`. Record its source revision, variant and checksum. The shared checkout's copy was overwritten within 13 seconds in one historical run. To verify a changed symbol inspect `classes*.dex` or use `javap -p` on compiled classes. A `strings` search for `PaneReplyService` missed a descriptor; `grep -aF 'NotificationCompat$WearableExtender'` can check the wearable reference.
+3. Check the package and signing certificate first. Default debug and official builds share `io.github.yhzion.velo`, not the signing key. Stop on incompatible signers or `INSTALL_FAILED_UPDATE_INCOMPATIBLE`; never uninstall or clear user data.
+4. Run `adb -s "$S" install -r "$APK"`. Require `Success`, check for a fresh package update in logcat (`PACKAGE_ADDED` for Velo), then repeat **Identify the installed APK**. Do not interact with the old process. Continue only on **Proven** and within the caller's scope.
+
+## Check device state first
+
+Read-only. Run before any launch, capture, tap or typing on the real screen (display 0). Those take
+over the user's screen: do them only when the request asks for a check on the real screen.
+
+- Awake: `dumpsys power | grep mWakefulness=`. `Asleep` or `Dozing`: do not wake the phone and do
+  not send input; ask the user to wake it or use an emulator (`KEYCODE_WAKEUP` lights the lock
+  screen; see the trap in `fold8-scrcpy-virtual-display-app-check`).
 - Folded/unfolded: `dumpsys display | grep mState=`. When the first line (built-in 2448x1848) is OFF
   the device is folded.
 - Front app: `dumpsys activity activities | grep topResumedActivity`.
-- Lock: `dumpsys trust | grep -oE 'deviceLocked=[0-9]|strongAuthRequired=0x[0-9a-f]+'`. Turning the
-  screen off with the side button does not lock for `lock_screen_lock_after_timeout` (300000 ms on
-  this device). To lock immediately, long-press power → **Lockdown**
-  (`strongAuthRequired=0x20`); during Lockdown Galaxy Watch does not bridge notifications. See
-  `rex-fold8-notification-reply-live-test` for lock/watch acceptance.
+- Lock: `dumpsys trust | grep -oE 'deviceLocked=[0-9]|strongAuthRequired=0x[0-9a-f]+'`. Do not change lock state. See `rex-fold8-notification-reply-live-test` for lock and watch acceptance.
 - If the user is using the phone (another app is on top), do not bring Velo to the front.
 
-## 4. Screen capture and tap coordinates
+## Screen capture and tap coordinates
 
 Pixel coordinates from `screencap -d <displayId>` match `input -d 0 tap` coordinates exactly
 (unfolded landscape 2448x1848).
 
+Only for a requested clean restart of an idle test session, run `adb -s "$S" shell am force-stop io.github.yhzion.velo`, then `adb -s "$S" shell am start -n io.github.yhzion.velo/.MainActivity`. Wait for the first frame and verify the foreground app before any authorized input.
+
 ```sh
-S=<fold8-ip>:<port>
 id=$(adb -s "$S" shell dumpsys SurfaceFlinger --display-id | tr -d '\r' \
   | sed -n 's/^Display \([0-9]*\) (HWC display 0).*/\1/p' | head -1)
 adb -s "$S" exec-out screencap -p -d "$id" > build/captures/shot.png
@@ -90,7 +82,7 @@ adb -s "$S" shell cat /sdcard/ui.xml | tr -d '\r' \
   | grep -oE '(text|content-desc)="[^"]+"[^>]*bounds="\[[0-9,]+\]\[[0-9,]+\]"'
 ```
 
-## 5. Typing into the terminal
+## Typing into the terminal
 
 `adb shell input text` does not enter the Velo terminal. Use the rex CLI:
 
@@ -98,18 +90,9 @@ adb -s "$S" shell cat /sdcard/ui.xml | tr -d '\r' \
 timeout 15 rex send -s <session> 'text'; timeout 15 rex send-key -s <session> enter
 ```
 
-## 6. Notification, reply, watch and background
-
-Go to `rex-fold8-notification-reply-live-test` for notification text and Action reads, the
-`PaneReplyService` result checks, OSC 7501 test reports, lock/Lockdown and Galaxy Watch bridge
-behavior, and background connection measurements. It uses the same device and package
-(`io.github.yhzion.velo`) and the current Velo client labels (`velo*`, journal `node=velo`).
-
-## 7. Pitfalls
+## Pitfalls
 
 - Right after a sidebar toggle or `New Session`, one frame can mix the old and new layout. Capture
   again after 1–2 seconds.
-- Commit with eval `commit.draft({ repo: "<path>" })`, or if the shared checkout is behind
-  `origin/main`, move your changes as a patch (`git diff --binary HEAD` after `git add -N` for new
-  files) into a fresh worktree based on `origin/main` with `git apply --3way`, then merge via PR.
+- Verification ends with the evidence. For a separately requested PR, follow `velo-android-local-gates-and-pr`.
 - `build/captures/` is an artifact directory and is not tracked.
