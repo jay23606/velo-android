@@ -1,6 +1,6 @@
 ---
 name: rex-android-signed-release
-description: "RETIRED redirect: predecessor-repo signed release procedure; use velo-android-direct-stable-release, velo-android-edge-release-publish, and docs/releasing.md"
+description: "RETIRED redirect: predecessor-repo signed release procedure; use velo-android-release and docs/releasing.md"
 ---
 
 # Retired: predecessor-repo signed release
@@ -10,8 +10,7 @@ This skill is retired. It described releasing the predecessor repository `~/yhzi
 Current owners:
 
 - Release contract and version/changelog rules: `docs/releasing.md`.
-- Stable releases: `velo-android-direct-stable-release`.
-- Edge/preview releases: `velo-android-edge-release-publish`.
+- Velo release procedure: `velo-android-release`.
 
 ## Current Velo release facts (for orientation; follow the owner skills and docs)
 

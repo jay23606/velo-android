@@ -31,12 +31,39 @@ pub const HiddenBlock = struct {
     label: []const u8 = "",
     title: []const u8 = "",
     owner: ?Id = null,
+    shell: bool = true,
+    unavailable: ?[]const u8 = null,
 
-    fn asBlock(self: HiddenBlock) Block {
-        return .{ .id = self.id, .label = self.label, .terminal = self.terminal, .title = self.title, .owner = self.owner };
+    pub fn asBlock(self: HiddenBlock) Block {
+        return .{ .id = self.id, .label = self.label, .terminal = self.terminal, .title = self.title, .owner = self.owner, .shell = self.shell, .unavailable = self.unavailable };
+    }
+
+    pub fn shellApi(self: HiddenBlock) bool {
+        return self.asBlock().shellApi();
     }
 };
-pub const Block = struct { id: Id, label: []const u8, terminal: bool, title: []const u8 = "", owner: ?Id = null };
+/// `terminal`: the block is drawn as a terminal (`presentsTerminal`). `shell`: no creator but
+/// Rex's own terminal creator is named for it, so the `com.superlogical.terminal.*` methods may
+/// be its; a block of another creator has only its stream and `block.event` (#1220). A block
+/// whose creator an older server left out keeps what it had: it is no terminal to draw, and
+/// the server judges what is asked of it. `unavailable`: what the server says keeps the block
+/// from taking calls or input now, in words for people; null while it is available
+/// (`availabilityText`).
+pub const Block = struct {
+    id: Id,
+    label: []const u8,
+    terminal: bool,
+    title: []const u8 = "",
+    owner: ?Id = null,
+    shell: bool = true,
+    unavailable: ?[]const u8 = null,
+
+    /// A terminal Velo draws whose creator is Rex's own terminal creator: what the
+    /// `com.superlogical.terminal` methods, and everything the core asks them for, are for.
+    pub fn shellApi(self: Block) bool {
+        return self.terminal and self.shell;
+    }
+};
 /// `blocks`: those of the layers that are drawn. `minimized`: at least one block sits in a
 /// minimized layer, which is not drawn and not in `blocks`; it keeps running.
 pub const Window = struct {
@@ -142,7 +169,8 @@ pub fn writeString(jw: *json.Stringify, s: []const u8) std.Io.Writer.Error!void 
 /// "floating" layers have `bounds` [x,y,w,h]; skip state "minimized"); layout node is
 /// `{rect, block_id}` or `{rect, split:{split_id, direction:"horizontal"|"vertical", ratio, before, after}}`.
 /// A floating layer with a split layout yields one Floating per leaf using the leaf `rect`.
-/// `terminal` = creator_name == "com.superlogical.terminal".
+/// `terminal` = the block presents a terminal (`presentsTerminal`); `shell` = it names no creator
+/// but "com.superlogical.terminal" (`foreignCreator`); `unavailable` = `availabilityText`.
 pub fn parseView(arena: Allocator, value: json.Value) ParseError!View {
     if (value != .object) return error.InvalidView;
     const session = str(get(value, "session_id")) orelse return error.InvalidView;
@@ -178,7 +206,9 @@ fn parseWindow(arena: Allocator, id: []const u8, w: json.Value) ParseError!Windo
                 const block_id = str(get(b, "block_id")) orelse continue;
                 try hidden.append(arena, .{
                     .id = try arena.dupe(u8, block_id),
-                    .terminal = std.mem.eql(u8, str(get(b, "creator_name")) orelse "", terminal_creator),
+                    .terminal = presentsTerminal(b),
+                    .shell = !foreignCreator(b),
+                    .unavailable = try availabilityText(arena, b),
                     .layer = try arena.dupe(u8, str(get(layer, "layer_id")) orelse ""),
                     .label = try arena.dupe(u8, str(get(b, "label")) orelse ""),
                     .title = try arena.dupe(u8, str(get(b, "title")) orelse ""),
@@ -215,7 +245,9 @@ fn parseWindow(arena: Allocator, id: []const u8, w: json.Value) ParseError!Windo
                 .id = try arena.dupe(u8, block_id),
                 .label = try arena.dupe(u8, str(get(b, "label")) orelse ""),
                 .title = try arena.dupe(u8, str(get(b, "title")) orelse ""),
-                .terminal = std.mem.eql(u8, str(get(b, "creator_name")) orelse "", terminal_creator),
+                .terminal = presentsTerminal(b),
+                .shell = !foreignCreator(b),
+                .unavailable = try availabilityText(arena, b),
                 .owner = try dupeOpt(arena, str(get(b, "owner"))),
             });
         }
@@ -235,6 +267,50 @@ fn parseWindow(arena: Allocator, id: []const u8, w: json.Value) ParseError!Windo
         .minimized = hidden.items.len > 0,
         .hidden = try hidden.toOwnedSlice(arena),
     };
+}
+
+fn isTerminalCreator(b: json.Value) bool {
+    return std.mem.eql(u8, str(get(b, "creator_name")) orelse "", terminal_creator);
+}
+
+/// Whether block `b` names a creator other than Rex's terminal creator (#1220): one whose blocks
+/// take none of the `com.superlogical.terminal` methods. A block that names none is not known
+/// to be another's.
+fn foreignCreator(b: json.Value) bool {
+    const creator = str(get(b, "creator_name")) orelse return false;
+    return !std.mem.eql(u8, creator, terminal_creator);
+}
+
+/// Whether block `b` of a view is drawn as a terminal (#1220). Its `ui` lists the kinds of
+/// interface it presents, in the order it prefers them, and the first kind a client knows is
+/// the one to draw. `terminal` is the one kind Velo knows, so a list that names it presents a
+/// terminal, whatever kinds come before it; one that does not, empty or of kinds yet to come,
+/// presents none. A server before revision 47 sends no `ui` (nor `null`, which counts the same):
+/// the creator decides then, as it did before, and only Rex's own terminals are drawn.
+pub fn presentsTerminal(b: json.Value) bool {
+    const ui = get(b, "ui") orelse return isTerminalCreator(b);
+    return switch (ui) {
+        .null => isTerminalCreator(b),
+        .array => |kinds| for (kinds.items) |kind| {
+            if (std.mem.eql(u8, str(kind) orelse continue, "terminal")) break true;
+        } else false,
+        else => false,
+    };
+}
+
+/// What keeps block `b` from taking calls or input now, in words for people (#1220): its
+/// `availability`'s message, else its reason as the server words it (`plugin_crashed`, or a
+/// reason Velo does not know yet), else "unavailable". Null while the block is available, when
+/// the server leaves `availability` out. Every state counts: one that is `starting` takes no
+/// input either, and a state Velo does not know counts as unavailable, as the server asks.
+fn availabilityText(arena: Allocator, b: json.Value) Allocator.Error!?[]const u8 {
+    const availability = get(b, "availability") orelse return null;
+    if (availability == .null) return null;
+    for ([_][]const u8{ "message", "reason" }) |name| {
+        const text = std.mem.trim(u8, str(get(availability, name)) orelse "", " \t\r\n");
+        if (text.len > 0) return try arena.dupe(u8, text);
+    }
+    return "unavailable";
 }
 
 fn parseLayout(arena: Allocator, node: json.Value, depth: usize) ParseError!?*Layout {
@@ -512,7 +588,7 @@ pub fn leadBlock(w: *const Window) ?*const Block {
 ///  forwards:[{block,host,port,localPort,connections}], sessions:[{id,label,tabs:[{id,label,icon?,glyph,panes,active,minimized,block,title,program,cwd,
 ///  activity,since?,progress?,others?,otherGlyphs?,layout?,zoomed?,floating?,floatingLayouts?}]}], session, windows:[{id,label,icon?,glyph,
 ///  layout,zoomed,minimized, floating:[{block,x,y,w,h,layer?,box?}], floatingLayouts?:[{layer,layout}]}], window, focused,
-///  blocks:{id:{icon?,glyph,title,program,cwd,resume?,resumeEligible?,activity,since?,progress?}}}
+///  blocks:{id:{icon?,glyph,title,program,cwd,resume?,resumeEligible?,activity,since?,progress?,terminalUi?,terminalApi?,unavailableReason?}}}
 /// A floating pane's `layer` is the id of its layer (left out when the server gave none): the
 /// panes of one layer move together (#567). `box` is that layer's own `[x,y,w,h]`, left out
 /// when it is the pane's (a layer of one pane). `floatingLayouts` has the layout of each
@@ -779,6 +855,7 @@ fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4
             // Each pane's program as a tab's `icon` names its lead's, so the app can draw every pane's brand (#217).
             try writeTabIcon(jw, null, info);
             try writeBlockInfo(jw, &b, info);
+            try writeCapability(jw, &b);
             try jw.endObject();
         }
     }
@@ -794,6 +871,7 @@ fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4
             // Each pane's program as a tab's `icon` names its lead's, so the app can draw every pane's brand (#217).
             try writeTabIcon(jw, null, info);
             try writeBlockInfo(jw, &b, info);
+            try writeCapability(jw, &b);
             try jw.endObject();
         }
     }
@@ -801,6 +879,36 @@ fn writeState(gpa: Allocator, jw: *json.Stringify, state: UiState) StateError![4
     const blocks_end = jw.writer.end;
     try jw.endObject();
     return .{ scalars_end, sessions_end, windows_end, blocks_end };
+}
+
+/// What a pane of the selected session is for the app, beyond the defaults an older core never
+/// wrote (#1220): `terminalUi` false for a block not drawn as a terminal, `terminalApi` false for
+/// one that takes no `com.superlogical.terminal` methods (another creator's, or one not drawn as a
+/// terminal), and `unavailableReason`, what keeps it from taking input now, in words for people.
+/// Each is left out at its default, so Rex's own terminals read as they always did.
+fn writeCapability(jw: *json.Stringify, b: *const Block) std.Io.Writer.Error!void {
+    if (!b.terminal) {
+        try jw.objectField("terminalUi");
+        try jw.write(false);
+    }
+    if (!b.shellApi()) {
+        try jw.objectField("terminalApi");
+        try jw.write(false);
+    }
+    if (b.unavailable) |reason| {
+        try jw.objectField("unavailableReason");
+        try writeString(jw, reason);
+    }
+}
+
+/// Block `id` of `view`, drawn or in a minimized layer, as a drawn `Block`; null when the view
+/// does not name it.
+pub fn findBlock(view: *const View, id: Id) ?Block {
+    for (view.windows) |w| {
+        for (w.blocks) |b| if (std.mem.eql(u8, b.id, id)) return b;
+        for (w.hidden) |h| if (std.mem.eql(u8, h.id, id)) return h.asBlock();
+    }
+    return null;
 }
 
 /// A window's `floating`: each floating pane with its place in the window, as fractions,

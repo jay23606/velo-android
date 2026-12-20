@@ -98,12 +98,12 @@ If a debug build uses the same package name as the release, Android will not ins
 
 ## Release runner
 
-Both release jobs run on `velo-ws-release`, a self-hosted runner on the yhzion workstation that runs nothing else. The pull request checks run on the eight `velo-ws` runners. With one runner, a tag pushed while checks were running waited behind them (v2.29.0-edge.1 and v2.29.0 on 2026-12-06).
+Both release jobs run on `velo-ws-release`, a self-hosted runner on the yhzion workstation that runs nothing else. On 2026-12-20 the two Linux runners for pull request checks were `velo-ws` and `velo-ws-2`. Check the current roster with `gh api repos/yhzion/velo-android/actions/runners`. With one runner, a tag pushed while checks were running waited behind them (v2.29.0-edge.1 and v2.29.0 on 2026-12-06).
 
 | Runner | Labels | Folder | User service | Jobs |
 | --- | --- | --- | --- | --- |
 | `velo-ws` | `self-hosted`, `Linux`, `X64` | `~/actions-runner-velo` | `actions-runner-velo.service` | `runs-on: [self-hosted, linux]`: the pull request checks |
-| `velo-ws-2` … `velo-ws-8` | `self-hosted`, `Linux`, `X64` | `~/actions-runner-velo-2` … `-8` | `actions-runner-velo-2.service` … `-8` | the same |
+| `velo-ws-2` | `self-hosted`, `Linux`, `X64` | `~/actions-runner-velo-2` | `actions-runner-velo-2.service` | the same |
 | `velo-ws-release` | `self-hosted`, `release` | `~/actions-runner-velo-release` | `actions-runner-velo-release.service` | `runs-on: [self-hosted, release]`: `release.yml` |
 | `velo-mac-1`, `velo-mac-2` | `self-hosted`, `macOS`, `ARM64`, `velo-android` | on the Mac | | none since #740: one went off during a job |
 

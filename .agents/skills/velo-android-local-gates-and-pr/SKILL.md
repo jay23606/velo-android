@@ -19,7 +19,7 @@ x-omp-provenance:
 
 Target: `~/yhzion/velo-android` (public repository `yhzion/velo-android`, default branch `main`). The legacy `rex-android-*` skills target a different repository.
 
-This skill is the general local-gates and issue/PR reference. Canonical owners elsewhere: stable release → `velo-android-direct-stable-release`; Edge release → `velo-android-edge-release-publish`; merged-branch/worktree cleanup → `velo-wt-merged-residue-cleanup`; ad-hoc Robolectric renders → `velo-android-robolectric-ui-render`; mutation harness → `velo-android-kotlin-mutation-proofs`; campaign review dispatch → `~/yhzion/velo-campaign-629/reviews/REVIEW-WORKPOOL.md` and `reviews/bin/rules.md`.
+This skill is the general local-gates and issue/PR reference. Canonical owners elsewhere: Velo releases → `velo-android-release`; merged-branch/worktree cleanup → `velo-wt-merged-residue-cleanup`; ad-hoc Robolectric renders → `velo-android-robolectric-ui-render`; mutation harness → `velo-android-kotlin-mutation-proofs`; campaign review dispatch → `~/yhzion/velo-campaign-629/reviews/REVIEW-WORKPOOL.md` and `reviews/bin/rules.md`.
 
 ## Environment (re-measured 2026-12-19; first measured 2026-11-29)
 
@@ -117,7 +117,7 @@ Method without a phone, first measured 2026-11-30:
 
 ## Instrumentation verification and device screenshots
 
-- Start an emulator from the current host AVD setup: `$HOME/Android/Sdk/emulator/emulator -avd velo-fold ...` (see `velo-android-direct-stable-release` §3 for the launch, lock, and `ready.log` recipe; serial is `emulator-5554` without `-port`).
+- Start an emulator from the current host AVD setup: `$HOME/Android/Sdk/emulator/emulator -avd velo-fold ...` (see “Emulator smoke” in `velo-android-release` for the launch, lock, and `ready.log` recipe; serial is `emulator-5554` without `-port`).
 - Install and run on a chosen serial:
   `adb -P 5037 -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`, then the same for `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`, then `adb -P 5037 -s <serial> shell am instrument -w io.github.yhzion.velo.test/io.github.yhzion.velo.GlyphRasterizerInstrumentation`.
 - `GlyphRasterizerInstrumentation` is an `Instrumentation()`, not JUnit, so it has no runner: the component is `io.github.yhzion.velo.test/io.github.yhzion.velo.GlyphRasterizerInstrumentation`, and `-e class` or `androidx.test.runner.AndroidJUnitRunner` must not be used.

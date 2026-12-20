@@ -1,6 +1,6 @@
 ---
 name: rex-release-channel-publish
-description: "Retired: legacy v-rex channel release procedure. Use velo-android-direct-stable-release, velo-android-edge-release-publish, and docs/releasing.md."
+description: "Retired: legacy v-rex channel release procedure. Use velo-android-release and docs/releasing.md."
 ---
 
 # Retired: v-rex channel release publishing
@@ -9,8 +9,7 @@ This skill targeted the removed repository `~/yhzion/rex-android-client` (remote
 
 Use the current owners instead:
 
-- Stable release: `velo-android-direct-stable-release`
-- Edge release (`vX.Y.Z-edge.N`): `velo-android-edge-release-publish`
+- Velo release procedure: `velo-android-release`
 - Contract and workflow: `docs/releasing.md` and `.github/workflows/release.yml` in `yhzion/velo-android`
 - Merged worktree/branch cleanup: `velo-wt-merged-residue-cleanup`
 

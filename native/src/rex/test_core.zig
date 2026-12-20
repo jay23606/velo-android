@@ -27458,3 +27458,648 @@ test "shell upload: a server with no helper, or a stage it cannot make, publishe
         try testing.expectEqual(@as(usize, 0), fake.uploadCount());
     }
 }
+
+// ------------------------------------------- blocks of other creators (#1220)
+
+const plugin_block = "block:p";
+const speaker_block = "block:s";
+/// The browser's `availability` while its plugin is down, as a 47 server words it.
+const plugin_crashed = ",\"availability\":{\"state\":\"unavailable\",\"reason\":\"plugin_crashed\",\"message\":\"the plugin crashed\"}";
+
+/// A `session.view` of `session:a` in revision 47's shapes (#1220): Rex's own terminal `block:t`
+/// beside the file browser `block:p` of `com.superlogical.fs`, whose `ui` names a kind Velo does
+/// not know before `terminal`, and the speaker `block:s`, which presents no interface. Both
+/// terminals are this client's. `availability` goes into the browser and `term_availability` into
+/// the terminal as they are.
+fn pluginViewWithTerm(buf: []u8, revision: u32, focused: []const u8, availability: []const u8, term_availability: []const u8) ![]const u8 {
+    return std.fmt.bufPrint(buf,
+        \\{{"session_id":"session:a","label":"a","revision":{d},"active_window_id":"window:w","windows":[
+        \\{{"window_id":"window:w","label":"w","focused_block_id":"{s}","layers":[{{"layer_id":"layer:l",
+        \\"kind":"tiled","bounds":[0,0,1,1],"layout":{{"rect":[0,0,1,1],"split":{{"direction":"horizontal","ratio":0.5,
+        \\"before":{{"rect":[0,0,0.5,1],"block_id":"block:t"}},"after":{{"rect":[0.5,0,0.5,1],"split":{{"direction":"horizontal","ratio":0.5,
+        \\"before":{{"rect":[0.5,0,0.25,1],"block_id":"block:p"}},"after":{{"rect":[0.75,0,0.25,1],"block_id":"block:s"}}}}}}}}}},
+        \\"blocks":[{{"block_id":"block:t","creator_name":"com.superlogical.terminal","flavor":"com.superlogical.terminal.shell","label":"shell","ui":["terminal"],"owner":"client:me"{s}}},
+        \\{{"block_id":"block:p","creator_name":"com.superlogical.fs","flavor":"com.superlogical.fs.browser","label":"browser","ui":["map","terminal"],"owner":"client:me"{s}}},
+        \\{{"block_id":"block:s","creator_name":"com.superlogical.audio","flavor":"com.superlogical.audio.speaker","label":"speaker"}}]}}]}}]}}
+    , .{ revision, focused, term_availability, availability });
+}
+
+fn pluginView(buf: []u8, revision: u32, focused: []const u8, availability: []const u8) ![]const u8 {
+    return pluginViewWithTerm(buf, revision, focused, availability, "");
+}
+
+/// A bootstrapped core at a welcome of revision 47 that is `client:me` and shows `pluginView`
+/// with `focused` focused and the browser as `availability` says.
+fn withPluginFocused(recorder: *Recorder, focused: []const u8, availability: []const u8) !*Core {
+    const core = try bootstrapped(recorder);
+    errdefer core.destroy();
+    core.receive("{\"type\":\"welcome\",\"protocol\":\"rex.control.v1\",\"client\":{\"id\":\"" ++ me ++ "\",\"reconnect_token\":\"\"},\"api_revision\":47}");
+    const id = try shownAttachId(core);
+    var buf: [2048]u8 = undefined;
+    try receiveFmt(core, "{{\"type\":\"response\",\"id\":\"{d}\",\"payload\":{{\"client_id\":\"" ++ me ++ "\",\"view\":{s}}}}}", .{ id, try pluginView(&buf, 1, focused, availability) });
+    return core;
+}
+
+fn withPlugin(recorder: *Recorder, availability: []const u8) !*Core {
+    return withPluginFocused(recorder, term_block, availability);
+}
+
+/// Waits until at least `count` requests for `method` naming `block` are queued: a pane's data
+/// stream asks for its ticket on its own thread.
+fn waitQueuedFor(core: *Core, method: []const u8, block: []const u8, count: usize) !void {
+    for (0..1000) |_| {
+        if (queuedFor(core, method, block) >= count) return;
+        try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+    }
+    return error.NotQueued;
+}
+
+/// The stream of the pane of `block`, read under the core's lock: its thread clears it.
+fn pluginStreamOf(core: *Core, block: []const u8) ?*ds.DataStream {
+    core.lock.lock();
+    defer core.lock.unlock();
+    const entry = core.entries.get(block) orelse return null;
+    return entry.stream;
+}
+
+fn waitNoStream(core: *Core, block: []const u8) !void {
+    for (0..1000) |_| {
+        if (pluginStreamOf(core, block) == null) return;
+        try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+    }
+    return error.StreamGoesOn;
+}
+
+/// The payloads of the queued `block.event`s that name `block`, in the order they were queued.
+fn blockEventsFor(core: *Core, a: std.mem.Allocator, block: []const u8) ![]const []const u8 {
+    core.lock.lock();
+    defer core.lock.unlock();
+    const head = "\"method\":\"" ++ protocol.methods.blockEvent ++ "\",\"payload\":";
+    var needle_buf: [64]u8 = undefined;
+    const needle = try std.fmt.bufPrint(&needle_buf, "\"block_id\":\"{s}\"", .{block});
+    var out: std.ArrayList([]const u8) = .empty;
+    for (core.outbox.items) |text| {
+        const at = std.mem.find(u8, text, head) orelse continue;
+        const payload = text[at + head.len .. text.len - 1];
+        if (std.mem.find(u8, payload, needle) == null) continue;
+        try out.append(a, try a.dupe(u8, payload));
+    }
+    return out.items;
+}
+
+/// A `block_event` of `block` that names `name` and the creator `com.superlogical.fs`, not Rex's terminal.
+fn foreignBlockEvent(core: *Core, block: []const u8, name: []const u8) !void {
+    var buf: [512]u8 = undefined;
+    const text = try std.fmt.bufPrint(&buf, "{{\"block_id\":\"{s}\",\"creator_name\":\"com.superlogical.fs\",\"name\":\"{s}\",\"payload\":{{\"title\":\"from the plugin\",\"text\":\"copied\"}}}}", .{ block, name });
+    try sessionEvent(core, "session:a", "block_event", text);
+}
+
+/// Every `com.superlogical.terminal` method the core can ask of a pane on its own or for the app.
+const terminal_methods = [_][]const u8{
+    protocol.methods.terminalWrite,     protocol.methods.terminalInput,         protocol.methods.terminalTitle,
+    protocol.methods.terminalProcess,   protocol.methods.terminalProgramStatus, protocol.methods.terminalResumeRecords,
+    protocol.methods.terminalResize,    protocol.methods.terminalSetTheme,      protocol.methods.terminalInputMode,
+    protocol.methods.terminalPwd,       protocol.methods.terminalPorts,         protocol.methods.terminalFormat,
+    protocol.methods.clipboardRead,     protocol.methods.terminalClear,         protocol.methods.terminalReset,
+    protocol.methods.downloadBegin,
+};
+
+test "Core: a block of another creator that presents a terminal gets a pane and a stream from data.connect, and no terminal method, size or colors (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+
+    // Rex's own terminal and the browser have panes; the speaker has none, and no stream.
+    try testing.expect(core.entries.get(term_block).?.shell);
+    const browser = core.entries.get(plugin_block) orelse return error.NoPane;
+    try testing.expect(!browser.shell);
+    try testing.expect(pluginStreamOf(core, plugin_block) != null);
+    try testing.expect(core.entries.get(speaker_block) == null);
+    // No bootstrap ticket names it: its stream asks for one, in its session, as a terminal's does.
+    try waitQueuedFor(core, protocol.methods.dataConnect, plugin_block, 1);
+    const connect = (try lastQueuedFor(core, protocol.methods.dataConnect, plugin_block)).?;
+    defer testing.allocator.free(connect);
+    try testing.expect(std.mem.find(u8, connect, "\"session_id\":\"session:a\"") != null);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.dataConnect, speaker_block));
+
+    // Shown, the shell is sized to its surface; the browser's grid stays its stream's.
+    core.paneSurface(term_block, &fake_window, 1000, 600);
+    core.paneSurface(plugin_block, &fake_window, 1000, 600);
+    try testing.expect(queuedFor(core, resize, term_block) > 0);
+
+    // With colors offered and both streams past their snapshot, only the shell is told the palette.
+    core.command(palette_setting);
+    var shell_stream = try BlockStream.open(core.entries.get(term_block).?.pane);
+    defer shell_stream.deinit();
+    try shell_stream.say(stream_resize);
+    var browser_stream = try BlockStream.open(browser.pane);
+    defer browser_stream.deinit();
+    try browser_stream.say(stream_resize);
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    streamToldOpen(core, term_block);
+    streamToldOpen(core, plugin_block);
+    try testing.expect(queuedFor(core, set_theme, term_block) > 0);
+
+    // The shell was asked what it runs; the browser was asked nothing of a terminal.
+    try testing.expect(queuedFor(core, protocol.methods.terminalProcess, term_block) > 0);
+    for (terminal_methods) |method| try testing.expectEqual(@as(usize, 0), queuedFor(core, method, plugin_block));
+
+    // The app reads the browser as a terminal to draw that takes no terminal method, and the speaker as neither.
+    const blocks = try recorder.lastValue(a, "blocks");
+    const shown = blocks.object.get(plugin_block).?;
+    try testing.expect(model.get(shown, "terminalUi") == null);
+    try testing.expectEqual(false, model.boolean(model.get(shown, "terminalApi")).?);
+    const speaker = blocks.object.get(speaker_block).?;
+    try testing.expectEqual(false, model.boolean(model.get(speaker, "terminalUi")).?);
+    try testing.expect(model.get(blocks.object.get(term_block).?, "terminalApi") == null);
+    try testing.expectEqual(@as(usize, 0), recorder.errorCount());
+}
+
+test "Core: an older server's view draws only Rex's own terminals: a file browser or a speaker without ui gets no pane and no stream (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try bootstrapped(&recorder);
+    defer core.destroy();
+    core.receive("{\"type\":\"welcome\",\"protocol\":\"rex.control.v1\",\"client\":{\"id\":\"" ++ me ++ "\",\"reconnect_token\":\"\"},\"api_revision\":37}");
+    const view =
+        \\{"session_id":"session:a","label":"a","revision":1,"active_window_id":"window:w","windows":[
+        \\{"window_id":"window:w","label":"w","focused_block_id":"block:t","layers":[{"layer_id":"layer:l",
+        \\"kind":"tiled","bounds":[0,0,1,1],"layout":{"rect":[0,0,1,1],"split":{"direction":"horizontal","ratio":0.5,
+        \\"before":{"rect":[0,0,0.5,1],"block_id":"block:t"},"after":{"rect":[0.5,0,0.5,1],"split":{"direction":"horizontal","ratio":0.5,
+        \\"before":{"rect":[0.5,0,0.25,1],"block_id":"block:p"},"after":{"rect":[0.75,0,0.25,1],"block_id":"block:s"}}}}},
+        \\"blocks":[{"block_id":"block:t","creator_name":"com.superlogical.terminal","owner":"client:me"},
+        \\{"block_id":"block:p","creator_name":"com.superlogical.fs","label":"browser"},
+        \\{"block_id":"block:s","creator_name":"com.superlogical.audio","label":"speaker"}]}]}]}
+    ;
+    try receiveFmt(core, "{{\"type\":\"response\",\"id\":\"{d}\",\"payload\":{{\"client_id\":\"" ++ me ++ "\",\"view\":{s}}}}}", .{ try shownAttachId(core), view });
+
+    try testing.expect(core.entries.get(term_block).?.shell);
+    try testing.expect(core.entries.get(plugin_block) == null);
+    try testing.expect(core.entries.get(speaker_block) == null);
+    try waitQueuedFor(core, protocol.methods.dataConnect, term_block, 1);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.dataConnect, plugin_block));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.dataConnect, speaker_block));
+    const blocks = try recorder.lastValue(a, "blocks");
+    for ([_][]const u8{ plugin_block, speaker_block }) |id| {
+        try testing.expectEqual(false, model.boolean(model.get(blocks.object.get(id).?, "terminalUi")).?);
+        try testing.expectEqual(false, model.boolean(model.get(blocks.object.get(id).?, "terminalApi")).?);
+    }
+    const shell = blocks.object.get(term_block).?;
+    try testing.expect(model.get(shell, "terminalUi") == null and model.get(shell, "terminalApi") == null);
+}
+
+test "Core: keys and text for a block of another creator go as block.event key and paste events in order, never as terminal writes, and none is kept across a link (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+
+    core.key(plugin_block, 20, 0, 0, 0); // KEYCODE_DPAD_DOWN, down
+    core.key(plugin_block, 20, 0, 0, 1); // and up
+    core.key(plugin_block, 66, 0, 0, 0); // KEYCODE_ENTER
+    core.key(plugin_block, 66, 0, 0, 1);
+    // Typed text goes as a paste; a key encoded for a terminal is not typed at all.
+    try testing.expect(core.sendText(plugin_block, "dir a"));
+    try testing.expect(!core.sendText(plugin_block, "\x1b[B"));
+    // A paste that would submit is asked about first, as for a terminal without bracketed paste,
+    // and goes as it is once confirmed.
+    const errors = recorder.errorCount();
+    try testing.expect(!core.paste(plugin_block, "one\ntwo", false));
+    try testing.expectEqual(errors + 1, recorder.errorCount());
+    try testing.expect(core.paste(plugin_block, "one\ntwo", true));
+
+    const key = "{\"session_id\":\"session:a\",\"block_id\":\"block:p\",\"event\":{\"type\":\"key\",\"payload\":{\"key\":\"";
+    const plain = "\",\"mods\":\"\",\"consumed_mods\":\"\",\"text\":\"\",\"unshifted_codepoint\":0,\"composing\":false,\"action\":\"";
+    const want = [_][]const u8{
+        key ++ "arrow_down" ++ plain ++ "press\"}}}",
+        key ++ "arrow_down" ++ plain ++ "release\"}}}",
+        key ++ "enter" ++ plain ++ "press\"}}}",
+        key ++ "enter" ++ plain ++ "release\"}}}",
+        "{\"session_id\":\"session:a\",\"block_id\":\"block:p\",\"event\":{\"type\":\"paste\",\"payload\":{\"text\":\"dir a\"}}}",
+        "{\"session_id\":\"session:a\",\"block_id\":\"block:p\",\"event\":{\"type\":\"paste\",\"payload\":{\"text\":\"one\\ntwo\"}}}",
+    };
+    const events = try blockEventsFor(core, a, plugin_block);
+    try testing.expectEqual(want.len, events.len);
+    for (want, events) |w, got| try testing.expectEqualStrings(w, got);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.terminalWrite, plugin_block));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.terminalInput, plugin_block));
+
+    // A key typed while its plugin went down reads the view again and is not reported; any
+    // other refusal is.
+    const views = queuedFor(core, protocol.methods.sessionView, "session:a");
+    try answerError(core, try requestId(core, protocol.methods.blockEvent, "\"text\":\"dir a\""), "block_unavailable");
+    try testing.expectEqual(views + 1, queuedFor(core, protocol.methods.sessionView, "session:a"));
+    try testing.expectEqual(errors + 1, recorder.errorCount());
+    try answerError(core, try requestId(core, protocol.methods.blockEvent, "\"text\":\"one\\ntwo\""), "bad_request");
+    try testing.expectEqual(errors + 2, recorder.errorCount());
+
+    // The link goes: a key then goes nowhere, and none is sent again once it is back.
+    core.lock.lock();
+    core.linkEnded();
+    core.lock.unlock();
+    const down = queuedFor(core, protocol.methods.blockEvent, plugin_block);
+    core.key(plugin_block, 29, 0, 'a', 0);
+    core.key(plugin_block, 29, 0, 'a', 1);
+    try testing.expectEqual(down, queuedFor(core, protocol.methods.blockEvent, plugin_block));
+    var buf: [2048]u8 = undefined;
+    try receiveFmt(core,
+        \\{{"type":"response","id":"{d}","payload":{{"attach_all":{{"sessions":[
+        \\{{"session_id":"session:a","label":"a"}},{{"session_id":"session:b","label":"b"}}]}},
+        \\"attached_sessions":[{{"session":{{"session_id":"session:a","label":"a"}},"view":{s}}}],"data_tickets":[]}}}}
+    , .{ registerBootstrap(core), try pluginView(&buf, 2, term_block, "") });
+    try testing.expect(!core.entries.get(plugin_block).?.shell);
+    try testing.expectEqual(down, queuedFor(core, protocol.methods.blockEvent, plugin_block));
+    core.key(plugin_block, 29, 0, 'a', 0);
+    try testing.expectEqual(down + 1, queuedFor(core, protocol.methods.blockEvent, plugin_block));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.terminalWrite, plugin_block));
+}
+
+test "Core: a block of another creator is told when the focus comes to it and leaves it, and Rex's own terminal is told nothing (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    const focus = "{\"session_id\":\"session:a\",\"block_id\":\"block:p\",\"event\":{\"type\":\"focus\",\"payload\":{\"action\":\"";
+    var buf: [2048]u8 = undefined;
+
+    // The initial view focuses Rex's shell: nothing is told.
+    try testing.expectEqual(@as(usize, 0), (try blockEventsFor(core, a, plugin_block)).len);
+    core.command("{\"op\":\"focus\",\"block\":\"" ++ plugin_block ++ "\"}");
+    // A focus intent waits for the server's view; the held view names the shell still.
+    try testing.expectEqual(@as(usize, 0), (try blockEventsFor(core, a, plugin_block)).len);
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 2, plugin_block, ""));
+    const entered = try blockEventsFor(core, a, plugin_block);
+    try testing.expectEqual(@as(usize, 1), entered.len);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", entered[0]);
+
+    // Two focus intents before the server answers leave no stale out/in pair: the views decide.
+    core.command("{\"op\":\"focus\",\"block\":\"" ++ term_block ++ "\"}");
+    core.command("{\"op\":\"focus\",\"block\":\"" ++ plugin_block ++ "\"}");
+    try testing.expectEqual(@as(usize, 1), (try blockEventsFor(core, a, plugin_block)).len);
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 3, term_block, ""));
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 4, plugin_block, ""));
+    const events = try blockEventsFor(core, a, plugin_block);
+    try testing.expectEqual(@as(usize, 3), events.len);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", events[0]);
+    try testing.expectEqualStrings(focus ++ "out\"}}}", events[1]);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", events[2]);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.blockEvent, term_block));
+    try testing.expectEqual(@as(usize, 3), queued(core, protocol.methods.focusBlock));
+}
+
+test "Core: focus is announced on the initial view and again after availability recovery (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPluginFocused(&recorder, plugin_block, "");
+    defer core.destroy();
+    var buf: [2048]u8 = undefined;
+    const focus = "{\"session_id\":\"session:a\",\"block_id\":\"block:p\",\"event\":{\"type\":\"focus\",\"payload\":{\"action\":\"";
+
+    var events = try blockEventsFor(core, a, plugin_block);
+    try testing.expectEqual(@as(usize, 1), events.len);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", events[0]);
+
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 2, plugin_block, plugin_crashed));
+    try testing.expect(core.entries.get(plugin_block).?.unavailable);
+    // An unavailable block takes no call, not even a focus out; the told state is dropped.
+    try testing.expectEqual(@as(usize, 1), (try blockEventsFor(core, a, plugin_block)).len);
+
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 3, plugin_block, ""));
+    events = try blockEventsFor(core, a, plugin_block);
+    try testing.expectEqual(@as(usize, 2), events.len);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", events[1]);
+}
+
+test "Core: queued and direct input to an unavailable shell is dropped and no terminal write follows (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    try testing.expect(core.sendText(term_block, "a"));
+    try testing.expect(core.sendText(term_block, "b"));
+    const entry = core.entries.get(term_block).?;
+    try testing.expectEqual(@as(usize, 1), entry.input.items.len);
+    const first = try requestId(core, protocol.methods.terminalWrite, "\"data\":\"a\"");
+    const writes = queuedFor(core, protocol.methods.terminalWrite, term_block);
+    var buf: [2048]u8 = undefined;
+
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try testing.expect(core.entries.get(term_block).?.unavailable);
+    try testing.expectEqual(@as(usize, 0), core.entries.get(term_block).?.input.items.len);
+    try answer(core, first, "{\"bytes_written\":1}");
+    try testing.expectEqual(writes, queuedFor(core, protocol.methods.terminalWrite, term_block));
+    core.key(term_block, 29, 0, 'c', 0);
+    try testing.expect(!core.sendText(term_block, "c"));
+    try testing.expect(!core.paste(term_block, "c", true));
+    try testing.expectEqual(writes, queuedFor(core, protocol.methods.terminalWrite, term_block));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.blockEvent, term_block));
+}
+
+test "Core: a shell block named as another creator by a view drops queued terminal input (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    try testing.expect(core.sendText(term_block, "a"));
+    try testing.expect(core.sendText(term_block, "b"));
+    try testing.expectEqual(@as(usize, 1), core.entries.get(term_block).?.input.items.len);
+    const first = try requestId(core, protocol.methods.terminalWrite, "\"data\":\"a\"");
+    const writes = queuedFor(core, protocol.methods.terminalWrite, term_block);
+    var buf: [2048]u8 = undefined;
+    const view = try std.mem.replaceOwned(u8, a, try pluginView(&buf, 2, term_block, ""), "\"block_id\":\"block:t\",\"creator_name\":\"com.superlogical.terminal\"", "\"block_id\":\"block:t\",\"creator_name\":\"com.superlogical.fs\"");
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), view);
+    try testing.expect(!core.entries.get(term_block).?.shell);
+    try testing.expectEqual(@as(usize, 0), core.entries.get(term_block).?.input.items.len);
+    try answer(core, first, "{\"bytes_written\":1}");
+    try testing.expectEqual(writes, queuedFor(core, protocol.methods.terminalWrite, term_block));
+    try testing.expect(core.sendText(term_block, "x"));
+    try testing.expectEqual(writes, queuedFor(core, protocol.methods.terminalWrite, term_block));
+}
+
+test "Core: owed theme restores are dropped for a block of another creator (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    core.lock.lock();
+    core.owed_restores.append(core.gpa, .{
+        .session = try core.gpa.dupe(u8, "session:a"),
+        .block = try core.gpa.dupe(u8, plugin_block),
+        .args = try core.gpa.dupe(u8, "{}"),
+        .request = null,
+    }) catch unreachable;
+    core.lock.unlock();
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, set_theme, plugin_block));
+    core.lock.lock();
+    try testing.expectEqual(@as(usize, 0), core.owed_restores.items.len);
+    core.lock.unlock();
+}
+
+test "Core: a block named foreign sends no theme restore when it leaves the view (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    core.command(palette_setting);
+    const browser = core.entries.get(plugin_block).?;
+    core.lock.lock();
+    browser.pane.noteThemeSent(core.terminal_palette.?);
+    core.lock.unlock();
+    var buf: [2048]u8 = undefined;
+    const view = try std.mem.replaceOwned(u8, a, try pluginView(&buf, 2, term_block, ""), ",\"ui\":[\"map\",\"terminal\"]", ",\"ui\":[]");
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), view);
+    try testing.expect(core.entries.get(plugin_block) == null);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, set_theme, plugin_block));
+    core.lock.lock();
+    try testing.expectEqual(@as(usize, 0), core.owed_restores.items.len);
+    core.lock.unlock();
+}
+
+test "Core: a delayed paneWrite revalidates the shell before writing after an availability change (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    var buf: [2048]u8 = undefined;
+    core.command(
+        \\{"op":"paneWrite","tag":"w","session":"session:a","block":"block:t","text":"y",
+        \\"expect":{"id":"","kind":"permission","updatedAt":"2026-11-21T09:00:00Z"}}
+    );
+    try answer(core, (try pendingId(core, .pane_write_check)).?, blocked_owned);
+    const process_id = (try pendingId(core, .pane_write_owner)).?;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try answer(core, process_id, "{\"child\":{\"pid\":4000,\"name\":\"zsh\"},\"foreground\":{\"pid\":4242,\"name\":\"2.1.332\"}}");
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.terminalWrite, term_block));
+    try recorder.expectPaneWrite("w", .not_sent);
+}
+
+test "Core: a delayed paneScreen revalidates the shell before reading the tail after an availability change (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    var buf: [2048]u8 = undefined;
+    core.command("{\"op\":\"paneScreen\",\"tag\":\"s\",\"session\":\"session:a\",\"block\":\"block:t\"}");
+    const screen_id = (try pendingId(core, .pane_screen)).?;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try answer(core, screen_id, "{\"content\":\"1\",\"id\":7,\"total\":20000}");
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.terminalBlobRead, term_block));
+    try recorder.expectPaneScreen("s", "");
+}
+
+test "Core: a clipboard read that continues after its shell becomes unavailable sends no shell RPC (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    core.paneSurface(term_block, &fake_window, 1000, 600);
+    core.command(program_copy_on);
+    try blockEvent(core, "session:a", term_block, "clipboard_written", "{\"id\":7,\"bytes\":8}");
+    const first = try requestId(core, protocol.methods.clipboardRead, "\"id\":7");
+    const reads = queuedFor(core, protocol.methods.clipboardRead, term_block);
+    var buf: [2048]u8 = undefined;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try answer(core, first, "{\"id\":7,\"data\":\"日本\",\"total\":8,\"eof\":false}");
+    try testing.expectEqual(reads, queuedFor(core, protocol.methods.clipboardRead, term_block));
+    try expectCopies(&recorder, &.{});
+}
+
+test "Core: a ports_changed after the followed shell becomes unavailable asks no shell RPC (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    const none = "{\"status\":\"ok\",\"ports\":[],\"processes\":[]}";
+    const first = try askPorts(core, none);
+    defer testing.allocator.free(first);
+    const reads = queuedFor(core, protocol.methods.terminalPorts, term_block);
+    var buf: [2048]u8 = undefined;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try blockEvent(core, "session:a", term_block, "ports_changed", none);
+    try testing.expectEqual(reads, queuedFor(core, protocol.methods.terminalPorts, term_block));
+}
+
+test "Core: a block that goes unavailable loses its stream and its input, and one back at the same revision streams afresh after its view is read (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    try waitQueuedFor(core, protocol.methods.dataConnect, plugin_block, 1);
+    var buf: [2048]u8 = undefined;
+
+    // The plugin crashed. The event changes no revision: the view is read all the same, and
+    // read once for two events.
+    const views = queuedFor(core, protocol.methods.sessionView, "session:a");
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:p\",\"availability\":{\"state\":\"unavailable\",\"reason\":\"plugin_crashed\"}}");
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:p\",\"availability\":{\"state\":\"unavailable\",\"reason\":\"plugin_crashed\",\"message\":\"the plugin crashed\"}}");
+    try testing.expectEqual(views + 1, queuedFor(core, protocol.methods.sessionView, "session:a"));
+    // The view at the same revision says so; the one asked for the second event says it again.
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 1, term_block, plugin_crashed));
+    try testing.expectEqual(views + 2, queuedFor(core, protocol.methods.sessionView, "session:a"));
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 1, term_block, plugin_crashed));
+
+    const browser = core.entries.get(plugin_block).?;
+    try testing.expect(browser.unavailable);
+    const blocks = try recorder.lastValue(a, "blocks");
+    try testing.expectEqualStrings("the plugin crashed", model.str(model.get(blocks.object.get(plugin_block).?, "unavailableReason")).?);
+    // Its stream ends, and nothing opens another while it is unavailable.
+    try waitNoStream(core, plugin_block);
+    const tickets = queuedFor(core, protocol.methods.dataConnect, plugin_block);
+    // Nothing goes to it.
+    const events = queuedFor(core, protocol.methods.blockEvent, plugin_block);
+    core.key(plugin_block, 20, 0, 0, 0);
+    try testing.expect(!core.sendText(plugin_block, "x"));
+    try testing.expect(!core.paste(plugin_block, "x", true));
+    try testing.expectEqual(events, queuedFor(core, protocol.methods.blockEvent, plugin_block));
+
+    // Back: the event reads the view, at the same revision, and the stream waits for it.
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:p\"}");
+    try testing.expect(pluginStreamOf(core, plugin_block) == null);
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 1, term_block, ""));
+    try testing.expect(!browser.unavailable);
+    try testing.expect(pluginStreamOf(core, plugin_block) != null);
+    try waitQueuedFor(core, protocol.methods.dataConnect, plugin_block, tickets + 1);
+    try testing.expect(model.get((try recorder.lastValue(a, "blocks")).object.get(plugin_block).?, "unavailableReason") == null);
+    // Input goes to it again, and nothing was reported along the way.
+    core.key(plugin_block, 20, 0, 0, 0);
+    try testing.expectEqual(events + 1, queuedFor(core, protocol.methods.blockEvent, plugin_block));
+    for (terminal_methods) |method| try testing.expectEqual(@as(usize, 0), queuedFor(core, method, plugin_block));
+    try testing.expectEqual(@as(usize, 0), recorder.errorCount());
+}
+
+test "Core: an event of another creator's block asks no terminal method whatever its name, and the same name from Rex's own terminal still does (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    core.command("{\"op\":\"setting\",\"key\":\"programCopy\",\"value\":true}");
+
+    const asked = [_][]const u8{ protocol.methods.terminalProcess, protocol.methods.terminalProgramStatus, protocol.methods.terminalTitle, protocol.methods.clipboardRead, protocol.methods.terminalPorts };
+    var before: [asked.len]usize = undefined;
+    for (asked, 0..) |method, i| before[i] = queued(core, method);
+    for ([_][]const u8{ "process_changed", "program_status_changed", "program_resume_changed", "title_changed", "clipboard_written", "ports_changed" }) |name| {
+        try foreignBlockEvent(core, plugin_block, name);
+        // Not even one that names the shell's block: the creator it names is not Rex's terminal.
+        try foreignBlockEvent(core, term_block, name);
+    }
+    for (asked, 0..) |method, i| try testing.expectEqual(before[i], queued(core, method));
+    for ([_][]const u8{ term_block, plugin_block }) |id| {
+        if (core.entries.get(id).?.title) |title| try testing.expect(!std.mem.eql(u8, title, "from the plugin"));
+    }
+    try blockEvent(core, "session:a", term_block, "process_changed", "{}");
+    try testing.expectEqual(before[0] + 1, queued(core, protocol.methods.terminalProcess));
+}
+
+test "Core: shell-only commands for a block of another creator send no terminal method and report no error (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+
+    core.command("{\"op\":\"clearTerminal\",\"block\":\"" ++ plugin_block ++ "\"}");
+    core.command("{\"op\":\"resetTerminal\",\"block\":\"" ++ plugin_block ++ "\"}");
+    core.command("{\"op\":\"clearTerminal\",\"block\":\"" ++ speaker_block ++ "\"}");
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.terminalClear));
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.terminalReset));
+    core.command("{\"op\":\"clearTerminal\",\"block\":\"" ++ term_block ++ "\"}");
+    try testing.expectEqual(@as(usize, 1), queued(core, protocol.methods.terminalClear));
+
+    // A split of the browser comes at once: there is no directory to ask it.
+    core.command("{\"op\":\"split\",\"block\":\"" ++ plugin_block ++ "\"}");
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.terminalPwd));
+    try testing.expectEqual(@as(usize, 1), queuedFor(core, protocol.methods.newSplit, plugin_block));
+    // Nor is there one for a new tab opened while it is focused.
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    var buf: [2048]u8 = undefined;
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 2, plugin_block, ""));
+    core.command("{\"op\":\"newWindow\"}");
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.terminalPwd));
+    try testing.expectEqual(@as(usize, 1), queued(core, protocol.methods.newWindow));
+
+    // A notification's screen and answer: nothing asked, and the app is told so.
+    const status = queued(core, protocol.methods.terminalProgramStatus);
+    core.command("{\"op\":\"paneScreen\",\"tag\":\"s\",\"session\":\"session:a\",\"block\":\"" ++ plugin_block ++ "\"}");
+    try recorder.expectPaneScreen("s", "");
+    core.command(
+        \\{"op":"paneWrite","tag":"w","session":"session:a","block":"block:p","text":"y",
+        \\"expect":{"id":"claude","kind":"question","updatedAt":"2026-11-21T09:00:00Z"}}
+    );
+    try recorder.expectPaneWrite("w", .not_sent);
+    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.terminalFormat));
+    try testing.expectEqual(status, queued(core, protocol.methods.terminalProgramStatus));
+
+    // Files and ports are a terminal's of Rex's own.
+    try testing.expectError(error.UnknownBlock, core.downloadBegin(testing.allocator, plugin_block, "/tmp/x", null, core.downloadGeneration()));
+    try testing.expectError(error.UnknownBlock, core.panePorts(testing.allocator, plugin_block));
+    for (terminal_methods) |method| try testing.expectEqual(@as(usize, 0), queuedFor(core, method, plugin_block));
+    try testing.expectEqual(@as(usize, 0), recorder.errorCount());
+}
+
+test "Core: a minimized block of another creator is previewed on its own stream and takes no input (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try bootstrapped(&recorder);
+    defer core.destroy();
+    core.receive("{\"type\":\"welcome\",\"protocol\":\"rex.control.v1\",\"client\":{\"id\":\"" ++ me ++ "\",\"reconnect_token\":\"\"},\"api_revision\":47}");
+    const view =
+        \\{"session_id":"session:a","label":"a","revision":1,"active_window_id":"window:w","windows":[
+        \\{"window_id":"window:w","label":"w","focused_block_id":"block:t","layers":[
+        \\{"layer_id":"layer:l","kind":"tiled","bounds":[0,0,1,1],"layout":{"rect":[0,0,1,1],"block_id":"block:t"},
+        \\"blocks":[{"block_id":"block:t","creator_name":"com.superlogical.terminal","ui":["terminal"],"owner":"client:me"}]},
+        \\{"layer_id":"layer:m","kind":"floating","state":"minimized","bounds":[0.1,0.1,0.5,0.5],"layout":{"rect":[0.1,0.1,0.5,0.5],"block_id":"block:p"},
+        \\"blocks":[{"block_id":"block:p","creator_name":"com.superlogical.fs","label":"browser","ui":["terminal"]}]}]}]}
+    ;
+    try receiveFmt(core, "{{\"type\":\"response\",\"id\":\"{d}\",\"payload\":{{\"client_id\":\"" ++ me ++ "\",\"view\":{s}}}}}", .{ try shownAttachId(core), view });
+    // Minimized, it has no pane and no row: it runs no terminal of Rex's own to ask about.
+    try testing.expect(core.entries.get(plugin_block) == null);
+    try testing.expect(!core.stashed.contains(plugin_block));
+
+    core.minimizedPreview(plugin_block, &fake_window, 400, 300);
+    const preview = core.entries.get(plugin_block) orelse return error.NoPreview;
+    try testing.expect(preview.minimized_preview and !preview.shell);
+    try waitQueuedFor(core, protocol.methods.dataConnect, plugin_block, 1);
+    core.key(plugin_block, 20, 0, 0, 0);
+    try testing.expect(!core.sendText(plugin_block, "x"));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.blockEvent, plugin_block));
+    for (terminal_methods) |method| try testing.expectEqual(@as(usize, 0), queuedFor(core, method, plugin_block));
+    core.minimizedPreview(plugin_block, null, 0, 0);
+    try testing.expect(core.entries.get(plugin_block) == null);
+}
