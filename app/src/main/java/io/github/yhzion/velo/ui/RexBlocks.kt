@@ -22,7 +22,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.core.remoteLabel
 import io.github.yhzion.velo.core.shellBlock
+import io.github.yhzion.velo.ui.theme.ButtonKind
 import io.github.yhzion.velo.ui.theme.MenuItem
+import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloDialog
 import io.github.yhzion.velo.ui.theme.VeloTextField
 import io.github.yhzion.velo.ui.theme.VeloTheme
@@ -299,7 +301,11 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                             if (options.guide) MenuItem("Setup Guide", { page = Page.Guide })
                         }
                     } else if (!options.shell && !options.browser) BlockNote("This server didn't list any supported blocks.")
-                    conn.steady.forwards.filter { it.callbackHost == null }.forEach { forward ->
+                    // A forward belongs to this phone and this remote, whatever session opened it. The
+                    // dialog names one session, so the rows say where the forwards come from.
+                    val forwards = conn.steady.forwards.filter { it.callbackHost == null }
+                    if (forwards.isNotEmpty()) BlockNote("Forwards to this remote, from any of its sessions")
+                    forwards.forEach { forward ->
                         MenuItem(
                             "Stop forwarding port ${forward.port}",
                             {
@@ -414,7 +420,13 @@ private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
                     color = VeloTheme.colors.overlay.text
                 )
                 BlockNote(page.text)
-                if (index > 0) MenuItem("Previous step", { move(index - 1) })
+                // The way back is a button of its own, under the page: it must not read as more text.
+                if (index > 0) VeloButton(
+                    "Previous step",
+                    { move(index - 1) },
+                    Modifier.fillMaxWidth(),
+                    kind = ButtonKind.Secondary
+                )
             } else BlockNote("Another client selected a step Velo doesn't recognize. Start over to show Velo's guide.")
             BlockNote("Changing steps updates this guide for everyone viewing it.")
         } else if (action.running) BlockNote("Reading the current step…")
