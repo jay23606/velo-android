@@ -23,7 +23,7 @@ def box(x0, y0, x1, y1):
     return pen.glyph()
 
 
-def upstream():
+def upstream(extra_features=""):
     """'A' and 'B' with a ligature, an ss01 alternate of 'A' the ligature never uses, and a hint on 'A'."""
     names = [".notdef", ".null", "nonmarkingreturn", "space", "A", "B", "A_B", "A.one"]
     glyphs = {name: TTGlyphPen(None).glyph() for name in names}
@@ -48,7 +48,7 @@ def upstream():
     builder.setupOS2()
     builder.setupPost()
     addOpenTypeFeaturesFromString(builder.font, "languagesystem DFLT dflt;\nfeature liga { sub A B by A_B; } liga;\n"
-                                                 "feature ss01 { sub A by A.one; } ss01;\n")
+                                                 "feature ss01 { sub A by A.one; } ss01;\n" + extra_features)
     target = BytesIO()
     builder.save(target)
     return target.getvalue()
@@ -58,10 +58,14 @@ def font(data):
     return TTFont(BytesIO(data))
 
 
-def contours(data):
+def contours_from_face(face):
     """Each glyph drawn with its own contours, in glyph order: its name and compiled bytes. A ligature only names others."""
-    glyphs = font(data)["glyf"]
+    glyphs = face["glyf"]
     return [(name, glyphs[name].compile(glyphs)) for name in glyphs.glyphOrder if not glyphs[name].isComposite()]
+
+
+def contours(data):
+    return contours_from_face(font(data))
 
 
 def name_records(data):
@@ -74,8 +78,26 @@ class SubsetTest(unittest.TestCase):
         cls.upstream = upstream()
         cls.shipped = subset.without_unreachable_glyphs(cls.upstream)
 
-    def test_keeps_every_code_point(self):
-        self.assertEqual(sorted(font(self.upstream).getBestCmap()), sorted(font(self.shipped).getBestCmap()))
+    def test_keeps_each_code_point_mapped_to_its_glyph(self):
+        def mappings(data):
+            face = font(data)
+            return {cp: face.getGlyphID(name) for cp, name in face.getBestCmap().items()}
+
+        # Only the last glyph is dropped from this fixture, so all mapped glyph IDs must stay the same.
+        self.assertEqual(mappings(self.upstream), mappings(self.shipped))
+
+    def test_keeps_contextual_and_automatic_fraction_substitutions(self):
+        # HarfBuzz turns these fraction features on around U+2044 without a request from the app.
+        for tag in ("calt", "ccmp", "locl", "frac", "numr", "dnom"):
+            with self.subTest(feature=tag):
+                data = upstream(f"feature {tag} {{ sub A by A.one; }} {tag};")
+                face = font(subset.without_unreachable_glyphs(data))
+                table = face["GSUB"].table
+                features = {r.FeatureTag: r.Feature for r in table.FeatureList.FeatureRecord}
+                self.assertIn(tag, features)
+                lookup = table.LookupList.Lookup[features[tag].LookupListIndex[0]]
+                alternate = lookup.SubTable[0].mapping["A"]
+                self.assertEqual(dict(contours(data))["A.one"], dict(contours_from_face(face))[alternate])
 
     def test_keeps_the_rules_of_the_features_a_shaper_can_reach(self):
         shipped = font(self.shipped)
@@ -108,6 +130,15 @@ class SubsetTest(unittest.TestCase):
 
     def test_keeps_name_records_of_both_platforms_and_every_language(self):
         self.assertEqual(name_records(self.upstream), name_records(self.shipped))
+
+    def test_jetbrains_faces_are_not_the_retired_hangul_composite(self):
+        for style in ("Regular", "Bold", "Italic", "BoldItalic"):
+            name = f"JetBrainsMono-{style}"
+            with self.subTest(face=name), TTFont(subset.SHIPPED / f"{name}.ttf") as face:
+                self.assertEqual(name, face["name"].getDebugName(6))
+                cmap = face.getBestCmap()
+                self.assertIn(0xE0B0, cmap)  # Powerline fallback
+                self.assertNotIn(0xD55C, cmap)  # 한 comes from D2Coding
 
 
 if __name__ == "__main__":

@@ -32,16 +32,7 @@ class TerminalFontsTest {
             listOf("Regular", "Bold", "Italic", "BoldItalic").map { "fonts/JetBrainsMono-$it.ttf" },
             faces,
         )
-        // The stock faces as tools/fonts/subset.py writes them, never the retired Jetendard composite.
-        val shippedHashes = listOf(
-            "b4fd43c1a9d7fa23c427be0ae8da6fd3c69e5022c25535521dc8268584eabcc6",
-            "b56bd622f2b32163de0fbb779a7112f52e9dbf70528b60658c58d749744a1350",
-            "df57ef545cab3fa7b74495b66f582b1633236d45db0ce2410acb56a4fe8bca5d",
-            "32daec8f9b12a57627083e563689220b389eb7eb3b39d69162afd9bcdb7f55e7",
-        )
-        for ((face, hash) in faces.zip(shippedHashes)) {
-            assertEquals(face, hash, sha256(File(assets, face)))
-        }
+        assertFalse(font.hangul)
     }
 
     @Test fun retiredJetendardSelectionKeepsBundledHangul() {

@@ -2,19 +2,17 @@
 """Write the terminal fonts Velo ships as subsets of their upstream files, or check the shipped ones (fontTools 4.68.0)."""
 import argparse
 import hashlib
+from contextlib import nullcontext
 from io import BytesIO
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 try:
     from fontTools import subset
 except ModuleNotFoundError:
     sys.exit("Subsetting Velo's fonts requires fontTools: python3 -m pip install 'fonttools==4.68.0'")
-
-# What a shaper enables by itself in horizontal text, and 'calt' and 'liga', the two features GlyphRasterizer.kt
-# sets on its paint. An alternate behind another feature, such as one of Iosevka's ss or cv sets, is never chosen.
-FEATURES = "abvm,blwm,ccmp,locl,mark,mkmk,rlig,calt,clig,curs,dist,kern,liga,rclt".split(",")
 
 # Family, styles, the release archive and its SHA-256, and the folder the faces are in: PROVENANCE.txt's records.
 UPSTREAM = (
@@ -31,39 +29,52 @@ UPSTREAM = (
      "https://github.com/anomalyco/openmono/releases/download/v1.001/OpenMonoNerd-1.001.zip",
      "1ce41fc09ec180244ecc1c15d01da2b755fe49128c47964b8a23e7631dc0e667", "OpenMonoNerd-1.001/ttf"),
     ("FiraCode", "Regular Bold",
-     "https://github.com/tonsky/FiraCode/releases/download/v6.2/Fira_Code_v6.2.zip",
+     "https://github.com/tonsky/FiraCode/releases/download/6.2/Fira_Code_v6.2.zip",
      "0949915ba8eb24d89fd93d10a7ff623f42830d7c5ffc3ecbf960e4ecad3e3e79", "ttf"),
 )
 SHIPPED = Path(__file__).resolve().parents[2] / "app/src/main/assets/fonts"
 
 
 def removal_options():
-    """Only what no kept feature reaches goes. Everything else stays as fontTools found it, where its defaults would
-    change it: the missing-glyph box, the OS/2 code page and Unicode ranges, the standard name records of every language, and
-    the first four glyphs, whose numbers Android relies on (Paint.hasGlyph takes glyph 3 for the space glyph)."""
+    """Keep fontTools' shaping features, including calt and liga and the automatic fractions around U+2044."""
     options = subset.Options()
-    options.layout_features = FEATURES
     options.notdef_outline = True
     options.prune_codepage_ranges = False
     options.prune_unicode_ranges = False
     options.name_IDs = ["*"]
     options.name_languages = ["*"]
     options.name_legacy = True
+    # Paint.hasGlyph discounts glyph 3 at zero advance. Don't move space into or out of that slot.
     options.recommended_glyphs = True
     options.harfbuzz_repacker = False  # the same bytes whether or not uharfbuzz is installed
     return options
 
 
 def without_unreachable_glyphs(data):
-    """[data], a TrueType font, without the glyphs and rules that no kept feature reaches."""
+    """Keep every Unicode mapping and the glyphs reachable through default shaping."""
     options = removal_options()
     font = subset.load_font(BytesIO(data), options)
     subsetter = subset.Subsetter(options=options)
-    subsetter.populate(unicodes=range(0x110000))
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            subsetter.populate(unicodes=table.uvsDict if table.format == 14 else table.cmap)
     subsetter.subset(font)
     target = BytesIO()
     subset.save_font(font, target, options)
     return target.getvalue()
+
+
+def subsets(archives):
+    for family, styles, url, digest, folder in UPSTREAM:
+        archive = archives / url.rsplit("/", 1)[1]
+        with archive.open("rb") as data:
+            if hashlib.file_digest(data, "sha256").hexdigest() != digest:
+                sys.exit(f"{archive} is not the archive PROVENANCE.txt records.")
+            data.seek(0)
+            with ZipFile(data) as release:
+                for style in styles.split():
+                    name = f"{family}-{style}.ttf"
+                    yield name, without_unreachable_glyphs(release.read(f"{folder}/{name}" if folder else name))
 
 
 def main():
@@ -73,22 +84,17 @@ def main():
                         help="compare the shipped files with fresh subsets instead of writing them")
     args = parser.parse_args()
     lines, differ = [], []
-    for family, styles, url, digest, folder in UPSTREAM:
-        archive = args.archives / url.rsplit("/", 1)[1]
-        data = archive.read_bytes()
-        if hashlib.sha256(data).hexdigest() != digest:
-            sys.exit(f"{archive} is not the archive PROVENANCE.txt records.")
-        with ZipFile(BytesIO(data)) as release:
-            for style in styles.split():
-                name = f"{family}-{style}.ttf"
-                reduced = without_unreachable_glyphs(release.read(f"{folder}/{name}" if folder else name))
-                shipped = SHIPPED / name
-                if args.check:
-                    if shipped.read_bytes() != reduced:
-                        differ.append(name)
-                else:
-                    shipped.write_bytes(reduced)
-                lines.append(f"  {hashlib.sha256(reduced).hexdigest()}  {name}")
+    # Finish every archive before replacing any asset. Each rename stays on the same filesystem.
+    with nullcontext() if args.check else TemporaryDirectory(dir=SHIPPED, prefix=".subset-") as staging:
+        for name, reduced in subsets(args.archives):
+            if staging is not None:
+                (Path(staging) / name).write_bytes(reduced)
+            elif (SHIPPED / name).read_bytes() != reduced:
+                differ.append(name)
+            lines.append(f"  {hashlib.sha256(reduced).hexdigest()}  {name}")
+        if staging is not None:
+            for face in Path(staging).iterdir():
+                face.replace(SHIPPED / face.name)
     print("\n".join(lines))
     if differ:
         sys.exit(f"Shipped files that are not these subsets: {', '.join(differ)}")

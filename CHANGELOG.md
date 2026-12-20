@@ -7,8 +7,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Changed
 
 - When a Velo update is available, its button appears in the sidebar's action group, just before the Activity eye.
-- The APK is 18 MB smaller to download. Android now unpacks Velo's native libraries and code while installing, which takes about 13 MB more storage on the phone.
-- The bundled fonts Iosevka, Open Mono, Open Mono Nerd, JetBrains Mono and Fira Code are 12 MB lighter together, without glyph variants the terminal never draws. Text looks the same.
+- The APK is about 30 MB smaller to download. Android unpacks the code at install time. Smaller font files offset most of that extra storage and keep the same characters and ligatures.
 
 ### Fixed
 

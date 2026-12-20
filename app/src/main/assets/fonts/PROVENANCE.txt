@@ -1,15 +1,17 @@
-All TTFs are upstream binaries, five families of them as subsets. Iosevka, JetBrains Mono, OpenMono, OpenMono Nerd and Fira Code are the upstream files without the glyphs and rules that none of the OpenType features the terminal can turn on reaches. tools/fonts/subset.py (fontTools 4.68.0) writes them from the archives named below, and its --check compares the shipped files with fresh ones. What stays is everything a line of text can draw: each code point with its glyph and hinting instructions, the missing-glyph box, the metrics, the first four glyphs with their numbers (Android's Paint.hasGlyph takes glyph 3 for the space glyph), the OS/2 ranges, and the standard name records (IDs under 256) of every language. The features kept are those a shaper enables by itself plus calt and liga, the two GlyphRasterizer.kt sets; Iosevka Regular keeps 9,606 of its 49,168 glyphs. No network access is needed at runtime.
+Velo ships subsets of Iosevka, JetBrains Mono, OpenMono, OpenMono Nerd and Fira Code. The other TTFs are unmodified. tools/fonts/subset.py (fontTools 4.68.0) writes the subsets from the archives named below. Its --check mode compares the shipped files with fresh subsets. No network access is needed at runtime.
+
+The subsets keep every Unicode mapping, including variation sequences, and fontTools' default layout features. These include calt and liga (the two GlyphRasterizer.kt enables) and automatic fraction shaping around U+2044. The subsets omit unused stylistic alternates. They preserve hinting, the missing-glyph outline, the first four glyph numbers (Android's Paint.hasGlyph discounts glyph 3 at zero advance), retained glyph metrics, OS/2 ranges and standard name records (IDs under 256) in every language.
 
 JetBrainsMono-{Regular,Bold,Italic,BoldItalic,SemiBold}.ttf — JetBrains Mono v2.304, subset.
 https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip (tag commit cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9)
 Archive SHA-256: 6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf (the release publishes no digest).
 Archive members: fonts/ttf/JetBrainsMono-{Regular,Bold,Italic,BoldItalic,SemiBold}.ttf
 TTF SHA-256:
-  b4fd43c1a9d7fa23c427be0ae8da6fd3c69e5022c25535521dc8268584eabcc6  JetBrainsMono-Regular.ttf
-  b56bd622f2b32163de0fbb779a7112f52e9dbf70528b60658c58d749744a1350  JetBrainsMono-Bold.ttf
-  df57ef545cab3fa7b74495b66f582b1633236d45db0ce2410acb56a4fe8bca5d  JetBrainsMono-Italic.ttf
-  32daec8f9b12a57627083e563689220b389eb7eb3b39d69162afd9bcdb7f55e7  JetBrainsMono-BoldItalic.ttf
-  eca0e2ac1d4dfe2b28997d00e285b1633a0e2c4098536a54185555f3def3bc9d  JetBrainsMono-SemiBold.ttf
+  2dd0b9180268e0b495c0a3a97c3515ac1bfd8f4ea0e744025d6981cd3b899d9f  JetBrainsMono-Regular.ttf
+  d82afb2be380b04c2f961ad305125cc7c434731aac5de4ebe05086c752fec077  JetBrainsMono-Bold.ttf
+  58752537975ad72abfef243c9cac326746ff507dd6fb0a0975beb1c4bba656ea  JetBrainsMono-Italic.ttf
+  8629aa9ee7e9a99584ec82f7dda8012aa621d0063e2acfc35426aa8efc628b49  JetBrainsMono-BoldItalic.ttf
+  a9998150dee6d6fddc4cd7b469515cbeb34721c2c0516c1ccb54e41ddb044076  JetBrainsMono-SemiBold.ttf
 JetBrainsMono-OFL.txt is the archive's OFL.txt (SIL Open Font License 1.1), Copyright 2020 The JetBrains Mono Project Authors.
 Its regular face supplies the seven basic Powerline symbols when the selected font lacks them.
 The SemiBold face is not a terminal font: it sets the key bar's word legends (ESC, CTL, ALT).
@@ -39,8 +41,8 @@ https://github.com/tonsky/FiraCode/releases/download/6.2/Fira_Code_v6.2.zip (tag
 Archive SHA-256: 0949915ba8eb24d89fd93d10a7ff623f42830d7c5ffc3ecbf960e4ecad3e3e79 (the release publishes no digest).
 Archive members: ttf/FiraCode-Regular.ttf, ttf/FiraCode-Bold.ttf
 TTF SHA-256:
-  1c0eac54780db86b4eeb35e513fb0a008c2bd53a8d626bbc9347a71f332aa894  FiraCode-Regular.ttf
-  6d46fd9b878634cb6a1dad2ae4027d2a1c226e60368cddd9e416d7a912dd62db  FiraCode-Bold.ttf
+  77ea1113634efc2a19795d18cf31b7898278b71ac9c0b951b7087d6a2ec0a682  FiraCode-Regular.ttf
+  cd8069cb850cfc870ec2d813bb57721a6e9900d4807e7798cf22e2fd1181ebc0  FiraCode-Bold.ttf
 FiraCode-OFL.txt is LICENSE at tag 6.2 (SIL Open Font License 1.1), Copyright (c) 2014, The Fira Code Project Authors.
 Fira Code has no italic; the terminal slants its upright faces.
 
@@ -60,10 +62,10 @@ https://github.com/anomalyco/openmono/releases/download/v1.001/OpenMono-1.001.zi
 Archive SHA-256: 9432b508cb1e7a839262616e6967c58cdafcf18d1ef6dba46d11ac3695637477 (matches the GitHub release digest).
 Archive members: OpenMono-1.001/ttf/OpenMono-{Regular,Bold,Italic,BoldItalic}.ttf
 TTF SHA-256:
-  829c96460cc23cb079b4166847d17e7c17c27d433d5f0839fbedd88749f9260f  OpenMono-Regular.ttf
-  cb367a9782e833ca636e01251560f6500aef975aa1b2f88d278667a5e7e89eb2  OpenMono-Bold.ttf
-  6a5a901a86221be5fe0993a5ae3b53349910c1c625cfe687b77111929d6174b7  OpenMono-Italic.ttf
-  781d0bd7ef6205eab2d681a4c850c8df54b5e3d27faae6a1d15cfc493a0d7368  OpenMono-BoldItalic.ttf
+  ea1ca8bc73735c93c99b0eb5b2af02de583b79c2a0017f79388fe4ecb62c7a25  OpenMono-Regular.ttf
+  91f44f46751a1b693bbee6e8160449d9b41a7da4d85621157f7c289569774b94  OpenMono-Bold.ttf
+  5efae4d5561cbaa5e9c40a476d614040fcb9ee9d89d8471fbfc103031c588ef4  OpenMono-Italic.ttf
+  abe7b35d188b396e747afe8c4057a6bee5edf5516f2a49c4aa8ac329dbaf2c93  OpenMono-BoldItalic.ttf
 OpenMono-OFL.txt is the archive's OFL.txt (SIL Open Font License 1.1): Copyright (c) 2015-2026 Renzhi Li (aka. Belleve Invis),
 Copyright (c) 2025 Ahmed Hatem, Copyright (c) 2026 Anomaly. It declares no Reserved Font Name.
 OpenMono is Anomaly's build of Iosevka. Its 'M' is 600 of 1000 units. 341 of its glyphs are two cells wide, the arrows
@@ -75,10 +77,10 @@ https://github.com/anomalyco/openmono/releases/download/v1.001/OpenMonoNerd-1.00
 Archive SHA-256: 1ce41fc09ec180244ecc1c15d01da2b755fe49128c47964b8a23e7631dc0e667 (matches the GitHub release digest).
 Archive members: OpenMonoNerd-1.001/ttf/OpenMonoNerd-{Regular,Bold,Italic,BoldItalic}.ttf
 TTF SHA-256:
-  bb354220921f3df4877e6bb821d4e4b62cdb1de3ef42ae8c7902a220835d2c2a  OpenMonoNerd-Regular.ttf
-  ef0c8ecd8a77f3ecfd920eab6637091fe298f4b01c23cccf936131ae2ee6bf6e  OpenMonoNerd-Bold.ttf
-  fa4f46cc56cfc26e8cb54c7465cfe9bb516d769e84789baf5f00ce36072a784d  OpenMonoNerd-Italic.ttf
-  e66fed7015565d69394d3b112b610f6309f97d594d27d67528d127bf2b30fcbc  OpenMonoNerd-BoldItalic.ttf
+  dc434bec394012a604b18023d4b4e43c808f920248c2ff8518a9215995a18a7a  OpenMonoNerd-Regular.ttf
+  2453cb09366bd232b4d15f5a8c5de2eead753cf6d05a384ccfb2596138f5cc19  OpenMonoNerd-Bold.ttf
+  014aad501d564a527fa3803f16faf49932b1f04e49425900faade7e239159bb2  OpenMonoNerd-Italic.ttf
+  c645dbd8e5a4455384cf033aec3ba823440c3b4cb82147e43c373523d37641b1  OpenMonoNerd-BoldItalic.ttf
 The archive's OFL.txt is the same text as OpenMono's (SHA-256 1cd7104eb5b154ededc31554380a42d73aff422da1be1e726e3317581b6b4962), so OpenMono-OFL.txt serves both.
 The archive's NERD-FONTS.md and its licenses folder (sixteen files) are copied unmodified, in the same layout, to
 licenses/fonts/openmono-nerd/ and beside the faces here, so the index's licenses/<set>.txt paths resolve in both. The index
@@ -91,10 +93,10 @@ https://github.com/be5invis/Iosevka/releases/download/v34.9.2/PkgTTF-Iosevka-34.
 Archive SHA-256: 76620515a293be7f7ea389d2e95c7d88c8ff3bebeb32222a8390867f338ac37a (matches the GitHub release digest)
 Archive members: Iosevka-{Regular,Bold,Italic,BoldItalic}.ttf
 TTF SHA-256:
-  311cc7e2549729decd5742fedb8dea2d2134909aee40fa32253728c8aecbdc81  Iosevka-Regular.ttf
-  2409f7eaa3f2044d781d49dde1fefb071bea18e068acaf4a26e7644e1bd83fd9  Iosevka-Bold.ttf
-  67515ab316c7e6a89cc4a5989f847ea5199acfe83b4eadd62e00a129c96455cf  Iosevka-Italic.ttf
-  0c0a2051069ac565874fe6f255067e82300f6587dd60f15071ebb2dde9c857aa  Iosevka-BoldItalic.ttf
+  e16eb46b8a5a1942ccbfc7162fb15cc5d7d52ca52680544de48dfd03e9af92e3  Iosevka-Regular.ttf
+  2b6743d5e6c2da3f844c596a1160e731e460b40760d1057297da0ec5ef281241  Iosevka-Bold.ttf
+  040f5cbbf38c6e8ec18fcc01fbfe8ae39c55d79842fc48e8a53e6ac442482f53  Iosevka-Italic.ttf
+  eeee65d802d7fc26999ebc5772ae0a18afd937092767621b8a88ad4c94e9563e  Iosevka-BoldItalic.ttf
 Iosevka-OFL.txt is LICENSE.md at tag v34.9.2 (SIL Open Font License 1.1), Copyright (c) 2015-2026, Renzhi Li (aka. Belleve Invis).
 Git blob: a6234602b285cb351feaa2a3abd5c5f5797dba98 (verified against upstream). It declares no Reserved Font Name.
 Iosevka's 'M' is 500 of 1000 units, as D2Coding's. 646 glyphs up to U+27FF are two cells wide, among them all 112 arrows U+2190
