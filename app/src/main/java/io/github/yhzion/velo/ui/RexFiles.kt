@@ -163,11 +163,11 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                 item == null -> BlockNote("Choose a file or folder to send.")
                 folder.isEmpty() -> BlockNote("Enter the remote folder to send to.")
             }
+            // The field shows no example path: on the phone it read as a value already typed, beside a disabled Send.
             VeloTextField(
                 folder,
                 { folder = it; replace = false; action.message = null },
                 label = "Remote folder",
-                placeholder = "/path/to/folder",
                 error = if (folder.isNotEmpty() && !valid) "Enter an absolute folder path." else null
             )
             if (item != null && valid) {
@@ -315,7 +315,7 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
             // Receive waits for one remote path. The line names what is missing, above the field, as Send to Remote does.
             if (path.isEmpty()) BlockNote("Enter the remote file or folder to receive.")
             VeloTextField(
-                path, { path = it; action.message = null }, label = "Remote file or folder", placeholder = "~/reports",
+                path, { path = it; action.message = null }, label = "Remote file or folder",
                 error = if (path.isNotEmpty() && !valid) "Enter one path starting with / or ~/. No patterns." else null
             )
         } else BlockNote(path)
