@@ -12,7 +12,8 @@
 //! a close: 1000 when every entry is in place, another code (4006, "data stream broke a
 //! rule") when the tar broke a rule, and then nothing was written. That upload replaces names
 //! that are already there, so the tar only ever goes to a private stage. A terminal started
-//! with `cwd` it cannot use starts in the home directory instead, which the helper checks.
+//! with `cwd` it cannot use starts in the home directory instead, which the helper checks. A folder a person typed is known thereafter by the name the
+//! kernel gives it.
 const std = @import("std");
 const json = std.json;
 const Allocator = std.mem.Allocator;
@@ -212,7 +213,8 @@ pub const helper_script =
     \\        finally:
     \\            if sfd >= 0:
     \\                os.close(sfd)
-    \\        out({"status": "ok"})
+    \\        # The kernel's name of the folder, for a caller that typed another name for it.
+    \\        out({"status": "ok", "path": cwd})
     \\        return
     \\    if op == "clean":
     \\        remove_stage(cfd, stage, marker)

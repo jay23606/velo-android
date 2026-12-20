@@ -26981,6 +26981,98 @@ fn shellPublished() ![]u8 {
     return shellLine(testing.allocator, "{\"path\": \"" ++ shell_path ++ "\", \"status\": \"ok\"}");
 }
 
+/// A send to a typed folder on a worker: `sendToFolder`, with the stop flag it takes.
+const FolderWorker = struct {
+    archive: []const u8,
+    folder: []const u8,
+    stop: bool = false,
+    answer: ?[]u8 = null,
+    failure: ?anyerror = null,
+
+    fn run(w: *FolderWorker, core: *Core) void {
+        core.lock.lock();
+        defer core.lock.unlock();
+        w.answer = core.sendToFolder("session:a", w.folder, shell_name, w.archive, 1, shell_bytes.len, &w.stop) catch |err| blk: {
+            w.failure = err;
+            break :blk null;
+        };
+    }
+};
+
+/// A send to `typed` through the tar: the mkdir helper answers the folder as `measured`, then
+/// the fs block and its ticket are asked for under that name and nowhere else.
+fn folderThroughTar(core: *Core, fake: *ShellFake, typed: []const u8, measured: []const u8) !void {
+    const made = try std.fmt.allocPrint(testing.allocator, "{{\"status\": \"ok\", \"path\": \"{s}\"}}", .{measured});
+    defer testing.allocator.free(made);
+    const line = try shellLine(testing.allocator, made);
+    defer testing.allocator.free(line);
+    try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
+    try shellAnswerBegin(core, null);
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.newBlock, "\"working_dir\":\"" ++ shell_cwd ++ "\""));
+    const as_typed = try std.fmt.allocPrint(testing.allocator, "\"working_dir\":\"{s}\"", .{typed});
+    defer testing.allocator.free(as_typed);
+    if (!std.mem.eql(u8, typed, shell_cwd))
+        try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, as_typed));
+    try fake.waitForEof();
+}
+
+test "send to folder: the item is confirmed in the folder the helper measured, not the path as typed" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: FolderWorker = .{ .archive = archive, .folder = "/home/me/./proj/../proj" };
+    const thread = try std.Thread.spawn(.{}, FolderWorker.run, .{ &worker, core });
+    {
+        defer thread.join();
+        try folderThroughTar(core, &fake, "/home/me/./proj/../proj", shell_cwd);
+        const published = try shellPublished();
+        defer testing.allocator.free(published);
+        try shellAnswerHelper(core, "block:h2", "\"publish\"", published);
+        // The publish took the stage: the fs block closes and no clean helper runs.
+        try shellAnswerTidy(core, false);
+    }
+    try testing.expectEqual(@as(?anyerror, null), worker.failure);
+    const answer_text = worker.answer orelse return error.NoAnswer;
+    defer gpa.free(answer_text);
+    try testing.expectEqualStrings("{\"status\":\"saved\",\"path\":\"" ++ shell_path ++ "\"}", answer_text);
+    try testing.expectEqual(@as(usize, 1), fake.uploadCount());
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+    try testing.expectEqual(@as(usize, 0), recorder.errorCount());
+}
+
+test "send to folder: an item confirmed outside the measured folder is not vouched for, and the stage is cleaned" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: FolderWorker = .{ .archive = archive, .folder = "/home/me/./proj" };
+    const thread = try std.Thread.spawn(.{}, FolderWorker.run, .{ &worker, core });
+    {
+        defer thread.join();
+        try folderThroughTar(core, &fake, "/home/me/./proj", shell_cwd);
+        const elsewhere = try shellLine(gpa, "{\"path\": \"/home/me/elsewhere/photo.jpg\", \"status\": \"ok\"}");
+        defer gpa.free(elsewhere);
+        try shellAnswerHelper(core, "block:h2", "\"publish\"", elsewhere);
+        try shellAnswerTidy(core, true);
+    }
+    try testing.expectEqual(@as(?anyerror, error.Unconfirmed), worker.failure);
+    try testing.expectEqual(@as(?[]u8, null), worker.answer);
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+}
+
 test "shell upload: a name that is taken publishes nothing, types nothing, and says FileExists" {
     const gpa = testing.allocator;
     const archive = try shellTar(gpa, shell_name, shell_bytes);

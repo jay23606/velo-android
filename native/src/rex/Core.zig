@@ -6048,11 +6048,9 @@ pub const Core = struct {
         defer self.shellTidy(&asked, op, session);
 
         // The target as it is now.
-        const first = if (op.folder) |cwd| shell_upload.Target{ .cwd = cwd, .pid = 0, .name = "" } else try self.shellTarget(&asked, a, op, session, block);
+        var first = if (op.folder) |cwd| shell_upload.Target{ .cwd = cwd, .pid = 0, .name = "" } else try self.shellTarget(&asked, a, op, session, block);
         try op.checkTarget();
         var path_buf: [std.fs.max_path_bytes + 256]u8 = undefined;
-        const published = try shell_upload.publishedPath(&path_buf, first.cwd, name);
-        if (!shell_upload.plainPath(published)) return error.BadFileName;
         op.cwd = try self.gpa.dupe(u8, first.cwd);
         // The stage: private, marked as this upload's, made by the helper in that directory.
         // Asked for before it is made, so a helper that does not answer leaves it to tidy.
@@ -6062,7 +6060,16 @@ pub const Core = struct {
             return err;
         };
         switch (made) {
-            .ok => |found| if (found != null) return error.BadAnswer,
+            // A typed folder is known by the kernel's name of it: a symlink or a dot component
+            // names the same directory another way, and the publish answer is compared with
+            // the name the helper measured.
+            .ok => |found| if (op.folder != null) if (found) |cwd| {
+                if (!shell_upload.plainPath(cwd)) return error.BadAnswer;
+                const confirmed = try self.gpa.dupe(u8, cwd);
+                self.gpa.free(op.cwd.?);
+                op.cwd = confirmed;
+                first.cwd = cwd;
+            },
             .refused => |code| {
                 op.stage_made = false;
                 if (std.mem.eql(u8, code, "TargetChanged")) return error.TargetChanged;
@@ -6073,6 +6080,8 @@ pub const Core = struct {
         }
         var stage_buf: [std.fs.max_path_bytes + shell_upload.stage_prefix.len + shell_upload.hex_len]u8 = undefined;
         const stage_path = try shell_upload.publishedPath(&stage_buf, first.cwd, op.stage_name[0..]);
+        const published = try shell_upload.publishedPath(&path_buf, first.cwd, name);
+        if (!shell_upload.plainPath(published)) return error.BadFileName;
 
         // The fs block, and its ticket for exactly the stage.
         try op.checkTarget();
