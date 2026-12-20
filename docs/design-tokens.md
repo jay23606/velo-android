@@ -309,7 +309,7 @@ The splash and Start use light icons in both appearances. Transparent overlays i
 | `danger` | Failed or not connected; a destructive action, as a mark, an outline or a fill. | `#FF453A` | derived: the iOS system red of the dark appearance | `#D70015` | derived: the iOS system red, darker variant |
 | `dangerText` | A destructive action and an error, as text. | `#FF6B61` | derived: the sheet's, on the same fill | `#D70015` | derived: as danger |
 | `onDanger` | Text on a [danger] fill (a destructive confirm button). | `#0B0C11` | derived | `#FFFFFF` | derived |
-| `selectedEdge` | Outline of a selected `ListRow`. | `#424348` | the `glassEdge`'s own: this group sets none, so the line is as faint as the glass's rim | `#6E6E70` | derived (#917): on light glass the edge is darker than the cell, 4.7 over glass and 3.4 over the selected cell |
+| `selectedEdge` | Outline of a selected rail button on `glassSelected`. | `#9EA2AA` | derived (#1188): the sheet's edge (#917) | `#586272` | the Light app's default selected edge; the historical reference uses `#6E6E70` |
 
 **Overlay: menus, dialogs, popovers, the command palette** (`VeloTheme.colors.overlay`)
 

@@ -446,6 +446,15 @@ class TokensContrastTest {
         assertEquals(5.91, contrast(sheet.selectedEdge, sheet.glass), 0.01)
     }
 
+    @Test fun theSelectedRailRimContrastsWithTheButtonAndItsSurroundings() {
+        for ((appearance, colors) in production) with(colors.chrome) {
+            for (fill in listOf(glass, glassSelected, surface)) {
+                val ratio = contrast(selectedEdge, fill)
+                assertTrue("$appearance chrome selectedEdge on $fill: $ratio", ratio >= 3.0)
+            }
+        }
+    }
+
     @Test fun theOverlayOutlineContrastsWithTheMaterialAndItsControls() {
         for ((name, palette) in production) {
             val c = palette.overlay

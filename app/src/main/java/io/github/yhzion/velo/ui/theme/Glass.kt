@@ -52,13 +52,15 @@ import kotlin.math.roundToInt
 //    picture comes from Backdrop.kt; the blur is done by the app's own renderer.
 
 /**
- * In-window glass of the surface this is on: its fill ([selected]: the fill of a selected cell)
- * and its edge, clipped to [shape].
+ * In-window glass of the surface this is on. A [selected] button gets the selected fill and
+ * solid selected edge instead of the ordinary gradient rim.
  */
 @Composable
 fun Modifier.glass(shape: Shape = Capsule, selected: Boolean = false): Modifier {
     val c = VeloTheme.surface
-    return glass(c, shape, VeloTheme.sizes.edge, selected)
+    val edge = VeloTheme.sizes.edge
+    return if (selected) clip(shape).background(c.glassSelected).border(edge, c.selectedEdge, shape)
+    else glass(c, shape, edge)
 }
 
 /**

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,11 +58,11 @@ class ControlsEdgesTest {
 
     private val sheet = VeloPalettes.dark.sheet
 
-    /** [content] on the sheet's colours over [under]: what a control with no fill of its own lets show. */
-    private fun show(under: Color = sheet.surface, content: @Composable () -> Unit) {
+    /** [content] on [surface] over [under]: what a control with no fill of its own lets show. */
+    private fun show(under: Color = sheet.surface, surface: SurfaceColors = sheet, content: @Composable () -> Unit) {
         compose.setContent {
             VeloTheme(UiSize.Medium) {
-                VeloSurface(VeloTheme.colors.sheet) {
+                VeloSurface(surface) {
                     Column(Modifier.fillMaxSize().background(under).padding(24.dp)) { content() }
                 }
             }
@@ -212,5 +214,21 @@ class ControlsEdgesTest {
         assertEquals("the pill inside the ring", sheet.selected, chosen[8, mid])
         assertEquals("no ring on a tab row that is not shown", sheet.surface, other[1, other.height / 2])
         assertEquals(sheet.surface, other[8, other.height / 2])
+    }
+
+    /** The rail uses chrome, not the settings sheet. */
+    @Test fun aSelectedGlassButtonDrawsTheSelectedEdgeRing() {
+        val chrome = VeloPalettes.dark.chrome
+        show(under = chrome.surface, surface = chrome) {
+            GlassIconButton(Icons.Default.MoreHoriz, "Chosen", {}, Modifier.testTag("chosen"), selected = true)
+            GlassIconButton(Icons.Default.MoreHoriz, "Other", {}, Modifier.testTag("other"))
+        }
+        val chosen = pixels("chosen")
+        val other = pixels("other")
+        val mid = chosen.height / 2
+        assertEquals("the ring around a selected glass button", chrome.selectedEdge, chosen[1, mid])
+        assertEquals("the selected fill inside the ring", chrome.glassSelected, chosen[8, mid])
+        assertTrue("no selected ring on an unselected glass button", chrome.selectedEdge != other[1, other.height / 2])
+        assertEquals(chrome.glass, other[8, other.height / 2])
     }
 }
