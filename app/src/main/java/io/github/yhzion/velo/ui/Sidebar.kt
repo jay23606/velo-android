@@ -6,10 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -422,7 +420,7 @@ private val Int.bd: Dp @Composable @ReadOnlyComposable get() = VeloTheme.medium(
 
 /**
  * The sidebar of Rex for Mac, as the Sidebar board draws it: a toolbar of app-level controls
- * (sidebar, the pin that docks it where the window can, the update button an update holds, activity, command palette, settings), then This Device, one block per saved remote
+ * (sidebar, the dock pin and the action capsule), then This Device, one block per saved remote
  * (its row and, when expanded, a group per session: a header and one row per tab), the collapsed discovery section
  * and "Add Remote…", above the filter. Activity replaces the regular list with reporting tabs from every remote.
  * Every part carries the board's name as its test tag.
@@ -566,45 +564,8 @@ internal fun Sidebar(
                 wantsAttention(host.readState.activity(row, true))
             }.isNotEmpty()
         }
-        // Each block of the sidebar keeps the board's height as its least, its content within it: the
-        // half pixels of the board's paddings at this density do not add up from one block to the next.
-        Row(Modifier.testTag("sidebar-toolbar").fillMaxWidth().heightIn(min = 72.bd).padding(start = 12.bd, end = 12.bd, top = 10.bd, bottom = 6.bd),
-            verticalAlignment = Alignment.CenterVertically) {
-            // Rex for Mac's hide-sidebar glyph is an SF Symbol like the capsule's, so it is drawn for this app too.
-            GlassIconButton(ImageVector.vectorResource(R.drawable.ic_toolbar_sidebar), "Toggle Sidebar", actions.toggleSidebar,
-                Modifier.testTag("sidebar-toggle"))
-            // Only where the window can dock the sidebar (the unfolded screen upright): a push pin, filled while docked.
-            if (docked != null) {
-                Spacer(Modifier.width(8.bd))
-                GlassIconSwitch(if (docked) Icons.Filled.PushPin else Icons.Outlined.PushPinOutline, DockSidebarSwitch, docked,
-                    { actions.toggleDock() }, Modifier.testTag("sidebar-dock"))
-            }
-            Spacer(Modifier.weight(1f))
-            // An update waits: a button of its own, left of the settings capsule, that opens the Updates page at once
-            // (ChatGPT and Claude desktop hold such a control beside their account area while an update waits). It takes
-            // only the room the weight spacer holds, so no existing control moves, and goes once the release is installed.
-            val version = updateAvailable
-            AnimatedVisibility(version != null, enter = fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.85f),
-                exit = fadeOut(tween(120))) {
-                Row {
-                    Spacer(Modifier.width(8.bd))
-                    GlassIconButton(ImageVector.vectorResource(R.drawable.ic_toolbar_update), "Update Velo",
-                        actions.openUpdates, Modifier.testTag("update-button").semantics {
-                            if (version != null) stateDescription = "Version $version available"
-                        })
-                }
-            }
-            GlassCapsule(Modifier.testTag("sidebar-actions")) {
-                // Rex for Mac draws eye while Activity is off and eye.fill while it is on; on, its cell is the accent (#660).
-                CapsuleIcon(painterResource(if (activityOnly) R.drawable.ic_toolbar_eye_fill else R.drawable.ic_toolbar_eye),
-                    "Toggle Activity", { activityOnly = !activityOnly }, Modifier.testTag("activity-toggle"), selected = activityOnly,
-                    accent = true, badge = anyUnread, stateDescription = if (activityOnly) "On" else "Off")
-                CapsuleIcon(painterResource(R.drawable.ic_toolbar_command), "Command Palette", actions.openPalette,
-                    Modifier.testTag("command-palette-button"))
-                CapsuleIcon(painterResource(R.drawable.ic_toolbar_gear), "Settings", actions.openSettings, Modifier.testTag("settings-gear"),
-                    badge = settingsBadge, stateDescription = if (settingsBadge) "Update available" else null,
-                    badgeModifier = Modifier.testTag("update-dot"))
-            }
+        SidebarToolbar(updateAvailable, docked, activityOnly, anyUnread, settingsBadge, actions) {
+            activityOnly = !activityOnly
         }
 
         DeviceHeader(device, actions.openDevice)
@@ -813,6 +774,68 @@ internal fun Sidebar(
             SidebarNotices(12.bd, VeloTheme.sizes.gap, content)
         }
     })
+}
+
+/**
+ * The sidebar's app controls: toggle and pin lead, and the capsule of update, Activity, palette and Settings sits at the right, wrapping below when they do not share a row.
+ */
+@Composable
+private fun SidebarToolbar(
+    updateAvailable: String?, docked: Boolean?, activityOnly: Boolean, anyUnread: Boolean, settingsBadge: Boolean,
+    actions: SidebarActions, toggleActivity: () -> Unit,
+) {
+    val gap = 8.bd
+    Layout(
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GlassIconButton(ImageVector.vectorResource(R.drawable.ic_toolbar_sidebar), "Toggle Sidebar", actions.toggleSidebar,
+                    Modifier.testTag("sidebar-toggle"))
+                if (docked != null) {
+                    Spacer(Modifier.width(gap))
+                    GlassIconSwitch(if (docked) Icons.Filled.PushPin else Icons.Outlined.PushPinOutline, DockSidebarSwitch, docked,
+                        { actions.toggleDock() }, Modifier.testTag("sidebar-dock"))
+                }
+            }
+            BoxWithConstraints {
+                val sizes = VeloTheme.sizes
+                val end = ((sizes.capsule - sizes.control) / 2).coerceAtLeast(0.dp)
+                val needed = sizes.control * (if (updateAvailable != null) 4 else 3) + end * 2
+                val scroll = rememberScrollState()
+                // Full-size cells stay intact on a very narrow sidebar; the capsule scrolls only when it overflows it.
+                GlassCapsule((if (maxWidth < needed) Modifier.horizontalScroll(scroll) else Modifier).testTag("sidebar-actions")) {
+                    if (updateAvailable != null) {
+                        CapsuleIcon(painterResource(R.drawable.ic_toolbar_update), "Update Velo", actions.openUpdates,
+                            Modifier.testTag("update-button"), stateDescription = "Version $updateAvailable available")
+                    }
+                    // Rex for Mac draws eye while Activity is off and eye.fill while it is on; on, its cell is the accent (#660).
+                    CapsuleIcon(painterResource(if (activityOnly) R.drawable.ic_toolbar_eye_fill else R.drawable.ic_toolbar_eye),
+                        "Toggle Activity", toggleActivity, Modifier.testTag("activity-toggle"), selected = activityOnly,
+                        accent = true, badge = anyUnread, stateDescription = if (activityOnly) "On" else "Off")
+                    CapsuleIcon(painterResource(R.drawable.ic_toolbar_command), "Command Palette", actions.openPalette,
+                        Modifier.testTag("command-palette-button"))
+                    CapsuleIcon(painterResource(R.drawable.ic_toolbar_gear), "Settings", actions.openSettings, Modifier.testTag("settings-gear"),
+                        badge = settingsBadge, stateDescription = if (settingsBadge) "Update available" else null,
+                        badgeModifier = Modifier.testTag("update-dot"))
+                }
+            }
+        },
+        modifier = Modifier.testTag("sidebar-toolbar").fillMaxWidth().heightIn(min = 72.bd)
+            .padding(start = 12.bd, end = 12.bd, top = 10.bd, bottom = 6.bd),
+    ) { (leading, capsule), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val left = leading.measure(loose)
+        val right = capsule.measure(loose)
+        val width = constraints.maxWidth
+        // Measure the groups independently: a narrow dock can wrap the whole capsule without shrinking a button.
+        val rowHeight = maxOf(left.height, right.height)
+        val gapPx = gap.roundToPx()
+        val wraps = left.width + right.width > width
+        val height = constraints.constrainHeight(if (wraps) rowHeight + gapPx + right.height else rowHeight)
+        layout(width, height) {
+            left.placeRelative(0, Alignment.CenterVertically.align(left.height, rowHeight))
+            right.placeRelative(width - right.width, if (wraps) rowHeight + gapPx else Alignment.CenterVertically.align(right.height, height))
+        }
+    }
 }
 
 /**

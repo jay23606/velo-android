@@ -139,7 +139,7 @@ class UpdatesStateTest {
         shadowOf(context.packageManager).installPackage(appIdentity(context, "2.40.0-edge.1", installedCode))
     }
 
-    @After fun cleanUp() { made.forEach { it.delete() } }
+    @After fun cleanUp() { made.forEach { it.delete() }; TestJobs.reset() }
 
     private fun release(tag: String, code: Long, channel: UpdateChannel = UpdateChannel.Stable) = AppRelease(
         tag, code, channel, "https://example.invalid/velo.apk", "a".repeat(64), "https://github.com/yhzion/velo-android/releases",
@@ -198,13 +198,249 @@ class UpdatesStateTest {
         companion object {
             var refuses = false
             var throwsOnSchedule = false
+            var pending: JobInfo? = null
+            fun reset() {
+                refuses = false
+                throwsOnSchedule = false
+                pending = null
+            }
         }
         @Implementation protected fun schedule(job: JobInfo): Int {
             if (throwsOnSchedule) throw IllegalStateException("Cannot schedule")
-            return if (refuses) JobScheduler.RESULT_FAILURE else JobScheduler.RESULT_SUCCESS
+            if (refuses) return JobScheduler.RESULT_FAILURE
+            pending = job
+            return JobScheduler.RESULT_SUCCESS
         }
-        @Implementation protected fun getPendingJob(jobId: Int): JobInfo? = null
-        @Implementation protected fun cancel(jobId: Int) {}
+        @Implementation protected fun getPendingJob(jobId: Int): JobInfo? = pending?.takeIf { it.id == jobId }
+        @Implementation protected fun cancel(jobId: Int) { if (pending?.id == jobId) pending = null }
+    }
+
+    private fun generation() = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+        .getLong(UpdateSettings.GENERATION, 0L)
+
+    @Test fun notificationsBlockedStillSavesOnAndAllowsThemFromThePageOrAndroidSettings() {
+        show(emptyList())
+        checked()
+        val activity = fake.context as ComponentActivity
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        val problem = compose.onNodeWithTag("updates-notify-problem")
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        toggle.assertIsOff()
+
+        // Turning the switch on saves the choice; Android has not allowed notifications yet.
+        toggle.performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertTextEquals("Android is blocking update notifications. You can still check manually.")
+        assertEquals(red, ink("updates-notify-problem"))
+        assertTrue("nothing is scheduled while notifications are blocked", scheduler.allPendingJobs.isEmpty())
+        compose.onNodeWithTag("updates-allow-notifications").assertExists()
+        compose.onNodeWithTag("updates-open-notification-settings").assertExists()
+
+        // Asking Android and refusing the permission leaves the choice on and keeps the warning.
+        compose.onNodeWithTag("updates-allow-notifications").performClick()
+        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), shadowOf(activity).lastRequestedPermission.requestedPermissions.toList())
+        shadowOf(activity).receiveResult(shadowOf(activity).nextStartedActivity, Activity.RESULT_OK,
+            Intent().putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_RESULTS", intArrayOf(PackageManager.PERMISSION_DENIED))
+                .putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_NAMES", arrayOf(Manifest.permission.POST_NOTIFICATIONS)))
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertTextEquals("Android is blocking update notifications. You can still check manually.")
+        compose.onNodeWithTag("updates-allow-notifications").assertDoesNotExist()
+
+        // Android's settings are where the permission is allowed instead.
+        compose.onNodeWithTag("updates-open-notification-settings").performScrollTo().performClick()
+        val opened = shadowOf(activity).nextStartedActivity
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, opened.action)
+        assertEquals(context.packageName, opened.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+
+        val lifecycle = activity.lifecycle as LifecycleRegistry
+        // Back with notifications still blocked: the choice and the warning stay.
+        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.STARTED }
+        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.RESUMED }
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertTextEquals("Android is blocking update notifications. You can still check manually.")
+        compose.onNodeWithTag("updates-open-notification-settings").assertExists()
+        assertTrue(scheduler.allPendingJobs.isEmpty())
+
+        // Back with notifications allowed: the switch is already on and the job is scheduled without another tap.
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.STARTED }
+        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.RESUMED }
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertDoesNotExist()
+        compose.onNodeWithTag("updates-open-notification-settings").assertDoesNotExist()
+        compose.onNodeWithTag("updates-allow-notifications").assertDoesNotExist()
+        val pending = scheduler.allPendingJobs.single()
+        assertEquals(generation(), pending.extras.getLong(UpdateSettings.GENERATION, -1L))
+    }
+
+    @Test fun theSwitchTurnsOffAndCancelsTheJobEvenWhenAndroidBlocksNotifications() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show(emptyList())
+        checked()
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        toggle.performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertEquals(1, scheduler.allPendingJobs.size)
+
+        // The permission is taken away in Android's settings while the page is open: off still works.
+        shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        toggle.performClick()
+        compose.waitForIdle()
+        toggle.assertIsOff()
+        assertFalse(UpdateSettings.enabled(context))
+        assertTrue(scheduler.allPendingJobs.isEmpty())
+        compose.onNodeWithTag("updates-notify-problem").assertDoesNotExist()
+        compose.onNodeWithTag("updates-open-notification-settings").assertDoesNotExist()
+    }
+
+    @Test @Config(shadows = [TestJobs::class]) fun aRefusedScheduleKeepsTheSwitchOnAndTheRetryButtonSchedulesIt() {
+        TestJobs.refuses = true
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show(emptyList())
+        checked()
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        val problem = compose.onNodeWithTag("updates-notify-problem")
+        toggle.performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertTextEquals(SCHEDULE_FAILED)
+        assertEquals(red, ink("updates-notify-problem"))
+        compose.onNodeWithTag("updates-open-notification-settings").assertDoesNotExist()
+        assertNull(TestJobs.pending)
+
+        val retry = compose.onNodeWithTag("updates-retry-notifications")
+        retry.performClick()
+        compose.waitForIdle()
+        problem.assertTextEquals(SCHEDULE_FAILED)
+        toggle.assertIsOn()
+        assertNull(TestJobs.pending)
+
+        TestJobs.refuses = false
+        retry.performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertDoesNotExist()
+        retry.assertDoesNotExist()
+        assertEquals(generation(), TestJobs.pending!!.extras.getLong(UpdateSettings.GENERATION, -1L))
+    }
+
+    @Test @Config(shadows = [TestJobs::class]) fun aScheduleThatThrowsKeepsTheChoiceAndIsSaidLikeARefusal() {
+        TestJobs.throwsOnSchedule = true
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show(emptyList())
+        checked()
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        val problem = compose.onNodeWithTag("updates-notify-problem")
+        toggle.performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertTextEquals(SCHEDULE_FAILED)
+        assertEquals(red, ink("updates-notify-problem"))
+        assertNull(TestJobs.pending)
+
+        TestJobs.throwsOnSchedule = false
+        compose.onNodeWithTag("updates-retry-notifications").performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertDoesNotExist()
+        assertNotNull(TestJobs.pending)
+    }
+
+    @Test @Config(shadows = [TestJobs::class]) fun aChannelPickedWhileOnKeepsTheSwitchOnWhenAndroidRefusesTheNewSchedule() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show(listOf(newer))
+        checked()
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        val problem = compose.onNodeWithTag("updates-notify-problem")
+        toggle.performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        problem.assertDoesNotExist()
+        assertNotNull(TestJobs.pending)
+
+        // Android can refuse the replacement job without flipping the user's choice off.
+        TestJobs.refuses = true
+        pick("Edge")
+        checked()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        assertEquals(UpdateChannel.Edge, UpdateSettings.channel(context))
+        problem.assertTextEquals(SCHEDULE_FAILED)
+        assertEquals(red, ink("updates-notify-problem"))
+        compose.onNodeWithTag("updates-retry-notifications").assertExists()
+        assertNull("the old channel's job is canceled", TestJobs.pending)
+    }
+
+    @Test @Config(shadows = [TestJobs::class]) fun aChannelChangeThatThrowsStillPicksTheChannelAndKeepsTheChoice() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show(listOf(newer))
+        checked()
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        val problem = compose.onNodeWithTag("updates-notify-problem")
+        toggle.performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+
+        TestJobs.throwsOnSchedule = true
+        pick("Edge")
+        checked()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        assertEquals(UpdateChannel.Edge, UpdateSettings.channel(context))
+        compose.onNodeWithTag("updates-channel-menu").assertContentDescriptionEquals("Channel: Edge")
+        problem.assertTextEquals(SCHEDULE_FAILED)
+        assertNull(TestJobs.pending)
+
+        TestJobs.throwsOnSchedule = false
+        pick("Preview")
+        checked()
+        toggle.assertIsOn()
+        assertTrue(UpdateSettings.enabled(context))
+        assertEquals(UpdateChannel.Preview, UpdateSettings.channel(context))
+        problem.assertDoesNotExist()
+        assertNotNull(TestJobs.pending)
+    }
+
+    @Test @Config(shadows = [TestJobs::class]) fun theSwitchFollowsAnotherChangeAndAChannelPickOffSchedulesNothing() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show(emptyList())
+        checked()
+        val toggle = compose.onNodeWithTag("updates-notify-row")
+        toggle.performScrollTo().performClick()
+        compose.waitForIdle()
+        toggle.assertIsOn()
+        assertNotNull(TestJobs.pending)
+
+        // Notifications are turned off elsewhere: the page's switch follows the saved choice, not a stale copy.
+        compose.runOnIdle { UpdateSettings.enable(context, false) }
+        compose.waitForIdle()
+        toggle.assertIsOff()
+        assertFalse(UpdateSettings.enabled(context))
+        assertNull(TestJobs.pending)
+
+        pick("Preview")
+        checked()
+        toggle.assertIsOff()
+        assertFalse(UpdateSettings.enabled(context))
+        assertEquals(UpdateChannel.Preview, UpdateSettings.channel(context))
+        compose.onNodeWithTag("updates-notify-problem").assertDoesNotExist()
+        assertNull(TestJobs.pending)
     }
 
     /**
@@ -726,167 +962,5 @@ class UpdatesStateTest {
             compose.onNodeWithTag("about-copy-debug").performClick()
             compose.runOnIdle { assertEquals("Debug info copied", ShadowToast.getTextOfLatestToast()) }
         } finally { ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk) }
-    }
-
-    @Test fun aRefusedNotificationPermissionIsWrittenInTheRedWithAWayToAndroidsSettings() {
-        show(emptyList())
-        checked()
-        compose.onNodeWithTag("updates-notify-row").assertIsOff()
-        val activity = fake.context as ComponentActivity
-        compose.onNodeWithTag("updates-notify-row").performClick()
-        // Android is asked for the permission, and refuses it.
-        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), shadowOf(activity).lastRequestedPermission.requestedPermissions.toList())
-        shadowOf(activity).receiveResult(shadowOf(activity).nextStartedActivity, Activity.RESULT_OK,
-            Intent().putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_RESULTS", intArrayOf(PackageManager.PERMISSION_DENIED))
-                .putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_NAMES", arrayOf(Manifest.permission.POST_NOTIFICATIONS)))
-        compose.waitForIdle()
-        compose.onNodeWithTag("updates-notify-problem").assertTextEquals("Notifications are blocked. You can still check manually.")
-        assertEquals(red, ink("updates-notify-problem"))
-        compose.onNodeWithTag("updates-notify-row").assertIsOff()
-        assertFalse(UpdateSettings.enabled(context))
-
-        compose.onNodeWithTag("updates-open-notification-settings").performScrollTo().performClick()
-        val opened = shadowOf(activity).nextStartedActivity
-        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, opened.action)
-        assertEquals(context.packageName, opened.getStringExtra(Settings.EXTRA_APP_PACKAGE))
-
-        val lifecycle = activity.lifecycle as LifecycleRegistry
-        // Back with the notification still refused: the refusal stays.
-        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.STARTED }
-        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.RESUMED }
-        compose.waitForIdle()
-        compose.onNodeWithTag("updates-open-notification-settings").assertExists()
-        compose.onNodeWithTag("updates-notify-problem").assertTextEquals("Notifications are blocked. You can still check manually.")
-
-        // Back with the notification allowed: the refusal is over, and the switch is the user's to turn.
-        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.STARTED }
-        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.RESUMED }
-        compose.waitForIdle()
-        compose.onNodeWithTag("updates-open-notification-settings").assertDoesNotExist()
-        compose.onNodeWithTag("updates-notify-problem").assertTextEquals(
-            "Notifications are allowed. Turn \"Notify me about updates\" on to be told of a new release.")
-        compose.onNodeWithTag("updates-notify-row").assertIsOff()
-        assertFalse(UpdateSettings.enabled(context))
-
-        // Turned now, it asks nothing more.
-        compose.onNodeWithTag("updates-notify-row").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("updates-notify-row").assertIsOn()
-        compose.onNodeWithTag("updates-notify-problem").assertDoesNotExist()
-        assertTrue(UpdateSettings.enabled(context))
-    }
-
-    @Test @Config(shadows = [TestJobs::class]) fun aBackgroundScheduleAndroidRefusesIsSaidInTheRedAndTheSwitchStaysOff() {
-        TestJobs.refuses = true
-        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        show(emptyList())
-        checked()
-        compose.onNodeWithTag("updates-notify-row").performScrollTo().performClick()
-        compose.waitForIdle()
-        // Android said no to the schedule by its result alone: the switch stays off, and the page says why.
-        compose.onNodeWithTag("updates-notify-row").assertIsOff()
-        compose.onNodeWithTag("updates-notify-problem").assertTextEquals(SCHEDULE_REFUSED)
-        assertEquals(red, ink("updates-notify-problem"))
-        assertFalse(UpdateSettings.enabled(context))
-    }
-
-    @Test @Config(shadows = [TestJobs::class]) fun aChannelPickedWhileNotificationsAreOnSaysWhenAndroidRefusesTheNewSchedule() {
-        TestJobs.refuses = false
-        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        show(listOf(newer))
-        checked()
-        compose.onNodeWithTag("updates-notify-row").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("updates-notify-row").assertIsOn()
-        compose.onNodeWithTag("updates-notify-problem").assertDoesNotExist()
-        assertTrue(UpdateSettings.enabled(context))
-
-        // A channel picked has the background check scheduled again for it; Android can refuse that as it refused the switch.
-        TestJobs.refuses = true
-        pick("Edge")
-        checked()
-        compose.onNodeWithTag("updates-notify-row").assertIsOff()
-        compose.onNodeWithTag("updates-notify-problem").assertTextEquals(SCHEDULE_REFUSED)
-        assertEquals(red, ink("updates-notify-problem"))
-        assertFalse(UpdateSettings.enabled(context))
-    }
-
-    @Test @Config(shadows = [TestJobs::class]) fun aScheduleExceptionKeepsThePreviousChannelAndCheckUntilRetry() {
-        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        TestJobs.refuses = false
-        show(listOf(newer))
-        checked()
-        val toggle = compose.onNodeWithTag("updates-notify-row")
-        val problem = compose.onNodeWithTag("updates-notify-problem")
-        val error = "Couldn't change the background check schedule."
-        try {
-            TestJobs.throwsOnSchedule = true
-            toggle.performScrollTo().performClick()
-            toggle.assertIsOff()
-            assertFalse(UpdateSettings.enabled(context))
-            problem.assertTextEquals(error)
-            assertEquals(red, ink("updates-notify-problem"))
-            compose.onNodeWithTag("updates-open-notification-settings").assertDoesNotExist()
-
-            TestJobs.throwsOnSchedule = false
-            toggle.performClick()
-            toggle.assertIsOn()
-            problem.assertDoesNotExist()
-            TestJobs.throwsOnSchedule = true
-            pick("Edge")
-            problem.assertTextEquals(error)
-            toggle.assertIsOn()
-            assertTrue(UpdateSettings.enabled(context))
-            compose.onNodeWithTag("updates-channel-menu").assertContentDescriptionEquals("Channel: Stable")
-            assertEquals(UpdateChannel.Stable, UpdateSettings.channel(context))
-            assertEquals(newer, controller.latest)
-            assertEquals(listOf(UpdateChannel.Stable to installedCode), asked.toList())
-        } finally { TestJobs.throwsOnSchedule = false }
-
-        pick("Edge")
-        checked()
-        problem.assertDoesNotExist()
-        toggle.assertIsOn()
-        assertTrue(UpdateSettings.enabled(context))
-        assertEquals(UpdateChannel.Edge, UpdateSettings.channel(context))
-        compose.onNodeWithTag("updates-channel-menu").assertContentDescriptionEquals("Channel: Edge")
-        toggle.performScrollTo().performClick()
-        toggle.assertIsOff()
-        assertFalse(UpdateSettings.enabled(context))
-        problem.assertDoesNotExist()
-        assertEquals(listOf(UpdateChannel.Stable to installedCode, UpdateChannel.Edge to installedCode), asked.toList())
-    }
-
-    @Test @Config(shadows = [TestJobs::class]) fun aChannelPickReportsOnlyAnActualRefusalEvenWhenTheSwitchIsStale() {
-        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        TestJobs.refuses = false
-        show(emptyList())
-        checked()
-        val toggle = compose.onNodeWithTag("updates-notify-row")
-        toggle.performScrollTo().performClick()
-        // Another page turns notifications off. This page still says on, but no job will be requested.
-        UpdateSettings.enable(context, false)
-        toggle.assertIsOn()
-        pick("Preview")
-        checked()
-        toggle.assertIsOff()
-        compose.onNodeWithTag("updates-notify-problem").assertDoesNotExist()
-        assertFalse(UpdateSettings.enabled(context))
-        assertEquals(UpdateChannel.Preview, UpdateSettings.channel(context))
-
-        // The reverse: the page still says off, but Android is asked to replace a job and refuses.
-        UpdateSettings.enable(context, true)
-        assertTrue(UpdateSettings.enabled(context))
-        toggle.assertIsOff()
-        TestJobs.refuses = true
-        pick("Edge")
-        checked()
-        toggle.assertIsOff()
-        compose.onNodeWithTag("updates-notify-problem").assertTextEquals(SCHEDULE_REFUSED)
-        compose.onNodeWithTag("updates-channel-menu").assertContentDescriptionEquals("Channel: Edge")
-        assertFalse(UpdateSettings.enabled(context))
-        assertEquals(UpdateChannel.Edge, UpdateSettings.channel(context))
-        assertEquals(listOf(UpdateChannel.Stable, UpdateChannel.Preview, UpdateChannel.Edge), asked.map { it.first })
     }
 }

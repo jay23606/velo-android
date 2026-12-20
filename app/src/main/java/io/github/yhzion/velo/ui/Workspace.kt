@@ -1163,7 +1163,7 @@ internal fun Workspace(
             input.hideTerminalKeyboard()
     }
     val fullScreenGesture: ((Boolean) -> Unit)? = if (s.fourFingerFullScreen && (fullScreen || canEnterFullScreen) &&
-        !sidebarShown && !settingsOpen && !overlayOpen && !fullScreenMenu && windowFocused && !exploringTouch && selectingText.isEmpty()) ({ enter ->
+        !panesHidden && !settingsOpen && !overlayOpen && !fullScreenMenu && windowFocused && !exploringTouch && selectingText.isEmpty()) ({ enter ->
         setFullScreen(enter)
         if (fullScreen == enter) haptic(Feel.Confirm)
     }) else null
