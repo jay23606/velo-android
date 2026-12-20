@@ -16,6 +16,7 @@ import io.github.yhzion.velo.ui.rexFailure
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,8 +72,32 @@ class RexWorkerTest {
         val token = conn.runRexBlock("s", conn.rexScope("s"), "{}", null, -1) { completions++ }
         // As RexAction.start: a 0 is completed by its caller itself, once.
         if (token == 0L) completions++
+        // What a failed start owes: it answers 0, as a start without scope does, so that its caller completes
+        // it itself and never takes it for a running block, and nothing of the block ran.
         assertEquals(0L, token)
         assertEquals(1, completions)
+        assertTrue(ShadowVeloCore.rexRuns.isEmpty())
+        // The reservation it took before its thread was due is given back. The fake's tokens follow one another,
+        // so the next reservation names the one the failed start took; the next is the test's own, and is stopped.
+        val next = ShadowVeloCore.blockScope(core, "s", conn.rexScope("s"))
+        assertTrue(next != 0L)
+        val reserved = next - 1
+        ShadowVeloCore.stopBlock(core, next)
+        // The failed start's is no worker of this connection: where the core answers a status, none is read through it…
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":false}""" }
+        assertEquals("""{"ready":false}""", ShadowVeloCore.blockStatus(core, reserved))
+        assertNull(conn.rexStatus(reserved))
+        // …and it was stopped at the core, so a worker that reaches the core with it runs nothing that waits.
+        ShadowVeloCore.rexHold = { _, _ -> true }
+        val returned = CountDownLatch(1)
+        thread {
+            ShadowVeloCore.runBlock(core, reserved, "s", "{}", null, -1)
+            returned.countDown()
+        }
+        assertTrue(
+            "the reservation the failed start took was not given back to the core",
+            returned.await(5, TimeUnit.SECONDS)
+        )
         // The count the start took went back: destroy frees the core, not waits on it forever.
         conn.destroy()
         await { core in ShadowVeloCore.destroyedCores }
@@ -88,24 +113,6 @@ class RexWorkerTest {
         // The connection is the same: only the start failed, and the message says that.
         assertEquals(rexFailure(null), action.message)
         assertFalse(action.running)
-    }
-
-    @Test
-    fun aWorkerStoppedBeforeItStartsReturnsAtOnce() {
-        val conn = connected()
-        val core = ShadowVeloCore.starts.last()
-        ShadowVeloCore.rexHold = { _, _ -> true }
-        val token = ShadowVeloCore.blockScope(core, "s", conn.rexScope("s"))
-        assertTrue(token != 0L)
-        ShadowVeloCore.stopBlock(core, 0)
-        val answers = CopyOnWriteArrayList<String?>()
-        val returned = CountDownLatch(1)
-        thread {
-            answers += ShadowVeloCore.runBlock(core, token, "s", "{}", null, -1)
-            returned.countDown()
-        }
-        assertTrue("a worker stopped before it starts returns at once", returned.await(5, TimeUnit.SECONDS))
-        assertEquals(listOf<String?>(null), answers)
     }
 
     @Test

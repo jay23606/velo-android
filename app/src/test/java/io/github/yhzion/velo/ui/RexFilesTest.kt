@@ -12,10 +12,21 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.fidelity.CorePackage
@@ -236,6 +247,10 @@ class RexFilesTest {
             }
         }
         waitFor("Laptop · Project")
+        // The list appears only after the catalog answer is read: wait for it so a test that replaces
+        // rexReply next cannot refuse a catalog request still in flight.
+        if ("\"send\":true" in catalog) waitFor("Send to Remote…")
+        if ("\"receive\":true" in catalog) waitFor("Save to This Device…")
     }
 
     private fun waitFor(text: String) {
@@ -246,13 +261,21 @@ class RexFilesTest {
         }
     }
 
-    /** Opens the Send panel's document picker and answers it with the picked document. */
-    private fun answerPicker() {
+    private fun labelLayout(label: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(label, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results.single()
+    }
+
+    /** Opens the Send panel's document picker and answers it with the picked document, once [beforeResult] has run. */
+    private fun answerPicker(beforeResult: () -> Unit = {}) {
         waitFor("Choose file…")
         compose.onNodeWithText("Choose file…").performScrollTo().performClick()
         compose.runOnIdle {
             val activity = shadowOf(compose.activity)
             val started = activity.nextStartedActivityForResult
+            beforeResult()
             activity.receiveResult(started.intent, Activity.RESULT_OK, Intent().setData(picked))
         }
     }
@@ -379,6 +402,135 @@ class RexFilesTest {
     }
 
     @Test
+    fun aSendFolderThatIsNotAllowedSaysWhyAboveTheFieldAndInIt() {
+        open("""{"send":true}""", safeFolder = true)
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        compose.onNode(hasSetTextAction()).performTextInput("/tmp/")
+        waitFor("Omit the trailing slash.")
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        assertEquals(
+            "the line above the field and the field's error both name the folder",
+            2,
+            compose.onAllNodesWithText("Omit the trailing slash.")
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).size
+        )
+        compose.onNode(hasSetTextAction()).performTextReplacement("/tmp")
+        waitFor("Destination: /tmp/notes.txt")
+        compose.onNodeWithText("Send").assertIsEnabled()
+    }
+
+    @Test
+    fun aSendThatWaitsForApprovalNamesItAboveTheField() {
+        open("""{"send":true}""")
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        compose.onNode(hasSetTextAction()).performTextInput("/tmp")
+        waitFor("Destination: /tmp/notes.txt")
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        waitFor("Allow replacement before you send.")
+        compose.onNodeWithText("Allow replacement…").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.onAllNodesWithText("Allow replacement before you send.")
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
+        }
+        compose.onNodeWithText("Replace").assertIsEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w393dp-h800dp-420dpi")
+    fun theTwoChoicesKeepTheirNamesOnOneLineJustAboveAndBelowTheWidthTheyNeed() {
+        val width = mutableIntStateOf(0)
+        val needed = mutableIntStateOf(0)
+        compose.setContent {
+            VeloTheme {
+                val density = LocalDensity.current
+                val style = VeloTheme.type.body.copy(fontWeight = FontWeight.Medium)
+                val measurer = rememberTextMeasurer()
+                val widest = remember(measurer, style) {
+                    listOf("Choose file…", "Choose folder…").maxOf { measurer.measure(it, style).size.width }
+                }
+                val pad = with(density) { VeloTheme.space.s20.roundToPx() }
+                val gap = with(density) { VeloTheme.sizes.gap.roundToPx() }
+                val need = widest * 2 + pad * 4 + gap
+                SideEffect { needed.value = need }
+                if (width.value > 0) Box(Modifier.width(with(density) { width.value.toDp() })) {
+                    SendChoices(enabled = true, onFile = {}, onFolder = {}, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue("the threshold was measured", needed.value > 0)
+        for ((w, sideBySide) in listOf(needed.value - 1 to false, needed.value + 1 to true)) {
+            compose.runOnIdle { width.value = w }
+            compose.waitForIdle()
+            val file = compose.onNodeWithText("Choose file…").getBoundsInRoot()
+            val folder = compose.onNodeWithText("Choose folder…").getBoundsInRoot()
+            if (sideBySide) {
+                assertEquals(file.top.value, folder.top.value, 1f)
+                assertTrue("the two choices do not touch", file.right < folder.left)
+            } else {
+                assertTrue("one under the other", file.bottom <= folder.top)
+                assertEquals(file.left.value, folder.left.value, 1f)
+            }
+            for (label in listOf("Choose file…", "Choose folder…")) {
+                val layout = labelLayout(label)
+                assertEquals("$label at $w px", 1, layout.lineCount)
+                assertFalse("$label is cut at $w px", layout.isLineEllipsized(0))
+            }
+        }
+    }
+
+    @Test
+    fun aSendPickerThatCannotOpenIsNamedAndLeavesTheItemAndFolder() {
+        open("""{"send":true}""", safeFolder = true)
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        compose.onNode(hasSetTextAction()).performTextInput("/tmp")
+        waitFor("Destination: /tmp/notes.txt")
+        shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+        compose.onNodeWithText("Choose folder…").performScrollTo().performClick()
+        waitFor("No document picker is available.")
+        compose.onNodeWithText("notes.txt · 1 items", substring = true).assertExists()
+        compose.onNodeWithText("Send").assertIsEnabled()
+        compose.onNodeWithText("Choose file…").performScrollTo().performClick()
+        compose.waitForIdle()
+        waitFor("No document picker is available.")
+        compose.onNodeWithText("notes.txt · 1 items", substring = true).assertExists()
+        compose.onNodeWithText("Send").assertIsEnabled()
+    }
+
+    @Test
+    fun aReplacedScopeDropsTheSendItemAndApprovalAndTypingKeepsItsMessage() {
+        open("""{"send":true}""")
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        compose.onNode(hasSetTextAction()).performTextInput("/tmp")
+        waitFor("Destination: /tmp/notes.txt")
+        compose.onNodeWithText("Allow replacement…").performScrollTo().performClick()
+        waitFor("Replace")
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText("Replace").performClick()
+        waitFor("connection changed")
+        assertEquals(
+            0,
+            compose.onAllNodesWithText("notes.txt", substring = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).size
+        )
+        assertEquals(
+            0,
+            compose.onAllNodesWithText("Matching files will be replaced.")
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).size
+        )
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        compose.onNodeWithText("Back").assertIsEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput("x")
+        compose.waitForIdle()
+        waitFor("connection changed")
+    }
+
+    @Test
     fun aReceiveWithNoPathSaysWhatIsMissing() {
         open("""{"receive":true}""")
         openPanel("Save to This Device…")
@@ -392,6 +544,112 @@ class RexFilesTest {
                 .isEmpty()
         }
         compose.onNodeWithText("Receive").assertIsEnabled()
+    }
+
+    @Test
+    fun aReceivePathThatIsNotAllowedSaysItsTrueReasonAboveTheFieldAndInIt() {
+        open("""{"receive":true}""")
+        openPanel("Save to This Device…")
+        val field = compose.onNode(hasSetTextAction())
+        val cases = listOf(
+            "/" to "Choose a file or folder inside /.",
+            "~" to "Choose a file or folder inside your home.",
+            "~/" to "Choose a file or folder inside your home.",
+            "/dir/../a" to "Remove the . or .. steps from the path.",
+            "/reports/" to "Omit the trailing slash.",
+            "/dir/*/file.txt" to "Remove * ? [ or \\ from the path.",
+            "relative/file" to "Enter one path starting with / or ~."
+        )
+        for ((path, reason) in cases) {
+            field.performTextReplacement(path)
+            waitFor(reason)
+            compose.onNodeWithText("Receive").assertIsNotEnabled()
+            assertEquals(
+                path,
+                2,
+                compose.onAllNodesWithText(reason).fetchSemanticsNodes(atLeastOneRootRequired = false).size
+            )
+        }
+    }
+
+    @Test
+    fun aSavePickerThatCannotOpenIsNamedAndKeepsTheArchivePending() {
+        val release = CountDownLatch(1)
+        startReceive(release)
+        compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); archives() == 1 }
+        release.countDown()
+        waitFor("Choose where to save")
+        shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+        compose.onNodeWithText("Save as…").performClick()
+        waitFor("No document picker is available.")
+        compose.onNodeWithText("Save as…").assertIsEnabled()
+        assertEquals("the archive stays pending for another try", 1, archives())
+    }
+
+    @Test
+    fun aReplacedScopeDisablesSaveAsAndKeepsTheArchiveUntilThePanelGoes() {
+        val release = CountDownLatch(1)
+        startReceive(release)
+        compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); archives() == 1 }
+        release.countDown()
+        waitFor("Choose where to save")
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText("Save as…").performClick()
+        waitFor("connection changed")
+        compose.onNodeWithText("Save as…").assertIsNotEnabled()
+        compose.onNodeWithText("Back").assertIsEnabled()
+        assertEquals("the archive goes only when the panel does", 1, archives())
+    }
+
+    @Test
+    fun aReceiveFieldTypedAfterItsScopeWasReplacedKeepsTheMessage() {
+        open("""{"receive":true}""")
+        openPanel("Save to This Device…")
+        compose.onNode(hasSetTextAction()).performTextInput("~/notes.txt")
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText("Receive").performClick()
+        waitFor("connection changed")
+        compose.onNode(hasSetTextAction()).performTextInput("x")
+        compose.waitForIdle()
+        waitFor("connection changed")
+        compose.onNodeWithText("Receive").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aMessageFromTheStepBeforeIsClearedWhenTheNextSaveStarts() {
+        val release = CountDownLatch(1)
+        startReceive(release)
+        compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); archives() == 1 }
+        context.cacheDir.listFiles { _, name -> name.startsWith("rex-") }!!.single()
+            .writeBytes(ByteArray(70_000) { (it % 251).toByte() })
+        release.countDown()
+        waitFor("Choose where to save")
+        val entered = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        shadowOf(resolver).registerOutputStream(saved, object : OutputStream() {
+            override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                entered.countDown()
+                finish.await()
+            }
+        })
+        try {
+            answerSave()
+            compose.waitUntil(5_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                entered.count == 0L
+            }
+            compose.waitForIdle()
+            assertEquals(
+                "the received message is gone while the save runs",
+                0,
+                compose.onAllNodesWithText("Choose where to save", substring = true)
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).size
+            )
+        } finally {
+            finish.countDown()
+        }
+        waitFor("Saved the archive.")
     }
 
     @Test
@@ -475,9 +733,9 @@ class RexFilesTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         shadowOf(resolver).registerInputStream(picked, Held("notes".toByteArray(), entered, release))
-        // The session and its link are the same; only the native scope the panel was opened on is gone.
-        ShadowVeloCore.rexScope = 20L
-        answerPicker()
+        // The scope is replaced while the picker is up: the session and its link are the same, and only the
+        // native scope the panel was opened on is gone.
+        answerPicker(beforeResult = { ShadowVeloCore.rexScope = 20L })
         try {
             waitFor("connection changed")
             compose.runOnIdle { }

@@ -67,12 +67,42 @@ internal class RexPanel(
     fun expired() = !closed && conn.connected && link == conn.linkGeneration && conn.steady.session == session &&
             scope != conn.rexScope(session)
 
+    /** Set once the list or a page found [expired] true, and kept: the scope of a panel never comes back. */
+    val replaced = mutableStateOf(false)
+
     fun close() {
         closed = true
     }
 
-    fun start(request: String, archive: ByteArray?, fd: Int, done: (String?) -> Unit): Long =
-        if (!usable()) 0 else conn.runRexBlock(session, scope, request, archive, fd, done)
+    /** Called as something would act on this panel's scope: an [expired] one is kept as [replaced]. */
+    fun foundGone() {
+        if (expired()) replaced.value = true
+    }
+
+    fun start(request: String, archive: ByteArray?, fd: Int, done: (String?) -> Unit): Long {
+        if (!usable()) {
+            foundGone()
+            return 0
+        }
+        return conn.runRexBlock(session, scope, request, archive, fd, done)
+    }
+}
+
+/**
+ * Whether the scope of [panel] was replaced, for the list and for each page of it. The native scope a
+ * panel was opened on can go while its session and link stay. No timer watches it: it is found when
+ * the person returns from a document picker, a permission dialog or the background, by a running
+ * action's own watch, and by anything that would act on the scope, which latches [RexPanel.replaced].
+ * Covering the app with a picker alone expires nothing: only a scope that is really gone does, and then
+ * the page says so before anything else, instead of leaving what it last chose looking as if it could run.
+ */
+@Composable
+internal fun scopeReplaced(panel: RexPanel): Boolean {
+    LifecycleResumeEffect(panel) {
+        if (panel.expired()) panel.replaced.value = true
+        onPauseOrDispose { }
+    }
+    return panel.replaced.value
 }
 
 @Serializable
@@ -92,7 +122,7 @@ private val blockJson = Json { ignoreUnknownKeys = true }
 
 internal fun rexFailure(code: String?) = when (code) {
     "TargetChanged", "NotConnected" -> "The connection changed. Open Rex Blocks again."
-    "Busy" -> "This service is busy. Stop it on the other client first."
+    "Busy" -> "This service is busy. Wait a moment, or stop it on the client that holds it."
     "NotOwner" -> "Another client took control. Velo stopped."
     "NoDevice", "NoSource", "Starting" -> "The remote audio device isn't ready. Check the audio driver on the remote."
     "Unsupported", "NoHelper" -> "This server doesn't support that action."
@@ -178,6 +208,7 @@ internal class RexAction(private val panel: RexPanel) {
         val id = token
         while (id != 0L && token == id && !stopping) {
             if (!panel.usable()) {
+                panel.foundGone()
                 stop(rexFailure("TargetChanged")); return
             }
             panel.conn.rexStatus(id)?.let { text ->
@@ -232,16 +263,7 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
         }
     }
     LaunchedEffect(panel) { refresh() }
-    // The native scope this panel was opened on can go while its session and link stay. No timer watches
-    // it: it is checked when the person returns — from a document picker, a permission dialog or the
-    // background — and whenever an item would act on it, and a running action's own watch stops it.
-    // Covering the app with a picker alone expires nothing: only a scope that is really gone does, and
-    // then the panel says so instead of silently doing nothing.
-    var expired by remember { mutableStateOf(false) }
-    LifecycleResumeEffect(panel) {
-        if (panel.expired()) expired = true
-        onPauseOrDispose { }
-    }
+    val replaced = scopeReplaced(panel)
     val back = { page = Page.Blocks }
     val conn = panel.conn
     val options = catalog
@@ -251,7 +273,7 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                 "Rex Blocks", ::close, "Refresh", ::refresh, cancelText = "Close", focusCancel = true,
                 text = panel.target, confirmEnabled = !load.running, modifier = Modifier.testTag("rex-blocks")
             ) {
-                if (options == null) BlockNote(load.message ?: "Checking this server…") else if (expired) {
+                if (options == null) BlockNote(load.message ?: "Checking this server…") else if (replaced) {
                     // The scope this dialog was opened on is gone although its session and link are not:
                     // no item can act on it, and the person is told to open Rex Blocks again.
                     BlockNote(rexFailure("TargetChanged"))
@@ -265,7 +287,7 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                                 if (panel.usable()) {
                                     conn.op("newWindow", "session" to panel.session)
                                     close()
-                                } else if (panel.current()) expired = true
+                                } else if (panel.current()) panel.replaced.value = true
                             })
                             if (options.browser) MenuItem("File Browser…", { page = Page.Browser })
                         }
@@ -281,7 +303,7 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                                     if (pane != null) {
                                         if (panel.usable()) {
                                             close(); onForward(pane)
-                                        } else if (panel.current()) expired = true
+                                        } else if (panel.current()) panel.replaced.value = true
                                     }
                                 },
                                 enabled = pane != null,
@@ -309,8 +331,8 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                         MenuItem(
                             "Stop forwarding port ${forward.port}",
                             {
-                                if (panel.usable()) conn.closeForward(forward.block) else if (panel.current()) expired =
-                                    true
+                                if (panel.usable()) conn.closeForward(forward.block)
+                                else if (panel.current()) panel.replaced.value = true
                             },
                             note = forwardDetail(forward),
                             destructive = true,
@@ -340,14 +362,17 @@ private fun BrowserPanel(panel: RexPanel, back: () -> Unit, close: () -> Unit) {
     var folder by remember { mutableStateOf("") }
     val action = rememberRexAction(panel)
     val valid = folder.isEmpty() || remotePath(folder)
+    val replaced = scopeReplaced(panel)
     VeloDialog("File Browser", back, "Open", {
         action.start("browser", args = { put("path", folder) }) { if (it != null) close() }
-    }, text = panel.target, confirmEnabled = valid && !action.running, cancelText = "Back") {
+    }, text = panel.target, confirmEnabled = !replaced && valid && !action.running, cancelText = "Back") {
+        if (replaced) BlockNote(rexFailure("TargetChanged"))
         VeloTextField(
             folder, { if (!action.running) folder = it }, label = "Starting folder", placeholder = "Home folder",
             error = if (valid) null else "Start with / or ~/ and omit the trailing slash.", tagPrefix = "browser-path"
         )
-        BlockNote(action.message ?: "Use the arrow keys and Enter to browse. Rex sets the grid size.")
+        BlockNote(action.message?.takeIf { !replaced }
+            ?: "Use the arrow keys and Enter to browse. Rex sets the grid size.")
     }
 }
 
@@ -385,6 +410,7 @@ internal val guidePages = listOf(
 private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
     val action = rememberRexAction(panel)
     LaunchedEffect(action) { action.start("guide") }
+    val replaced = scopeReplaced(panel)
     val state = action.status
     val index = guidePages.indexOfFirst { it.step == state.step }
     val page = guidePages.getOrNull(index)
@@ -393,6 +419,7 @@ private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
         // Moving a step needs the panel's scope: without it nothing is sent, and the guide says so
         // instead of quietly clearing what it last said.
         if (!panel.usable()) {
+            panel.foundGone()
             action.message = rexFailure("TargetChanged")
             return
         }
@@ -408,10 +435,12 @@ private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
         back,
         if (last) "Done" else if (page == null) "Start over" else "Next",
         { if (last) back() else move(index + 1) },
-        confirmEnabled = state.ready,
+        // Done only leaves the guide; every step needs the scope it moves in.
+        confirmEnabled = state.ready && (last || !replaced),
         cancelText = "Close",
         text = panel.target
     ) {
+        if (replaced) BlockNote(rexFailure("TargetChanged"))
         if (state.ready) {
             if (page != null) {
                 Text(
@@ -425,18 +454,20 @@ private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
                     "Previous step",
                     { move(index - 1) },
                     Modifier.fillMaxWidth(),
+                    enabled = !replaced,
                     kind = ButtonKind.Secondary
                 )
             } else BlockNote("Another client selected a step Velo doesn't recognize. Start over to show Velo's guide.")
             BlockNote("Changing steps updates this guide for everyone viewing it.")
         } else if (action.running) BlockNote("Reading the current step…")
-        action.message?.let { BlockNote(it) }
+        action.message?.takeIf { !replaced }?.let { BlockNote(it) }
     }
 }
 
 @Composable
 private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
     val action = rememberRexAction(panel)
+    val replaced = scopeReplaced(panel)
     var remote by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     val from = typedPort(remote)
@@ -447,8 +478,9 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
                 action.start("listen", args = { put("remote", from); put("phone", to) })
             }
         }, cancelText = "Back", focusCancel = true, text = panel.target, destructive = action.running,
-        confirmEnabled = action.running || (from != null && to != null)
+        confirmEnabled = action.running || (!replaced && from != null && to != null)
     ) {
+        if (replaced) BlockNote(rexFailure("TargetChanged"))
         if (!action.running) {
             val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
             // Start waits for two ports. The line names every one that is missing, above the fields.
@@ -457,13 +489,18 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
                 remote.isEmpty() -> BlockNote("Enter the remote port.")
                 phone.isEmpty() -> BlockNote("Enter the port on this phone.")
             }
+            // A refusal named the ports before a change: another port is another request, which it doesn't name.
             VeloTextField(
-                remote, { remote = it }, Modifier.fillMaxWidth(), label = "Remote port", keyboardOptions = keyboard,
+                remote,
+                { remote = it; action.message = null },
+                Modifier.fillMaxWidth(),
+                label = "Remote port",
+                keyboardOptions = keyboard,
                 error = if (remote.isNotEmpty() && from == null) PortRangeText else null
             )
             VeloTextField(
                 phone,
-                { phone = it },
+                { phone = it; action.message = null },
                 Modifier.fillMaxWidth(),
                 label = "Port on this phone",
                 keyboardOptions = keyboard,
@@ -473,7 +510,7 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
         } else if (action.status.ready) {
             BlockNote("Forwarding · ${action.status.connections} active · ${action.status.refused} failed")
         } else if (action.message == null) BlockNote("Starting…")
-        if (from != null && to != null) BlockNote("Remote 127.0.0.1:$from → phone 127.0.0.1:$to")
-        action.message?.let { BlockNote(it) }
+        if (!replaced && from != null && to != null) BlockNote("Remote 127.0.0.1:$from → phone 127.0.0.1:$to")
+        action.message?.takeIf { !replaced }?.let { BlockNote(it) }
     }
 }

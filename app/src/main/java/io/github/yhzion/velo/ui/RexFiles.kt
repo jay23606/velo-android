@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui
 
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -54,6 +55,16 @@ internal fun sentFolder(answer: String, typed: String): String {
     return path.substringBeforeLast('/').ifEmpty { "/" }
 }
 
+/** Why a send folder is refused, as the field says it; null when it may be used (an empty folder is not yet an error). */
+internal fun sendFolderProblem(folder: String): String? {
+    if (folder.isEmpty()) return null
+    if (!folder.startsWith('/')) return "Enter an absolute folder path."
+    if (folder.any { it.isISOControl() }) return "Remove control characters from the folder path."
+    if (folder.toByteArray().size > 4096) return "The folder path is too long."
+    if (folder != "/" && folder.endsWith('/')) return "Omit the trailing slash."
+    return null
+}
+
 @Composable
 internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
     val resolver = LocalContext.current.contentResolver
@@ -63,19 +74,37 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
     var reading by remember { mutableStateOf(false) }
     var folder by remember { mutableStateOf("") }
     var replace by remember { mutableStateOf(false) }
+    val replaced = scopeReplaced(panel)
     val safe = panel.conn.steady.canUploadToShellFolder
     // A picker's answer belongs to the screen and the session it was opened for.
     val disposed = remember { java.util.concurrent.atomic.AtomicBoolean() }
     DisposableEffect(panel) {
         onDispose { disposed.set(true) }
     }
+    // A scope replaced while this dialog is open ends its work: the item and any approval go, and the
+    // reason stays when the person types.
+    fun scopeGone() {
+        panel.replaced.value = true
+        archive = null
+        replace = false
+        action.message = rexFailure("TargetChanged")
+    }
+
+    fun openPicker(launch: () -> Unit) {
+        try {
+            launch()
+        } catch (_: ActivityNotFoundException) {
+            action.message = "No document picker is available."
+        }
+    }
+
     fun pick(uri: Uri?, tree: Boolean) {
         if (uri == null || disposed.get()) return
         // The answer belongs to the scope its picker was opened on. A scope that was replaced, or a
         // session that went away meanwhile, is named and nothing of the item is read for it: a picker's
         // own pause changes no scope, so an answer that comes back to the same one is delivered.
         if (!panel.usable()) {
-            action.message = rexFailure("TargetChanged"); return
+            scopeGone(); return
         }
         if (reading || action.running) return
         archive = null
@@ -89,17 +118,20 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                     archiveUpload(name, root) { ensureActive() }
                 }
                 // A read can outlast the scope it was chosen in: that scope gets the failure, not the item.
-                if (panel.usable()) archive = picked else action.message = rexFailure("TargetChanged")
+                if (panel.usable()) archive = picked else scopeGone()
             } catch (e: CancellationException) {
                 // The panel going away, not a failure to name.
                 throw e
             } catch (_: IOException) {
-                action.message = "Velo couldn't read that item. Check its name and size."
+                if (panel.usable()) action.message =
+                    "Velo couldn't read that item. Check its name and size." else scopeGone()
             } catch (_: SecurityException) {
-                action.message = "Velo can't access that item. Choose it again."
+                if (panel.usable()) action.message = "Velo can't access that item. Choose it again." else scopeGone()
             } catch (_: RuntimeException) {
                 // The item's provider stopped while it was asked for the item.
-                action.message = "Velo couldn't read that item: its document provider stopped. Choose it again."
+                if (panel.usable()) action.message =
+                    "Velo couldn't read that item: its document provider stopped. Choose it again."
+                else scopeGone()
             } finally {
                 reading = false
             }
@@ -109,10 +141,12 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pick(it, false) }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { pick(it, true) }
     val item = archive
-    val valid = folder.startsWith('/') && remotePath(folder)
+    val folderProblem = sendFolderProblem(folder)
+    val valid = folder.isNotEmpty() && folderProblem == null
     VeloDialog(
         "Send to Remote", back, if (action.running) "Stop" else if (replace) "Replace" else "Send", {
             if (action.running) action.stop("Stopped. Check the remote before trying again.")
+            else if (!panel.usable()) scopeGone()
             else if (item != null && valid && (safe || replace)) {
                 action.start("send", item.bytes, args = {
                     put("path", folder); put("name", item.name); put("entries", item.entries); put(
@@ -126,49 +160,45 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                         action.message = "Sent ${item.name} to ${sentFolder(answer, folder)}."
                         archive = null
                         replace = false
-                    }
+                    } else if (!panel.usable()) scopeGone()
                 }
             }
         }, text = panel.target, cancelText = "Back", focusCancel = true, destructive = replace || action.running,
-        confirmEnabled = action.running || (item != null && valid && !reading && (safe || replace))
+        confirmEnabled = action.running || (!replaced && item != null && valid && !reading && (safe || replace))
     ) {
         if (!action.running) {
             // The two choices are buttons: they are the step a person takes first, and Send waits for it. Side by
             // side where both names keep one line, one under the other on a narrower dialog. Side by side, both
             // stay in view above the field while the keyboard is open on the cover display in landscape.
-            BoxWithConstraints {
-                val choices =
-                    listOf("Choose file…" to { file.launch(arrayOf("*/*")) }, "Choose folder…" to { tree.launch(null) })
-                // Both names are measured in the font the phone shows, as a button's words are drawn. Side by side
-                // takes each button's side padding twice and the gap. A width in dp alone read the Fold8 in landscape
-                // as too narrow for side by side.
-                val style = VeloTheme.type.body.copy(fontWeight = FontWeight.Medium)
-                val measurer = rememberTextMeasurer()
-                val widest =
-                    remember(measurer, style) { choices.maxOf { measurer.measure(it.first, style).size.width } }
-                val needed =
-                    with(LocalDensity.current) { widest.toDp() } * 2 + VeloTheme.space.s20 * 4 + VeloTheme.sizes.gap
-                if (maxWidth >= needed) Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
-                    for ((label, open) in choices) VeloButton(label, open, Modifier.weight(1f), enabled = !reading)
-                } else Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
-                    for ((label, open) in choices) VeloButton(label, open, Modifier.fillMaxWidth(), enabled = !reading)
-                }
-            }
+            SendChoices(
+                enabled = !reading && !replaced,
+                onFile = { openPicker { file.launch(arrayOf("*/*")) } },
+                onFolder = { openPicker { tree.launch(null) } },
+            )
             if (reading) BlockNote("Reading…")
             if (item != null) BlockNote("${item.name} · ${item.entries} items · ${item.size} bytes")
-            // Send waits for an item and a folder. The line names what is missing, both when both are, above the
-            // field: with the keyboard open, that is the part of the dialog that stays in view.
-            if (!reading) when {
+            // Send waits for an item, a folder and, on a server that cannot promise a new name, an approval. The
+            // line names what is wrong or missing, above the field: with the keyboard open, that is the part of
+            // the dialog that stays in view.
+            if (!reading && !replaced) when {
                 item == null && folder.isEmpty() -> BlockNote("Choose a file or folder, then enter the remote folder.")
                 item == null -> BlockNote("Choose a file or folder to send.")
                 folder.isEmpty() -> BlockNote("Enter the remote folder to send to.")
+                folderProblem != null -> BlockNote(folderProblem)
+                !safe && !replace -> BlockNote("Allow replacement before you send.")
             }
             // The field shows no example path: on the phone it read as a value already typed, beside a disabled Send.
             VeloTextField(
                 folder,
-                { folder = it; replace = false; action.message = null },
+                {
+                    folder = it
+                    if (panel.usable() && !replaced) {
+                        replace = false
+                        action.message = null
+                    } else scopeGone()
+                },
                 label = "Remote folder",
-                error = if (folder.isNotEmpty() && !valid) "Enter an absolute folder path." else null
+                error = folderProblem
             )
             if (item != null && valid) {
                 BlockNote("Destination: ${folder.trimEnd('/')}/${item.name}")
@@ -186,11 +216,51 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
     }
 }
 
+/** The two ways to choose a send item: side by side where both names keep one line, one under the other otherwise. */
+@Composable
+internal fun SendChoices(
+    enabled: Boolean, onFile: () -> Unit, onFolder: () -> Unit, modifier: Modifier = Modifier,
+) {
+    val choices = listOf("Choose file…" to onFile, "Choose folder…" to onFolder)
+    BoxWithConstraints(modifier) {
+        // Both names are measured in the font the phone shows, as a button's words are drawn. Side by side takes
+        // each button's side padding twice and the gap. Each edge rounds to pixels as the button and the row round
+        // it: a width in dp alone read the Fold8 in landscape as too narrow, and a rounded sum in dp left a label
+        // a pixel or two short of its box.
+        val style = VeloTheme.type.body.copy(fontWeight = FontWeight.Medium)
+        val measurer = rememberTextMeasurer()
+        val widest = remember(measurer, style) { choices.maxOf { measurer.measure(it.first, style).size.width } }
+        val pad = with(LocalDensity.current) { VeloTheme.space.s20.roundToPx() }
+        val gap = with(LocalDensity.current) { VeloTheme.sizes.gap.roundToPx() }
+        val needed = widest * 2 + pad * 4 + gap
+        if (constraints.maxWidth >= needed) Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
+            for ((label, open) in choices) VeloButton(label, open, Modifier.weight(1f), enabled = enabled)
+        } else Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
+            for ((label, open) in choices) VeloButton(label, open, Modifier.fillMaxWidth(), enabled = enabled)
+        }
+    }
+}
+
+/** Why a receive path is refused, as the field says it; null when it may be used (an empty path is not yet an error). */
+internal fun receiveProblem(path: String): String? {
+    if (path.isEmpty()) return null
+    if (!(path.startsWith('/') || path == "~" || path.startsWith("~/"))) return "Enter one path starting with / or ~."
+    if (path.any { it.isISOControl() }) return "Remove control characters from the path."
+    if (path.toByteArray().size > 4096) return "The path is too long."
+    if (path == "/") return "Choose a file or folder inside /."
+    if (path == "~" || path == "~/") return "Choose a file or folder inside your home."
+    if (path.endsWith('/')) return "Omit the trailing slash."
+    if (path.any { it in "*?[\\" }) return "Remove * ? [ or \\ from the path."
+    if (path.split('/').any { it == "." || it == ".." }) return "Remove the . or .. steps from the path."
+    val name = path.substringAfterLast('/')
+    if (name.isBlank()) return "Enter a file or folder name at the end of the path."
+    if (name.length > 255 || name.encodeToByteArray().size > 255) return "The file or folder name is too long."
+    return null
+}
+
 /** One remote path, as a receive names it: from the root or home, no pattern, no `.` or `..` step
  * the server would resolve somewhere else, and a usable name at its end. */
-internal fun receivePath(path: String) = remotePath(path) && path !in setOf("/", "~", "~/") &&
-        path.none { it in "*?[\\" } && path.split('/').none { it == "." || it == ".." } &&
-        usableAttachmentName(path.substringAfterLast('/'))
+internal fun receivePath(path: String) = path.isNotEmpty() && receiveProblem(path) == null
 
 /** What one pass of a save hands the provider at a time. */
 private const val saveChunk = 32 * 1024
@@ -234,6 +304,7 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
     var path by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<File?>(null) }
     var saving by remember { mutableStateOf(false) }
+    val replaced = scopeReplaced(panel)
     val disposed = remember { java.util.concurrent.atomic.AtomicBoolean() }
     DisposableEffect(panel) {
         onDispose {
@@ -242,13 +313,21 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
             pending?.delete()
         }
     }
+    // A scope replaced while this dialog is open ends its work: nothing starts or opens, the archive
+    // stays until the panel goes, and the reason stays when the person types.
+    fun scopeGone() {
+        panel.replaced.value = true
+        action.message = rexFailure("TargetChanged")
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-tar")) { uri ->
         val file = pending
         if (uri?.scheme == ContentResolver.SCHEME_CONTENT && file != null && !disposed.get() && !panel.usable()) {
             // The answer belongs to the scope its picker was opened on: another one, or a session that
             // went away meanwhile, is told so and saves nothing; the archive stays until the panel does.
-            action.message = rexFailure("TargetChanged")
+            scopeGone()
         } else if (uri?.scheme == ContentResolver.SCHEME_CONTENT && file != null && !disposed.get()) {
+            action.message = null
             saving = true
             scope.launch {
                 try {
@@ -270,6 +349,7 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
         }
     }
     val valid = receivePath(path)
+    val pathProblem = receiveProblem(path)
     val label = when {
         action.running -> "Stop"
         saving -> "Saving…"
@@ -277,14 +357,22 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
         else -> "Receive"
     }
     VeloDialog(
-        "Save to This Device", back, label, {
-            if (action.running) action.stop() else if (!panel.usable()) {
+        "Save to This Device",
+        back,
+        label,
+        {
+            if (action.running) action.stop() else if (replaced || !panel.usable()) {
                 // A scope that was replaced, or a session that went away, starts no receive and opens no
                 // picker: it is named, as its picker's answer is.
-                action.message = rexFailure("TargetChanged")
+                scopeGone()
             } else if (pending != null) {
+                action.message = null
                 val name = path.substringAfterLast('/').takeIf { it.length <= 100 } ?: "download"
-                picker.launch("$name.tar")
+                try {
+                    picker.launch("$name.tar")
+                } catch (_: ActivityNotFoundException) {
+                    action.message = "No document picker is available."
+                }
             } else if (valid) {
                 try {
                     val file = File.createTempFile("rex-", ".tar", context.cacheDir)
@@ -300,6 +388,7 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
                         runCatching { descriptor.close() }
                         if (result == null || disposed.get()) {
                             pending = null; file.delete()
+                            if (result == null && !disposed.get() && !panel.usable()) scopeGone()
                         } else {
                             action.message = "Received ${file.length()} bytes. Choose where to save."
                         }
@@ -308,15 +397,29 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
                     action.message = "Velo couldn't create a temporary archive."
                 }
             }
-        }, text = panel.target, confirmEnabled = !saving && valid, cancelText = "Back", cancelEnabled = !saving,
-        closesOnBack = !saving, closesOnTapOutside = !saving, focusCancel = true
+        },
+        text = panel.target,
+        confirmEnabled = !saving && !replaced && valid,
+        cancelText = "Back",
+        cancelEnabled = !saving,
+        closesOnBack = !saving,
+        closesOnTapOutside = !saving,
+        focusCancel = true
     ) {
         if (pending == null && !action.running) {
-            // Receive waits for one remote path. The line names what is missing, above the field, as Send to Remote does.
-            if (path.isEmpty()) BlockNote("Enter the remote file or folder to receive.")
+            // Receive waits for one remote path. The line names what is missing or wrong, above the field, as Send does.
+            if (!replaced) when {
+                path.isEmpty() -> BlockNote("Enter the remote file or folder to receive.")
+                pathProblem != null -> BlockNote(pathProblem)
+            }
             VeloTextField(
-                path, { path = it; action.message = null }, label = "Remote file or folder",
-                error = if (path.isNotEmpty() && !valid) "Enter one path starting with / or ~/. No patterns." else null
+                path,
+                {
+                    path = it
+                    if (panel.usable() && !replaced) action.message = null else scopeGone()
+                },
+                label = "Remote file or folder",
+                error = pathProblem
             )
         } else BlockNote(path)
         BlockNote("Rex sends a .tar archive, even for a single file. Velo won't unpack it. $limits")

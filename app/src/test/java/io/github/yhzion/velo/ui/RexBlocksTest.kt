@@ -1,8 +1,15 @@
 package io.github.yhzion.velo.ui
 
+import android.Manifest
+import android.app.Activity
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Looper
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -80,6 +87,7 @@ class RexBlocksTest {
             }
         } else ShadowVeloCore.rexHold = null
         compose.setContent {
+            activity = LocalContext.current.activity()
             val conn = rememberFakeConnection(shown)
             VeloTheme {
                 if (conn.connected) {
@@ -187,7 +195,21 @@ class RexBlocksTest {
 
     @Test
     fun anAudioBlockWithNoSourceIsToldOfTheDevice() {
-        assertEquals(rexFailure("NoDevice"), rexFailure("NoSource"))
+        assertEquals(
+            "The remote audio device isn't ready. Check the audio driver on the remote.",
+            rexFailure("NoDevice")
+        )
+        assertEquals(
+            "The remote audio device isn't ready. Check the audio driver on the remote.",
+            rexFailure("NoSource")
+        )
+    }
+
+    @Test
+    fun aBusyServiceIsNotBlamedOnAnotherClient() {
+        // Busy is also what the core answers while this phone's own run closes its block, or while another of its
+        // uploads uses the connection: the sentence has to be true of both.
+        assertEquals("This service is busy. Wait a moment, or stop it on the client that holds it.", rexFailure("Busy"))
     }
 
     @Test
@@ -495,5 +517,194 @@ class RexBlocksTest {
         open("""{"shell":true}""", uiState().copy(forwards = listOf(ForwardInfo("block:t", "127.0.0.1", 3000, 3000))))
         waitFor("Forwards to this remote, from any of its sessions")
         compose.onNodeWithText("Stop forwarding port 3000").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aRefusedForwardIsNoLongerMentionedOnceAPortIsCorrected() {
+        open("""{"listen":true}""")
+        waitFor("Reverse Forward…")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        val ports = compose.onAllNodes(hasSetTextAction())
+        ports[0].performTextInput("8080")
+        ports[1].performTextInput("9090")
+        compose.onNodeWithText("Start").performClick()
+        waitFor("server refused")
+        // The refusal was of these two ports. A corrected one is another request, which the old refusal doesn't name.
+        compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("9091")
+        compose.onAllNodesWithText("The server refused the request. Check the path, port or permissions.")
+            .assertCountEquals(0)
+        compose.onNodeWithText("Start").assertIsEnabled()
+    }
+
+    @Test
+    fun aStartTappedOnAReplacedScopeDisablesStartAndSaysSoFirst() {
+        open("""{"listen":true}""")
+        waitFor("Reverse Forward…")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        val ports = compose.onAllNodes(hasSetTextAction())
+        ports[0].performTextInput("8080")
+        ports[1].performTextInput("9090")
+        compose.onNodeWithText("Start").assertIsEnabled()
+        // The remote replaced its blocks while the ports stood here, and nothing has redrawn the page.
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText("Start").performClick()
+        waitFor("connection changed")
+        // The ports are still typed, but they no longer look as if Start could run them.
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+        compose.onAllNodesWithText("Remote 127.0.0.1:8080 → phone 127.0.0.1:9090").assertCountEquals(0)
+        assertSaidFirst(
+            rexFailure("TargetChanged"),
+            "Any program on the remote can reach this phone port until you stop or leave this dialog. Only forward a service you trust."
+        )
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun aForwardCutByAReplacedScopeCannotBeStartedAgainFromThisDialog() {
+        open("""{"listen":true}""", hold = { _, request -> "\"action\":\"listen\"" in request })
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":true}""" }
+        waitFor("Reverse Forward…")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        val ports = compose.onAllNodes(hasSetTextAction())
+        ports[0].performTextInput("8080")
+        ports[1].performTextInput("9090")
+        compose.onNodeWithText("Start").performClick()
+        waitFor("Forwarding · 0 active · 0 failed")
+        // The remote replaced its blocks under the running forward: the action's own watch stops it.
+        ShadowVeloCore.rexScope = 20L
+        waitFor("connection changed")
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+        compose.onAllNodesWithText("Remote 127.0.0.1:8080 → phone 127.0.0.1:9090").assertCountEquals(0)
+        compose.onNodeWithText("Back").performClick()
+        waitFor("Rex Blocks")
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRunning.isEmpty()
+        }
+        assertEquals(listOf("s:{\"action\":\"listen\",\"remote\":8080,\"phone\":9090}"), asks.drop(1))
+    }
+
+    @Test
+    fun aBrowserOnAReplacedScopeSaysSoAndDisablesOpen() {
+        open("""{"browser":true}""")
+        waitFor("File Browser…")
+        compose.onNodeWithText("File Browser…").performScrollTo().performClick()
+        compose.onNodeWithText("Open").assertIsEnabled()
+        // The remote replaced its blocks while the page was open, and nothing has redrawn it.
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText("Open").performClick()
+        waitFor("connection changed")
+        compose.onNodeWithText("Open").assertIsNotEnabled()
+        assertSaidFirst(rexFailure("TargetChanged"), "Use the arrow keys and Enter to browse. Rex sets the grid size.")
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun aGuideOnAReplacedScopeDisablesItsStepsBeforeItsWatchNotices() {
+        var looks = 0
+        open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
+        waitFor("Setup Guide")
+        ShadowVeloCore.rexStatus = { _ -> looks++; """{"ready":true,"generation":4,"step":"tabs"}""" }
+        compose.onNodeWithText("Setup Guide").performScrollTo().performClick()
+        waitFor("2 of 5 · Use your existing session")
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRuns.size == 2
+        }
+        // A running action's watch looks every 200 ms of frames. The clock is held from just after a look, so
+        // the scope can go and a tap find it gone before the next.
+        compose.mainClock.autoAdvance = false
+        try {
+            val looked = looks
+            repeat(40) { if (looks == looked) compose.mainClock.advanceTimeByFrame() }
+            assertTrue("the guide's watch looked again", looks > looked)
+            ShadowVeloCore.rexScope = 20L
+            compose.onNodeWithText("Next").performSemanticsAction(SemanticsActions.OnClick)
+            // The tap's word and the scope's end are drawn as the next frames come.
+            compose.mainClock.advanceTimeByFrame()
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithText("Next").assertIsNotEnabled()
+            compose.onNodeWithText("Previous step").assertIsNotEnabled()
+            assertSaidFirst(rexFailure("TargetChanged"), "2 of 5 · Use your existing session")
+            assertTrue(ShadowVeloCore.rexSteps.isEmpty())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.onNodeWithText("Close").performClick()
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRuns.size == 2 && ShadowVeloCore.rexRunning.isEmpty()
+        }
+    }
+
+    @Test
+    fun aPermissionAnswerForAReplacedScopeStartsNoMicrophone() {
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        open("""{"microphone":true}""")
+        waitFor("Rex Audio…")
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        compose.onNodeWithText("Start microphone").performScrollTo().performClick()
+        // Android's question is up, and the remote replaced its blocks behind it.
+        ShadowVeloCore.rexScope = 20L
+        compose.runOnIdle {
+            val host = shadowOf(activity)
+            val question = host.nextStartedActivityForResult
+            assertEquals("android.content.pm.action.REQUEST_PERMISSIONS", question.intent.action)
+            host.receiveResult(question.intent, Activity.RESULT_OK, null)
+        }
+        // Granted, and worth nothing on this scope: it is said to be replaced first, and Start stays off.
+        compose.onNodeWithText("Start microphone").assertIsNotEnabled()
+        compose.onAllNodesWithText("Permission granted", substring = true).assertCountEquals(0)
+        assertSaidFirst(
+            rexFailure("TargetChanged"),
+            "Audio runs only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send."
+        )
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun aSpeakerCutByAReplacedScopeCannotBeStartedAgainFromThisDialog() {
+        open("""{"speaker":true}""", hold = { _, request -> "\"action\":\"speaker\"" in request })
+        // Speaker only and never ready: no device opens.
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":false}""" }
+        waitFor("Rex Audio…")
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        waitFor("Connecting to Rex speaker…")
+        // The remote replaced its blocks under the connecting speaker: the action's own watch stops it.
+        ShadowVeloCore.rexScope = 20L
+        waitFor("connection changed")
+        compose.onNodeWithText("Start speaker").assertIsNotEnabled()
+        assertSaidFirst(
+            rexFailure("TargetChanged"),
+            "Audio runs only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send."
+        )
+        compose.onNodeWithText("Back").performClick()
+        waitFor("Rex Blocks")
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRunning.isEmpty()
+        }
+        assertEquals(listOf("s:{\"action\":\"speaker\"}"), asks.drop(1))
+    }
+
+    /** The compose rule's host, where Android's answer to a permission question is delivered. */
+    private lateinit var activity: Activity
+    private tailrec fun Context.activity(): Activity =
+        this as? Activity ?: (this as ContextWrapper).baseContext.activity()
+
+    /** The words that are drawn, in the order a reader meets them from the top. */
+    private fun words() =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+            .map { it.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString() }
+
+    /** That [note] is drawn before each of [later]: a page whose scope was replaced says so before anything else. */
+    private fun assertSaidFirst(note: String, vararg later: String) {
+        val order = words()
+        for (text in later) assertTrue(
+            "'$note' before '$text', in $order",
+            order.indexOf(note) in 0 until order.indexOf(text)
+        )
     }
 }

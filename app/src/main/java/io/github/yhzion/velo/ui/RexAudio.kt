@@ -40,9 +40,12 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, back: () -> Unit) 
     var asking by remember { mutableStateOf(false) }
     // Read the flag at pause time: the permission dialog can preempt recomposition.
     val speaker = rememberRexAction(panel) { asking }
+    val replaced = scopeReplaced(panel)
     // Permission only enables the button. Returning from a system dialog never starts capture.
     val grant = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         asking = false
+        // The scope can go while Android's question is up: an answer about one that did starts nothing.
+        panel.foundGone()
         mic.message =
             if (granted) "Permission granted. Tap Start microphone to send audio." else "Microphone access denied. Nothing was sent."
     }
@@ -54,19 +57,22 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, back: () -> Unit) 
         "Rex Audio", ::leave, "Stop all", { mic.stop(); speaker.stop() }, cancelText = "Back", text = panel.target,
         confirmEnabled = mic.running || speaker.running, focusCancel = true
     ) {
+        if (replaced) BlockNote(rexFailure("TargetChanged"))
         BlockNote("Audio runs only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send.")
-        if (options.microphone) AudioControl(panel, mic, true, !asking) {
+        if (options.microphone) AudioControl(panel, mic, true, replaced, !asking) {
             if (!context.canRecord()) {
                 asking = true
                 grant.launch(permission)
             } else mic.start("microphone")
         }
-        if (options.speaker) AudioControl(panel, speaker, false, true) { speaker.start("speaker") }
+        if (options.speaker) AudioControl(panel, speaker, false, replaced, true) { speaker.start("speaker") }
     }
 }
 
 @Composable
-private fun AudioControl(panel: RexPanel, action: RexAction, capture: Boolean, enabled: Boolean, start: () -> Unit) {
+private fun AudioControl(
+    panel: RexPanel, action: RexAction, capture: Boolean, replaced: Boolean, canStart: Boolean, start: () -> Unit,
+) {
     val app = LocalContext.current.applicationContext
     val id = action.token
     val name = if (capture) "microphone" else "speaker"
@@ -80,7 +86,8 @@ private fun AudioControl(panel: RexPanel, action: RexAction, capture: Boolean, e
         if (panel.usable()) device.start() else action.stop()
         onDispose { device.close(); action.device(null) }
     }
-    val note = action.message ?: when {
+    // A stream whose scope was replaced has nothing more to say: the dialog's first note says it.
+    val note = action.message?.takeIf { !replaced } ?: when {
         !action.running -> if (capture) "Phone microphone → Rex Microphone" else "Rex Speaker → phone audio output"
         !state.ready -> "Connecting to Rex $name…"
         capture -> if (state.active) "Sending · A remote program is listening" else "Sending · Waiting for a remote program"
@@ -91,7 +98,8 @@ private fun AudioControl(panel: RexPanel, action: RexAction, capture: Boolean, e
         if (action.running) "Stop $name" else "Start $name",
         { if (action.running) action.stop() else start() },
         Modifier.fillMaxWidth(),
-        enabled = enabled,
+        // Stop stays on for a stream the watch has not cut yet; Start needs the scope.
+        enabled = action.running || (canStart && !replaced),
         kind = if (action.running) ButtonKind.Destructive else ButtonKind.Secondary
     )
 }
@@ -108,6 +116,7 @@ internal class RexAudioRules(private val stopped: (String) -> Unit) {
 
     private companion object {
         const val noRoute = Int.MIN_VALUE
+        const val routeChanged = "The audio output or input changed. Start again to use the new device."
     }
 
     /** True while the stream may open a device, move PCM or act on a callback. */
@@ -126,10 +135,12 @@ internal class RexAudioRules(private val stopped: (String) -> Unit) {
     /** The device is running now and this is its route, read right after startRecording()
      * or play() and before the first PCM byte. Only the first selection counts: a routing
      * callback that already delivered the initial selection wins, so a late baseline can
-     * never overwrite it and hide a real route migration. */
+     * never overwrite it and hide a real route migration. A device that already differs from
+     * that selection ends the stream at once, before a byte moves on one no one chose. */
     fun started(device: Int?) {
         opened.set(true)
-        if (device != null) route.compareAndSet(noRoute, device)
+        if (device == null || route.compareAndSet(noRoute, device) || route.get() == device) return
+        fail(routeChanged)
     }
 
     /** Routing callback ruling: the first route after startup is the initial selection;
@@ -138,7 +149,7 @@ internal class RexAudioRules(private val stopped: (String) -> Unit) {
         if (!running) return false
         val next = device ?: noRoute
         if (route.compareAndSet(noRoute, next) || next == route.get()) return false
-        fail("The audio output or input changed. Start again to use the new device.")
+        fail(routeChanged)
         return true
     }
 

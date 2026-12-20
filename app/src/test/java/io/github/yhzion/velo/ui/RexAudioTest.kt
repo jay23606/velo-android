@@ -122,7 +122,22 @@ class RexAudioTest {
         // the worker thread captures its baseline. The baseline must not overwrite it…
         assertFalse(d.rerouted(7))
         d.started(8)
-        // …or this migration would be silently accepted, as the old posted baseline allowed.
+        // …and a stream started on a device that selection contradicts ends at once: no later
+        // callback is waited for, and none can end it a second time.
+        assertEquals(listOf("The audio output or input changed. Start again to use the new device."), stops)
+        assertFalse(d.running)
+        assertFalse(d.rerouted(8))
+        assertEquals(1, stops.size)
+    }
+
+    @Test
+    fun aLateBaselineThatMatchesTheFirstSelectionEndsNothing() {
+        val d = rules()
+        assertFalse(d.rerouted(7))
+        d.started(7)
+        // The same device, read after the callback named it: nothing moved, and the stream is still watched.
+        assertTrue(d.running)
+        assertTrue(stops.isEmpty())
         assertTrue(d.rerouted(8))
         assertEquals(1, stops.size)
     }
