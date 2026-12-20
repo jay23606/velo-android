@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # api-shape-probe.sh <channel> <version> <downloadUrl> <sha256> <port> <evidence-dir>
 # REX_PROBE_FS=1 lets the server touch files, which the file browser block needs; the server then
-# still sees only its temporary HOME.
+# still sees only its temporary HOME. VELO_REVISION names the revision Velo announces (default 37).
 #
 # Runs api-shape-probe.py against an isolated server of one Rex channel: downloads the Linux
 # tarball, checks its sha256, starts the server with its own HOME, XDG_RUNTIME_DIR and state

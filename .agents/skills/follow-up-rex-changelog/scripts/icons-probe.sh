@@ -8,10 +8,11 @@
 # unchanged target writes no files.
 #
 # Needs CPython 3.12 through uv (the interpreter's own venv fails: it has no ensurepip),
-# llvm-objdump-21 and an SSH alias for a Mac with Xcode command-line tools (mac-ego).
+# llvm-objdump-21 and MAC, the SSH alias of a Mac with Xcode command-line tools.
 set -uo pipefail
 
 W=${W:?set W to a clean worktree of origin/main}
+MAC=${MAC:?set MAC to the SSH alias of the Mac}
 scratch=$(mktemp -d /tmp/rex-icons-probe-XXXXXXXX)
 echo "scratch=$scratch"
 cd "$W" || exit 2
@@ -26,10 +27,10 @@ uv pip install --python "$python" --no-build -r tools/rex-icons/extract/requirem
 for target in installed stable preview snapshot; do
   echo "=== target: $target ($(date -u +%H:%M:%SZ))"
   if [ "$target" = installed ]; then
-    "$python" tools/rex-icons/extract/extract.py --host mac-ego \
+    "$python" tools/rex-icons/extract/extract.py --host "$MAC" \
       --compare tools/rex-icons/snapshot --out "$scratch/installed"
   else
-    "$python" tools/rex-icons/extract/extract.py --host mac-ego --channel "$target" \
+    "$python" tools/rex-icons/extract/extract.py --host "$MAC" --channel "$target" \
       --compare tools/rex-icons/snapshot --out "$scratch/$target"
   fi
   echo "exit=$?"
