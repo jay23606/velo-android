@@ -135,6 +135,12 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
             }
             if (reading) BlockNote("Reading…")
             if (item != null) BlockNote("${item.name} · ${item.entries} items · ${item.size} bytes")
+            // Send waits for an item and then a folder. The line names the first one that is missing, above the
+            // field: with the keyboard open, that is the part of the dialog that stays in view.
+            if (!reading) when {
+                item == null -> BlockNote("Choose a file or folder to send.")
+                folder.isEmpty() -> BlockNote("Enter the remote folder to send to.")
+            }
             VeloTextField(
                 folder,
                 { folder = it; replace = false; action.message = null },
@@ -142,8 +148,6 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                 placeholder = "/path/to/folder",
                 error = if (folder.isNotEmpty() && !valid) "Enter an absolute folder path." else null
             )
-            // Send stays disabled until an item is chosen: it says so, as every disabled control does.
-            if (item == null && valid) BlockNote("Choose a file or folder to send.")
             if (item != null && valid) {
                 BlockNote("Destination: ${folder.trimEnd('/')}/${item.name}")
                 if (!safe) BlockNote("This server can't guarantee a new name. Only continue if it may replace existing files.")
