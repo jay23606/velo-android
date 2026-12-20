@@ -227,7 +227,10 @@ class RexBlocksTest {
         waitFor("New Shell")
         compose.onNodeWithText("New Shell").performScrollTo().performClick()
         compose.waitForIdle()
-        assertEquals(listOf("""{"op":"newWindow"}"""), ShadowVeloCore.commands.filter { "\"op\":\"newWindow\"" in it })
+        assertEquals(
+            listOf("""{"op":"newWindow","session":"s"}"""),
+            ShadowVeloCore.commands.filter { "\"op\":\"newWindow\"" in it }
+        )
         assertTrue(ShadowVeloCore.commands.none { "\"op\":\"newSession\"" in it })
         assertEquals(1, closed)
         assertEquals(1, asks.size)

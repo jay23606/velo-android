@@ -2,6 +2,7 @@ package io.github.yhzion.velo.ui
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.ParcelFileDescriptor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -164,7 +165,7 @@ internal fun saveArchive(resolver: ContentResolver, uri: Uri, file: File, interr
             }
         }
     } catch (e: Exception) {
-        if (opened) runCatching { resolver.delete(uri, null, null) }
+        if (opened) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
         throw e
     }
 }

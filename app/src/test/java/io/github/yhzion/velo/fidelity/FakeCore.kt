@@ -151,12 +151,14 @@ class ShadowVeloCore {
 
         private val rexHolds = ConcurrentHashMap<Long, CountDownLatch>()
         private val rexStopped = CopyOnWriteArrayList<Long>()
+        /** Each token reserved for a worker that has not entered `runBlock` yet, since a test last cleared them. */
+        private val rexReserved = CopyOnWriteArrayList<Long>()
 
         @JvmStatic
         @Implementation
         fun blockScope(core: Long, session: String, expected: Long): Long = when {
             expected == 0L -> rexScope
-            expected == rexScope -> rexNextToken.getAndIncrement()
+            expected == rexScope -> rexNextToken.getAndIncrement().also { rexReserved += it }
             else -> 0L
         }
 
@@ -164,6 +166,7 @@ class ShadowVeloCore {
         @Implementation
         fun runBlock(core: Long, token: Long, session: String, request: String, archive: ByteArray?, fd: Int): String? {
             rexRunning += token
+            rexReserved -= token
             rexRuns += Triple(token, session, request)
             return try {
                 if (rexHold?.invoke(session, request) == true) {
@@ -187,6 +190,7 @@ class ShadowVeloCore {
         @Implementation
         fun stopBlock(core: Long, token: Long) {
             if (token == 0L) {
+                rexStopped.addAll(rexReserved)
                 rexStopped.addAll(rexRunning)
                 rexHolds.values.forEach { it.countDown() }
             } else {
@@ -235,6 +239,7 @@ class ShadowVeloCore {
             rexPcmAnswer = { _, _ -> 0 }
             rexRuns.clear()
             rexRunning.clear()
+            rexReserved.clear()
             rexSteps.clear()
             rexPcm.clear()
             rexHolds.clear()

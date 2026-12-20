@@ -7,6 +7,7 @@ import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Bundle
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
@@ -82,9 +83,17 @@ class RexFilesTest {
             }
 
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
-            deleted += uri
-            return 1
+
+        /** A storage provider refuses a plain delete: a document goes only by its provider's own call. */
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int =
+            throw UnsupportedOperationException("a document is deleted by its provider's own call")
+
+        /** That call, as `DocumentsContract.deleteDocument` makes it. */
+        @Suppress("DEPRECATION")
+        override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+            check(method == "android:deleteDocument") { method }
+            deleted += extras?.getParcelable<Uri>("uri") ?: return null
+            return Bundle().apply { putBoolean("result", true) }
         }
 
         override fun update(

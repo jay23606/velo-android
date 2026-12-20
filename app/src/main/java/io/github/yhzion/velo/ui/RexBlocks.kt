@@ -155,10 +155,7 @@ internal class RexAction(private val panel: RexPanel) {
 
         val request = buildJsonObject { put("action", action); args() }.toString()
         token = panel.start(request, archive, fd, ::ended)
-        if (token == 0L) {
-            ended(null)
-            message = rexFailure("TargetChanged")
-        }
+        if (token == 0L) ended(null)
     }
 
     fun stop(reason: String = "Stopped.") {
@@ -264,7 +261,8 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                         Column {
                             if (options.shell) MenuItem("New Shell", {
                                 if (panel.usable()) {
-                                    conn.op("newWindow"); close()
+                                    conn.op("newWindow", "session" to panel.session)
+                                    close()
                                 } else if (panel.current()) expired = true
                             })
                             if (options.browser) MenuItem("File Browser…", { page = Page.Browser })

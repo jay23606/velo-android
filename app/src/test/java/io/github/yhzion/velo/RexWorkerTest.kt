@@ -10,16 +10,22 @@ import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
 import io.github.yhzion.velo.fidelity.publish
 import io.github.yhzion.velo.ui.PortsAnswer
+import io.github.yhzion.velo.ui.RexAction
+import io.github.yhzion.velo.ui.RexPanel
+import io.github.yhzion.velo.ui.rexFailure
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * A Rex block's start that gets no thread (#1241). [HostConnection.runRexBlock] reserves its
@@ -40,7 +46,7 @@ class RexWorkerTest {
 
     @After
     fun clear() {
-        ShadowVeloCore.rexReply = null
+        ShadowVeloCore.resetRex()
         conns.forEach { it.destroy() }
     }
 
@@ -71,6 +77,35 @@ class RexWorkerTest {
         conn.destroy()
         await { core in ShadowVeloCore.destroyedCores }
         assertEquals(1, completions)
+    }
+
+    @Test
+    fun aStartThatGetsNoThreadIsNotToldOfAChangedConnection() {
+        val conn = connected()
+        conn.failStarts = 1
+        val action = RexAction(RexPanel(conn, "s", "Laptop") { true })
+        action.start("catalog")
+        // The connection is the same: only the start failed, and the message says that.
+        assertEquals(rexFailure(null), action.message)
+        assertFalse(action.running)
+    }
+
+    @Test
+    fun aWorkerStoppedBeforeItStartsReturnsAtOnce() {
+        val conn = connected()
+        val core = ShadowVeloCore.starts.last()
+        ShadowVeloCore.rexHold = { _, _ -> true }
+        val token = ShadowVeloCore.blockScope(core, "s", conn.rexScope("s"))
+        assertTrue(token != 0L)
+        ShadowVeloCore.stopBlock(core, 0)
+        val answers = CopyOnWriteArrayList<String?>()
+        val returned = CountDownLatch(1)
+        thread {
+            answers += ShadowVeloCore.runBlock(core, token, "s", "{}", null, -1)
+            returned.countDown()
+        }
+        assertTrue("a worker stopped before it starts returns at once", returned.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf<String?>(null), answers)
     }
 
     @Test
