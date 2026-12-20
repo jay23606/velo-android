@@ -171,9 +171,10 @@ keeps its Cursor, and an achromatic Cursor is never moved for hue. `onAccent` is
 whichever lets the accent stay nearest its own lightness while both read. `focus` and `fieldFocus` are the accent.
 Every other ink keeps its standard colour (`secondary`, `disabled`, the state colours, `dangerText`), and a
 role a group leaves to another (`textOnRaised`, `actionText`, `placeholder`, `sliderKnob`, `sliderKnobEdge`) follows it
-here too. One place that read the sheet's ink over the workspace now reads the surface it sits on, so a tint reaches
-it: the pane caption (`backdrop.textOnRaised`, which Dark's palette now names as the sheet's raised text, so the screen
-is as before with the tint off).
+here too. The title strip under the panes uses the tinted chrome fill and its inks in Dark (#1200), because pure
+black cannot take the look's hue. Only the strip paints that colour; the pane gutters and the overview backdrop
+keep their own fill. In Light, with tint off, or under Server colors, the title still reads `backdrop.textOnRaised`
+and lies directly on the workspace backdrop.
 
 A colour that would not read is moved in lightness only (OKLCH, two thousandths at a time, as far as black or white)
 until it reads where it is drawn, measured on the byte a screen holds: `text` 4.5:1 on the surface, the selected row

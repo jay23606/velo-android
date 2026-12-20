@@ -282,6 +282,7 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         shot("tint-dark-workspace")
         compose.runOnIdle { settings.saveTintWithTheme(false) }
         assertSurfaces(VeloPalettes.dark, "Harbor, tint off")
+        shot("tint-off-dark-workspace")
     }
 
     companion object {
