@@ -27018,7 +27018,7 @@ const OwnedFolderWorker = struct {
     made: ?[]u8 = null,
     owned: bool = false,
 
-    fn told(ctx: *anyopaque, a: std.mem.Allocator, block: []const u8) std.mem.Allocator.Error!void {
+    fn told(ctx: *anyopaque, a: std.mem.Allocator, block: []const u8) anyerror!void {
         const w: *OwnedFolderWorker = @ptrCast(@alignCast(ctx));
         w.made = try a.dupe(u8, block);
         w.owned = true;
@@ -27369,37 +27369,57 @@ test "shell upload: cancel after archive EOF stops the confirmation wait and tid
     try testing.expectEqual(started.token + 1, core.shellUploadStart());
 }
 
-test "shell upload: a late fs create is closed after cancellation without sending the archive" {
-    const gpa = testing.allocator;
-    const archive = try shellTar(gpa, shell_name, shell_bytes);
-    defer gpa.free(archive);
-    var fake: ShellFake = .{};
-    defer fake.deinit();
-    var recorder: Recorder = .{};
-    defer recorder.deinit();
-    const core = try shellCore(&recorder, &fake);
-    defer core.destroy();
-    defer fake.release();
-    var worker: ShellWorker = undefined;
+/// An upload canceled while its fs block is being made. Answers what is asked before the
+/// create, cancels, and answers the clean helper: the create's own answer is left for the test.
+fn lateFsCreate(core: *Core, archive: []const u8, worker: *ShellWorker) !u64 {
     var late_id: u64 = undefined;
     {
-        const started = try shellStart(&worker, core, archive);
+        const started = try shellStart(worker, core, archive);
         defer started.thread.join();
-        const line = try shellLine(gpa, "{\"status\":\"ok\"}");
-        defer gpa.free(line);
+        const line = try shellLine(testing.allocator, "{\"status\":\"ok\"}");
+        defer testing.allocator.free(line);
         try shellAnswerTarget(core, shell_process);
         try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
         late_id = try waitAskFor(core, protocol.methods.newBlock, "com.superlogical.fs.fs");
         core.shellUploadCancel(started.token);
         try shellAnswerHelper(core, "block:h3", "\"clean\"", line);
     }
-    const result = worker.answer orelse return error.NoAnswer;
-    defer gpa.free(result);
-    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Canceled\"}", result);
-    try answer(core, late_id, "{\"block_id\":\"block:late-fs\"}");
-    try expectQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:late-fs\"");
-    try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.fsUploadBegin));
-    try testing.expectEqual(@as(usize, 0), fake.uploadCount());
+    return late_id;
+}
+
+test "shell upload: a late fs create is closed after cancellation while still this phone's, and never sends the archive" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    for ([_]struct { owner: []const u8, closes: usize }{
+        .{ .owner = "", .closes = 1 },
+        .{ .owner = ",\"owner\":\"client:other\"", .closes = 0 },
+        // An empty owner says nothing: still this phone's to close.
+        .{ .owner = ",\"owner\":\"\"", .closes = 1 },
+    }) |case| {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const late_id = try lateFsCreate(core, archive, &worker);
+        const result = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(result);
+        try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Canceled\"}", result);
+        try answer(core, late_id, "{\"block_id\":\"block:late-fs\"}");
+        // The listing is asked for first: a block another client holds by then is left to it.
+        const listing = try requestId(core, protocol.methods.listBlocks, "session:a");
+        const listed = try std.fmt.allocPrint(gpa, "{{\"blocks\":[{{\"block_id\":\"block:late-fs\"{s}}}]}}", .{case.owner});
+        defer gpa.free(listed);
+        try answer(core, listing, listed);
+        try testing.expectEqual(case.closes, shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:late-fs\""));
+        try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.fsUploadBegin));
+        try testing.expectEqual(@as(usize, 0), fake.uploadCount());
+        try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
+    }
 }
 
 test "shell upload: later typing waits for the path write even after its worker was canceled" {
@@ -29157,6 +29177,7 @@ test "Rex Blocks: isolated audio sends 440 Hz and receives 660 Hz left and 880 H
         try testing.expect(crossings[channel] > expected_crossings[channel] - 30);
         try testing.expect(crossings[channel] < expected_crossings[channel] + 30);
     }
+    std.debug.print("Speaker: left {d} positive crossings in 0.5 s (about 330, 660 Hz), right {d} (about 440, 880 Hz); loud samples {d} and {d}\n", .{ crossings[0], crossings[1], loud[0], loud[1] });
     speaker.stop();
     try testing.expectEqual(@as(?anyerror, error.Canceled), speaker.failure);
     try testing.expectEqual(-1, core.blockPcm(speaker.token, &output, false));

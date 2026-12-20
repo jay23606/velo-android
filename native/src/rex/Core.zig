@@ -1077,8 +1077,11 @@ const Pending = union(enum) {
     pane_focused: u64,
     /// A request whose answer a thread other than the control thread waits for (`Core.ask`).
     ask: *Ask,
-    /// A detached create outlived its waiter. Close the block its eventual answer names.
+    /// A detached create outlived its waiter: the block its eventual answer names is closed
+    /// once a listing says it is still this client's.
     late_close_block: []u8,
+    /// That block and its session while the listing is asked for. Owned.
+    late_owned: struct { session: []u8, block: []u8 },
     /// The upload worker stopped waiting, but later input still needs this write's answer.
     shell_path_result,
     /// The originating pane's port scan, before a callback is shown for approval.
@@ -1373,13 +1376,14 @@ const Composer = struct {
 };
 
 /// The block run a folder send is part of. The run owns the fs block the upload makes: it is
-/// told of the block when it is made (`made`, which copies into `a`), the upload ends while the
-/// run no longer holds it (`owned`), and the run closes the block itself.
+/// told of the block when it is made (`made`, which copies into `a` and asks the server what it
+/// lists for it; any failure ends the upload), the upload ends while the run no longer holds it
+/// (`owned`), and the run closes the block itself.
 pub const UploadOwner = struct {
     ctx: *anyopaque,
     a: Allocator,
     owned: *const bool,
-    made: *const fn (ctx: *anyopaque, a: Allocator, block: []const u8) Allocator.Error!void,
+    made: *const fn (ctx: *anyopaque, a: Allocator, block: []const u8) anyerror!void,
 };
 
 /// One upload to the folder of a shell's terminal, on its worker's stack while it runs
@@ -4864,6 +4868,40 @@ pub const Core = struct {
         }
     }
 
+    /// A block this phone asked for after its waiter left. It is closed only while the server
+    /// still lists it as this client's, so the listing is asked for first.
+    fn askLateOwner(self: *Core, session: []const u8, block: []const u8) void {
+        const gpa = self.gpa;
+        const kept_session = gpa.dupe(u8, session) catch return;
+        const kept_block = gpa.dupe(u8, block) catch {
+            gpa.free(kept_session);
+            return;
+        };
+        const view = protocol.sessionView(gpa, session) catch {
+            gpa.free(kept_session);
+            gpa.free(kept_block);
+            return;
+        };
+        const sent = self.sendRequest(protocol.methods.listBlocks, view, .{ .late_owned = .{ .session = kept_session, .block = kept_block } });
+        if (!sent) {
+            gpa.free(kept_session);
+            gpa.free(kept_block);
+        }
+    }
+
+    /// Whether a listing still names `block` as this client's, or says nothing of its owner.
+    /// One it does not list, or one another client holds, is not this phone's to close.
+    fn listedAsOurs(payload: ?json.Value, block: []const u8, client_id: []const u8) bool {
+        const value = payload orelse return false;
+        for (model.items(model.get(value, "blocks") orelse return false)) |b| {
+            const named = model.str(model.get(b, "block_id")) orelse continue;
+            if (!std.mem.eql(u8, named, block)) continue;
+            const owner = model.str(model.get(b, "owner")) orelse return true;
+            return owner.len == 0 or std.mem.eql(u8, owner, client_id);
+        }
+        return false;
+    }
+
     fn finishAsk(self: *Core, id: u64, late_close: ?*?[]u8) void {
         if (late_close) |owned| if (owned.*) |session| if (self.pending.getPtr(id)) |pending| {
             pending.* = .{ .late_close_block = session };
@@ -6108,8 +6146,10 @@ pub const Core = struct {
         const fs_block = (try shellMadeBlock(&asked, a)) orelse return error.Unsupported;
         if (op.owner) |owner| {
             owner.made(owner.ctx, owner.a, fs_block) catch |err| {
-                self.shellClose(&asked, op, session, fs_block) catch {};
-                return err;
+                // The run says why, as its own failure. A block the run does not hold is not
+                // this upload's to close.
+                if (err != error.NotOwner) self.shellClose(&asked, op, session, fs_block) catch {};
+                return if (err == error.OutOfMemory) error.OutOfMemory else error.Canceled;
             };
             op.bound = true;
         } else op.remember(self.gpa, fs_block) catch |err| {
@@ -7276,6 +7316,10 @@ pub const Core = struct {
             },
             .attach, .follow_view, .late_follow, .window_moved, .stash_floated, .split_asked => |session| gpa.free(session),
             .late_close_block => |session| gpa.free(session),
+            .late_owned => |kept| {
+                gpa.free(kept.session);
+                gpa.free(kept.block);
+            },
             .new_tab => |asked| gpa.free(asked.session),
             .undo_close => |sent| sent.free(gpa),
             .window_transferred => |m| {
@@ -7869,8 +7913,13 @@ pub const Core = struct {
         switch (pending) {
             .late_close_block => |session| if (err == null) {
                 const block = model.str(model.get(payload orelse .null, "block_id")) orelse return;
-                const close = protocol.closeBlock(gpa, session, block) catch return;
-                _ = self.sendRequest(protocol.methods.closeBlock, close, .close);
+                self.askLateOwner(session, block);
+            },
+            .late_owned => |kept| if (err == null) {
+                if (listedAsOurs(payload, kept.block, self.client_id)) {
+                    const close = protocol.closeBlock(gpa, kept.session, kept.block) catch return;
+                    _ = self.sendRequest(protocol.methods.closeBlock, close, .close);
+                }
             },
             .shell_path_result => self.finishShellPath(request_id),
             .callback_ports => self.callbackPorts(request_id, if (err == null) payload else null),
