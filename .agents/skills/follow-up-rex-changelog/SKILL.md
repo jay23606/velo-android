@@ -1,6 +1,6 @@
 ---
 name: follow-up-rex-changelog
-description: "Follow up the official Rex changelog since the last audit and decide what Velo should adopt: cut the new window, measure each server channel's API revision from its own binary, find the first revision that sends a new member, check for new program icons, judge Velo line by line with lanes, and write the dated report. Use for a periodic Rex check, 'follow up the Rex changelog', or 'what should Velo adopt from the new Rex release'."
+description: "Follow up the official Rex changelog and decide what Velo should adopt. Compare stable, preview and snapshot servers, detect new block flavors and changes to existing block interface contracts (ICDs), check for new program icons, assess Velo coverage and write the dated report. Use for periodic Rex audits and release follow-ups."
 ---
 
 # Follow up the Rex changelog
@@ -52,8 +52,8 @@ python3 $scripts/sveltekit-releases.py $run/changelog/rex-changelog-<date>.html 
 
 ## 2. Measure the servers
 
-Measure a channel only when its version or commit differs from the last run; otherwise cite the
-old measurement.
+Reuse a measurement only for an identical build, configuration and negotiated revision with
+complete evidence. A quiet changelog or unchanged API revision is not a reason to skip the block audit.
 
 ```sh
 readarray -t A < <(jq -r '.artifacts[] | select(.filename=="rex-linux-amd64.tar.gz") | .sha256, .downloadUrl' \
@@ -72,11 +72,32 @@ bash $scripts/llms-isolated.sh preview <version> "${A[1]}" "${A[0]}" 47631 $run/
   that revision too, so the report covers the whole distance: pages of revisions 37 (2026-12-10 run)
   and 41 (2026-12-12 run) are kept in the earlier run directories.
 
+### Audit block types and interface contracts on every run
+
+For stable, preview and snapshot, save the full `block_creator.list` response from each verified,
+isolated server. Record build, commit, platform, flags, plugins and negotiated revision. Compare
+each channel with its previous baseline and with the other channels under matching conditions.
+Keep default and `--no-fs` results separate. A disabled creator is not a removed feature.
+
+- **Inventory:** match by creator name and fully qualified `flavor`, not display title or count.
+  List additions, removals and possible renames, including flavors under an existing creator.
+  Separate built-ins from plugins. A missing baseline or failed request means `Not determined`.
+- **Existing blocks:** compare the interface control document (ICD), meaning the contract between
+  server and client. Diff `options_schema`, ordered `ui`, `drag`/`drop`, `api.methods` request and
+  response schemas, `api.events` payloads, required fields, types, defaults, limits and errors.
+  Check the reference and live behavior for ownership, availability, lifecycle, input, data refs,
+  subprotocols, framing, stream direction and teardown. A schema alone cannot establish these.
+- Keep redacted replies and a field-level diff per channel and revision. Sort object keys and
+  match creator/flavor lists by ID; preserve meaningful order and distinguish absent from null.
+  Check both the server maximum and the revision negotiated by Velo. Test changed behavior with
+  disposable sessions and synthetic data only. Never take over a live block or use personal audio.
+
 ## 3. Find what a connection at Velo's revision sees
 
-Run this when the API revision moved and the new page has a member Velo would need. The probe
-creates a session with a shell and one block of every flavor that is not a terminal, places them
-side by side, and reads the session at every revision from Velo's to the server's.
+Probe new or changed blocks and relevant API changes even without a revision bump. Use a separate
+output directory per channel and build. The driver saves `block_creator-list-<revision>.json` but
+attempts only the first eight flavors outside the terminal creator, using default options. Check
+the full inventory for omissions. Probe affected flavors separately with valid options as needed.
 
 ```sh
 bash $scripts/api-shape-probe.sh preview <version> "${A[1]}" "${A[0]}" 47633 $run/evidence
@@ -94,9 +115,9 @@ REX_PROBE_FS=1 bash $scripts/api-shape-probe.sh preview <version> "${A[1]}" "${A
 - The server's own embedded documentation names some revisions:
   `strings -n 20 rex | grep -oE '.{0,140}\b(revision|Revision) (3[89]|4[0-9]|5[0-9])\b.{0,160}'`.
 - A session event arrives inside a `session_event` (`payload.payload.event`), not at the top level.
-- `data.connect` issues a ticket for every block. An open stream is not proof of a terminal: audio,
-  onboarding and tunnel blocks answer WELCOME and then close with "data provider unavailable".
-  `ui` is the proof.
+- A data ticket or WELCOME alone does not prove terminal support. Check `ui` at revision 47 or
+  later. Probe service streams with their own data refs and subprotocols, not the terminal
+  handshake. For example, a failed terminal probe says nothing about microphone PCM support.
 - Every `com.superlogical.terminal` method is refused with 409 `conflict` on a block of another
   creator, even one whose `ui` lists `terminal`: measured for `format`, `resize`, `title`, `write`
   and `input` on the file browser block, at revisions 37 and 57. Input reaches such a block through
@@ -167,9 +188,14 @@ W=~/yhzion/velo-wt/research-main-<date> MAC=<mac-ssh-alias> bash $scripts/icons-
 ## 6. Report
 
 `REPORT.md` is in English, whatever language the owner uses: conclusion, the window, the server API,
+block inventory and ICD changes (including changes absent from the release notes),
 program icons, adoption recommendations ranked with today's state and the cost, carried-over items,
 not determined, and the per-line table. Reply to the owner in the owner's language and lead with
 what to adopt.
+
+Give each block change a row: channel/build, creator and flavor, old → new contract, first affected
+revision if known, compatibility risk, Velo code evidence, coverage, recommended action and test.
+Report inventory and ICD results separately, even if one is unchanged. Flag untested cases explicitly.
 
 ## Traps (measured 2026-12-20)
 
