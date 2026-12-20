@@ -208,6 +208,7 @@ class RexBlocksTest {
     @Test
     fun anIncompleteArchiveIsSaidInWordsThatTellWhatWasSaved() {
         assertEquals("The remote sent an incomplete archive. Nothing was saved. Try again.", rexFailure("Incomplete"))
+        assertEquals("Choose up to 256 items and 8 MiB in all.", rexFailure("TooLarge"))
     }
 
     @Test

@@ -619,6 +619,9 @@ class RexFilesTest {
         openPanel("Save to This Device…")
         waitFor("Enter the remote file or folder to receive.")
         compose.onNodeWithText("Receive").assertIsNotEnabled()
+        // The limit is said on the page, in words that need no knowledge of archives.
+        compose.onNodeWithText("Rex sends a .tar archive", substring = true)
+            .assertTextContains("up to 256 items and 8 MiB in all", substring = true)
         compose.onNode(hasSetTextAction()).performTextInput("~/reports")
         compose.waitUntil(10_000) {
             shadowOf(Looper.getMainLooper()).idle()

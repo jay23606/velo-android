@@ -327,8 +327,6 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
         panel.replaced.value = true
         action.message = null
     }
-    // Found on return from the background, not only by a tap: the same ends the work.
-    LaunchedEffect(replaced) { if (replaced) scopeGone() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-tar")) { uri ->
         val file = pending
