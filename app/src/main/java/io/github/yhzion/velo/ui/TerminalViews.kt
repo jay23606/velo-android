@@ -78,6 +78,16 @@ class PaneSurfaceView(
             attach(back = !value && returns)
         }
     /**
+     * The server says this pane's plugin cannot run now (#1220): it takes no gesture, key,
+     * fit or accessibility action while its message overlay stands.
+     */
+    var unavailable: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (value) dropFinger()
+        }
+    /**
      * When this pane stops being a preview it is back where it was shown before (the overview
      * closed on the tab it was opened from): that takes no terminal. Set before [preview].
      */
@@ -98,7 +108,7 @@ class PaneSurfaceView(
         }
     var onRead: () -> Unit = {}
 
-    /** What a screen reader hears for the pane: its name, and whether it takes the keys. Null for a preview. */
+    /** What a screen reader hears for the pane: its name, and whether it takes the keys. Null for a preview or an unavailable pane. */
     var spokenLabel: String? = null
         set(value) {
             field = value
@@ -154,7 +164,7 @@ class PaneSurfaceView(
 
     override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
-        if (preview || block.isEmpty()) return
+        if (preview || unavailable || block.isEmpty()) return
         // Selection follows the input target independently of a screen reader's navigation focus.
         info.isSelected = inputTarget
         info.isClickable = true
@@ -168,7 +178,7 @@ class PaneSurfaceView(
     }
 
     override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean {
-        if (preview || block.isEmpty()) return false
+        if (preview || unavailable || block.isEmpty()) return false
         when (action) {
             android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK -> onRead()
             io.github.yhzion.velo.R.id.focus_terminal_pane -> onTap()
@@ -198,7 +208,7 @@ class PaneSurfaceView(
     private var fingerMode = FingerMode.Ignored
     private var surfaceW = 0
     private var surfaceH = 0
-    private val reportFit = Runnable { if (attached && !preview && block.isNotEmpty()) conn.fit(block) }
+    private val reportFit = Runnable { if (attached && !preview && !unavailable && block.isNotEmpty()) conn.fit(block) }
     private var fingerX = 0f
     private var fingerY = 0f
     private val finger = FirstFinger()
@@ -695,7 +705,7 @@ class PaneSurfaceView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (preview || block.isEmpty() || !attached) return false
+        if (preview || unavailable || block.isEmpty() || !attached) return false
         if (event.actionMasked == MotionEvent.ACTION_CANCEL || event.pointerCount > 1) {
             // A press after a gesture taken away starts a new run of clicks. Only here: a resize also drops the
             // finger, and the soft keyboard a double click's first click shows must not split that double click.
@@ -782,7 +792,7 @@ class PaneSurfaceView(
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.actionMasked != MotionEvent.ACTION_SCROLL || !event.isFromSource(InputDevice.SOURCE_CLASS_POINTER))
             return super.onGenericMotionEvent(event)
-        if (preview || block.isEmpty() || !attached) return false
+        if (preview || unavailable || block.isEmpty() || !attached) return false
         val configuration = ViewConfiguration.get(context)
         val dy = pointerScrollPx(event.getAxisValue(MotionEvent.AXIS_VSCROLL), configuration.scaledVerticalScrollFactor, height.toFloat())
         // A wheel turned right (a positive axis) shows later columns, as a finger dragged left does: the core takes the

@@ -2185,6 +2185,9 @@ pub const Core = struct {
     demanded: std.StringHashMapUnmanaged([]u8) = .empty,
     /// Block id → what the UI shows for it. Keys and text are owned by the entries.
     blocks: std.StringHashMapUnmanaged(model.BlockInfo) = .empty,
+    /// The block of another creator in the selected session last told it has focus (#1220).
+    /// Owned; cleared when its entry is gone, unavailable, another session is shown or the link ends.
+    focus_told: ?[]u8 = null,
     /// Operating system account the server runs as; "" until `server.whoami` answers.
     account: []u8 = &.{},
     /// The account's home directory, from the last `process` answer; "" before the first.
@@ -2581,13 +2584,13 @@ pub const Core = struct {
             // A block known to be no terminal of Rex's own has neither: nothing is sent, and no
             // refusal is reported for what the menus do not offer it (#1220).
             .clear_terminal => |block| if (self.sessionForCommand()) |session| {
-                if (self.knownNoShell(block)) return;
+                if (!self.shellBlockUsable(session, block)) return;
                 const call = protocol.blockCall(gpa, session, block) catch return;
                 _ = self.sendRequest(protocol.methods.terminalClear, call, .clear_terminal);
             },
             // The program in the terminal goes on running; the server sends the reset on the stream.
             .reset_terminal => |block| if (self.sessionForCommand()) |session| {
-                if (self.knownNoShell(block)) return;
+                if (!self.shellBlockUsable(session, block)) return;
                 const call = protocol.blockCall(gpa, session, block) catch return;
                 _ = self.sendRequest(protocol.methods.terminalReset, call, .reset_terminal);
             },
@@ -2596,7 +2599,7 @@ pub const Core = struct {
             .balance_splits => |window| if (self.sessionForCommand()) |session| self.balanceSplits(session, window, false),
             .split => |s| if (self.sessionForCommand()) |session| {
                 // A block of another creator has no directory to ask: split at once, as below (#1220).
-                if (self.shellEntry(s.block) != null or self.stashed.contains(s.block)) {
+                if (self.shellEntry(s.block) != null or (self.stashed.contains(s.block) and !self.knownUnavailable(s.block))) {
                     var buf: [2 * (std.fs.max_path_bytes + 1)]u8 = undefined;
                     const cwd = self.newTabCwd(s.block, &buf);
                     self.askNewSplit(session, s.block, s.direction, cwd);
@@ -2651,10 +2654,10 @@ pub const Core = struct {
                 }
             },
             .close_other_panes => |target| self.closeOtherPanes(target),
+            // The server's view names the focus once it moves: `syncFocus` tells the blocks
+            // of another creator then, never from a held view that may trail a rapid intent.
             .focus => |block| if (self.sessionForCommand()) |session| {
-                const before = focusedBlock(self.view);
                 self.sendCommand(protocol.methods.focusBlock, protocol.focusBlock(gpa, session, block));
-                self.focusBlocks(before, block);
             },
             .new_session => |s| {
                 if (!self.ready) return self.noteError("not_connected", "not connected to the server");
@@ -3741,10 +3744,13 @@ pub const Core = struct {
     /// has checked (`sessionForCommand`). A block of another creator is typed into instead
     /// (`typeIntoBlock`, #1220).
     fn writeText(self: *Core, block: []const u8, text: []const u8) bool {
-        if (self.entries.get(block)) |entry| return if (entry.shell) self.queueInput(entry, text) else self.typeIntoBlock(entry, text);
+        if (self.entries.get(block)) |entry| {
+            if (!entry.shell) return self.typeIntoBlock(entry, text);
+            return self.queueInput(entry, text);
+        }
         if (self.resume_pending or self.shellPathHeld(block)) return false;
         // A block a view names as no terminal of Rex's own takes no terminal write (#1220).
-        if (self.knownNoShell(block)) return false;
+        if (self.knownNoShell(block) or self.knownUnavailable(block)) return false;
         // Not a terminal this core mirrors: let the server decide.
         const payload = protocol.terminalWrite(self.gpa, self.selected.?, block, text) catch return false;
         return self.sendRequest(protocol.methods.terminalWrite, payload, .command);
@@ -3771,7 +3777,7 @@ pub const Core = struct {
         if (!self.ready) return self.notePaneWrite(w.tag, .not_sent, "not connected to the server");
         if (!self.exists(w.session)) return self.notePaneWrite(w.tag, .not_sent, "the session is gone");
         // No program status to check, and no terminal to write to (#1220).
-        if (self.knownNoShell(w.block)) return self.notePaneWrite(w.tag, .not_sent, "the pane is not a terminal");
+        if (!self.shellBlockUsable(w.session, w.block)) return self.notePaneWrite(w.tag, .not_sent, "the pane is not a terminal");
         if (w.text.len == 0 or w.text.len > protocol.max_composer_text) return self.notePaneWrite(w.tag, .not_sent, "the answer is empty or too long");
         const gpa = self.gpa;
         const op = PaneWriteOp.create(gpa, w) catch return self.notePaneWrite(w.tag, .not_sent, "out of memory");
@@ -3789,6 +3795,7 @@ pub const Core = struct {
     fn paneWriteChecked(self: *Core, op: *PaneWriteOp, payload: ?json.Value, err: ?protocol.ResponseError) void {
         const w = op.write;
         if (err) |e| return self.notePaneWrite(w.tag, .not_sent, e.message);
+        if (!self.shellBlockUsable(w.session, w.block)) return self.notePaneWrite(w.tag, .not_sent, "the pane is not a terminal");
         if (!statusHolds(w.expect, payload orelse .null)) return self.notePaneWrite(w.tag, .changed, "the prompt was answered or changed");
         // Any program that writes to the pane can report a status, so a record that still
         // holds says nothing of which program would read the answer. The server names the
@@ -3814,12 +3821,14 @@ pub const Core = struct {
     fn paneWriteOwned(self: *Core, op: *PaneWriteOp, payload: ?json.Value, err: ?protocol.ResponseError) void {
         const w = op.write;
         if (err) |e| return self.notePaneWrite(w.tag, .not_sent, e.message);
+        if (!self.shellBlockUsable(w.session, w.block)) return self.notePaneWrite(w.tag, .not_sent, "the pane is not a terminal");
         if (!ownerInFront(op.owner, payload orelse .null)) return self.notePaneWrite(w.tag, .changed, "another program is in front of the one that asked");
         self.paneWriteSend(w);
     }
 
     /// The write of a `paneWrite` that passed its checks.
     fn paneWriteSend(self: *Core, w: protocol.PaneWrite) void {
+        if (!self.shellBlockUsable(w.session, w.block)) return self.notePaneWrite(w.tag, .not_sent, "the pane is not a terminal");
         if (self.shellPathHeld(w.block)) return self.notePaneWrite(w.tag, .not_sent, "an upload path is still being inserted");
         const gpa = self.gpa;
         const tag = gpa.dupe(u8, w.tag) catch return self.notePaneWrite(w.tag, .not_sent, "out of memory");
@@ -3858,7 +3867,7 @@ pub const Core = struct {
     /// answer for `tag` follows through onPaneScreen, with no lines when they could not be read.
     fn paneScreen(self: *Core, s: protocol.PaneScreen) void {
         // A block known to be no terminal of Rex's own has no screen to format (#1220).
-        if (!self.ready or !self.exists(s.session) or self.knownNoShell(s.block)) return self.notePaneScreen(s.tag, "");
+        if (!self.ready or !self.exists(s.session) or !self.shellBlockUsable(s.session, s.block)) return self.notePaneScreen(s.tag, "");
         const gpa = self.gpa;
         const op = PaneScreenOp.create(gpa, s.tag, s.session, s.block) catch return self.notePaneScreen(s.tag, "");
         const payload = protocol.terminalFormat(gpa, s.session, s.block, screen_tail_bytes, .live_screen) catch {
@@ -3878,6 +3887,7 @@ pub const Core = struct {
         const result = payload orelse .null;
         const content = model.str(model.get(result, "content"));
         if (err != null or content == null) return self.notePaneScreen(op.tag, "");
+        if (!self.shellBlockUsable(op.session, op.block)) return self.notePaneScreen(op.tag, "");
         const id = model.get(result, "id") orelse return self.notePaneLines(op.tag, content.?, true);
         // A server that does not say how long the text is gives no way to its end.
         const total = model.int(model.get(result, "total")) orelse return self.notePaneScreen(op.tag, "");
@@ -3903,6 +3913,7 @@ pub const Core = struct {
         const result = payload orelse .null;
         const data = model.str(model.get(result, "data"));
         if (err != null or data == null or model.boolean(model.get(result, "eof")) != true) return self.notePaneScreen(op.tag, "");
+        if (!self.shellBlockUsable(op.session, op.block)) return self.notePaneScreen(op.tag, "");
         self.notePaneLines(op.tag, data.?, !op.cut);
     }
 
@@ -3936,6 +3947,7 @@ pub const Core = struct {
     fn pasteLocked(self: *Core, block: []const u8, text: []const u8, confirmed: bool) bool {
         if (self.sessionForCommand() == null) return false;
         const entry = self.entries.get(block);
+        if (entry) |e| if (e.unavailable or e.removed) return false;
         // Recheck the mode here: it can change after the UI decides whether to ask.
         const bracketed = if (entry) |e| pasteMode(e) else false;
         const input = protocol.pasteInput(self.gpa, text, bracketed, confirmed) catch |err| {
@@ -3959,6 +3971,7 @@ pub const Core = struct {
         self.lock.lock();
         defer self.release();
         const entry = self.entries.get(block) orelse return;
+        if (entry.unavailable) return;
         if (!entry.shell) return self.keyIntoBlock(entry, key_code, meta, unicode, pane_action);
         var buf: [128]u8 = undefined;
         const bytes = entry.pane.encodeKey(&buf, key_code, meta, unicode, pane_action);
@@ -3979,7 +3992,9 @@ pub const Core = struct {
     fn blockInputSession(self: *const Core, entry: *const Entry) ?[]const u8 {
         if (entry.shell or entry.watched or entry.minimized_preview or entry.unavailable or entry.removed) return null;
         if (!self.ready or self.resume_pending) return null;
-        return self.selected;
+        const session = self.selected orelse return null;
+        if (!std.mem.eql(u8, entry.session, session)) return null;
+        return session;
     }
 
     /// Queue `block.event` `payload` for `entry`'s block. Whether it was queued.
@@ -4036,19 +4051,45 @@ pub const Core = struct {
         return true;
     }
 
-    /// The focus moved from pane `from` to pane `to` (intent `focus`): a block of another
-    /// creator among them is told, `in` or `out`, as a terminal's program is told by its
-    /// terminal. Rex's own terminals are told nothing here, as before.
-    fn focusBlocks(self: *Core, from: ?[]const u8, to: []const u8) void {
-        if (from) |old| {
-            if (std.mem.eql(u8, old, to)) return;
-            if (self.entries.get(old)) |entry| if (self.blockInputSession(entry)) |session| {
+    /// Forget the block of another creator last told it has focus (#1220), without sending.
+    fn forgetFocusTold(self: *Core) void {
+        if (self.focus_told) |old| self.gpa.free(old);
+        self.focus_told = null;
+    }
+
+    /// Tell the told block it lost focus before its session or view goes; `send_out` is false
+    /// when the link or model is dropping and no request may go.
+    fn leaveFocusTold(self: *Core, send_out: bool) void {
+        if (self.focus_told) |old| {
+            if (send_out) if (self.entries.get(old)) |entry| if (self.blockInputSession(entry)) |session| {
                 _ = self.sendBlockInput(entry, protocol.blockFocus(self.gpa, session, entry.id, false));
             };
         }
-        if (self.entries.get(to)) |entry| if (self.blockInputSession(entry)) |session| {
-            _ = self.sendBlockInput(entry, protocol.blockFocus(self.gpa, session, entry.id, true));
+        self.forgetFocusTold();
+    }
+
+    /// Tell a block of another creator that gained or lost the focus of the installed view
+    /// (#1220): driven by the server's view and current entry capabilities, so tab, session,
+    /// close and recovery changes are told and rapid focus intents settle on the latest view.
+    fn syncFocus(self: *Core) void {
+        var want: ?[]const u8 = null;
+        if (focusedBlock(self.view)) |block| if (self.entries.get(block)) |entry| {
+            if (!entry.shell and !entry.unavailable and !entry.watched and !entry.minimized_preview and !entry.removed) want = block;
         };
+        if (self.focus_told) |old| {
+            if (want != null and std.mem.eql(u8, old, want.?)) return;
+            if (self.entries.get(old)) |entry| if (self.blockInputSession(entry)) |session| {
+                _ = self.sendBlockInput(entry, protocol.blockFocus(self.gpa, session, entry.id, false));
+            };
+            self.forgetFocusTold();
+        }
+        if (want) |block| {
+            const entry = self.entries.get(block) orelse return;
+            const session = self.blockInputSession(entry) orelse return;
+            if (self.sendBlockInput(entry, protocol.blockFocus(self.gpa, session, entry.id, true))) {
+                self.focus_told = self.gpa.dupe(u8, block) catch null;
+            }
+        }
     }
 
     /// Attach (`window` = ANativeWindow) or detach (null) the pane's render surface.
@@ -4174,6 +4215,7 @@ pub const Core = struct {
     fn sendScroll(self: *Core, entry: *Entry, block: []const u8, input: pane.Pane.ScrollInput) void {
         // A watched pane scrolls what it holds; nothing goes to its program.
         if (entry.watched) return;
+        if (entry.unavailable) return;
         if (!entry.shell) return self.scrollBlock(entry, input);
         const session = self.selected orelse return;
         const stream = entry.stream orelse return;
@@ -4383,7 +4425,7 @@ pub const Core = struct {
             return;
         }
         // A block of another creator has no input mode to ask: its composition stays unshown (#1220).
-        if (!self.ready or self.resume_pending or entry.watched or !entry.shell) return;
+        if (!self.ready or self.resume_pending or entry.watched or !entry.shell or entry.unavailable) return;
         const session = self.selected orelse return;
         const mode = protocol.blockCall(self.gpa, session, entry.id) catch return;
         const mode_id = self.next_id;
@@ -4508,7 +4550,7 @@ pub const Core = struct {
         const gpa = self.gpa;
         // A block of another creator has no directory to ask (#1220): the tab, or the floating
         // pane, comes at once in the home directory, as for a pane the core does not know.
-        if (self.knownNoShell(block)) {
+        if (self.knownNoShell(block) or self.knownUnavailable(block)) {
             if (!floating) return self.sendNewTab(session, null, tag, start);
             const tab = window orelse self.floatingTab(session, block);
             return self.sendCreateFor(session, protocol.methods.newLayer, protocol.newLayer(gpa, session, tab, float_move.floated, null, &self.createKey()), .command);
@@ -4590,7 +4632,7 @@ pub const Core = struct {
             !self.isSelected(session)) return 0;
         // A block the server says takes no input now is no target to hold (#1220).
         const entry = self.shownEntry(block) orelse return 0;
-        if (entry.unavailable) return 0;
+        if (!entry.shell or entry.unavailable) return 0;
         const focused = focusedBlock(self.view) orelse return 0;
         return if (std.mem.eql(u8, focused, block)) self.composer_gen else 0;
     }
@@ -4847,7 +4889,8 @@ pub const Core = struct {
         // localhost can resolve to either family. Reserve both or open neither.
         var other = if (callback != null and std.mem.eql(u8, host, "localhost"))
             self.listenCallback("::1", port) catch return error.CallbackPortUnavailable
-        else null;
+        else
+            null;
         defer if (other) |*s| s.deinit(self.io);
 
         self.lock.lock();
@@ -4976,6 +5019,8 @@ pub const Core = struct {
             .active => {},
         }
         if (fwd.gone) return fwd.connections != 0;
+        const pane_entry = self.shellEntry(watch.pane) orelse return false;
+        if (!std.mem.eql(u8, pane_entry.session, fwd.session)) return false;
         const request = protocol.blockCall(self.gpa, fwd.session, watch.pane) catch return false;
         const epoch = self.epoch;
         var looked: Ask = .{};
@@ -5035,6 +5080,7 @@ pub const Core = struct {
     /// reads replies the one way (`protocol.portsAnswer`). An event of another pane changes
     /// nothing.
     fn portsChanged(self: *Core, block: []const u8) void {
+        if (self.knownNoShell(block) or self.knownUnavailable(block)) return;
         const followed = self.ports_watch.block orelse return;
         if (!std.mem.eql(u8, followed, block)) return;
         self.requestFollowedPorts();
@@ -5050,6 +5096,10 @@ pub const Core = struct {
             return;
         }
         const session = self.selected orelse return;
+        if (!self.shellBlockUsable(session, block)) {
+            watch.again = false;
+            return;
+        }
         const payload = protocol.blockCall(self.gpa, session, block) catch return;
         watch.again = false;
         watch.reads += 1;
@@ -5431,7 +5481,7 @@ pub const Core = struct {
         if (generation == 0 or generation != self.composerGeneration(session, block)) return error.TargetChangedBeforeWrite;
         const entry = self.entries.get(block).?;
         // Compose types into Rex's own terminals and uploads to their machine (#1220).
-        if (!entry.shell) return error.TargetChangedBeforeWrite;
+        if (!entry.shell or entry.unavailable) return error.TargetChangedBeforeWrite;
         if (self.shellPathHeld(block)) return error.InputBusy;
         if (self.composer != null or self.shell_upload != null or entry.write_inflight or entry.input.items.len != 0) return error.InputBusy;
         var op: Composer = .{ .core = self, .generation = generation, .session = session, .block = block };
@@ -6846,7 +6896,9 @@ pub const Core = struct {
         if (self.loseFloating(now)) return .deliver;
         if (self.probeAwaited(now)) return .sent;
         var next = if (quiet < link_probe_ms and self.ready) link_probe_ms - quiet else link_dead_ms - quiet;
-        if (self.shell_path_write) |held| if (held.sent) { next = @min(next, held.deadline - now); };
+        if (self.shell_path_write) |held| if (held.sent) {
+            next = @min(next, held.deadline - now);
+        };
         // And until the hold on a kept close ends, for the writer to wake once.
         if (self.undoHoldLeft(now)) |left| next = @min(next, left);
         // And until the question the app shows is over.
@@ -6871,6 +6923,7 @@ pub const Core = struct {
     /// Forget everything tied to the control connection that just ended.
     fn clearLink(self: *Core) void {
         const gpa = self.gpa;
+        self.forgetFocusTold();
         if (self.shell_path_write) |held| gpa.free(held.block);
         self.shell_path_write = null;
         // Before their entries go, and before the creates are set apart: a request that may
@@ -8874,7 +8927,8 @@ pub const Core = struct {
         errdefer gpa.free(from);
         const callback: ?CallbackConsent = if (perform == .link and perform.link == .callback)
             try .init(gpa, through.?, perform.link.callback, self.composer_gen, self.event_seq)
-        else null;
+        else
+            null;
         errdefer if (callback) |c| c.deinit(gpa);
         if (!self.sendUrlMark(self.url_gate.check())) {
             self.url_gate.over();
@@ -9043,7 +9097,7 @@ pub const Core = struct {
         if (named) |block| if (self.shellEntry(block) != null) return block;
         if (focusedBlock(self.view)) |block| if (self.shellEntry(block) != null) return block;
         var it = self.entries.iterator();
-        while (it.next()) |kv| if (!kv.value_ptr.*.watched and kv.value_ptr.*.shell) return kv.key_ptr.*;
+        while (it.next()) |kv| if (!kv.value_ptr.*.watched and kv.value_ptr.*.shell and !kv.value_ptr.*.unavailable) return kv.key_ptr.*;
         return null;
     }
 
@@ -9336,7 +9390,7 @@ pub const Core = struct {
 
     fn requestPaneBaseline(self: *Core, w: *pane_events.Watch) void {
         // A block known to be no terminal of Rex's own has no program status to read (#1220).
-        if (!self.exists(w.target.session) or self.knownNoShell(w.target.block)) return;
+        if (!self.exists(w.target.session) or self.knownNoShell(w.target.block) or self.knownUnavailable(w.target.block)) return;
         const payload = protocol.blockCall(self.gpa, w.target.session, w.target.block) catch return;
         w.baseline_pending = self.sendRequest(protocol.methods.terminalProgramStatus, payload, .{ .pane_baseline = w.serial });
     }
@@ -9401,7 +9455,7 @@ pub const Core = struct {
             if (self.stashed.get(block)) |lead| self.leadEvent(lead, payload);
             return;
         };
-        if (!entry.shell) return;
+        if (!entry.shell or entry.unavailable) return;
         if (std.mem.eql(u8, name, "process_changed")) {
             self.requestProcess(entry);
             if (entry.pane.hidePreedit()) self.checkPreedit(entry);
@@ -9448,14 +9502,16 @@ pub const Core = struct {
 
     /// The pane is shown, not as a preview, and focused in the active tab.
     fn copyShown(self: *const Core, entry: *const Entry) bool {
-        if (entry.watched or entry.minimized_preview or !entry.size.shown) return false;
+        if (!entry.shell or entry.unavailable or entry.watched or entry.minimized_preview or !entry.size.shown) return false;
         return std.mem.eql(u8, focusedBlock(self.view) orelse "", entry.id);
     }
 
     fn requestClipboardRead(self: *Core) void {
         const read = if (self.clipboard_read) |*r| r else return;
         const entry = self.entryBySerial(read.entry) orelse return self.dropClipboardRead();
+        if (!entry.shell or entry.unavailable or entry.watched or entry.minimized_preview) return self.dropClipboardRead();
         const session = self.selected orelse return self.dropClipboardRead();
+        if (!std.mem.eql(u8, entry.session, session)) return self.dropClipboardRead();
         const payload = protocol.clipboardRead(self.gpa, session, entry.id, read.id, read.data.items.len) catch return self.dropClipboardRead();
         const id = self.next_id;
         if (!self.sendRequest(protocol.methods.clipboardRead, payload, .clipboard_read)) return self.dropClipboardRead();
@@ -9490,7 +9546,7 @@ pub const Core = struct {
     /// What a pane made now, or one back on a new connection, asks about its terminal. A block
     /// of another creator has no terminal methods to ask (#1220); its title comes on its stream.
     fn requestBlockInfo(self: *Core, entry: *Entry) void {
-        if (!entry.shell) return;
+        if (!entry.shell or entry.unavailable) return;
         self.requestProcess(entry);
         self.requestProgramStatus(entry);
         self.requestResume(entry);
@@ -9500,7 +9556,7 @@ pub const Core = struct {
     }
 
     fn requestEntryTitle(self: *Core, entry: *Entry) void {
-        if (self.resume_pending or !entry.shell) return;
+        if (self.resume_pending or !entry.shell or entry.unavailable) return;
         const session = self.selected orelse return;
         const payload = protocol.blockCall(self.gpa, session, entry.id) catch return;
         // A newer query or title event supersedes every earlier query for this entry.
@@ -9512,7 +9568,7 @@ pub const Core = struct {
     }
 
     fn requestProcess(self: *Core, entry: *Entry) void {
-        if (self.resume_pending or !entry.shell) return;
+        if (self.resume_pending or !entry.shell or entry.unavailable) return;
         const session = self.selected orelse return;
         const payload = protocol.blockCall(self.gpa, session, entry.id) catch return;
         const id = self.next_id;
@@ -9522,7 +9578,7 @@ pub const Core = struct {
     }
 
     fn requestProgramStatus(self: *Core, entry: *Entry) void {
-        if (self.resume_pending or !entry.shell) return;
+        if (self.resume_pending or !entry.shell or entry.unavailable) return;
         const session = self.selected orelse return;
         const payload = protocol.blockCall(self.gpa, session, entry.id) catch return;
         const id = self.next_id;
@@ -9562,7 +9618,7 @@ pub const Core = struct {
     /// server whose terminals lack the method (`resume_records_offered`), nor for a demanded
     /// pane of a session the core does not show, which has no record in `blocks`.
     fn requestResume(self: *Core, entry: *Entry) void {
-        if (!self.resume_records_offered or self.resume_pending or entry.watched or entry.removed or !entry.shell) return;
+        if (!self.resume_records_offered or self.resume_pending or entry.watched or entry.removed or !entry.shell or entry.unavailable) return;
         if (entry.minimized_preview) {
             // Refresh immediately as for a shown pane, but address the answer to the row:
             // it outlives the preview. Retire only the superseded read and its timeout.
@@ -9707,6 +9763,7 @@ pub const Core = struct {
     /// blocks the app demands (`demanded`), which go on streaming.
     fn setSelected(self: *Core, session: ?[]const u8) void {
         self.invalidateComposerLocked();
+        if (self.selected) |old_sel| if (session == null or !std.mem.eql(u8, old_sel, session.?)) self.leaveFocusTold(true);
         const gpa = self.gpa;
         const copy: ?[]u8 = if (session) |s| gpa.dupe(u8, s) catch null else null;
         const old = self.selected;
@@ -9732,6 +9789,7 @@ pub const Core = struct {
     fn clearView(self: *Core) void {
         self.terminal_alerts.reset(self.gpa);
         self.view = null;
+        self.forgetFocusTold();
         if (self.view_arena) |arena| arena.deinit();
         self.view_arena = null;
         self.want_revision = -1;
@@ -9751,6 +9809,7 @@ pub const Core = struct {
 
     /// Drop sessions, selection, view and panes (another server, disconnect, destroy).
     fn clearModel(self: *Core) void {
+        self.leaveFocusTold(false);
         if (self.selected) |old| self.gpa.free(old);
         self.selected = null;
         self.select_gen += 1;
@@ -10320,6 +10379,7 @@ pub const Core = struct {
             self.syncTheme(entry.*);
             if (buffered) self.flushInput(entry.*);
         }
+        self.syncFocus();
         if (self.want_revision > view.revision or (reattached and self.view_again)) self.requestView();
     }
 
@@ -11088,12 +11148,12 @@ pub const Core = struct {
         return if (entry.watched) null else entry;
     }
 
-    /// The pane of `block` in the selected session when it is Rex's own terminal (`Entry.shell`):
-    /// one the `com.superlogical.terminal` methods may be asked of. A block of another creator
-    /// drawn as a terminal takes none of them (#1220).
+    /// The pane of `block` in the selected session when it is Rex's own terminal and available
+    /// (`Entry.shell`, `!Entry.unavailable`): one the `com.superlogical.terminal` methods may be
+    /// asked of. A block of another creator or an unavailable block takes none of them (#1220).
     fn shellEntry(self: *const Core, block: []const u8) ?*Entry {
         const entry = self.shownEntry(block) orelse return null;
-        return if (entry.shell) entry else null;
+        return if (entry.shell and !entry.unavailable) entry else null;
     }
 
     /// Whether `block` is known to take no `com.superlogical.terminal` method (#1220): a pane of
@@ -11107,6 +11167,27 @@ pub const Core = struct {
         var it = self.follows.valueIterator();
         while (it.next()) |follow| if (follow.*.view) |*v| if (model.findBlock(v, block)) |b| return !b.shell;
         return false;
+    }
+
+    /// Whether `block` is known to take no `com.superlogical.terminal` method or input now
+    /// because the server says it is unavailable (#1220).
+    fn knownUnavailable(self: *const Core, block: []const u8) bool {
+        if (self.entries.get(block)) |entry| if (entry.unavailable) return true;
+        if (self.view) |*v| if (model.findBlock(v, block)) |b| if (b.unavailable != null) return true;
+        var it = self.follows.valueIterator();
+        while (it.next()) |follow| if (follow.*.view) |*v| if (model.findBlock(v, block)) |b| if (b.unavailable != null) return true;
+        return false;
+    }
+
+    /// Whether `block` of `session` may take `com.superlogical.terminal` methods now: a known
+    /// shell that is available, and whose entry (when present) belongs to that session.
+    fn shellBlockUsable(self: *const Core, session: []const u8, block: []const u8) bool {
+        if (self.knownNoShell(block) or self.knownUnavailable(block)) return false;
+        if (self.entries.get(block)) |entry| {
+            if (!entry.shell or entry.unavailable) return false;
+            if (!std.mem.eql(u8, entry.session, session)) return false;
+        }
+        return true;
     }
 
     /// What a view says of a block an entry draws (#1220), copied into the entry: the view's
@@ -11130,12 +11211,15 @@ pub const Core = struct {
     /// view would ask for it in a loop.
     fn followBlock(self: *Core, entry: *Entry, caps: Caps, reattached: bool) void {
         const was_unavailable = entry.unavailable;
+        const was_shell = entry.shell;
         entry.shell = caps.shell;
         entry.unavailable = caps.unavailable;
-        if (was_unavailable != caps.unavailable) {
+        if (was_unavailable != caps.unavailable or was_shell != caps.shell) {
             // An action begun on the pane as it was does not reach it as it is now.
             self.invalidateComposerLocked();
             self.dirty = true;
+            if (!caps.shell or caps.unavailable) entry.input.clearRetainingCapacity();
+            if (self.focus_told) |old| if (std.mem.eql(u8, old, entry.id) and (caps.shell or caps.unavailable)) self.forgetFocusTold();
         }
         if (caps.unavailable) {
             entry.recovered = false;
@@ -11267,6 +11351,12 @@ pub const Core = struct {
     fn removeEntry(self: *Core, entry: *Entry) void {
         self.cancelResumeRead(entry.last_resume_request);
         self.unawait(.{ .serial = entry.serial });
+        if (self.focus_told) |old| if (std.mem.eql(u8, old, entry.id)) {
+            if (self.blockInputSession(entry)) |session| {
+                _ = self.sendBlockInput(entry, protocol.blockFocus(self.gpa, session, entry.id, false));
+            }
+            self.forgetFocusTold();
+        };
         // The block shows this device's palette until Rex's theme is sent back for it (#1158).
         self.leaveTheme(entry, true);
         _ = self.entries.remove(entry.id);
@@ -11307,7 +11397,9 @@ pub const Core = struct {
     /// Bytes typed into a terminal. Dropped while disconnected and kept on the pane
     /// while its fenced session is reattaching.
     fn queueInput(self: *Core, entry: *Entry, bytes: []const u8) bool {
-        if (entry.minimized_preview or entry.watched or !self.ready or self.selected == null) return false;
+        if (!entry.shell or entry.unavailable or entry.removed or entry.minimized_preview or entry.watched or
+            !self.ready or self.selected == null) return false;
+        if (!std.mem.eql(u8, entry.session, self.selected.?)) return false;
         // Typing is using the terminal: it follows this device from here on.
         self.sizeStep(entry, .used);
         entry.input.appendSlice(self.gpa, bytes) catch return false;
@@ -11316,10 +11408,12 @@ pub const Core = struct {
     }
 
     fn flushInput(self: *Core, entry: *Entry) void {
+        if (!entry.shell or entry.unavailable or entry.removed) return;
         if (!self.ready or self.resume_pending or entry.watched) return;
         if (self.composer) |op| if (std.mem.eql(u8, op.block, entry.id)) return;
         if (entry.write_inflight or entry.input.items.len == 0 or self.shellPathHeld(entry.id)) return;
         const session = self.selected orelse return;
+        if (!std.mem.eql(u8, entry.session, session)) return;
         const n = writeChunkLen(entry.input.items, max_write_bytes);
         const payload = protocol.terminalWrite(self.gpa, session, entry.id, entry.input.items[0..n]) catch return;
         if (!self.sendAwaited(protocol.methods.terminalWrite, payload, .{ .write = entry.serial })) return;
@@ -11334,6 +11428,7 @@ pub const Core = struct {
     pub fn linkEnded(self: *Core) void {
         if (self.shell_upload) |op| op.link_lost = true;
         self.invalidateComposerLocked();
+        self.leaveFocusTold(false);
         // A request that another thread waits for ends: no answer comes on a new link.
         self.lock.signal();
         // A new link takes no tunnel block.
@@ -11436,7 +11531,7 @@ pub const Core = struct {
     /// offers and what the block's stream said about the block.
     fn syncTheme(self: *Core, entry: *Entry) void {
         // Only Rex's own terminal takes colors (`set_theme`, #1220).
-        if (!self.theme_offered or entry.minimized_preview or !entry.shell) return;
+        if (!self.theme_offered or entry.minimized_preview or !entry.shell or entry.unavailable) return;
         if (!(self.ready and !self.resume_pending) or self.selected == null) return;
         // A restore owed for the block goes first, whatever is sent for it now (#1158).
         self.sendOwedRestores(entry.id);
@@ -11468,6 +11563,12 @@ pub const Core = struct {
     /// is asked for again by the entry itself while it lives; a pane that goes keeps it owed
     /// until its answer says it ran or the next link sends it.
     fn leaveTheme(self: *Core, entry: *Entry, gone: bool) void {
+        // A block of another creator, or one that takes no calls, is never told a theme (#1220).
+        if (!entry.shell or entry.unavailable) {
+            entry.theme.linkLost();
+            entry.pane.noteThemeRestored();
+            return;
+        }
         if (!entry.pane.themeIsOurs()) return;
         if (entry.theme.restore_request) |on_its_way| {
             if (!gone) return;
@@ -11560,6 +11661,13 @@ pub const Core = struct {
                 i += 1;
                 continue;
             };
+            if (self.knownNoShell(owed.block) or self.knownUnavailable(owed.block)) {
+                _ = self.owed_restores.orderedRemove(i);
+                gpa.free(owed.session);
+                gpa.free(owed.block);
+                gpa.free(owed.args);
+                continue;
+            }
             _ = self.sendSetTheme(owed.session, owed.block, owed.args, .silent);
             _ = self.owed_restores.orderedRemove(i);
             gpa.free(owed.session);

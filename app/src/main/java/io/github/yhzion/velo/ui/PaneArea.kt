@@ -651,35 +651,36 @@ private fun PaneCard(
                 // Before the block: a view never tells the core "shown" for a pane that is a preview.
                 v.onArrivalSwaps = { arrivedAt = it }
                 v.returns = block in returning
-                v.inputTarget = focused && !preview
+                v.unavailable = unavailable != null
+                v.inputTarget = focused && !preview && unavailable == null
                 v.preview = preview
                 v.block = block
                 v.haptics = haptics
-                v.importantForAccessibility = if (preview) View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                v.importantForAccessibility = if (preview || unavailable != null) View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     else View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                v.spokenLabel = if (preview) null else label
+                v.spokenLabel = if (preview || unavailable != null) null else label
                 // The caption's words are read here, in the view's update, so that they change it and compose nothing.
                 // The view keeps them as they were while a screen reader's focus is on it.
-                v.captionWords = if (!preview && focused) captionSaid() else null
-                v.onRead = { reading = true }
+                v.captionWords = if (!preview && focused && unavailable == null) captionSaid() else null
+                v.onRead = { if (unavailable == null) reading = true }
                 v.onFinger = {
                     input.forgetImeContext()
                     onFinger(block)
                 }
                 v.onTap = {
                     onFocus(block)
-                    input.focusAfterPaneTap(focused, tapOpensKeyboard)
+                    if (unavailable == null) input.focusAfterPaneTap(focused, tapOpensKeyboard)
                 }
-                v.onShortTap = fullScreenTap.takeUnless { preview }
-                v.onSelectionChanged = if (preview) null else selectionChanged?.let { changed -> { active -> changed(block, active) } }
+                v.onShortTap = fullScreenTap.takeUnless { preview || unavailable != null }
+                v.onSelectionChanged = if (preview || unavailable != null) null else selectionChanged?.let { changed -> { active -> changed(block, active) } }
                 // The app's run of tap gestures: it counts only on the pane that takes keys.
                 v.taps = input.taps
-                v.onTextFocus = { onFocus(block) }
-                v.onCopySelection = { copyToClipboard(context, conn.selectedText(block)) }
-                v.onLink = { tap, notAFile -> linkTaps.tap(conn, block, tap, notAFile) }
+                v.onTextFocus = { if (unavailable == null) onFocus(block) }
+                v.onCopySelection = { if (unavailable == null) copyToClipboard(context, conn.selectedText(block)) }
+                v.onLink = { tap, notAFile -> if (unavailable == null) linkTaps.tap(conn, block, tap, notAFile) }
                 v.onPasteSelection = {
                     // A file another app copied goes as Compose's attachment (#109); a text clip as before.
-                    if (input.connection === conn && input.workspaceAcceptsInput && conn.connected) pasteIntoPane(context, input, conn, block)
+                    if (unavailable == null && input.connection === conn && input.workspaceAcceptsInput && conn.connected) pasteIntoPane(context, input, conn, block)
                 }
             },
             onRelease = { v -> v.block = "" },

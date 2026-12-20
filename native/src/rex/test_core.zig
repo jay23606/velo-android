@@ -1552,8 +1552,8 @@ test "Core: an ssh failure retrying cannot fix is reported after a first connect
 
 test "Core: the ssh failures retrying cannot fix" {
     for ([_][]const u8{
-        "declined",  "host_key_changed", "password_refused", "key_refused",         "not_installed",
-        "malformed", "no_user",          "ssh_unavailable",  "no_common_algorithm", "login_refused",
+        "declined",       "host_key_changed", "password_refused", "key_refused",         "not_installed",
+        "malformed",      "no_user",          "ssh_unavailable",  "no_common_algorithm", "login_refused",
         "answer_stalled",
     }) |code| try testing.expect(core_mod.permanentFailure(code));
     for ([_][]const u8{ "unreachable", "not_ssh", "closed_before_login", "ssh_not_ready", "internal", "" }) |code| {
@@ -6848,7 +6848,7 @@ fn expectRequest(core: *Core, comptime method: []const u8, comptime payload: []c
 fn isCreate(method: []const u8) bool {
     for ([_][]const u8{
         protocol.methods.createSession, protocol.methods.newWindow, protocol.methods.newSplit,
-        protocol.methods.newLayer,                     protocol.methods.newBlock,
+        protocol.methods.newLayer,      protocol.methods.newBlock,
     }) |m| if (std.mem.eql(u8, method, m)) return true;
     return false;
 }
@@ -18881,8 +18881,7 @@ test "OAuth callback consent expires when Rex reports that its caller stopped wa
     try testing.expect(core.callbackReady("callback-request"));
     try performEnded(core, "client:me", "client:cli", "timeout");
     try testing.expect(!core.callbackReady("callback-request"));
-    try testing.expectError(error.Canceled, core.callbackForward(testing.allocator, "callback-request", term_block,
-        .{ .host = "127.0.0.1", .port = 4567, .address = "127.0.0.1", .pid = 77 }));
+    try testing.expectError(error.Canceled, core.callbackForward(testing.allocator, "callback-request", term_block, .{ .host = "127.0.0.1", .port = 4567, .address = "127.0.0.1", .pid = 77 }));
     try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.newBlock));
 }
 
@@ -21805,7 +21804,11 @@ test "undo close: the server must confirm a close before a targetless undo can b
                 try answerError(core, second, "conflict");
             },
         }
-        const want = switch (scenario) { .refused => first, .accepted, .reversed => second, else => 0 };
+        const want = switch (scenario) {
+            .refused => first,
+            .accepted, .reversed => second,
+            else => 0,
+        };
         try testing.expectEqual(@as(i64, @intCast(want)), model.int(try recorder.lastValue(a, "undoCloseId")).?);
         for ([_]u64{ first, second }) |id| if (id != want) {
             try commandFmt(core, "{{\"op\":\"undoClose\",\"request\":{d}}}", .{id});
@@ -22190,10 +22193,10 @@ fn deedAsked(core: *Core, call: []const u8, name: []const u8, args: []const u8) 
 }
 
 const deed_names = [_][]const u8{
-    client_actions.select_session,  client_actions.show_keyboard, client_actions.hide_keyboard,
-    client_actions.tab_unread,      client_actions.tab_mute,      client_actions.navigate_back,
-    client_actions.navigate_forward, client_actions.scroll_top,   client_actions.scroll_bottom,
-    client_actions.shells_list,     client_actions.tab_new_shell, client_actions.host_disconnect,
+    client_actions.select_session,   client_actions.show_keyboard, client_actions.hide_keyboard,
+    client_actions.tab_unread,       client_actions.tab_mute,      client_actions.navigate_back,
+    client_actions.navigate_forward, client_actions.scroll_top,    client_actions.scroll_bottom,
+    client_actions.shells_list,      client_actions.tab_new_shell, client_actions.host_disconnect,
 };
 
 /// Args each action's own rule accepts, as the tests ask them: a session for
@@ -23216,8 +23219,7 @@ test "composer: from revision 35, Send and submit goes as one terminal.input and
         const t = try std.Thread.spawn(.{}, ComposerWorker.send, .{ &worker, core, core.composerTarget("session:a", term_block, false) });
         {
             defer t.join();
-            const input = try composerAsks(core, 0, protocol.methods.terminalInput,
-                "\"parts\":[{\"text\":\"\\u001b[200~line\\ntwo\\u001b[201~\"},{\"key\":\"enter\"}]");
+            const input = try composerAsks(core, 0, protocol.methods.terminalInput, "\"parts\":[{\"text\":\"\\u001b[200~line\\ntwo\\u001b[201~\"},{\"key\":\"enter\"}]");
             // 6 + 8 + 6 bytes of text, and Return's one.
             try answer(core, input, "{\"bytes_written\":21}");
         }
@@ -23675,8 +23677,7 @@ test "Core: autoBalanceSplits on: a split that came with a ratio of its own is t
     // follows moves the same border again, still at its own ratio.
     try answerChangedView(core, 3, "window:w", own_ratio_kept_layout);
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
-        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:new\"],\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:new\"],\"revision\":4}");
     try answerChangedView(core, 4, "window:w", split_again_layout);
     try testing.expectEqual(@as(usize, 2), queued(core, protocol.methods.resizePane));
     try testing.expectEqual(@as(i64, 1), try balanceNotices(&recorder, a));
@@ -23692,15 +23693,13 @@ test "Core: autoBalanceSplits on: a split this phone made itself is not told of 
     defer core.destroy();
     core.command(auto_balance_on);
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
-        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
     // Halves: nothing to move.
     try answerChangedView(core, 2, "window:w", made_halves_layout);
     try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.resizePane));
 
     core.command("{\"op\":\"split\",\"block\":\"block:n\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""),
-        "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""), "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
     // The balance gives the three panes a third each: the split this phone made moves off its half.
     try answerChangedView(core, 3, "window:w", made_thirds_layout);
     const sent_now = try sentResizes(core, a);
@@ -23821,11 +23820,9 @@ fn splitTwiceAndFloatM(recorder: *Recorder) !*Core {
     errdefer core.destroy();
     core.command(auto_balance_on);
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
-        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
     core.command("{\"op\":\"split\",\"block\":\"block:n\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""),
-        "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""), "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
     try answerChangedView(core, 3, "window:w", made_thirds_layout);
     core.command("{\"op\":\"float\",\"block\":\"block:m\"}");
     try answer(core, try requestId(core, protocol.methods.floatBlock, "\"block:m\""), "{\"layer_id\":\"layer:f\",\"revision\":4}");
@@ -23847,8 +23844,7 @@ test "Core: autoBalanceSplits on: a split this phone made is not told of after a
 
     // A is split again: the balance moves the first split off the third. It is this phone's own, remembered over the switch, and nothing is told.
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
-        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:k\"],\"split_ids\":[\"split:k\"],\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:k\"],\"split_ids\":[\"split:k\"],\"revision\":5}");
     try answerChangedViewLayers(core, 5, "window:w", made_split_again_layout, floated_m);
     try expectBalanceResize(core, a, 2, "block:k", "block:n", 2.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -23875,8 +23871,7 @@ test "Core: autoBalanceSplits on: a split this phone made is not told of after t
 
     // A is split again: the balance moves the first split off the third. It is this phone's own, remembered over the lost link, and nothing is told.
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
-        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:k\"],\"split_ids\":[\"split:k\"],\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:k\"],\"split_ids\":[\"split:k\"],\"revision\":5}");
     try answerChangedViewLayers(core, 5, "window:w", made_split_again_layout, floated_m);
     try expectBalanceResize(core, a, 1, "block:k", "block:n", 2.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -23917,8 +23912,7 @@ test "Core: autoBalanceSplits on: a split that Undo puts back at its old ratio i
 
     // B is split on this phone: the balance moves the border off the old ratio, and tells nothing.
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
-        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":4}");
     try answerChangedView(core, 4, "window:w", undo_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -23958,8 +23952,7 @@ test "Core: autoBalanceSplits on: a split another device made with a ratio of it
         // it again, and the split is told of no more.
         try awayAndBack(core, try tabView(a, 2, own_ratio_kept_layout, ""));
         core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-        try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
-            "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:new\"],\"revision\":3}");
+        try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:new\"],\"revision\":3}");
         try answerChangedView(core, 3, "window:w", split_again_layout);
         try expectBalanceResize(core, a, 2, "block:a", "block:b", 1.0 / 3.0);
         try testing.expectEqual(@as(i64, 1), try balanceNotices(&recorder, a));
@@ -24007,8 +24000,7 @@ fn relinkWithView(core: *Core, a: std.mem.Allocator, revision: i64, layout: []co
 /// balance moves A's border off its ratio, to a third. `count` resizes went out in all.
 fn splitTheAskedPane(core: *Core, a: std.mem.Allocator, count: usize) !void {
     core.command("{\"op\":\"split\",\"block\":\"block:n\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""),
-        "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""), "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
     try answerChangedView(core, 3, "window:w", asked_split_again_layout);
     try expectBalanceResize(core, a, count, "block:a", "block:n", 1.0 / 3.0);
 }
@@ -24077,8 +24069,7 @@ test "Core: autoBalanceSplits on: a split Undo puts back at its old ratio is thi
 
     // B is split on this phone: the balance moves the border off the old ratio, and tells nothing.
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
-        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":4}");
     try answerChangedView(core, 4, "window:w", undo_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24092,8 +24083,7 @@ test "Core: a split this phone made that a view of its session no longer has is 
 
     // A is split on this phone, and the answer names the split. No view shows it yet.
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
-        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
 
     // Another device closed N before any view here showed it: the next view has A alone, and the
@@ -24116,8 +24106,7 @@ test "Core: a view older than a split's answer leaves what the answer named for 
     try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
     const asked_view = (try pendingId(core, .view)).?;
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
-        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":3}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
 
     // That view comes now, older than the split: A alone. It was asked before the split was
@@ -24176,8 +24165,7 @@ test "Core: a view of another session leaves the splits this phone made and aske
         defer core.destroy();
         core.command(auto_balance_on);
         core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-        try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
-            "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+        try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
 
         // Another session is shown meanwhile, at a revision past the answer's: its view says
         // nothing of `session:a`'s splits.
@@ -24333,8 +24321,7 @@ test "Core: a split asked through its pane's directory is this phone's own too, 
     // The pane is asked first, and `session.new_split` follows its answer: both of this session.
     core.command("{\"op\":\"split\",\"block\":" ++ term ++ ",\"dir\":\"right\"}");
     try answer(core, try requestId(core, pwd_method, term), "{}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, term),
-        "{\"anchor_id\":" ++ term ++ ",\"block_ids\":[\"block:new\"],\"split_ids\":[\"split:pwd\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, term), "{\"anchor_id\":" ++ term ++ ",\"block_ids\":[\"block:new\"],\"split_ids\":[\"split:pwd\"],\"revision\":3}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
     try testing.expectEqualStrings("session:a", core.made_splits.items[0].session);
     try testing.expectEqualStrings("split:pwd", core.made_splits.items[0].id);
@@ -24353,8 +24340,7 @@ test "Core: a pane docked beside an anchor makes a split this phone's own, by th
     try expectRequest(core, "session.move_block",
         \\{"session_id":"session:a","block_id":"block:f","anchor_block_id":"block:c","direction":"horizontal","side":"after"}
     );
-    try answer(core, try requestId(core, protocol.methods.moveBlock, "\"block:f\""),
-        "{\"created_split_id\":\"split:docked\",\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.moveBlock, "\"block:f\""), "{\"created_split_id\":\"split:docked\",\"revision\":5}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
     try testing.expectEqualStrings("session:a", core.made_splits.items[0].session);
     try testing.expectEqualStrings("split:docked", core.made_splits.items[0].id);
@@ -24460,8 +24446,7 @@ test "Core: a split with a made entry takes no ask, and the one Undo put back ta
     // Tab one's C is split on this phone, and the answer names the split: a made entry, which
     // no view has shown yet. Tab two holds `A | B`.
     core.command("{\"op\":\"split\",\"block\":\"block:c\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:c\""),
-        "{\"anchor_id\":\"block:c\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:x\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:c\""), "{\"anchor_id\":\"block:c\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:x\"],\"revision\":2}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
 
     // Tab two's A is dragged to the right of B, and Undo asks it back to the left at 0.3; the
@@ -24488,8 +24473,7 @@ test "Core: a split with a made entry takes no ask, and the one Undo put back ta
     // B is split on this phone in tab two: the balance moves the Undo's border to a third,
     // and tells nothing — the split it moves is this phone's own.
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
-        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":5}");
     try answerTwoTabView(core, a, 5, made_split_x_layout, undo_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24543,8 +24527,7 @@ test "Core: a view the connection before read that shows only another device's s
     // N is split on this phone: the balance moves the border, and tells nothing — the split
     // it moves is this phone's own.
     core.command("{\"op\":\"split\",\"block\":\"block:n\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""),
-        "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""), "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":4}");
     try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":4}");
     try answer(core, (try pendingId(core, .view)) orelse return error.NoViewRequest, try tabView(a, 4, asked_split_again_layout, ""));
     try expectBalanceResize(core, a, 1, "block:a", "block:n", 1.0 / 3.0);
@@ -24607,8 +24590,7 @@ test "Core: while an ask stands every split a first view shows is this phone's o
     // and tells nothing — the split it moves is taken as this phone's own, not one the ask
     // named.
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
-        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":5}");
     try answerTwoTabView(core, a, 5, other_split_o_layout, undo_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24617,8 +24599,7 @@ test "Core: while an ask stands every split a first view shows is this phone's o
     // for, and tells nothing either — `split:o` is this phone's own in this window, which is
     // the price of the rule: a notice for it is never told.
     core.command("{\"op\":\"split\",\"block\":\"block:c\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:c\""),
-        "{\"anchor_id\":\"block:c\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:cn\"],\"revision\":6}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:c\""), "{\"anchor_id\":\"block:c\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:cn\"],\"revision\":6}");
     try answerTwoTabView(core, a, 6, split_o_again_layout, undo_split_again_layout);
     try expectBalanceResize(core, a, 2, "block:n", "block:o", 2.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24671,8 +24652,7 @@ test "Core: a split request on its way is dropped with the server it was sent to
     , .{second});
     try answer(core, try shownAttachId(core), "{\"view\":" ++ comptime moveView("1", listedTab(other_ratio_layout, panes_ab)) ++ "}}");
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
-        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
     try answerChangedView(core, 2, "window:w", other_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 1), try balanceNotices(&recorder, a));
@@ -25129,7 +25109,6 @@ test "Core: a new tab with a saved shell is made at once where no pane is known"
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }
 
-
 // ------------------------------------------------------- reset terminal (#647)
 
 const reset_method = protocol.methods.terminalReset;
@@ -25516,8 +25495,7 @@ fn liveClearTerminal(core: *Core, desk: *Live, made: Live.Created, shell: i64) !
     const gpa = testing.allocator;
     const current = "VELO-CURRENT";
     // read holds the shell on a known current line instead of an environment-dependent prompt.
-    _ = try desk.callOn(made.session, protocol.methods.terminalWrite, protocol.terminalWrite(gpa, made.session, made.block,
-        "printf 'VELO-SENTINEL\\n'; seq 1 100; printf '\\033[?1000h" ++ current ++ "'; read reply; echo ANSWER-$reply-$$\r"));
+    _ = try desk.callOn(made.session, protocol.methods.terminalWrite, protocol.terminalWrite(gpa, made.session, made.block, "printf 'VELO-SENTINEL\\n'; seq 1 100; printf '\\033[?1000h" ++ current ++ "'; read reply; echo ANSWER-$reply-$$\r"));
     const before = try waitQuiet(core, made.block);
     defer gpa.free(before);
     try testing.expect(std.mem.indexOf(u8, before, "VELO-SENTINEL\n1\n2\n") != null);
@@ -27469,30 +27447,39 @@ const plugin_crashed = ",\"availability\":{\"state\":\"unavailable\",\"reason\":
 /// A `session.view` of `session:a` in revision 47's shapes (#1220): Rex's own terminal `block:t`
 /// beside the file browser `block:p` of `com.superlogical.fs`, whose `ui` names a kind Velo does
 /// not know before `terminal`, and the speaker `block:s`, which presents no interface. Both
-/// terminals are this client's. `availability` goes into the browser as it is.
-fn pluginView(buf: []u8, revision: u32, focused: []const u8, availability: []const u8) ![]const u8 {
+/// terminals are this client's. `availability` goes into the browser and `term_availability` into
+/// the terminal as they are.
+fn pluginViewWithTerm(buf: []u8, revision: u32, focused: []const u8, availability: []const u8, term_availability: []const u8) ![]const u8 {
     return std.fmt.bufPrint(buf,
         \\{{"session_id":"session:a","label":"a","revision":{d},"active_window_id":"window:w","windows":[
         \\{{"window_id":"window:w","label":"w","focused_block_id":"{s}","layers":[{{"layer_id":"layer:l",
         \\"kind":"tiled","bounds":[0,0,1,1],"layout":{{"rect":[0,0,1,1],"split":{{"direction":"horizontal","ratio":0.5,
         \\"before":{{"rect":[0,0,0.5,1],"block_id":"block:t"}},"after":{{"rect":[0.5,0,0.5,1],"split":{{"direction":"horizontal","ratio":0.5,
         \\"before":{{"rect":[0.5,0,0.25,1],"block_id":"block:p"}},"after":{{"rect":[0.75,0,0.25,1],"block_id":"block:s"}}}}}}}}}},
-        \\"blocks":[{{"block_id":"block:t","creator_name":"com.superlogical.terminal","flavor":"com.superlogical.terminal.shell","label":"shell","ui":["terminal"],"owner":"client:me"}},
+        \\"blocks":[{{"block_id":"block:t","creator_name":"com.superlogical.terminal","flavor":"com.superlogical.terminal.shell","label":"shell","ui":["terminal"],"owner":"client:me"{s}}},
         \\{{"block_id":"block:p","creator_name":"com.superlogical.fs","flavor":"com.superlogical.fs.browser","label":"browser","ui":["map","terminal"],"owner":"client:me"{s}}},
         \\{{"block_id":"block:s","creator_name":"com.superlogical.audio","flavor":"com.superlogical.audio.speaker","label":"speaker"}}]}}]}}]}}
-    , .{ revision, focused, availability });
+    , .{ revision, focused, term_availability, availability });
+}
+
+fn pluginView(buf: []u8, revision: u32, focused: []const u8, availability: []const u8) ![]const u8 {
+    return pluginViewWithTerm(buf, revision, focused, availability, "");
 }
 
 /// A bootstrapped core at a welcome of revision 47 that is `client:me` and shows `pluginView`
-/// with `block:t` focused and the browser as `availability` says.
-fn withPlugin(recorder: *Recorder, availability: []const u8) !*Core {
+/// with `focused` focused and the browser as `availability` says.
+fn withPluginFocused(recorder: *Recorder, focused: []const u8, availability: []const u8) !*Core {
     const core = try bootstrapped(recorder);
     errdefer core.destroy();
     core.receive("{\"type\":\"welcome\",\"protocol\":\"rex.control.v1\",\"client\":{\"id\":\"" ++ me ++ "\",\"reconnect_token\":\"\"},\"api_revision\":47}");
     const id = try shownAttachId(core);
     var buf: [2048]u8 = undefined;
-    try receiveFmt(core, "{{\"type\":\"response\",\"id\":\"{d}\",\"payload\":{{\"client_id\":\"" ++ me ++ "\",\"view\":{s}}}}}", .{ id, try pluginView(&buf, 1, term_block, availability) });
+    try receiveFmt(core, "{{\"type\":\"response\",\"id\":\"{d}\",\"payload\":{{\"client_id\":\"" ++ me ++ "\",\"view\":{s}}}}}", .{ id, try pluginView(&buf, 1, focused, availability) });
     return core;
+}
+
+fn withPlugin(recorder: *Recorder, availability: []const u8) !*Core {
+    return withPluginFocused(recorder, term_block, availability);
 }
 
 /// Waits until at least `count` requests for `method` naming `block` are queued: a pane's data
@@ -27547,11 +27534,11 @@ fn foreignBlockEvent(core: *Core, block: []const u8, name: []const u8) !void {
 
 /// Every `com.superlogical.terminal` method the core can ask of a pane on its own or for the app.
 const terminal_methods = [_][]const u8{
-    protocol.methods.terminalWrite,     protocol.methods.terminalInput,         protocol.methods.terminalTitle,
-    protocol.methods.terminalProcess,   protocol.methods.terminalProgramStatus, protocol.methods.terminalResumeRecords,
-    protocol.methods.terminalResize,    protocol.methods.terminalSetTheme,      protocol.methods.terminalInputMode,
-    protocol.methods.terminalPwd,       protocol.methods.terminalPorts,         protocol.methods.terminalFormat,
-    protocol.methods.clipboardRead,     protocol.methods.terminalClear,         protocol.methods.terminalReset,
+    protocol.methods.terminalWrite,   protocol.methods.terminalInput,         protocol.methods.terminalTitle,
+    protocol.methods.terminalProcess, protocol.methods.terminalProgramStatus, protocol.methods.terminalResumeRecords,
+    protocol.methods.terminalResize,  protocol.methods.terminalSetTheme,      protocol.methods.terminalInputMode,
+    protocol.methods.terminalPwd,     protocol.methods.terminalPorts,         protocol.methods.terminalFormat,
+    protocol.methods.clipboardRead,   protocol.methods.terminalClear,         protocol.methods.terminalReset,
     protocol.methods.downloadBegin,
 };
 
@@ -27723,21 +27710,226 @@ test "Core: a block of another creator is told when the focus comes to it and le
     const a = arena.allocator();
     const core = try withPlugin(&recorder, "");
     defer core.destroy();
-
-    core.command("{\"op\":\"focus\",\"block\":\"" ++ plugin_block ++ "\"}");
-    // The server's view names the browser focused from here on.
-    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
-    var buf: [2048]u8 = undefined;
-    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 2, plugin_block, ""));
-    core.command("{\"op\":\"focus\",\"block\":\"" ++ term_block ++ "\"}");
-
     const focus = "{\"session_id\":\"session:a\",\"block_id\":\"block:p\",\"event\":{\"type\":\"focus\",\"payload\":{\"action\":\"";
+    var buf: [2048]u8 = undefined;
+
+    // The initial view focuses Rex's shell: nothing is told.
+    try testing.expectEqual(@as(usize, 0), (try blockEventsFor(core, a, plugin_block)).len);
+    core.command("{\"op\":\"focus\",\"block\":\"" ++ plugin_block ++ "\"}");
+    // A focus intent waits for the server's view; the held view names the shell still.
+    try testing.expectEqual(@as(usize, 0), (try blockEventsFor(core, a, plugin_block)).len);
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 2, plugin_block, ""));
+    const entered = try blockEventsFor(core, a, plugin_block);
+    try testing.expectEqual(@as(usize, 1), entered.len);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", entered[0]);
+
+    // Two focus intents before the server answers leave no stale out/in pair: the views decide.
+    core.command("{\"op\":\"focus\",\"block\":\"" ++ term_block ++ "\"}");
+    core.command("{\"op\":\"focus\",\"block\":\"" ++ plugin_block ++ "\"}");
+    try testing.expectEqual(@as(usize, 1), (try blockEventsFor(core, a, plugin_block)).len);
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 3, term_block, ""));
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 4, plugin_block, ""));
     const events = try blockEventsFor(core, a, plugin_block);
-    try testing.expectEqual(@as(usize, 2), events.len);
+    try testing.expectEqual(@as(usize, 3), events.len);
     try testing.expectEqualStrings(focus ++ "in\"}}}", events[0]);
     try testing.expectEqualStrings(focus ++ "out\"}}}", events[1]);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", events[2]);
     try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.blockEvent, term_block));
-    try testing.expectEqual(@as(usize, 2), queued(core, protocol.methods.focusBlock));
+    try testing.expectEqual(@as(usize, 3), queued(core, protocol.methods.focusBlock));
+}
+
+test "Core: focus is announced on the initial view and again after availability recovery (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPluginFocused(&recorder, plugin_block, "");
+    defer core.destroy();
+    var buf: [2048]u8 = undefined;
+    const focus = "{\"session_id\":\"session:a\",\"block_id\":\"block:p\",\"event\":{\"type\":\"focus\",\"payload\":{\"action\":\"";
+
+    var events = try blockEventsFor(core, a, plugin_block);
+    try testing.expectEqual(@as(usize, 1), events.len);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", events[0]);
+
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 2, plugin_block, plugin_crashed));
+    try testing.expect(core.entries.get(plugin_block).?.unavailable);
+    // An unavailable block takes no call, not even a focus out; the told state is dropped.
+    try testing.expectEqual(@as(usize, 1), (try blockEventsFor(core, a, plugin_block)).len);
+
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginView(&buf, 3, plugin_block, ""));
+    events = try blockEventsFor(core, a, plugin_block);
+    try testing.expectEqual(@as(usize, 2), events.len);
+    try testing.expectEqualStrings(focus ++ "in\"}}}", events[1]);
+}
+
+test "Core: queued and direct input to an unavailable shell is dropped and no terminal write follows (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    try testing.expect(core.sendText(term_block, "a"));
+    try testing.expect(core.sendText(term_block, "b"));
+    const entry = core.entries.get(term_block).?;
+    try testing.expectEqual(@as(usize, 1), entry.input.items.len);
+    const first = try requestId(core, protocol.methods.terminalWrite, "\"data\":\"a\"");
+    const writes = queuedFor(core, protocol.methods.terminalWrite, term_block);
+    var buf: [2048]u8 = undefined;
+
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try testing.expect(core.entries.get(term_block).?.unavailable);
+    try testing.expectEqual(@as(usize, 0), core.entries.get(term_block).?.input.items.len);
+    try answer(core, first, "{\"bytes_written\":1}");
+    try testing.expectEqual(writes, queuedFor(core, protocol.methods.terminalWrite, term_block));
+    core.key(term_block, 29, 0, 'c', 0);
+    try testing.expect(!core.sendText(term_block, "c"));
+    try testing.expect(!core.paste(term_block, "c", true));
+    try testing.expectEqual(writes, queuedFor(core, protocol.methods.terminalWrite, term_block));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.blockEvent, term_block));
+}
+
+test "Core: a shell block named as another creator by a view drops queued terminal input (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    try testing.expect(core.sendText(term_block, "a"));
+    try testing.expect(core.sendText(term_block, "b"));
+    try testing.expectEqual(@as(usize, 1), core.entries.get(term_block).?.input.items.len);
+    const first = try requestId(core, protocol.methods.terminalWrite, "\"data\":\"a\"");
+    const writes = queuedFor(core, protocol.methods.terminalWrite, term_block);
+    var buf: [2048]u8 = undefined;
+    const view = try std.mem.replaceOwned(u8, a, try pluginView(&buf, 2, term_block, ""), "\"block_id\":\"block:t\",\"creator_name\":\"com.superlogical.terminal\"", "\"block_id\":\"block:t\",\"creator_name\":\"com.superlogical.fs\"");
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), view);
+    try testing.expect(!core.entries.get(term_block).?.shell);
+    try testing.expectEqual(@as(usize, 0), core.entries.get(term_block).?.input.items.len);
+    try answer(core, first, "{\"bytes_written\":1}");
+    try testing.expectEqual(writes, queuedFor(core, protocol.methods.terminalWrite, term_block));
+    try testing.expect(core.sendText(term_block, "x"));
+    try testing.expectEqual(writes, queuedFor(core, protocol.methods.terminalWrite, term_block));
+}
+
+test "Core: owed theme restores are dropped for a block of another creator (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    core.lock.lock();
+    core.owed_restores.append(core.gpa, .{
+        .session = try core.gpa.dupe(u8, "session:a"),
+        .block = try core.gpa.dupe(u8, plugin_block),
+        .args = try core.gpa.dupe(u8, "{}"),
+        .request = null,
+    }) catch unreachable;
+    core.lock.unlock();
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, set_theme, plugin_block));
+    core.lock.lock();
+    try testing.expectEqual(@as(usize, 0), core.owed_restores.items.len);
+    core.lock.unlock();
+}
+
+test "Core: a block named foreign sends no theme restore when it leaves the view (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    core.command(palette_setting);
+    const browser = core.entries.get(plugin_block).?;
+    core.lock.lock();
+    browser.pane.noteThemeSent(core.terminal_palette.?);
+    core.lock.unlock();
+    var buf: [2048]u8 = undefined;
+    const view = try std.mem.replaceOwned(u8, a, try pluginView(&buf, 2, term_block, ""), ",\"ui\":[\"map\",\"terminal\"]", ",\"ui\":[]");
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), view);
+    try testing.expect(core.entries.get(plugin_block) == null);
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, set_theme, plugin_block));
+    core.lock.lock();
+    try testing.expectEqual(@as(usize, 0), core.owed_restores.items.len);
+    core.lock.unlock();
+}
+
+test "Core: a delayed paneWrite revalidates the shell before writing after an availability change (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    var buf: [2048]u8 = undefined;
+    core.command(
+        \\{"op":"paneWrite","tag":"w","session":"session:a","block":"block:t","text":"y",
+        \\"expect":{"id":"","kind":"permission","updatedAt":"2026-11-21T09:00:00Z"}}
+    );
+    try answer(core, (try pendingId(core, .pane_write_check)).?, blocked_owned);
+    const process_id = (try pendingId(core, .pane_write_owner)).?;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try answer(core, process_id, "{\"child\":{\"pid\":4000,\"name\":\"zsh\"},\"foreground\":{\"pid\":4242,\"name\":\"2.1.332\"}}");
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.terminalWrite, term_block));
+    try recorder.expectPaneWrite("w", .not_sent);
+}
+
+test "Core: a delayed paneScreen revalidates the shell before reading the tail after an availability change (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    var buf: [2048]u8 = undefined;
+    core.command("{\"op\":\"paneScreen\",\"tag\":\"s\",\"session\":\"session:a\",\"block\":\"block:t\"}");
+    const screen_id = (try pendingId(core, .pane_screen)).?;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try answer(core, screen_id, "{\"content\":\"1\",\"id\":7,\"total\":20000}");
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.terminalBlobRead, term_block));
+    try recorder.expectPaneScreen("s", "");
+}
+
+test "Core: a clipboard read that continues after its shell becomes unavailable sends no shell RPC (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    core.paneSurface(term_block, &fake_window, 1000, 600);
+    core.command(program_copy_on);
+    try blockEvent(core, "session:a", term_block, "clipboard_written", "{\"id\":7,\"bytes\":8}");
+    const first = try requestId(core, protocol.methods.clipboardRead, "\"id\":7");
+    const reads = queuedFor(core, protocol.methods.clipboardRead, term_block);
+    var buf: [2048]u8 = undefined;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try answer(core, first, "{\"id\":7,\"data\":\"日本\",\"total\":8,\"eof\":false}");
+    try testing.expectEqual(reads, queuedFor(core, protocol.methods.clipboardRead, term_block));
+    try expectCopies(&recorder, &.{});
+}
+
+test "Core: a ports_changed after the followed shell becomes unavailable asks no shell RPC (#1220)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    const none = "{\"status\":\"ok\",\"ports\":[],\"processes\":[]}";
+    const first = try askPorts(core, none);
+    defer testing.allocator.free(first);
+    const reads = queuedFor(core, protocol.methods.terminalPorts, term_block);
+    var buf: [2048]u8 = undefined;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.sessionView, "session:a"), try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try blockEvent(core, "session:a", term_block, "ports_changed", none);
+    try testing.expectEqual(reads, queuedFor(core, protocol.methods.terminalPorts, term_block));
 }
 
 test "Core: a block that goes unavailable loses its stream and its input, and one back at the same revision streams afresh after its view is read (#1220)" {
