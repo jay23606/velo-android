@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -75,9 +76,12 @@ fun labelNamesField(label: String?): Boolean = !label.isNullOrEmpty()
  * surface it is on, an optional [label] above it, an [icon] before the text and a [placeholder]
  * while it is empty. [trailing] sits at its end, inside the pill. While it has the keys its rim is
  * the chrome accent, twice as wide. [help] under it says what to type; an [error] takes its place
- * in the red and turns the rim red. [mono] sets the text in the monospace face, for an address or
- * a path. [tagPrefix] names the parts for tests: `<prefix>-field` (the whole), `-input` (the pill, or where the
- * text is typed when an icon or a control shares the pill, as the boards' input), `-help`, `-error`.
+ * in the red and turns the rim red. With [errorAsLabel] an [error] takes the label's place above the
+ * field, in the red, and nothing is said under the field: the reason stays in view above a keyboard,
+ * and a screen reader gets it with the field. [enabled] false keeps what is typed, in the disabled colour, and
+ * takes no input. [mono] sets the text in the monospace face, for an address or a path. [tagPrefix] names the
+ * parts for tests: `<prefix>-field` (the whole), `-input` (the pill, or where the text is typed when an icon or
+ * a control shares the pill, as the boards' input), `-help`, `-error`.
  */
 @Composable
 fun VeloTextField(
@@ -96,9 +100,13 @@ fun VeloTextField(
     trailingUsesInsets: Boolean = false,
     /** A shorter visual hint in a narrow field. The full placeholder remains the spoken name. */
     compactHint: String? = null,
-) = FieldFrame(value.isEmpty(), modifier, placeholder, label, error, icon, trailing, help, mono, tagPrefix, minHeight, iconGap, inputModifier, trailingUsesInsets, compactHint) { style, brush, interaction, semantic, decoration ->
+    /** An [error] takes the label's place above the field, in the red: nothing is said under the field. */
+    errorAsLabel: Boolean = false,
+    /** False: the field takes no input, and its text is drawn in the disabled colour. */
+    enabled: Boolean = true,
+) = FieldFrame(value.isEmpty(), modifier, placeholder, label, error, icon, trailing, help, mono, tagPrefix, minHeight, iconGap, inputModifier, trailingUsesInsets, compactHint, errorAsLabel, enabled) { style, brush, interaction, semantic, decoration ->
     BasicTextField(
-        value, onValueChange, semantic, singleLine = true, textStyle = style, cursorBrush = brush,
+        value, onValueChange, semantic, enabled = enabled, singleLine = true, textStyle = style, cursorBrush = brush,
         keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, visualTransformation = visualTransformation,
         interactionSource = interaction, decorationBox = decoration,
     )
@@ -144,7 +152,7 @@ fun VeloTextField(
 private fun FieldFrame(
     empty: Boolean, modifier: Modifier, placeholder: String, label: String?, error: String?, icon: Painter?, trailing: (@Composable () -> Unit)?,
     help: String?, mono: Boolean, tagPrefix: String?, minHeight: Dp, iconGap: Dp, inputModifier: Modifier,
-    trailingUsesInsets: Boolean = false, compactHint: String? = null,
+    trailingUsesInsets: Boolean = false, compactHint: String? = null, errorAsLabel: Boolean = false, enabled: Boolean = true,
     input: @Composable (TextStyle, Brush, MutableInteractionSource, Modifier, @Composable (@Composable () -> Unit) -> Unit) -> Unit,
 ) {
     val c = VeloTheme.surface
@@ -162,10 +170,18 @@ private fun FieldFrame(
     fun Modifier.part(name: String) = if (tagPrefix != null) testTag("$tagPrefix-$name") else this
     Column(modifier.part("field"), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6)) {
         // The input says the label itself ([fieldDescription]): drawn text only, so it is not read twice.
-        if (label != null) Text(label, Modifier.padding(start = VeloTheme.space.s4).clearAndSetSemantics {}, style = type.caption, color = c.secondary)
+        // A reason said as the label is drawn text only as well: the input carries it for a screen reader.
+        if (label != null) Text(
+            if (errorAsLabel) error ?: label else label, Modifier.padding(start = VeloTheme.space.s4).clearAndSetSemantics {},
+            style = type.caption, color = if (errorAsLabel and (error != null)) c.dangerText else c.secondary,
+        )
         input(
-            textStyle.copy(color = c.onGlass), SolidColor(focusColor), interaction,
-            Modifier.fillMaxWidth().semantics { description?.let { contentDescription = it } },
+            textStyle.copy(color = if (enabled) c.onGlass else c.disabled), SolidColor(focusColor), interaction,
+            Modifier.fillMaxWidth().semantics {
+                description?.let { contentDescription = it }
+                // A reason said elsewhere reaches a screen reader with the field itself.
+                if (errorAsLabel) error?.let { this.error(it) }
+            },
         ) { field ->
             val bare = icon == null && trailing == null
             val trailingOutset = if (trailingUsesInsets) VeloTheme.sizes.cellInset else 0.dp
@@ -195,12 +211,13 @@ private fun FieldFrame(
                 }
             }
         }
-        val note = error ?: help
+        val said = error != null && !errorAsLabel
+        val note = if (said) error else help
         if (note != null) Text(
             note,
-            Modifier.fillMaxWidth().part(if (error != null) "error" else "help").padding(horizontal = VeloTheme.medium(if (error != null) 6.dp else 4.dp))
-                .then(if (error != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
-            style = type.caption.paragraph(1.45.em), color = if (error != null) c.dangerText else c.secondary,
+            Modifier.fillMaxWidth().part(if (said) "error" else "help").padding(horizontal = VeloTheme.medium(if (said) 6.dp else 4.dp))
+                .then(if (said) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+            style = type.caption.paragraph(1.45.em), color = if (said) c.dangerText else c.secondary,
         )
     }
 }

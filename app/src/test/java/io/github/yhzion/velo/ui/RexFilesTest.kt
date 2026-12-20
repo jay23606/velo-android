@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -20,8 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
@@ -177,6 +180,21 @@ class RexFilesTest {
         outputStream().use { it.write(ByteArray(size) { (it % 251).toByte() }) }
     }
 
+    /** Whether the label row above a field's input is drawn in the red: the row between the field's top and its input. */
+    private fun redAboveInput(tag: String): Boolean {
+        val field = compose.onNodeWithTag("$tag-field", useUnmergedTree = true)
+        val whole = field.getBoundsInRoot()
+        val input = compose.onNodeWithTag("$tag-input", useUnmergedTree = true).getBoundsInRoot()
+        val image = field.captureToImage()
+        val px = image.toPixelMap()
+        val rows = ((input.top - whole.top).value * image.width / (whole.right - whole.left).value).toInt()
+        for (y in 0 until rows) for (x in 0 until image.width) {
+            val c = px[x, y]
+            if (c.red - c.green > 0.15f) return true
+        }
+        return false
+    }
+
     @Test
     fun aReceivePathWhoseStepsResolveSomewhereElseIsRefusedHoweverSafeItsNameIs() {
         for (path in listOf(
@@ -252,6 +270,12 @@ class RexFilesTest {
         if ("\"send\":true" in catalog) waitFor("Send to Remote…")
         if ("\"receive\":true" in catalog) waitFor("Save to This Device…")
     }
+
+    /** The input of the field whose parts the tag prefix [tag] names: switched off, so that it takes no input. */
+    private fun fieldOff(tag: String) = compose.onNode(
+        hasAnyAncestor(hasTestTag("$tag-field")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled),
+        useUnmergedTree = true,
+    )
 
     private fun waitFor(text: String) {
         compose.waitUntil(10_000) {
@@ -402,24 +426,39 @@ class RexFilesTest {
     }
 
     @Test
-    fun aSendFolderThatIsNotAllowedSaysWhyOnceUnderTheField() {
+    fun aSendFolderThatIsNotAllowedSaysWhyOnceInPlaceOfItsLabel() {
         open("""{"send":true}""", safeFolder = true)
         openPanel("Send to Remote…")
         pickFile("notes".byteInputStream())
-        compose.onNode(hasSetTextAction()).performTextInput("/tmp/")
-        waitFor("Omit the trailing slash.")
+        val field = compose.onNode(hasSetTextAction())
+        assertFalse("nothing is wrong with an empty folder", redAboveInput("send-folder"))
+        field.performTextInput("/tmp/")
+        compose.waitForIdle()
+        // The field's own label says why, in the red, and nothing else on the page does. A screen reader gets the
+        // same reason from the field.
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Omit the trailing slash."))
+        assertTrue("the label is drawn in the red", redAboveInput("send-folder"))
+        compose.onAllNodesWithText("Omit the trailing slash.").assertCountEquals(0)
         compose.onNodeWithText("Send").assertIsNotEnabled()
-        // Once, under the field: said above it as well, a short screen with the keyboard open shows the copy
-        // and hides the field's.
-        compose.onAllNodesWithText("Omit the trailing slash.").assertCountEquals(1)
-        assertTrue(
-            "the reason is under the field",
-            compose.onNodeWithText("Omit the trailing slash.").getBoundsInRoot().top >
-                    compose.onNode(hasSetTextAction()).getBoundsInRoot().bottom
-        )
-        compose.onNode(hasSetTextAction()).performTextReplacement("/tmp")
+        field.performTextReplacement("/tmp")
         waitFor("Destination: /tmp/notes.txt")
         compose.onNodeWithText("Send").assertIsEnabled()
+        field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        assertFalse("the label is the label again", redAboveInput("send-folder"))
+    }
+
+    @Test
+    fun aRefusedFolderOnAServerThatCannotPromiseANameIsNamedAndNotTheApproval() {
+        open("""{"send":true}""")
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("/tmp/")
+        compose.waitForIdle()
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Omit the trailing slash."))
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        // The approval waits behind an allowed folder. Named here, it would point at a control this page does not show.
+        compose.onAllNodesWithText("Allow replacement before you send.").assertCountEquals(0)
     }
 
     @Test
@@ -431,6 +470,11 @@ class RexFilesTest {
         waitFor("Destination: /tmp/notes.txt")
         compose.onNodeWithText("Send").assertIsNotEnabled()
         waitFor("Allow replacement before you send.")
+        assertTrue(
+            "said above the field",
+            compose.onNodeWithText("Allow replacement before you send.").getBoundsInRoot().bottom <=
+                    compose.onNodeWithTag("send-folder-field", useUnmergedTree = true).getBoundsInRoot().top
+        )
         compose.onNodeWithText("Allow replacement…").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -504,7 +548,7 @@ class RexFilesTest {
     }
 
     @Test
-    fun aReplacedScopeDropsTheSendItemAndApprovalAndTypingKeepsItsMessage() {
+    fun aReplacedScopeDropsTheSendItemAndApprovalAndItsFieldTakesNoTyping() {
         open("""{"send":true}""")
         openPanel("Send to Remote…")
         pickFile("notes".byteInputStream())
@@ -515,6 +559,14 @@ class RexFilesTest {
         ShadowVeloCore.rexScope = 20L
         compose.onNodeWithText("Replace").performClick()
         waitFor("connection changed")
+        // The page says so first, once, above its field: no message is left under it.
+        val said = compose.onAllNodesWithText("The connection changed. Open Rex Blocks again.", substring = true)
+        said.assertCountEquals(1)
+        assertTrue(
+            "said above the field",
+            said[0].getBoundsInRoot().bottom <=
+                    compose.onNodeWithTag("send-folder-field", useUnmergedTree = true).getBoundsInRoot().top
+        )
         assertEquals(
             0,
             compose.onAllNodesWithText("notes.txt", substring = true)
@@ -527,9 +579,38 @@ class RexFilesTest {
         )
         compose.onNodeWithText("Send").assertIsNotEnabled()
         compose.onNodeWithText("Back").assertIsEnabled()
-        compose.onNode(hasSetTextAction()).performTextInput("x")
-        compose.waitForIdle()
+        // The folder is still there to read. Nothing more can be typed into it: it could not be sent.
+        fieldOff("send-folder").assertExists()
         waitFor("connection changed")
+    }
+
+    @Test
+    fun aScopeReplacedWhileTheAppIsAwayEndsTheSendOnReturnWithoutATap() {
+        open("""{"send":true}""")
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        compose.onNode(hasSetTextAction()).performTextInput("/tmp")
+        waitFor("Destination: /tmp/notes.txt")
+        // The person leaves the app with a file chosen and a folder typed, and the remote replaces its
+        // blocks meanwhile.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ShadowVeloCore.rexScope = 20L
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitFor("connection changed")
+        // Back on the page, with no tap, it says so first: the item, its destination and the approval are
+        // gone, and nothing can be chosen or typed.
+        compose.onAllNodesWithText("notes.txt", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Choose file…").assertIsNotEnabled()
+        compose.onNodeWithText("Choose folder…").assertIsNotEnabled()
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        fieldOff("send-folder").assertExists()
+        val said = compose.onAllNodesWithText("The connection changed. Open Rex Blocks again.", substring = true)
+        said.assertCountEquals(1)
+        assertTrue(
+            "said above the field",
+            said[0].getBoundsInRoot().bottom <=
+                    compose.onNodeWithTag("send-folder-field", useUnmergedTree = true).getBoundsInRoot().top
+        )
     }
 
     @Test
@@ -549,14 +630,14 @@ class RexFilesTest {
     }
 
     @Test
-    fun aReceivePathThatIsNotAllowedSaysItsTrueReasonOnceUnderTheField() {
+    fun aReceivePathThatIsNotAllowedSaysItsTrueReasonOnceInPlaceOfItsLabel() {
         open("""{"receive":true}""")
         openPanel("Save to This Device…")
         val field = compose.onNode(hasSetTextAction())
         val cases = listOf(
-            "/" to "Choose a file or folder inside /.",
-            "~" to "Choose a file or folder inside your home.",
-            "~/" to "Choose a file or folder inside your home.",
+            "/" to "Add the name of a file or folder after the slash.",
+            "~" to "Add the name of a file or folder in your home.",
+            "~/" to "Add the name of a file or folder in your home.",
             "/dir/../a" to "Remove the . or .. steps from the path.",
             "/reports/" to "Omit the trailing slash.",
             "/dir/*/file.txt" to "Remove * ? [ or \\ from the path.",
@@ -564,14 +645,16 @@ class RexFilesTest {
         )
         for ((path, reason) in cases) {
             field.performTextReplacement(path)
-            waitFor(reason)
+            compose.waitForIdle()
+            field.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, reason))
+            assertTrue(path, redAboveInput("receive-path"))
+            compose.onAllNodesWithText(reason).assertCountEquals(0)
             compose.onNodeWithText("Receive").assertIsNotEnabled()
-            compose.onAllNodesWithText(reason).assertCountEquals(1)
-            assertTrue(
-                path,
-                compose.onNodeWithText(reason).getBoundsInRoot().top > field.getBoundsInRoot().bottom
-            )
         }
+        field.performTextReplacement("/tmp/notes.txt")
+        compose.waitForIdle()
+        field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        assertFalse(redAboveInput("receive-path"))
     }
 
     @Test
@@ -598,23 +681,40 @@ class RexFilesTest {
         ShadowVeloCore.rexScope = 20L
         compose.onNodeWithText("Save as…").performClick()
         waitFor("connection changed")
+        // The page says so first, above its field, and the step before is no longer suggested.
+        val said = compose.onAllNodesWithText("The connection changed. Open Rex Blocks again.", substring = true)
+        said.assertCountEquals(1)
+        assertTrue(
+            "said first",
+            said[0].getBoundsInRoot().bottom <=
+                    compose.onNodeWithText("Rex sends a .tar archive", substring = true).getBoundsInRoot().top
+        )
+        compose.onAllNodesWithText("Choose where to save", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Save as…").assertIsNotEnabled()
         compose.onNodeWithText("Back").assertIsEnabled()
         assertEquals("the archive goes only when the panel does", 1, archives())
     }
 
     @Test
-    fun aReceiveFieldTypedAfterItsScopeWasReplacedKeepsTheMessage() {
+    fun aReceiveFieldOnAReplacedScopeTakesNoTypingAndKeepsItsReason() {
         open("""{"receive":true}""")
         openPanel("Save to This Device…")
         compose.onNode(hasSetTextAction()).performTextInput("~/notes.txt")
         ShadowVeloCore.rexScope = 20L
         compose.onNodeWithText("Receive").performClick()
         waitFor("connection changed")
-        compose.onNode(hasSetTextAction()).performTextInput("x")
         compose.waitForIdle()
-        waitFor("connection changed")
+        // The path is still there to read, its field takes nothing more, and the reason stays first.
+        compose.onNodeWithText("~/notes.txt").assertExists()
+        fieldOff("receive-path").assertExists()
         compose.onNodeWithText("Receive").assertIsNotEnabled()
+        val said = compose.onAllNodesWithText("The connection changed. Open Rex Blocks again.", substring = true)
+        said.assertCountEquals(1)
+        assertTrue(
+            "said above the field",
+            said[0].getBoundsInRoot().bottom <=
+                    compose.onNodeWithTag("receive-path-field", useUnmergedTree = true).getBoundsInRoot().top
+        )
     }
 
     @Test
@@ -800,6 +900,10 @@ class RexFilesTest {
         compose.onNodeWithText("Receive").performClick()
         waitFor("connection changed")
         compose.runOnIdle { }
+        // The path is still there to read, and its field takes nothing more.
+        compose.onNodeWithText("~/notes.txt").assertExists()
+        fieldOff("receive-path").assertExists()
+        compose.onNodeWithText("Receive").assertIsNotEnabled()
         assertTrue(ShadowVeloCore.rexRuns.none { "receive" in it.third })
         assertEquals(0, archives())
     }

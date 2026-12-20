@@ -145,6 +145,10 @@ class ShadowVeloCore {
         @Volatile
         var rexHold: ((String, String) -> Boolean)? = null
 
+        /** What a held run answers once it is stopped: null (the default), as a worker stopped here does. */
+        @Volatile
+        var rexHeldReply: String? = null
+
         /** What `blockStatus` answers for a running token, as the core's JSON does; null (the default) answers nothing. */
         @Volatile
         var rexStatus: ((Long) -> String?)? = null
@@ -178,7 +182,7 @@ class ShadowVeloCore {
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                     }
-                    null
+                    rexHeldReply
                 } else rexReply?.invoke(session, request)
             } finally {
                 rexHolds.remove(token)
@@ -233,6 +237,7 @@ class ShadowVeloCore {
             rexHolds.values.forEach { it.countDown() }
             rexReply = null
             rexHold = null
+            rexHeldReply = null
             rexStatus = null
             rexScope = 10L
             rexStepAnswer = { _, _, _ -> true }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +41,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 
-private const val limits = "One file or folder, up to 256 items and 8 MiB including archive headers."
+private const val limits = "One file or folder, up to 256 items and 8 MiB in all."
 
 private val answerJson = Json { ignoreUnknownKeys = true }
 
@@ -55,7 +56,7 @@ internal fun sentFolder(answer: String, typed: String): String {
     return path.substringBeforeLast('/').ifEmpty { "/" }
 }
 
-/** Why a send folder is refused, as the field says it; null when it may be used (an empty folder is not yet an error). */
+/** Why a send folder is refused, as its field says it in place of its label; null when it may be used (an empty folder is not yet an error). */
 internal fun sendFolderProblem(folder: String): String? {
     if (folder.isEmpty()) return null
     if (!folder.startsWith('/')) return "Enter an absolute folder path."
@@ -82,13 +83,15 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
         onDispose { disposed.set(true) }
     }
     // A scope replaced while this dialog is open ends its work: the item and any approval go, and the
-    // reason stays when the person types.
+    // page's first line says why. Nothing is left under it.
     fun scopeGone() {
         panel.replaced.value = true
         archive = null
         replace = false
-        action.message = rexFailure("TargetChanged")
+        action.message = null
     }
+    // Found on return from the background, not only by a tap: the same ends the work.
+    LaunchedEffect(replaced) { if (replaced) scopeGone() }
 
     fun openPicker(launch: () -> Unit) {
         try {
@@ -166,6 +169,7 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
         }, text = panel.target, cancelText = "Back", focusCancel = true, destructive = replace || action.running,
         confirmEnabled = action.running || (!replaced && item != null && valid && !reading && (safe || replace))
     ) {
+        if (replaced) BlockNote(rexFailure("TargetChanged"))
         if (!action.running) {
             // The two choices are buttons: they are the step a person takes first, and Send waits for it. Side by
             // side where both names keep one line, one under the other on a narrower dialog. Side by side, both
@@ -178,13 +182,13 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
             if (reading) BlockNote("Reading…")
             if (item != null) BlockNote("${item.name} · ${item.entries} items · ${item.size} bytes")
             // Send waits for an item, a folder and, on a server that cannot promise a new name, an approval. The
-            // line names what is missing, above the field: with the keyboard open, that is the part of the dialog
-            // that stays in view. A folder that is refused says why under the field, once.
+            // line names what is missing, above the field: with the keyboard open, that is the part of the
+            // dialog that stays in view. A folder that is refused is named by the field, in place of its label.
             if (!reading && !replaced) when {
                 item == null && folder.isEmpty() -> BlockNote("Choose a file or folder, then enter the remote folder.")
                 item == null -> BlockNote("Choose a file or folder to send.")
                 folder.isEmpty() -> BlockNote("Enter the remote folder to send to.")
-                !safe && !replace -> BlockNote("Allow replacement before you send.")
+                valid && !safe && !replace -> BlockNote("Allow replacement before you send.")
             }
             // The field shows no example path: on the phone it read as a value already typed, beside a disabled Send.
             VeloTextField(
@@ -197,7 +201,11 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                     } else scopeGone()
                 },
                 label = "Remote folder",
-                error = folderProblem
+                error = folderProblem,
+                errorAsLabel = true,
+                // What is typed on a replaced page could not be sent: the field takes none.
+                enabled = !replaced,
+                tagPrefix = "send-folder"
             )
             if (item != null && valid) {
                 BlockNote("Destination: ${folder.trimEnd('/')}/${item.name}")
@@ -205,13 +213,14 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                 MenuItem(
                     if (replace) "Don't replace files" else "Allow replacement…",
                     { replace = !replace },
+                    enabled = !replaced,
                     destructive = !replace,
                     note = if (replace) "Matching files will be replaced." else "Existing files are protected."
                 )
             }
             BlockNote(limits)
         } else BlockNote("Sending ${item?.name} to $folder…")
-        action.message?.let { BlockNote(it) }
+        action.message?.takeIf { !replaced }?.let { BlockNote(it) }
     }
 }
 
@@ -240,14 +249,14 @@ internal fun SendChoices(
     }
 }
 
-/** Why a receive path is refused, as the field says it; null when it may be used (an empty path is not yet an error). */
+/** Why a receive path is refused, as its field says it in place of its label; null when it may be used (an empty path is not yet an error). */
 internal fun receiveProblem(path: String): String? {
     if (path.isEmpty()) return null
     if (!(path.startsWith('/') || path == "~" || path.startsWith("~/"))) return "Enter one path starting with / or ~."
     if (path.any { it.isISOControl() }) return "Remove control characters from the path."
     if (path.toByteArray().size > 4096) return "The path is too long."
-    if (path == "/") return "Choose a file or folder inside /."
-    if (path == "~" || path == "~/") return "Choose a file or folder inside your home."
+    if (path == "/") return "Add the name of a file or folder after the slash."
+    if (path == "~" || path == "~/") return "Add the name of a file or folder in your home."
     if (path.endsWith('/')) return "Omit the trailing slash."
     if (path.any { it in "*?[\\" }) return "Remove * ? [ or \\ from the path."
     if (path.split('/').any { it == "." || it == ".." }) return "Remove the . or .. steps from the path."
@@ -312,12 +321,14 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
             pending?.delete()
         }
     }
-    // A scope replaced while this dialog is open ends its work: nothing starts or opens, the archive
-    // stays until the panel goes, and the reason stays when the person types.
+    // A scope replaced while this dialog is open ends its work: nothing starts or opens, and the archive
+    // stays until the panel goes. The page's first line says why.
     fun scopeGone() {
         panel.replaced.value = true
-        action.message = rexFailure("TargetChanged")
+        action.message = null
     }
+    // Found on return from the background, not only by a tap: the same ends the work.
+    LaunchedEffect(replaced) { if (replaced) scopeGone() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-tar")) { uri ->
         val file = pending
@@ -404,9 +415,10 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
         closesOnTapOutside = !saving,
         focusCancel = true
     ) {
+        if (replaced) BlockNote(rexFailure("TargetChanged"))
         if (pending == null && !action.running) {
             // Receive waits for one remote path. The line names what is missing, above the field, as Send does.
-            // A path that is refused says why under the field, once.
+            // A path that is refused is named by the field, in place of its label.
             if (!replaced && path.isEmpty()) BlockNote("Enter the remote file or folder to receive.")
             VeloTextField(
                 path,
@@ -415,10 +427,13 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
                     if (panel.usable() && !replaced) action.message = null else scopeGone()
                 },
                 label = "Remote file or folder",
-                error = pathProblem
+                error = pathProblem,
+                errorAsLabel = true,
+                enabled = !replaced,
+                tagPrefix = "receive-path"
             )
         } else BlockNote(path)
         BlockNote("Rex sends a .tar archive, even for a single file. Velo won't unpack it. $limits")
-        action.message?.let { BlockNote(it) }
+        action.message?.takeIf { !replaced }?.let { BlockNote(it) }
     }
 }

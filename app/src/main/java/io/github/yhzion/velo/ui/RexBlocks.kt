@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.Lifecycle
@@ -102,6 +103,9 @@ internal fun scopeReplaced(panel: RexPanel): Boolean {
         if (panel.expired()) panel.replaced.value = true
         onPauseOrDispose { }
     }
+    // The keys leave the page once its scope is replaced: what is typed in it can no longer run.
+    val focus = LocalFocusManager.current
+    LaunchedEffect(panel.replaced.value) { if (panel.replaced.value) focus.clearFocus() }
     return panel.replaced.value
 }
 
@@ -128,7 +132,7 @@ internal fun rexFailure(code: String?) = when (code) {
     "Unsupported", "NoHelper" -> "This server doesn't support that action."
     "BadPath", "BadFileName" -> "Check the remote path and file name."
     "FileExists" -> "That name is already in use. Nothing was replaced."
-    "TooLarge", "TooManyEntries", "FileTooLarge" -> "Choose up to 256 items and 8 MiB including the archive headers."
+    "TooLarge", "TooManyEntries", "FileTooLarge" -> "Choose up to 256 items and 8 MiB in all."
     "ServerRefused" -> "The server refused the request. Check the path, port or permissions."
     "Canceled" -> "Stopped."
     "Incomplete" -> "The remote sent an incomplete archive. Nothing was saved. Try again."
@@ -172,14 +176,18 @@ internal class RexAction(private val panel: RexPanel) {
             // answer, a permission answer or a server reply never moves to another scope.
             val stale = !panel.usable()
             val result = if (disposed || stopping || stale) null else answer
-            if (!disposed && !stopping) {
-                val reply = result?.let { runCatching { blockJson.decodeFromString<RexResult>(it) }.getOrNull() }
-                if (reply == null || reply.code != null || (action != "catalog" && reply.status !in listOf(
+            if (!disposed) {
+                val reply = answer?.let { runCatching { blockJson.decodeFromString<RexResult>(it) }.getOrNull() }
+                when {
+                    stale -> message = rexFailure("TargetChanged")
+                    !stopping && (reply == null || reply.code != null || (action != "catalog" && reply.status !in listOf(
                         "ok",
                         "saved"
                     ))
-                ) {
-                    message = if (stale) rexFailure("TargetChanged") else rexFailure(reply?.code)
+                ) -> message = rexFailure(reply?.code)
+                    // An audio stream that ended on this phone says so first. When another client holds its
+                    // block, the worker that ended the stream says so, and that is the reason shown.
+                    stopping && reply != null && (reply.code == "NotOwner" || reply.code == "Busy") -> message = rexFailure(reply.code)
                 }
             }
             // The caller also owns resources (e.g. a download descriptor) after disposal.
@@ -272,7 +280,7 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
         when (page) {
             Page.Blocks -> VeloDialog(
                 "Rex Blocks", ::close, "Refresh", ::refresh, cancelText = "Close", focusCancel = true,
-                text = panel.target, confirmEnabled = !load.running, modifier = Modifier.testTag("rex-blocks")
+                text = panel.target, confirmEnabled = !load.running && !replaced, modifier = Modifier.testTag("rex-blocks")
             ) {
                 if (options == null) BlockNote(load.message ?: "Checking this server…") else if (replaced) {
                     // The scope this dialog was opened on is gone although its session and link are not:
@@ -296,8 +304,16 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                     if (options.send || options.receive || options.guide || options.dial || options.listen || options.microphone || options.speaker) {
                         BlockNote("Session tools")
                         Column {
-                            if (options.send) MenuItem("Send to Remote…", { page = Page.Send })
-                            if (options.receive) MenuItem("Save to This Device…", { page = Page.Receive })
+                            if (options.send) MenuItem(
+                                "Send to Remote…",
+                                { page = Page.Send },
+                                note = "This phone to the remote"
+                            )
+                            if (options.receive) MenuItem(
+                                "Save to This Device…",
+                                { page = Page.Receive },
+                                note = "Remote to this phone"
+                            )
                             if (options.dial) MenuItem(
                                 ForwardPortCommand,
                                 {
@@ -321,7 +337,10 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                                     "Microphone".takeIf { options.microphone },
                                     "Speaker".takeIf { options.speaker }).joinToString(" · ")
                             )
-                            if (options.guide) MenuItem("Setup Guide", { page = Page.Guide })
+                            if (options.guide) MenuItem(
+                                "Setup Guide…", { page = Page.Guide },
+                                note = "Velo's five steps, shared with every viewer"
+                            )
                         }
                     } else if (!options.shell && !options.browser) BlockNote("This server didn't list any supported blocks.")
                     // A forward belongs to this phone and this remote, whatever session opened it. The
@@ -369,11 +388,14 @@ private fun BrowserPanel(panel: RexPanel, back: () -> Unit, close: () -> Unit) {
     }, text = panel.target, confirmEnabled = !replaced && valid && !action.running, cancelText = "Back") {
         if (replaced) BlockNote(rexFailure("TargetChanged"))
         VeloTextField(
-            folder, { if (!action.running) folder = it }, label = "Starting folder", placeholder = "Home folder",
-            error = if (valid) null else "Start with / or ~/ and omit the trailing slash.", tagPrefix = "browser-path"
+            folder, { if (!action.running && !replaced) folder = it }, label = "Starting folder", placeholder = "Home folder",
+            error = if (valid) null else "Start with / or ~/ and omit the trailing slash.",
+            // What is typed on a replaced page could not run: the field takes none.
+            enabled = !replaced,
+            tagPrefix = "browser-path"
         )
-        BlockNote(action.message?.takeIf { !replaced }
-            ?: "Use the arrow keys and Enter to browse. Rex sets the grid size.")
+        // The help says what to do. A page whose scope was replaced has nothing left to do on it.
+        if (!replaced) BlockNote(action.message ?: "Use the arrow keys and Enter to browse. Rex sets the grid size.")
     }
 }
 
@@ -436,9 +458,10 @@ private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
         back,
         if (last) "Done" else if (page == null) "Start over" else "Next",
         { if (last) back() else move(index + 1) },
-        // Done only leaves the guide; every step needs the scope it moves in.
+        // Done only leaves the guide; every step needs the scope it moves in. On a page whose scope was
+        // replaced, leaving is the way back to the list, as it is on the other pages.
         confirmEnabled = state.ready && (last || !replaced),
-        cancelText = "Close",
+        cancelText = if (replaced) "Back" else "Close",
         text = panel.target
     ) {
         if (replaced) BlockNote(rexFailure("TargetChanged"))
@@ -459,7 +482,8 @@ private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
                     kind = ButtonKind.Secondary
                 )
             } else BlockNote("Another client selected a step Velo doesn't recognize. Start over to show Velo's guide.")
-            BlockNote("Changing steps updates this guide for everyone viewing it.")
+            // A page whose scope was replaced can change no step: it does not say what changing one does.
+            if (!replaced) BlockNote("Changing steps updates this guide for everyone viewing it.")
         } else if (action.running) BlockNote("Reading the current step…")
         action.message?.takeIf { !replaced }?.let { BlockNote(it) }
     }
@@ -485,7 +509,7 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
         if (!action.running) {
             val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
             // Start waits for two ports. The line names every one that is missing, above the fields.
-            when {
+            if (!replaced) when {
                 remote.isEmpty() && phone.isEmpty() -> BlockNote("Enter the remote port and the port on this phone.")
                 remote.isEmpty() -> BlockNote("Enter the remote port.")
                 phone.isEmpty() -> BlockNote("Enter the port on this phone.")
@@ -497,7 +521,9 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
                 Modifier.fillMaxWidth(),
                 label = "Remote port",
                 keyboardOptions = keyboard,
-                error = if (remote.isNotEmpty() && from == null) PortRangeText else null
+                error = if (remote.isNotEmpty() && from == null) PortRangeText else null,
+                enabled = !replaced,
+                tagPrefix = "reverse-remote"
             )
             VeloTextField(
                 phone,
@@ -505,7 +531,9 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
                 Modifier.fillMaxWidth(),
                 label = "Port on this phone",
                 keyboardOptions = keyboard,
-                error = if (phone.isNotEmpty() && to == null) PortRangeText else null
+                error = if (phone.isNotEmpty() && to == null) PortRangeText else null,
+                enabled = !replaced,
+                tagPrefix = "reverse-phone"
             )
             BlockNote("Any program on the remote can reach this phone port until you stop or leave this dialog. Only forward a service you trust.")
         } else if (action.status.ready) {

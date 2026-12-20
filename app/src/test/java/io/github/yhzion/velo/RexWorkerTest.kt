@@ -115,6 +115,35 @@ class RexWorkerTest {
         assertFalse(action.running)
     }
 
+    /**
+     * An audio stream that ended on this phone says so first, as the device that ended it does. The
+     * worker that ended the stream answers after it: when it names another client as holding the
+     * block, that is the reason shown. Any other answer leaves what was said, and a person's own
+     * Stop its own.
+     */
+    @Test
+    fun anotherClientHoldingTheBlockIsNamedAfterTheStreamEndedHere() {
+        val conn = connected()
+        ShadowVeloCore.rexHold = { _, request -> "\"action\":\"speaker\"" in request }
+        for ((code, reason, shown) in listOf(
+            Triple("NotOwner", "Speaker stream ended.", rexFailure("NotOwner")),
+            Triple("EventsLost", "Speaker stream ended.", "Speaker stream ended."),
+            Triple(null, "Speaker stream ended.", "Speaker stream ended."),
+            Triple("Canceled", "Stopped.", "Stopped.")
+        )) {
+            ShadowVeloCore.rexHeldReply = code?.let { """{"status":"error","code":"$it"}""" }
+            val action = RexAction(RexPanel(conn, "s", "Laptop") { true })
+            action.start("speaker")
+            await { ShadowVeloCore.rexRunning.size == 1 }
+            // The device on this phone saw its stream end, and said so, before the worker answered.
+            action.stop(reason)
+            assertEquals(reason, action.message)
+            await { !action.running }
+            assertEquals(shown, action.message)
+            ShadowVeloCore.rexRunning.clear()
+        }
+    }
+
     @Test
     fun aWorkerStillStartsAfterOneThatCouldNot() {
         val conn = connected()

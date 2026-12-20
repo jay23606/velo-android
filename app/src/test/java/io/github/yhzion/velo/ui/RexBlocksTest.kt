@@ -363,12 +363,28 @@ class RexBlocksTest {
             ForwardPortCommand,
             "Reverse Forward…",
             "Rex Audio…",
-            "Setup Guide"
+            "Setup Guide…"
         )) {
             compose.onNodeWithText(label).assertDoesNotExist()
         }
         compose.onNodeWithText("Session tools").assertDoesNotExist()
         compose.onNodeWithText("This server didn't list any supported blocks.").assertDoesNotExist()
+    }
+
+    @Test
+    fun everyToolNamesItsWayAndTheGuideNamesItsSteps() {
+        val shell = "block:shell"
+        open(
+            """{"shell":true,"browser":true,"send":true,"receive":true,"dial":true,"listen":true,"microphone":true,"speaker":true,"guide":true}""",
+            shown = uiState(focused = shell, blocks = mapOf(shell to BlockInfo()))
+        )
+        waitFor("Setup Guide…")
+        // A send and a forward each say which way things go, in the same words. A guide opens a dialog,
+        // as every item that opens one does, and says what it is.
+        compose.onAllNodesWithText("This phone to the remote", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithText("Remote to this phone", useUnmergedTree = true).assertCountEquals(2)
+        compose.onNodeWithText("Velo's five steps, shared with every viewer", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Setup Guide", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -381,7 +397,7 @@ class RexBlocksTest {
             ForwardPortCommand,
             "Reverse Forward…",
             "Rex Audio…",
-            "Setup Guide"
+            "Setup Guide…"
         )) {
             compose.onNodeWithText(label).assertDoesNotExist()
         }
@@ -402,6 +418,8 @@ class RexBlocksTest {
         assertEquals(0, closed)
         assertEquals(1, asks.size)
         compose.onNodeWithText(ForwardPortCommand).assertDoesNotExist()
+        // Nothing can act on the old blocks: the list is not asked for again either.
+        compose.onNodeWithText("Refresh").assertIsNotEnabled()
         compose.onNodeWithText("Refresh").performClick()
         waitFor("connection changed")
         assertEquals(1, asks.size)
@@ -456,7 +474,7 @@ class RexBlocksTest {
         open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
         waitFor("Setup Guide")
         ShadowVeloCore.rexStatus = { _ -> """{"ready":true,"generation":7,"step":"mystery"}""" }
-        compose.onNodeWithText("Setup Guide").performScrollTo().performClick()
+        compose.onNodeWithText("Setup Guide…").performScrollTo().performClick()
         waitFor("Another client selected a step Velo doesn't recognize")
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -482,7 +500,7 @@ class RexBlocksTest {
         open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
         waitFor("Setup Guide")
         ShadowVeloCore.rexStatus = { _ -> """{"ready":true,"generation":4,"step":"tabs"}""" }
-        compose.onNodeWithText("Setup Guide").performScrollTo().performClick()
+        compose.onNodeWithText("Setup Guide…").performScrollTo().performClick()
         waitFor("2 of 5 · Use your existing session")
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -493,7 +511,10 @@ class RexBlocksTest {
         waitFor("connection changed")
         compose.waitForIdle()
         assertTrue(ShadowVeloCore.rexSteps.isEmpty())
-        compose.onNodeWithText("Close").performClick()
+        // Leaving is the way back to the list, as on the other pages, and no step can be changed from here.
+        compose.onNodeWithText("Close").assertDoesNotExist()
+        compose.onAllNodesWithText("Changing steps updates this guide for everyone viewing it.").assertCountEquals(0)
+        compose.onNodeWithText("Back").performClick()
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
             ShadowVeloCore.rexRuns.size == 2 && ShadowVeloCore.rexRunning.isEmpty()
@@ -505,7 +526,7 @@ class RexBlocksTest {
         open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
         waitFor("Setup Guide")
         ShadowVeloCore.rexStatus = { _ -> """{"ready":true,"generation":4,"step":"tabs"}""" }
-        compose.onNodeWithText("Setup Guide").performScrollTo().performClick()
+        compose.onNodeWithText("Setup Guide…").performScrollTo().performClick()
         waitFor("2 of 5 · Use your existing session")
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -561,8 +582,10 @@ class RexBlocksTest {
         ShadowVeloCore.rexScope = 20L
         compose.onNodeWithText("Start").performClick()
         waitFor("connection changed")
-        // The ports are still typed, but they no longer look as if Start could run them.
+        // The ports are still there to read, but the fields take nothing more and Start could not run them.
         compose.onNodeWithText("Start").assertIsNotEnabled()
+        fieldOff("reverse-remote").assertCountEquals(1)
+        fieldOff("reverse-phone").assertCountEquals(1)
         compose.onAllNodesWithText("Remote 127.0.0.1:8080 → phone 127.0.0.1:9090").assertCountEquals(0)
         assertSaidFirst(
             rexFailure("TargetChanged"),
@@ -602,13 +625,42 @@ class RexBlocksTest {
         waitFor("File Browser…")
         compose.onNodeWithText("File Browser…").performScrollTo().performClick()
         compose.onNodeWithText("Open").assertIsEnabled()
+        fieldOff("browser-path").assertCountEquals(0)
         // The remote replaced its blocks while the page was open, and nothing has redrawn it.
         ShadowVeloCore.rexScope = 20L
         compose.onNodeWithText("Open").performClick()
         waitFor("connection changed")
         compose.onNodeWithText("Open").assertIsNotEnabled()
-        assertSaidFirst(rexFailure("TargetChanged"), "Use the arrow keys and Enter to browse. Rex sets the grid size.")
+        // What is typed here could not open anything: the field takes none.
+        fieldOff("browser-path").assertCountEquals(1)
+        // The page says so first, and no longer explains a step that cannot be started on it.
+        assertTrue(
+            "said first",
+            compose.onNodeWithText(rexFailure("TargetChanged")).getBoundsInRoot().bottom <=
+                    compose.onNodeWithTag("browser-path-input", useUnmergedTree = true).getBoundsInRoot().top
+        )
+        compose.onAllNodesWithText("Use the arrow keys and Enter to browse. Rex sets the grid size.")
+            .assertCountEquals(0)
         assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun aReverseForwardOnAReplacedScopeSaysOnlyThat() {
+        open("""{"listen":true}""")
+        waitFor("Reverse Forward…")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        compose.onAllNodesWithText("Enter the remote port and the port on this phone.")[0].assertExists()
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText("Back").performClick()
+        waitFor("Rex Blocks")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        waitFor("connection changed")
+        // What is missing no longer matters: nothing can be started on this page.
+        compose.onAllNodesWithText("Enter the remote port and the port on this phone.").assertCountEquals(0)
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+        compose.onNodeWithText("Back").assertIsEnabled()
+        fieldOff("reverse-remote").assertCountEquals(1)
+        fieldOff("reverse-phone").assertCountEquals(1)
     }
 
     @Test
@@ -617,7 +669,7 @@ class RexBlocksTest {
         open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
         waitFor("Setup Guide")
         ShadowVeloCore.rexStatus = { _ -> looks++; """{"ready":true,"generation":4,"step":"tabs"}""" }
-        compose.onNodeWithText("Setup Guide").performScrollTo().performClick()
+        compose.onNodeWithText("Setup Guide…").performScrollTo().performClick()
         waitFor("2 of 5 · Use your existing session")
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -643,7 +695,9 @@ class RexBlocksTest {
         } finally {
             compose.mainClock.autoAdvance = true
         }
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Close").assertDoesNotExist()
+        compose.onAllNodesWithText("Changing steps updates this guide for everyone viewing it.").assertCountEquals(0)
+        compose.onNodeWithText("Back").performClick()
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
             ShadowVeloCore.rexRuns.size == 2 && ShadowVeloCore.rexRunning.isEmpty()
@@ -668,10 +722,10 @@ class RexBlocksTest {
         // Granted, and worth nothing on this scope: it is said to be replaced first, and Start stays off.
         compose.onNodeWithText("Start microphone").assertIsNotEnabled()
         compose.onAllNodesWithText("Permission granted", substring = true).assertCountEquals(0)
+        // Nothing is sent from this page, so the warning about what is sent is not made here.
+        compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true).assertCountEquals(0)
         assertSaidFirst(
-            rexFailure("TargetChanged"),
-            "Audio runs only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send."
-        )
+            rexFailure("TargetChanged"), "Start microphone")
         assertEquals(1, asks.size)
     }
 
@@ -688,10 +742,9 @@ class RexBlocksTest {
         ShadowVeloCore.rexScope = 20L
         waitFor("connection changed")
         compose.onNodeWithText("Start speaker").assertIsNotEnabled()
+        compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true).assertCountEquals(0)
         assertSaidFirst(
-            rexFailure("TargetChanged"),
-            "Audio runs only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send."
-        )
+            rexFailure("TargetChanged"), "Start speaker")
         compose.onNodeWithText("Back").performClick()
         waitFor("Rex Blocks")
         compose.waitUntil(5000) {
@@ -705,6 +758,12 @@ class RexBlocksTest {
     private lateinit var activity: Activity
     private tailrec fun Context.activity(): Activity =
         this as? Activity ?: (this as ContextWrapper).baseContext.activity()
+
+    /** The parts of the field whose tag prefix [tag] is given that are switched off, so that they take no input. */
+    private fun fieldOff(tag: String) = compose.onAllNodes(
+        hasAnyAncestor(hasTestTag("$tag-field")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled),
+        useUnmergedTree = true,
+    )
 
     /** The words that are drawn, in the order a reader meets them from the top. */
     private fun words() =

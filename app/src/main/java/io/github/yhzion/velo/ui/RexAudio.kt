@@ -58,6 +58,8 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, back: () -> Unit) 
         confirmEnabled = mic.running || speaker.running, focusCancel = true
     ) {
         if (replaced) BlockNote(rexFailure("TargetChanged"))
+        // The warning is about what a person sends from this page. One whose scope was replaced sends nothing.
+        if (!replaced)
         BlockNote("Audio runs only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send.")
         if (options.microphone) AudioControl(panel, mic, true, replaced, !asking) {
             if (!context.canRecord()) {
