@@ -208,6 +208,23 @@ class RexBlocksTest {
     }
 
     @Test
+    fun aReverseForwardWithNoPortsSaysWhatIsMissing() {
+        open("""{"listen":true}""")
+        waitFor("Reverse Forward…")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        waitFor("Enter the remote port.")
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+        val ports = compose.onAllNodes(hasSetTextAction())
+        ports[0].performTextInput("8080")
+        waitFor("Enter the port on this phone.")
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+        ports[1].performTextInput("9090")
+        compose.onAllNodesWithText("Enter the port on this phone.").assertCountEquals(0)
+        compose.onAllNodesWithText("Enter the remote port.").assertCountEquals(0)
+        compose.onNodeWithText("Start").assertIsEnabled()
+    }
+
+    @Test
     fun aSingleDownloadNeverExpandsAGlobOrNamesTheRoot() {
         for (path in listOf(
             "/",
