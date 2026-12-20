@@ -92,9 +92,6 @@ import kotlinx.coroutines.delay
 // rows, a switch, a slider, a segmented control, a menu button and a key that is chosen or not.
 // Each reads the colours of the surface it is on; a number in a comment is the board's, at Medium.
 
-/** The knob of a switch that is on: white (Controls board). */
-private val Knob = Color.White
-
 /** The shade under a knob, so that it stands off a light track (Controls board: 0 1px 2px black at 40 %). */
 private val KnobShade = Color(0x40000000)
 
@@ -433,9 +430,8 @@ fun ActionRow(
 }
 
 /**
- * A switch, drawn only: the row it is in takes the tap and says the state ([SwitchRow]). On,
- * its track is the accent and its knob white; off, the selected glass and a grey knob; when it
- * cannot be used, plain glass and the disabled grey (Controls board).
+ * A switch, drawn only: the row takes the tap and says the state ([SwitchRow]). The accent track uses
+ * [SurfaceColors.switchKnob]; the off track uses selected glass and a grey knob. A disabled switch uses plain glass.
  */
 @Composable
 fun VeloSwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true) {
@@ -450,7 +446,7 @@ fun VeloSwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean
             val radius = size.height / 2 - s.switchInset.toPx()
             val centre = Offset(size.height / 2 + on * (size.width - size.height), size.height / 2)
             if (enabled) drawCircle(KnobShade, radius, centre.copy(y = centre.y + density))
-            drawCircle(if (enabled) lerp(offKnob, Knob, on) else c.disabled, radius, centre)
+            drawCircle(if (enabled) lerp(offKnob, c.switchKnob, on) else c.disabled, radius, centre)
         },
     )
 }

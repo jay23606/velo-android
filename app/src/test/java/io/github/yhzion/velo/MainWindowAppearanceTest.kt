@@ -143,9 +143,11 @@ class MainWindowAppearanceTest {
         app.controller.release(this, forGood = true)
     }
 
-    private fun MainActivity.checkWindow(lightBars: Boolean, dark: Boolean = false) {
+    private fun MainActivity.checkWindow(
+        lightBars: Boolean, dark: Boolean = false,
+        fill: Int = (if (dark) VeloPalettes.dark else VeloPalettes.light).chrome.surface.toArgb(),
+    ) {
         val root = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-        val fill = (if (dark) VeloPalettes.dark else VeloPalettes.light).chrome.surface.toArgb()
         assertEquals(fill, (root.background as ColorDrawable).color)
         assertEquals(fill, (window.decorView.background as ColorDrawable).color)
         val bars = WindowCompat.getInsetsController(window, window.decorView)
@@ -202,9 +204,6 @@ class MainWindowAppearanceTest {
         val appearance = AppAppearance(AppColorScheme.Light, isDark = false)
         try {
             compose.onNodeWithTag("start-intro").assertExists()
-            // Off, the look of the slot reaches the marks over the panes and nothing else.
-            assertEquals(standard, fill())
-            settings.saveTintWithTheme(true)
             val tinted = appearance.rootColors(settings).chrome.surface.toArgb()
             assertTrue("the tint changes the chrome: $tinted", tinted != standard)
             assertEquals(tinted, fill())
@@ -244,8 +243,11 @@ class MainWindowAppearanceTest {
     fun aSwitchKeepsWindowFillAndBarsUntilThePicturesAreUpThenTellsTheCore() {
         SplashSeen.inProcess = true
         val harbor = terminalPresets.single { it.id == "harbor" }
-        assertTrue(host.settings.applyTerminalPalette(PaletteSlot.Light, terminalPresets.single { it.id == "paper" }))
+        val paper = terminalPresets.single { it.id == "paper" }
+        assertTrue(host.settings.applyTerminalPalette(PaletteSlot.Light, paper))
         assertTrue(host.settings.applyTerminalPalette(PaletteSlot.Dark, harbor))
+        val lightFill = AppAppearance(AppColorScheme.Light, isDark = false).rootColors(paper, tint = true).chrome.surface.toArgb()
+        val darkFill = DarkAppearance.rootColors(harbor, tint = true).chrome.surface.toArgb()
         host.addRemote("Workspace", "https://workspace.example.invalid")
         val core = ShadowVeloCore.starts.last()
         fun palettes() = ShadowVeloCore.commandsByCore[core].orEmpty().filter { "terminalPalette" in it }
@@ -254,7 +256,7 @@ class MainWindowAppearanceTest {
         try {
             val main = activity.get()
             compose.onNodeWithTag("screen-workspace").assertExists()
-            compose.runOnIdle { main.checkWindow(lightBars = true) }
+            compose.runOnIdle { main.checkWindow(lightBars = true, fill = lightFill) }
             compose.mainClock.autoAdvance = false
             ShadowVeloCore.commandsByCore.clear()
             // What the window and the core had when the old look was copied.
@@ -269,12 +271,12 @@ class MainWindowAppearanceTest {
             assertEquals(emptyList<String>(), palettes())
             repeat(20) { if (palettes().isEmpty()) frame() }
             assertEquals("the Light window was copied before the core heard anything",
-                listOf(VeloPalettes.light.chrome.surface.toArgb(), true, emptyList<String>()), atCopy)
+                listOf(lightFill, true, emptyList<String>()), atCopy)
             assertEquals(listOf("commit", "copy", "commit with pictures"), pictures.events)
             assertEquals("then the core hears the Dark slot's look once",
                 listOf("""{"op":"setting","key":"terminalPalette","value":${harbor.wire()}}"""), palettes())
             frame()
-            compose.runOnIdle { main.checkWindow(lightBars = false, dark = true) }
+            compose.runOnIdle { main.checkWindow(lightBars = false, fill = darkFill) }
             compose.mainClock.advanceTimeBy(AppearanceFadeMillis + 100)
             assertFalse(host.appearanceFade.active)
             assertEquals("and only once", 1, palettes().size)

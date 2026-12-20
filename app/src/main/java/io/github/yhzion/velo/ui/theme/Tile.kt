@@ -179,7 +179,7 @@ fun TabTile(
     stop: Boolean = false, progress: Int? = icon.progress, attentionScale: Float = 0f,
 ) {
     // A tile on a dark surface (the placement reads the surface's own luminance) keeps the dark rim, badge and progress colours.
-    val colors = if (configuration.darkSurface) VeloPalettes.dark.sheet else VeloTheme.colors.sheet
+    val colors = if (configuration.darkSurface) VeloPalettes.dark.sheet else VeloTheme.standardSheet
     val unit = VeloTheme.sizes.unit.value
     val s = size.value / unit
     val density = LocalDensity.current

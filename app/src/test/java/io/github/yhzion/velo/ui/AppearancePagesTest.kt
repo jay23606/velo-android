@@ -460,22 +460,25 @@ class AppearancePagesTest {
     @Test fun tintWithThemeSavesLocallyAndNamesServerColors() {
         show()
         val settings = fake.settings
-        assertEquals(false, settings.tintWithTheme)
+        assertTrue(settings.tintWithTheme)
         val row = "appearance-tint-with-theme-row"
         tag(row).performScrollTo().assertIsOff().assertIsNotEnabled()
         tag("appearance-tint-with-theme-label").assertTextEquals("Tint with theme")
         // A new installation has Server colors in both slots: the look has no colors to give, and the switch does not flip.
         tag("appearance-tint-with-theme-caption").assertTextEquals(TintServerColorsNote)
         tag(row).performClick().assertIsOff()
-        assertEquals(false, settings.tintWithTheme)
+        assertTrue(settings.tintWithTheme)
         // The row follows the slot of the appearance the app resolves to now: Dark, as a composition without one starts.
         assertTrue(settings.applyTerminalPalette(PaletteSlot.Light, terminalPresets.single { it.id == "linen" }))
         tag("appearance-tint-with-theme-caption").assertTextEquals(TintServerColorsNote)
         tag(row).assertIsOff().assertIsNotEnabled()
         assertTrue(settings.applyTerminalPalette(PaletteSlot.Dark, terminalPresets.single { it.id == "eclipse" }))
+        tag(row).assertIsOn().assertIsEnabled()
         tag("appearance-tint-with-theme-caption").assertTextEquals(TintCaption)
-        tag(row).performClick().assertIsOn().assertIsEnabled()
-        assertEquals(true, settings.tintWithTheme)
+        tag(row).performClick().assertIsOff()
+        assertFalse(settings.tintWithTheme)
+        tag(row).performClick().assertIsOn()
+        assertTrue(settings.tintWithTheme)
         assertTrue(pushes.isEmpty())
         assertTrue(settings.undoTerminalPalette(PaletteSlot.Dark))
         tag("appearance-tint-with-theme-caption").assertTextEquals(TintServerColorsNote)

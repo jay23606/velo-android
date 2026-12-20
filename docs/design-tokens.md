@@ -95,7 +95,7 @@ Light a group of its own with the sidebar's colours. Keycaps and terminal search
 independent of the app scheme; the key bar's strip is the chrome surface (#1157). The pane focus
 has a value for each appearance, because it is composited over the backdrop. The splash and the
 start screen keep the dark sidebar's colours in both. With Tint with theme on, `backdrop`, `sidebar`,
-`chrome` and `settingsNav` also take the colours of the terminal look of the appearance (Tint with theme, below).
+`chrome`, `sheet` and `settingsNav` take their tint from the terminal look of the current appearance.
 
 Ruling since 2026-12-19 (#1113): the workspace `backdrop` and `sidebar` follow the resolved
 appearance. Source: the [Rex for iOS changelog](https://www.superlogical.com/rex/changelog?platform=ios),
@@ -148,12 +148,11 @@ sidebar stayed dark in Light, because in every image, the light ones included, t
 predate build 1868.
 
 Tint with theme (#1115): [Settings › Interface › Appearance](settings-design.md#appearance) has a switch of that
-name, captioned "The sidebar and the workspace surfaces take the look’s tint.", kept on the phone and sent to no
-core. With it on, and a look applied to the appearance's slot (#1116), the workspace groups `backdrop`, `sidebar`,
-`chrome` and `settingsNav` (the sidebar's own column) are derived from the look. The sheet, the overlays, the
-terminal search payload and `markOnTerminal` stay as they are, and the keycaps keep their single look. It is on
-where a fresh install started the app and off after an update, so an existing installation's screen does not change
-unasked, and it follows the appearance the app resolves to now: the other appearance's slot is not consulted.
+name, captioned “Workspace and Settings take the look’s tint.” With a look applied to the appearance's slot (#1116),
+`backdrop`, `sidebar`, `chrome`, `settingsNav` and `sheet` take the tint. The Settings sheet includes the heading, pages,
+cards and compact category list. Child menus and dialogs, the terminal search payload, `markOnTerminal` and keycaps
+keep their own colours. Tint defaults to on when no choice was saved; a saved off choice survives an upgrade. The
+other appearance's slot is not consulted.
 
 The fills (`surface`, `selected`, `glass`, `glassSelected`, `raised`) and the hairline edges (`glassEdge`, `selectedEdge`)
 keep the lightness they have in the standard Light or Dark palette, so the steps between surfaces stay (the backdrop a
@@ -193,8 +192,9 @@ overview's rail discs) carries glyphs only, so nothing is asked of text or marks
 standard colour. `paneFocus` is whichever of chrome's and sidebar's accent reads better over the backdrop, at 70 % and
 strengthened, never past opaque, until it reaches 3:1 there. Server colors in the slot has nothing to take, so the
 standard Light or Dark tokens stay and the row says "Tint has no effect while this appearance uses Server colors."
-`TintTest` holds these floors for the four groups under the eight built-in looks and four saved ones, and that a light
-look leaves the workspace light and a dark one dark.
+The tinted sheet also keeps unselected labels readable on glass, error and focus rings at 3:1 on selected glass,
+and the enabled switch thumb readable against the accent. `TintTest` checks the five tinted groups with the eight
+built-in looks and four saved ones, and that a light look keeps the surfaces light and a dark one keeps them dark.
 
 Under the built-in looks with the switch on, measured by `TintTest.theBuiltInLooksMeasureAsDocumented`: Linen gives Light
 a `backdrop` surface of `#ECE4D6`, a `sidebar` surface of `#F3EBDD` and a `chrome` surface of `#F9F1E3`, with the text
