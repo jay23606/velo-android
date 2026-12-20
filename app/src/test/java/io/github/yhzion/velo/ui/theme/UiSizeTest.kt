@@ -17,8 +17,8 @@ class UiSizeTest {
         .filter { it.parameterCount == 0 && it.name.startsWith("get") && it.returnType == TextStyle::class.java }
         .associate { it.name to it.invoke(t) as TextStyle }
 
-    /** The tokens that are the same at every size: a line, a focus edge, a blur and a shadow. */
-    private val unscaled = setOf("getEdge", "getBlur", "getOverlayShadow", "getPaneFocus", "getFocusRing")
+    /** The tokens that stay fixed at every size: edges, blur and shadow. */
+    private val unscaled = setOf("getEdge", "getSelectionRing", "getBlur", "getOverlayShadow", "getPaneFocus", "getFocusRing")
 
     @Test fun aSavedChoiceComesBackAsItWasSaved() {
         for (size in UiSize.entries) assertEquals(size, UiSize.parse(size.saved))

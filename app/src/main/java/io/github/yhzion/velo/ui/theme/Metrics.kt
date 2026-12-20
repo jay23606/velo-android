@@ -197,6 +197,8 @@ class VeloSizes(
     val overlayShadow: Dp = 12.dp,
     /** The glass edge, a group's border and a divider (Controls board: 1). */
     val edge: Dp = 1.dp,
+    /** The shown tab and active rail button stay distinct from controls with an ordinary edge. */
+    val selectionRing: Dp = 2.dp,
     /** The scaled line: the gap between two tight lines of a row and the room a key's shadow takes (1 at Medium; #955). */
     val hairline: Dp = medium(1f),
     /** The edge of the pane that takes the keys. derived: the app's width today. */
