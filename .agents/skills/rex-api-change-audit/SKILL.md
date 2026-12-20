@@ -10,7 +10,7 @@ x-omp-provenance:
     - 01a25db7-56f2-77b9-a27d-b9f557402712
     - 01a26843-5b30-7628-aa88-fe6925f69edf
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Rex API change audit

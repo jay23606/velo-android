@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a2534f-b32d-73e9-b0f5-e3207844fd28
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # velo-android issue staleness audit and handling

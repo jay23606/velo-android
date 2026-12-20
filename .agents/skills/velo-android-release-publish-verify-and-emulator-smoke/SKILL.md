@@ -9,7 +9,7 @@ x-omp-provenance:
     - 01a22822-df80-75df-920b-a07331d57d77
     - 01a23032-4e01-711e-91c1-d1d154078024
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Retired: release publish, verify, and emulator smoke (velo-android)

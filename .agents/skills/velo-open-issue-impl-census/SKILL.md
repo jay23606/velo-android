@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a24ba3-67b5-75e0-bfb3-c3a85cc7da4e
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # velo-android open-issue implementation census
@@ -22,7 +22,7 @@ Use for questions like "are any open yhzion/velo-android issues already implemen
 1. **Deterministic classification first (no agents).**
    - `gh issue list --state open --limit 200`, and `gh pr list --state open` / `--state merged`; map issue numbers by `headRefName` (branch convention `<type>/NNN-slug`, where type is `feat`, `fix`, `chore`, or `release`).
    - Open PR exists = "implemented, unmerged". Only a local branch exists with no remote/PR = "implemented locally only".
-   - Judge local branches with the four evidences (ancestor, `git cherry`, tree equality, shortstat) of the `merged-branch-worktree-census` skill (`/home/feel_so_good/.omp/agent/managed-skills/merged-branch-worktree-census`).
+   - Judge local branches with the four evidences (ancestor, `git cherry`, tree equality, shortstat) of the `merged-branch-worktree-census` skill (`~/.omp/agent/managed-skills/merged-branch-worktree-census`).
 2. **Remaining issues go to a scout pool.** Batch 4-8 issues per area with `workpool("scout", ...)`. Each scout follows the shared read-only scout contract in `velo-issue-staleness-audit-3lens` §2: read the issue body (`issue://N` or `gh`), grep only tracked files at `origin/main`, return `file:symbol` evidence. Census verdict vocabulary: implemented / partially implemented / not implemented / unresolved / needs device verification.
 3. **Run the shared 3-lens adversarial pass and close contract** from `velo-issue-staleness-audit-3lens` §3–§4 with these census-specific checks:
    - Evidence revalidation: pick heavy "not implemented" verdicts and confirm the cited `file:symbol` exists.

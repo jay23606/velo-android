@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a27ce1-c810-715b-a1fb-e475006c453a
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Velo program-icon smoke on an isolated emulator

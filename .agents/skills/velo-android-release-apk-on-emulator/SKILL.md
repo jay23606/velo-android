@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a230e8-a7a9-7697-a1a3-04dfdcc2469e
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Verify the release APK on the x86_64 emulator (velo-android)

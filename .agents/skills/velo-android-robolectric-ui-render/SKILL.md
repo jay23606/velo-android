@@ -10,8 +10,8 @@ x-omp-provenance:
     - ea4b6ee3-7728-47c3-b258-1e48788c0996
     - 01a27515-fb82-7144-be01-dd66e78ded8f
   projects:
-    - /home/feel_so_good/yhzion/velo-wt/928-search-options
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-wt/928-search-options
+    - ~/yhzion/velo-android
 ---
 
 # Render Velo Compose screens with Robolectric

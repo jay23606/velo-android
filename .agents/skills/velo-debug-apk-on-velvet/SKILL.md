@@ -8,12 +8,12 @@ x-omp-provenance:
   sessions:
     - 01a262c8-1969-70fd-8b9a-3038426153e9
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Verifying Velo changes on the Velvet
 
-Use this to verify velo changes on the physical LG Velvet (Tailscale adb `100.70.107.18:5555`). HISTORICAL origin: measured 2026-12-11 on #880 (.dev build) and official 2.34.1 APK. All adb commands below use `ADB="env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s 100.70.107.18:5555"`.
+Use this to verify velo changes on the physical LG Velvet (Tailscale adb `<velvet-ip>:5555`). HISTORICAL origin: measured 2026-12-11 on #880 (.dev build) and official 2.34.1 APK. All adb commands below use `ADB="env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s <velvet-ip>:5555"`.
 
 ## A. Install a published official release
 
@@ -34,7 +34,7 @@ The official app `io.github.yhzion.velo` is signed with the CI release key. Publ
 
 ## adb and velvet CLI
 
-- adb invocation: `ADB="env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s 100.70.107.18:5555"`; use `$ADB` in place of bare `adb`. Other devices are often attached (`adb devices -l` shows Fold8 and others), so always specify the Velvet serial.
+- adb invocation: `ADB="env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s <velvet-ip>:5555"`; use `$ADB` in place of bare `adb`. Other devices are often attached (`adb devices -l` shows Fold8 and others), so always specify the Velvet serial.
 - `velvet help` lists the current verbs: `up|down`, `tap X Y`, `key NAME|CODE`, `longtap X Y [MS]`, `swipe X1 Y1 X2 Y2 [MS]`, `pinch CX CY R1 R2 [MS]`, `text "..."`, `ctx [--all]`, `texts`, `apps`, `start PKG|PKG/COMP`, `shot [NAME]`, `state`, `wake`, `lock`, `unlock`. Captures are saved to `/tmp/velvet/NAME.png`; passing a path as `NAME` fails.
 - If `velvet unlock` raises `BrokenPipeError`, restart the daemon with `velvet down; velvet up` and retry.
 - Before interaction, in the device shell: `$ADB shell 'settings put system screen_off_timeout 1800000; svc power stayon true'`.

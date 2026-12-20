@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a24ade-d4f8-77a7-a329-19f3cc9b5663
   projects:
-    - /home/feel_so_good/yhzion/velo-wt/660-rex-look
+    - ~/yhzion/velo-wt/660-rex-look
 ---
 
 # Read-only leaf review (velo-android campaign)
@@ -17,7 +17,7 @@ You are the independent read-only reviewer for one leaf. Never edit, create, or 
 
 ## Contract owner
 
-- Review dispatch and the verdict contract are owned by `/home/feel_so_good/yhzion/velo-campaign-629/reviews/REVIEW-WORKPOOL.md` and `/home/feel_so_good/yhzion/velo-campaign-629/reviews/bin/rules.md`. Follow `rules.md` for the exact answer shape; do not invent a different format.
+- Review dispatch and the verdict contract are owned by `~/yhzion/velo-campaign-629/reviews/REVIEW-WORKPOOL.md` and `~/yhzion/velo-campaign-629/reviews/bin/rules.md`. Follow `rules.md` for the exact answer shape; do not invent a different format.
 - The review is written in Korean. Its last line must be exactly `판정: 통과` (no P0–P2) or `판정: 수정 필요` (any P0/P1/P2), with nothing else on that line. `wf_review.py` returns `none` for any other last line, and trailing counts on the verdict line break the contract.
 - A round's prompt is `reviews/<n>/<round>-review-prompt.md`, built by `reviews/bin/mk-prompt.sh` from the specific part plus `rules.md`. Inputs in the directory are `<round>-pr.md`, `<round>.diff`, `specific-<round>.md` and, for later rounds, `<round>-since-r<prev>.diff`. The worktree is named in the prompt (commonly `~/yhzion/velo-wt/<n>-<slug>`).
 - Do not write `<round>-review.out`, `.meta`, or a `.done` marker yourself; the controller saves your returned review and metadata. The old `reports/<issue>-review.md` plus `reports/<issue>-review.done` convention is HISTORICAL.
@@ -32,7 +32,7 @@ You are the independent read-only reviewer for one leaf. Never edit, create, or 
 ## 2. Verifying test claims without running anything
 
 - JUnit XML: read `tests`, `skipped`, `failures`, `errors`, and `timestamp` from the second-line `<testsuite>` element of `app/build/test-results/testDebugUnitTest/TEST-<Class>.xml` (timestamp is UTC; KST adds 9 hours). Running another class later removes that class's XML. If missing, write "not verified".
-- Current fix-round evidence lives under `/home/feel_so_good/yhzion/velo-campaign-629/patches/<n>/`: `r<N>-final-head-summary.txt`, `r<N>-final-head.log`, `r<N>-final-head-xml/`, `r<N>-mutations.txt` / `.tsv`, `r<N>-mut-<id>.log`, `r<N>-mut-<id>-xml/`, `r<N>-cross-check.txt`, and `r<N>-probe-*`. Round-specific evidence requirements are in `velo-campaign-review-fix-round`; the generic mutation harness is `velo-android-kotlin-mutation-proofs`.
+- Current fix-round evidence lives under `~/yhzion/velo-campaign-629/patches/<n>/`: `r<N>-final-head-summary.txt`, `r<N>-final-head.log`, `r<N>-final-head-xml/`, `r<N>-mutations.txt` / `.tsv`, `r<N>-mut-<id>.log`, `r<N>-mut-<id>-xml/`, `r<N>-cross-check.txt`, and `r<N>-probe-*`. Round-specific evidence requirements are in `velo-campaign-review-fix-round`; the generic mutation harness is `velo-android-kotlin-mutation-proofs`.
 - In mutation logs, look for `FAILED`, `AssertionError at <Test>.kt:<line>`, and `tests completed, N failed`; compare the failing line with the actual assertion in the test file. Check the mutated `find`/`replace` text against the report's mutation description and confirm all required evidence: every failing test and message, three md5 values (committed blob, pre-mutation file, restored file), XML copies, and final `git status --short`.
 - HISTORICAL legacy layout: `/tmp/velo-<issue>-mutate.sh` and `/tmp/velo-<issue>-mut-<X>.log` for old `reports/` leaves; those ephemeral files may be gone and do not replace current `patches/<n>/` evidence.
 - Recompute numeric claims such as contrast ratios with the WCAG formula and compare them with the report.

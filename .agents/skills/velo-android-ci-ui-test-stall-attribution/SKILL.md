@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a25b23-89da-7280-8454-8be169c98f0c
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # velo-android: UI unit-test red from a host stall, or from a test defect
@@ -17,7 +17,7 @@ Use when a velo-android CI run is red in the JVM unit tests (the `unit-test` job
 
 ## First: read the exception from the runner's report
 
-The console log names the test and the exception class only. The stack is in the runner's JUnit XML under `<runner>/_work/velo-android/velo-android/app/build/test-results/testDebugUnitTest/`. Runner directories on this host are `/home/feel_so_good/actions-runner-velo`, `/home/feel_so_good/actions-runner-velo-2`, and `/home/feel_so_good/actions-runner-velo-release` (list with `ls -d ~/actions-runner-velo*`).
+The console log names the test and the exception class only. The stack is in the runner's JUnit XML under `<runner>/_work/velo-android/velo-android/app/build/test-results/testDebugUnitTest/`. Runner directories on this host are `~/actions-runner-velo`, `~/actions-runner-velo-2`, and `~/actions-runner-velo-release` (list with `ls -d ~/actions-runner-velo*`).
 
 | What the report shows | Class | Work |
 |---|---|---|

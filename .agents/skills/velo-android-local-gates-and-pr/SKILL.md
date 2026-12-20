@@ -12,7 +12,7 @@ x-omp-provenance:
     - 01a23b2a-6bf2-7580-a8a4-c24f503adf30
     - 01a26e25-dc47-76e3-bf34-2921a47d1761
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 # Local gates and issue-driven PRs for Velo
 
@@ -26,7 +26,7 @@ This skill is the general local-gates and issue/PR reference. Canonical owners e
 | Item | Value |
 |---|---|
 | JDK | `/usr/lib/jvm/java-25-openjdk-amd64`. The shell's `JAVA_HOME` points to 17, so specify 25 explicitly. |
-| Android SDK | `$HOME/Android/Sdk`. `ANDROID_HOME` and `ANDROID_SDK_ROOT` are empty; `local.properties` exists (gitignored) with `sdk.dir=/home/feel_so_good/Android/Sdk`. |
+| Android SDK | `$HOME/Android/Sdk`. `ANDROID_HOME` and `ANDROID_SDK_ROOT` are empty; `local.properties` exists (gitignored) with `sdk.dir` set to `$HOME/Android/Sdk`. |
 | Gradle | 9.6.0; `gradle` on PATH is `~/.local/share/gradle/gradle-9.6.0/bin/gradle`. |
 | Native | Zig 0.17.1 (`~/.local/bin/zig`), Go `/usr/local/go/bin/go` (go1.24.0). |
 | Git hooks | none |
@@ -135,6 +135,6 @@ Method without a phone, first measured 2026-11-30:
 - Decide font switching by pixels: crop the same panel area and compare with `ImageChops.difference`. Select rows by exact font-name text. The sample caption (`"<current font> · N px in the terminal"`) also contains the current font name, so partial matching hits the wrong node.
 - Re-compare evidence images pixel-wise before closing or fixing an issue. HISTORICAL: #492's "still D2Coding" label was a misreading; that tile matched JetBrains Mono's start tile pixel-wise. New checks are proven by mutation (HISTORICAL: #502's `drawsAfterEveryFont` initially missed mutations because its pairs were not consecutive selections).
 - Copying `.zig-cache` into a worktree can fail with `failed to spawn configure script ".zig-cache/o/<hash>/configurer": FileNotFound` when the global cache matches but local outputs are missing; copy `native/.zig-cache/o/<hash>/` from another worktree (HISTORICAL 2026-12-03: build took 1m45s after copying).
-- The bash tool shell keeps environment variables between calls. After `export HOME=/tmp/...` for an isolated rex CLI, restore `export HOME=/home/feel_so_good`; otherwise the next gradle call fails with "SDK location not found".
+- The bash tool shell keeps environment variables between calls. After `export HOME=/tmp/...` for an isolated rex CLI, restore the real home directory with `export HOME="$(getent passwd "$(id -u)" | cut -d: -f6)"`; otherwise the next gradle call fails with "SDK location not found".
 - Do not trust gradle's `BUILD SUCCESSFUL in 1s`; inspect the artifact and compare the APK's `classes*.dex` against the baseline with `cmp`.
 - `.github/scripts/test-release-version.sh` and `test-changelog.sh` run directly in this harness; the old `reject` wrapper is no longer needed.

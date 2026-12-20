@@ -9,7 +9,7 @@ x-omp-provenance:
     - 01a230e8-a7a9-7697-a1a3-04dfdcc2469e
     - 01a26e25-dc47-76e3-bf34-2921a47d1761
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Merge multiple PRs sequentially and clean up (velo-android)

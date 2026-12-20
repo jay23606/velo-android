@@ -7,7 +7,7 @@ x-omp-provenance:
   sessions:
     - 01a279a4-1dae-7523-a565-9f3c8e5ec71f
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Reverse-engineering Rex for Mac behavior for Velo Android
@@ -61,5 +61,5 @@ Besides tab/block program icons above, the Mac app keeps app icons, Dock, menu b
 - An unread dot on a tab row is `ActivityReadState.activity(row, connected).badge != null` (`app/src/main/java/io/github/yhzion/velo/ui/ActivityReadState.kt:161`); `working` has no badge.
 - UiAutomator exports a Compose `selected` toggle as `checked="true"`; do not read `selected` in e2e tests.
 - To verify toggle state separately from a badge, count badge-region pixels (accent-color condition) in before and after captures at the same toggle state.
-- If the user is using the Fold8 app, verify on an emulator instead of the device and report that. Current `tailscale status`: the Fold8 test device is `z-fold8` (`100.105.97.3`, android, active); `fold8-rex` is a linux peer; the legacy `rex-fold` and `rex-fold-1..4` peers are offline.
+- If the user is using the Fold8 app, verify on an emulator instead of the device and report that. Current `tailscale status`: the Fold8 test device is `<fold8-node>` (`<fold8-ip>`, android, active); `fold8-rex` is a linux peer; the legacy `rex-fold` and `rex-fold-1..4` peers are offline.
 - If an emulator instance reports "Existing app preferences differ" or "Boot did not complete", do not wipe it; move to another empty instance.

@@ -12,7 +12,7 @@ x-omp-provenance:
     - 01a26e2f-8322-7685-9dd4-2f8bff61952c
   projects:
     - /tmp/velo-rally-1212/reviews/rel
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Velo stable release (straight to stable, no Edge)
