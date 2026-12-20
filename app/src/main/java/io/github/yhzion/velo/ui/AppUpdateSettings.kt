@@ -8,9 +8,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -41,11 +39,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.yhzion.velo.NotificationAccess
 import io.github.yhzion.velo.ui.theme.*
 import io.github.yhzion.velo.updates.*
+import io.github.yhzion.velo.updates.UpdateNotice as UpdateNotification
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -160,48 +158,33 @@ internal fun AppUpdateSettings(host: SettingsHost) {
     val controller = session?.slot(UpdateSlot) { UpdateController(ctx.applicationContext, host, installed.longVersionCode, session.scope) }
         ?: remember(ctx, host) { UpdateController(ctx.applicationContext, host, installed.longVersionCode, pageScope) }
     var automatic by remember { mutableStateOf(UpdateSettings.automatic(ctx)) }
-    var enabled by remember { mutableStateOf(UpdateSettings.enabled(ctx)) }
-    var notice by remember { mutableStateOf<UpdateNotice?>(null) }
-    // The update notification was refused: Android's settings are where that is changed.
-    var blocked by remember { mutableStateOf(false) }
-    fun allowed() = ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    fun toggle(on: Boolean) {
-        try {
-            val result = UpdateSettings.enable(ctx, on)
-            enabled = result == UpdateSchedule.On
-            blocked = false
-            notice = if (result == UpdateSchedule.Refused) UpdateNotice(SCHEDULE_REFUSED, failed = true) else null
-        } catch (_: Exception) { notice = UpdateNotice("Couldn't change the background check schedule.", failed = true) }
+    var enabled by remember(ctx) { mutableStateOf(UpdateSettings.enabled(ctx)) }
+    var access by remember(ctx) { mutableStateOf(NotificationAccess.Allowed) }
+    var scheduleFailed by remember(ctx) { mutableStateOf(false) }
+    var settingsFailed by remember(ctx) { mutableStateOf(false) }
+    var canAsk by remember(ctx) { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    val question = remember(ctx) { PermissionQuestion(ctx.permissionAsks()) }
+
+    fun refresh(result: UpdateSchedule) {
+        enabled = UpdateSettings.enabled(ctx)
+        scheduleFailed = result == UpdateSchedule.Failed
+        settingsFailed = false
+        access = UpdateNotification.access(ctx)
+        if (access != NotificationAccess.RequestPermission) question.noteGiven()
+        canAsk = access == NotificationAccess.RequestPermission &&
+            question.ask(activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true) == PermissionAsk.Open
     }
-    fun pick(next: UpdateChannel) {
-        val result = try { controller.select(next) } catch (_: Exception) {
-            notice = UpdateNotice("Couldn't change the background check schedule.", failed = true)
-            return
-        }
-        if (result == UpdateSchedule.Unchanged) return
-        enabled = result == UpdateSchedule.On
-        // A successful retry replaces a schedule error. With notifications off, keep any permission notice.
-        if (result == UpdateSchedule.Refused) notice = UpdateNotice(SCHEDULE_REFUSED, failed = true)
-        else if (enabled) notice = null
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        refresh(UpdateSettings.reconcile(ctx))
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) toggle(true)
-        else {
-            notice = UpdateNotice("Notifications are blocked. You can still check manually.", failed = true)
-            blocked = true
-        }
+    LifecycleResumeEffect(ctx) {
+        refresh(UpdateSettings.reconcile(ctx))
+        onPauseOrDispose {}
     }
-    // Back from Android's settings with the notification allowed, the refusal is over; whether to be told is still the switch's.
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && blocked && allowed()) {
-                blocked = false
-                notice = UpdateNotice("Notifications are allowed. Turn \"Notify me about updates\" on to be told of a new release.")
-            }
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
+    DisposableEffect(ctx) {
+        val stop = UpdateSettings.observe(ctx) { enabled = UpdateSettings.enabled(ctx) }
+        onDispose { stop() }
     }
     val c = VeloTheme.surface
     val space = VeloTheme.space
@@ -222,9 +205,33 @@ internal fun AppUpdateSettings(host: SettingsHost) {
             }, subtitle = AUTO_CHECK_LINE, tag = "updates-auto-check")
             GroupDivider()
             SwitchRow("Notify me about updates", enabled, { on ->
-                if (on && Build.VERSION.SDK_INT >= 33 && !allowed()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else toggle(on)
+                refresh(UpdateSettings.enable(ctx, on))
             }, subtitle = NOTIFY_LINE, tag = "updates-notify")
+            if (enabled) {
+                val problem = when {
+                    settingsFailed -> "Velo couldn't open Android's notification settings."
+                    access != NotificationAccess.Allowed -> "Android is blocking update notifications. You can still check manually."
+                    scheduleFailed -> SCHEDULE_FAILED
+                    else -> null
+                }
+                if (problem != null) {
+                    Text(problem, Modifier.padding(bottom = space.s12).testTag("updates-notify-problem"),
+                        style = VeloTheme.type.caption, color = c.dangerText)
+                }
+                if (canAsk) VeloButton("Allow notifications", {
+                    question.noteAsked()
+                    canAsk = false
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }, Modifier.heightIn(min = MinTouch), kind = ButtonKind.Text, tag = "updates-allow-notifications")
+                if (access != NotificationAccess.Allowed) VeloButton("Open Android settings", {
+                    settingsFailed = !openNotificationSettings(ctx, access)
+                }, Modifier.heightIn(min = MinTouch), kind = ButtonKind.Text,
+                    icon = rememberVectorPainter(Icons.AutoMirrored.Filled.OpenInNew), iconAtEnd = true,
+                    tag = "updates-open-notification-settings")
+                else if (scheduleFailed) VeloButton("Retry background check setup", {
+                    refresh(UpdateSettings.reconcile(ctx))
+                }, Modifier.heightIn(min = MinTouch), kind = ButtonKind.Text, tag = "updates-retry-notifications")
+            }
             var choosing by remember { mutableStateOf(false) }
             GroupDivider()
             SettingRow("Channel", tag = "updates-channel", labelFills = false, saidByControl = true) {
@@ -232,25 +239,18 @@ internal fun AppUpdateSettings(host: SettingsHost) {
                     // The channel as the controller holds it, which is seen to change: the button and the menu say the one picked.
                     val channel = controller.channel
                     MenuButton(channel.name, { choosing = true }, contentDescription = "Channel: ${channel.name}", tag = "updates-channel-menu")
-                    SelectMenu(choosing, { choosing = false }, UpdateChannel.entries, channel, { it.name }, onPick = ::pick)
+                    SelectMenu(choosing, { choosing = false }, UpdateChannel.entries, channel, { it.name }, onPick = {
+                        val result = controller.select(it)
+                        if (result != UpdateSchedule.Unchanged) refresh(result)
+                    })
                 }
             }
-            notice?.let {
-                Text(it.text, Modifier.padding(bottom = space.s12).testTag("updates-notify-problem"), style = VeloTheme.type.caption,
-                    color = if (it.failed) c.dangerText else c.secondary)
-            }
-            // The refusal is Android's to take back, on its own screen for this app's notifications (#923).
-            if (blocked) VeloButton("Open Android settings", {
-                if (!openNotificationSettings(ctx)) notice = UpdateNotice("Couldn't open Android's settings. Allow notifications for Velo there.", failed = true)
-            }, Modifier.heightIn(min = MinTouch), kind = ButtonKind.Text, icon = rememberVectorPainter(Icons.AutoMirrored.Filled.OpenInNew), iconAtEnd = true,
-                tag = "updates-open-notification-settings")
         }
     }
 }
 
-/** Opens Android's settings for this app's notifications; false when nothing on the phone takes them. */
-private fun openNotificationSettings(context: Context): Boolean = try {
-    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+private fun openNotificationSettings(context: Context, access: NotificationAccess): Boolean = try {
+    context.startActivity(UpdateNotification.settingsIntent(context, access))
     true
 } catch (_: ActivityNotFoundException) { false }
 
@@ -262,8 +262,8 @@ private const val MEGABYTE = 1_048_576L
 /** Why the page could not offer the release's APK to install, in words that say what to do about it. */
 internal const val DOWNLOAD_FAILED = "Couldn't download or verify this APK. Check your connection and use a build signed by the same publisher."
 
-/** What the page says when Android took no schedule for the background check, so the update notification stays off (#923). */
-internal const val SCHEDULE_REFUSED = "Android didn't accept the background check schedule, so notifications stay off. Try again later."
+/** What the page says when Android did not accept the background check schedule. */
+internal const val SCHEDULE_FAILED = "Velo couldn't schedule background update checks. You can still check manually."
 
 /**
  * Updates' work while the settings stay open (#923): the check of the selected channel, the download of its release

@@ -81,6 +81,7 @@ import io.github.yhzion.velo.ui.theme.isLight
 import io.github.yhzion.velo.ui.theme.rootColors
 import io.github.yhzion.velo.updates.AutoUpdateCheck
 import io.github.yhzion.velo.updates.UpdateInstallation
+import io.github.yhzion.velo.updates.UpdateSettings
 import io.github.yhzion.velo.updates.updateInstallation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -459,6 +460,7 @@ class MainActivity : ComponentActivity() {
         // Velo came to the foreground: an automatic update check, if one is due — and at the app's start
         // whatever the interval says. It never waits here.
         AutoUpdateCheck.onForeground(this)
+        UpdateSettings.reconcile(this)
         // And the latest Rex Stable, which the remotes' servers are compared with (#620), as often and only while it does.
         app.rexStable.onForeground()
         // A remote that is waiting out a backoff gap: opening the app starts its tries over from the

@@ -3,6 +3,7 @@ package io.github.yhzion.velo.updates
 import android.app.job.JobParameters
 import android.app.job.JobService
 import android.util.Log
+import io.github.yhzion.velo.NotificationAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,6 +21,7 @@ class UpdateCheckJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val generation = params.extras.getLong(UpdateSettings.GENERATION, -1L)
         val channel = UpdateSettings.jobChannel(this, generation) ?: return false
+        if (UpdateNotice.access(this) != NotificationAccess.Allowed) return false
         work?.cancel()
         runningGeneration = generation
         val startedAt = UpdateSettings.clock()

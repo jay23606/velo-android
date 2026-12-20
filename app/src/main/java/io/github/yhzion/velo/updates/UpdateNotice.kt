@@ -10,6 +10,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import io.github.yhzion.velo.NotificationAccess
+import io.github.yhzion.velo.notificationAccess
 
 internal enum class NoticeAction { IgnoreStaleCheck, Keep, Cancel, Post }
 
@@ -25,15 +28,31 @@ internal object UpdateNotice {
     private const val CHANNEL = "app_updates"
     private const val ID = 0x555044
 
+    fun access(context: Context): NotificationAccess {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        return notificationAccess(
+            api = Build.VERSION.SDK_INT,
+            granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+            appEnabled = manager?.areNotificationsEnabled() == true,
+            channelEnabled = manager?.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE,
+        )
+    }
+
+    fun settingsIntent(context: Context, access: NotificationAccess): Intent =
+        if (access == NotificationAccess.ChannelSettings) {
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
+        } else {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+
     fun cancel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.cancel(ID)
     }
 
     fun post(context: Context, release: AppRelease): Boolean {
+        if (access(context) != NotificationAccess.Allowed) return false
         val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED) return false
-        if (!manager.areNotificationsEnabled()) return false
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT))
         val channel = manager.getNotificationChannel(CHANNEL) ?: return false
         if (channel.importance == NotificationManager.IMPORTANCE_NONE) return false

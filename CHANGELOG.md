@@ -7,6 +7,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Fixed
 
 - Four-finger spreads and pinches still switch Tab Full Screen when the fingers drift together. Spreading also works beside an open sidebar.
+- Notify me about updates keeps your On or Off choice even when Android blocks notifications or cannot schedule the background check.
 
 ## 2.51.0 - 2026-12-20
 

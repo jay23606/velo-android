@@ -6,10 +6,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.PersistableBundle
+import android.util.Log
+import io.github.yhzion.velo.NotificationAccess
 import java.util.concurrent.TimeUnit
 
-/** Only [Refused] means Android turned down a job. Selecting the current channel leaves the schedule alone. */
-internal enum class UpdateSchedule { On, Off, Refused, Unchanged }
+internal enum class UpdateSchedule { On, Off, Blocked, Failed, Unchanged }
 
 internal object UpdateSettings {
     private const val JOB_ID = 0x525855
@@ -43,18 +44,15 @@ internal object UpdateSettings {
         if (channel(context) == channel) return UpdateSchedule.Unchanged
         val prefs = prefs(context)
         val generation = prefs.getLong(GENERATION, 0L) + 1
-        val result = schedule(context, generation, enabled(context))
-        val scheduled = result == UpdateSchedule.On
-        if (!scheduled) context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
-        prefs.edit().putString(CHANNEL, channel.name).putBoolean(ENABLED, scheduled)
+        prefs.edit().putString(CHANNEL, channel.name)
             .putLong(GENERATION, generation).remove(LAST_CHECK).remove(LAST_NOTICE)
             // What another channel found, or was seen there, says nothing about this one.
             .remove(AVAILABLE_TAG).remove(AVAILABLE_CODE).remove(CHECK_STARTED).remove(SEEN).apply()
         UpdateNotice.cancel(context)
-        return result
+        return reconcile(context, replacing = true)
     }
 
-    /** "Notify me about updates": the periodic background check and its Android notification. */
+    /** The user's choice, regardless of Android's notification permissions or schedule. */
     fun enabled(context: Context): Boolean = prefs(context).getBoolean(ENABLED, false)
 
     /** "Check for updates automatically": a check when Velo comes to the foreground ([AutoUpdateCheck]). */
@@ -80,32 +78,56 @@ internal object UpdateSettings {
 
     @Synchronized fun enable(context: Context, enabled: Boolean): UpdateSchedule {
         val prefs = prefs(context)
-        val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
-        if (enabled && enabled(context) && scheduler.getPendingJob(JOB_ID)?.extras?.getLong(GENERATION, -1L) ==
-            prefs.getLong(GENERATION, 0L)) return UpdateSchedule.On
-        val generation = prefs.getLong(GENERATION, 0L) + 1
-        val result = schedule(context, generation, enabled)
-        val scheduled = result == UpdateSchedule.On
-        val edit = prefs.edit().putBoolean(ENABLED, scheduled).putLong(GENERATION, generation)
-        if (!scheduled) {
-            scheduler.cancel(JOB_ID)
-            UpdateNotice.cancel(context)
-            edit.remove(LAST_NOTICE)
+        if (enabled) {
+            prefs.edit().putBoolean(ENABLED, true).apply()
+            return reconcile(context)
         }
-        edit.apply()
+        prefs.edit().putBoolean(ENABLED, false).putLong(GENERATION, prefs.getLong(GENERATION, 0L) + 1)
+            .remove(LAST_NOTICE).apply()
+        cancelJob(context)
+        UpdateNotice.cancel(context)
+        return UpdateSchedule.Off
+    }
+
+    /** Restores a missing job without changing the user's choice or replacing a current job. */
+    @Synchronized fun reconcile(context: Context): UpdateSchedule = reconcile(context, replacing = false)
+
+    private fun reconcile(context: Context, replacing: Boolean): UpdateSchedule {
+        if (!enabled(context)) return UpdateSchedule.Off
+        if (UpdateNotice.access(context) != NotificationAccess.Allowed) {
+            if (replacing) cancelJob(context)
+            return UpdateSchedule.Blocked
+        }
+        val prefs = prefs(context)
+        val current = prefs.getLong(GENERATION, 0L)
+        val result = try {
+            val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
+            if (!replacing && scheduler.getPendingJob(JOB_ID)?.extras?.getLong(GENERATION, -1L) == current) {
+                return UpdateSchedule.On
+            }
+            val generation = if (replacing) current else current + 1
+            val job = JobInfo.Builder(JOB_ID, ComponentName(context, UpdateCheckJobService::class.java))
+                .setExtras(PersistableBundle().apply { putLong(GENERATION, generation) })
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(TimeUnit.HOURS.toMillis(12))
+                .setPersisted(true)
+                .build()
+            prefs.edit().putLong(GENERATION, generation).apply()
+            if (scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS) UpdateSchedule.On else UpdateSchedule.Failed
+        } catch (failure: RuntimeException) {
+            Log.w("UpdateCheck", "Couldn't schedule the background update check", failure)
+            UpdateSchedule.Failed
+        }
+        if (replacing && result == UpdateSchedule.Failed) cancelJob(context)
         return result
     }
 
-    private fun schedule(context: Context, generation: Long, enabled: Boolean): UpdateSchedule {
-        if (!enabled) return UpdateSchedule.Off
-        val scheduler = requireNotNull(context.getSystemService(JobScheduler::class.java))
-        val job = JobInfo.Builder(JOB_ID, ComponentName(context, UpdateCheckJobService::class.java))
-            .setExtras(PersistableBundle().apply { putLong(GENERATION, generation) })
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setPeriodic(TimeUnit.HOURS.toMillis(12))
-            .setPersisted(true)
-            .build()
-        return if (scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS) UpdateSchedule.On else UpdateSchedule.Refused
+    private fun cancelJob(context: Context) {
+        try {
+            context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
+        } catch (failure: RuntimeException) {
+            Log.w("UpdateCheck", "Couldn't cancel the background update check", failure)
+        }
     }
 
     fun lastCheck(context: Context): Long = prefs(context).getLong(LAST_CHECK, 0L)
