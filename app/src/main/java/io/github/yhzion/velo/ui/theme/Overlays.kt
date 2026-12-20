@@ -122,6 +122,8 @@ internal fun OverlayHost(
     scrimTag: String? = null,
     /** Whether the page dims under it: a dialog's does, a menu's does not (Overlays and SetRemotes boards); a tap outside still closes either. */
     dims: Boolean = true,
+    /** Paint behind Android 11's transient buttons when this window can put bright content at the screen edge. */
+    shadeHiddenButtonBar: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     // Counted among the overlays open over what provides a count, while it is open: the settings defer a link then (#918).
@@ -171,7 +173,8 @@ internal fun OverlayHost(
                     isAppearanceLightNavigationBars = darkNavigationAllowed && (navigation ?: host?.isAppearanceLightNavigationBars ?: false)
                 }
             }
-            OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, scrim, content, Modifier.android11ButtonBarContrast())
+            val edge = if (shadeHiddenButtonBar) Modifier.android11ButtonBarContrast() else Modifier
+            OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, scrim, content, edge)
         }
         // Last in the overlay's window, over its scrim and content: this window's picture of the old look while a switch
         // between Light and Dark shows one (#1116). The tap that switches comes from the Settings sheet, which is one.

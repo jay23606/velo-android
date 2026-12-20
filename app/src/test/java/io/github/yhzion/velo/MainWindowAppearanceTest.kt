@@ -1172,6 +1172,13 @@ class MainWindowAppearanceTest {
                 // Skia can round the 8-bit blend one channel value differently from Compose.
                 sheet.checkEdges(panel, true, bottom = expected, navigation = false, bottomX = 0, bottomPixelTolerance = 1)
                 assertEquals(unshadedBounds, settings.fetchSemanticsNode().boundsInRoot)
+
+                // A separate menu over Settings must not shade this edge a second time.
+                compose.onNodeWithTag("workspace-undo-close-menu").performScrollTo().performClick()
+                val menu = latest()
+                assertNotSame(sheet, menu)
+                menu.insets(hiddenNavigation = nav, tappable = nav)
+                menu.checkEdges(Color.Transparent, true, navigation = false, bottomX = 0)
             } finally {
                 activity.pause().stop().destroy()
             }

@@ -215,7 +215,9 @@ internal fun SettingsSheet(host: SettingsHost, onClose: () -> Unit, start: Setti
     // The Dialog can keep its previous Configuration after a fold. Snapshot both dimensions
     // from the hosting activity before entering it, keeping the existing SettingsSession alive.
     val size = settingsWindowSize()
-    OverlayHost(onDismissRequest = onClose) { SettingsPanel(host, onClose, start, startGeneration, windowSize = size) }
+    OverlayHost(onDismissRequest = onClose, shadeHiddenButtonBar = true) {
+        SettingsPanel(host, onClose, start, startGeneration, windowSize = size)
+    }
 }
 
 @Composable
