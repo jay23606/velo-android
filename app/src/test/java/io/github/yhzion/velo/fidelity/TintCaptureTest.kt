@@ -188,11 +188,17 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         assertPaint(label, sheet.text)
     }
 
-    /** The backdrop and the sidebar as [colors] has them, once compose is idle. */
-    private fun assertSurfaces(colors: VeloColors, what: String) {
+    /** Compare the visible workspace surfaces against the palette, not against other pixels in the same render. */
+    private fun assertSurfaces(colors: VeloColors, what: String, captionFill: Color = colors.backdrop.surface) {
         compose.waitForIdle()
         assertEquals("$what: the backdrop on $device", colors.backdrop.surface.toArgb(), backdropPixel())
         assertEquals("$what: the sidebar on $device", colors.sidebar.surface.toArgb(), sidebarPixel())
+        // The docked board can leave no pane column on a narrow phone in portrait. The wide fixtures must
+        // have a visible caption; let captureToImage fail if they lose it, instead of silently skipping.
+        if (width >= 450) {
+            val caption = pixels("pane-caption")
+            assertEquals("$what: the title strip on $device", captionFill, caption[caption.width - 2, caption.height / 2])
+        }
     }
 
     /** The Tint with theme row on Interface, in view and said as [caption]; disabled and showing off while Server colors applies (#1188). */
@@ -277,7 +283,7 @@ class TintCaptureTest(private val device: String, private val width: Int, privat
         detail(dark.sheet)
         shot("tint-dark-settings-detail")
         compose.runOnIdle { page = Page.Workspace }
-        assertSurfaces(dark, "Harbor, tint on")
+        assertSurfaces(dark, "Harbor, tint on", captionFill = dark.chrome.surface)
         assertTrue("Harbor's tint changes the dark sidebar on $device", dark.sidebar.surface != VeloPalettes.dark.sidebar.surface)
         shot("tint-dark-workspace")
         compose.runOnIdle { settings.saveTintWithTheme(false) }
