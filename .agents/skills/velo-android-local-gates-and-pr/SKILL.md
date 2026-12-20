@@ -17,7 +17,7 @@ x-omp-provenance:
 # Local gates and issue-driven PRs for Velo
 
 
-Target: `~/yhzion/velo-android` (public repository `yhzion/velo-android`, default branch `main`). The legacy `rex-android-*` skills target a different repository.
+Target: `~/yhzion/velo-android` (public repository `yhzion/velo-android`, default branch `main`).
 
 This skill is the general local-gates and issue/PR reference. Canonical owners elsewhere: Velo releases → `velo-android-release`; merged-branch/worktree cleanup → `velo-wt-merged-residue-cleanup`; ad-hoc Robolectric renders → `velo-android-robolectric-ui-render`; mutation harness → `velo-android-kotlin-mutation-proofs`; campaign review dispatch → `~/yhzion/velo-campaign-629/reviews/REVIEW-WORKPOOL.md` and `reviews/bin/rules.md`.
 
