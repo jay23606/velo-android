@@ -32,6 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 @Config(sdk = [34], shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
 class RexBlocksTest {
     private val compose = createComposeRule()
+
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
     private val asks = CopyOnWriteArrayList<String>()
@@ -181,6 +182,11 @@ class RexBlocksTest {
         compose.onNodeWithText("Open").performClick()
         waitFor("connection changed")
         assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun anAudioBlockWithNoSourceIsToldOfTheDevice() {
+        assertEquals(rexFailure("NoDevice"), rexFailure("NoSource"))
     }
 
     @Test
