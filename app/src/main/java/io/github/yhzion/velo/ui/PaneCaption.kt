@@ -72,7 +72,8 @@ internal fun PaneCaption(
         drawnTitle = titled(row?.title),
         // The board's name for the caption's tile, which the fidelity tool pairs with the boards' elements.
         tileTag = if (hidden) "hidden-caption-tile" else "caption-tab-tile", place = TabTilePlace.Caption,
-        dotsBackdrop = colors.surface,
+        // An overview can measure a hidden caption. Keep that pass in Compose, without an opaque native dots surface.
+        dotsBackdrop = colors.surface.takeUnless { hidden },
         trailing = zoom?.let { map ->
             {
                 val unit = VeloTheme.sizes.unit

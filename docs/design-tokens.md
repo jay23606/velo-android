@@ -174,7 +174,8 @@ Every other ink keeps its standard colour (`secondary`, `disabled`, the state co
 role a group leaves to another (`textOnRaised`, `actionText`, `placeholder`, `sliderKnob`, `sliderKnobEdge`) follows it
 here too. The title strip under the panes uses the tinted chrome fill and its inks in Dark (#1200), because pure
 black cannot take the look's hue. Only the strip paints that colour; the pane gutters and the overview backdrop
-keep their own fill. In Light, with tint off, or under Server colors, the title stays on the workspace backdrop.
+keep their own fill. In Light, with tint off, or under Server colors, the title still reads `backdrop.textOnRaised`
+and lies directly on the workspace backdrop.
 
 A colour that would not read is moved in lightness only (OKLCH, two thousandths at a time, as far as black or white)
 until it reads where it is drawn, measured on the byte a screen holds: `text` 4.5:1 on the surface, the selected row
