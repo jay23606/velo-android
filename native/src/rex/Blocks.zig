@@ -46,6 +46,8 @@ pub const Catalog = struct {
         var c = Catalog{};
         for (model.items(get(value, "creators"))) |creator| {
             const name = str(get(creator, "name")) orelse continue;
+            // A creator the server says is unavailable offers nothing, whatever its API lists.
+            if ((get(creator, "availability") orelse .null) != .null) continue;
             const api = get(creator, "api") orelse .null;
             for (model.items(get(creator, "flavors"))) |f| {
                 const flavor = str(get(f, "flavor")) orelse continue;
@@ -245,7 +247,7 @@ pub const Book = struct {
             if (event_session != null and !eq(event_session, run.session)) continue;
             if (payload_session != null and !eq(payload_session, run.session)) continue;
             if (slot.stop) {
-                if (run.stoppedOwnerLost(core, kind, value)) run.created = false;
+                if (run.stoppedOwnerLost(core, event_session != null, kind, value)) run.created = false;
                 continue;
             }
             if (eq(kind, "event_dropped")) {
@@ -396,9 +398,9 @@ fn receivePath(path: []const u8) bool {
 
 /// Who an owner field names. A server that leaves the field out says nothing: that is not
 /// another client's block.
-const Owner = enum { mine, other, unsaid };
+pub const Owner = enum { mine, other, unsaid };
 
-fn ownerOf(value: Value, field: []const u8, client: []const u8) Owner {
+pub fn ownerOf(value: Value, field: []const u8, client: []const u8) Owner {
     const owner = get(value, field) orelse return .unsaid;
     // Null and an empty name say nothing. Anything that is not a name is not this client.
     if (owner == .null) return .unsaid;
@@ -473,14 +475,16 @@ const Run = struct {
 
     /// Whether a dropped event matters to this run. One that reports an owner or lifecycle change
     /// of a block always does, unless this is a folder send: that waits for its own block's
-    /// lifecycle and for no other block's. A drop that says of what not always matters. Otherwise
-    /// a notice naming this run's own block does, and one naming no block does when it is of a
-    /// kind this run waits for.
+    /// lifecycle and for no other block's. So does one that does not say of what, for this block
+    /// or for this session: no type, or a block event with no name. What it carried may be an
+    /// owner change. Otherwise a notice naming this run's own block does, and one naming no block
+    /// does when it is of a kind this run waits for.
     fn relevantDrop(self: *const Run, own: bool, event_type: []const u8, event_name: []const u8) bool {
         if (self.passive) return (own and ownerChange(event_type)) or self.ownerUnknown(event_type);
-        if (ownerChange(event_type)) return true;
+        if (ownerChange(event_type) or event_type.len == 0) return true;
         if (own) return true;
         if (!eq(event_type, "block_event")) return false;
+        if (event_name.len == 0) return true;
         return switch (self.action) {
             .guide => eq(event_name, "step_changed"),
             .listen => eq(event_name, "connection_requested"),
@@ -501,12 +505,17 @@ const Run = struct {
     /// Whether an event that reached a run already stopped ends its claim to the block it made:
     /// the server names another client as the owner or, for audio, as the source, or says an
     /// event that could have carried that was dropped, for this block or for the whole session.
-    fn stoppedOwnerLost(self: *const Run, core: *Core, kind: []const u8, value: Value) bool {
+    fn stoppedOwnerLost(self: *const Run, core: *Core, for_session: bool, kind: []const u8, value: Value) bool {
         if (self.block.len == 0) return false;
         const block = str(get(value, "block_id")) orelse "";
         if (block.len != 0 and !eq(block, self.block)) return false;
         if (eq(kind, "block_owner_changed")) return !eq(str(get(value, "owner")), core.client_id);
-        if (eq(kind, "event_dropped")) return self.ownerUnknown(str(get(value, "event_type")) orelse "");
+        if (eq(kind, "event_dropped")) {
+            const event_type = str(get(value, "event_type")) orelse "";
+            // For the whole link, a drop that says of what says it is not about this block, unless it is an owner change.
+            if (block.len == 0 and !for_session and event_type.len != 0 and !eq(event_type, "block_owner_changed")) return false;
+            return self.ownerUnknown(event_type);
+        }
         if (block.len == 0 or !eq(kind, "block_event")) return false;
         return (self.action == .microphone or self.action == .speaker) and
             eq(str(get(value, "name")), "status_changed") and foreignSource(get(value, "payload"), core.client_id);
@@ -541,8 +550,9 @@ const Run = struct {
         return !self.slot.stop and self.failure == null;
     }
 
-    /// The run's last step. A block the server was never asked about is asked about now, so one
-    /// another client holds is left to it, and what is still this run's is closed.
+    /// The run's last step. A block the server was never asked about is asked about now, whatever
+    /// became of the run or of the selection: one another client holds is left to it, and what is
+    /// still this run's is closed.
     fn finish(self: *Run, a: Allocator) void {
         const core = self.core;
         self.slot.stop = true;
@@ -550,21 +560,28 @@ const Run = struct {
         core.lock.unlock();
         self.tasks.cancel(core.io);
         core.lock.lock();
-        if (self.created and self.block.len != 0 and !self.verified and self.link == core.services.link) {
-            if (self.listNow(a)) |listed| self.settles(listed) else |_| {}
+        if (self.created and self.block.len != 0 and self.link == core.services.link) {
+            if (!self.verified) self.settledBy(self.listNow(a) catch null);
         }
         if (self.created and self.block.len != 0 and self.link == core.services.link) core.endServiceBlock(self.session, self.block);
         if (self.action == .microphone or self.action == .speaker) std.crypto.secureZero(u8, &self.audio.bytes);
     }
 
-    /// What the server lists now, asked whatever became of the run: for the check before a block
-    /// is closed.
+    /// What the server lists now, asked whatever became of the run and of the selection: no stop
+    /// and no other session chosen ends the question. Only the link's end does.
     fn listNow(self: *Run, a: Allocator) ![]const Value {
-        var stop: bool = false;
-        const reply = try self.core.blockReply(a, protocol.methods.listBlocks, try protocol.sessionView(self.core.gpa, self.session), self.session, &stop);
+        const reply = try self.core.blockListing(a, self.session);
         const list = get(reply.value, "blocks") orelse return error.BadAnswer;
         if (list != .array and list != .null) return error.BadAnswer;
         return model.items(list);
+    }
+
+    /// What the end of a run does with the block it made and never saw the server list as this
+    /// client's. From a listing: closed only while the block is still named this client's, or with
+    /// no owner named. From no listing, or from one that does not name the block: left as it is,
+    /// because nothing this phone may close is closed without the server's word.
+    fn settledBy(self: *Run, listed: ?[]const Value) void {
+        if (listed) |rows| self.settles(rows) else self.created = false;
     }
 
     /// What a listing says of the block this run made, read once more before it is closed.
@@ -575,12 +592,21 @@ const Run = struct {
                 return;
             }
         }
+        // Not listed: it is not this run's to close.
+        self.created = false;
+    }
+
+    /// A request's answer as the server gave it, whatever became of the run meanwhile. For one
+    /// that says who holds the block or streams through it: it is read before the run's own state
+    /// is, so one that names another client is obeyed even when Stop came first.
+    fn replyValue(self: *Run, a: Allocator, method: []const u8, payload: []u8) !Value {
+        return (try self.core.blockReply(a, method, payload, self.session, &self.slot.stop)).value;
     }
 
     fn call(self: *Run, a: Allocator, method: []const u8, payload: []u8) !Value {
-        const reply = try self.core.blockReply(a, method, payload, self.session, &self.slot.stop);
+        const value = try self.replyValue(a, method, payload);
         try self.check();
-        return reply.value;
+        return value;
     }
 
     fn create(self: *Run, a: Allocator, flavor: []const u8, options: anytype) !void {
@@ -614,8 +640,15 @@ const Run = struct {
         return self.call(a, method, try encode(self.core.gpa, .{ .session_id = self.session, .block_id = self.block, .args = args }, .{}));
     }
 
+    /// `audio.status`, whose answer is read whatever became of the run: its source is obeyed
+    /// even when Stop came first.
+    fn statusAnswer(self: *Run, a: Allocator) !Value {
+        return self.replyValue(a, prefix ++ "audio.status", try encode(self.core.gpa, .{ .session_id = self.session, .block_id = self.block, .args = struct {}{} }, .{}));
+    }
+
+    /// The server's listing, read whatever became of the run: it says who holds the blocks.
     fn blocks(self: *Run, a: Allocator) ![]const Value {
-        const answer = try self.call(a, protocol.methods.listBlocks, try protocol.sessionView(self.core.gpa, self.session));
+        const answer = try self.replyValue(a, protocol.methods.listBlocks, try protocol.sessionView(self.core.gpa, self.session));
         const list = get(answer, "blocks") orelse return error.BadAnswer;
         if (list != .array and list != .null) return error.BadAnswer;
         return model.items(list);
@@ -917,7 +950,7 @@ const Run = struct {
         while (true) {
             var turn: std.heap.ArenaAllocator = .init(core.gpa);
             defer turn.deinit();
-            const status = try self.methodCall(turn.allocator(), prefix ++ "audio.status", struct {}{});
+            const status = try self.statusAnswer(turn.allocator());
             if (try self.firstStatus(status, ds.nowMs(core.io) >= deadline)) break;
             core.lock.unlock();
             std.Io.sleep(core.io, .fromMilliseconds(150), .awake) catch {};
@@ -954,8 +987,9 @@ const Run = struct {
             try self.check();
             var confirmation: std.heap.ArenaAllocator = .init(core.gpa);
             defer confirmation.deinit();
-            const answer = try self.methodCall(confirmation.allocator(), prefix ++ "audio.status", struct {}{});
+            const answer = try self.statusAnswer(confirmation.allocator());
             try self.checkAudio(answer, true);
+            try self.check();
             self.ready = true;
             self.changed = true;
             core.lock.signal();
@@ -1115,6 +1149,14 @@ test "Rex Blocks: old revisions, unknown UI and missing capabilities disable ser
     , .{});
     const missing_catalog = Catalog.read(missing, 47);
     try testing.expect(!missing_catalog.microphone and !missing_catalog.speaker and !missing_catalog.guide);
+    // A creator the server says is unavailable offers nothing, whatever its API lists.
+    const unavailable = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"creators":[
+        \\{"name":"com.superlogical.tunnel","availability":{"state":"unavailable"},"flavors":[{"flavor":"com.superlogical.tunnel.listen"}],"api":{"methods":{"info":{}},"events":{"connection_requested":{}}}},
+        \\{"name":"com.superlogical.fs","availability":{"state":"unavailable"},"flavors":[{"flavor":"com.superlogical.fs.fs"}],"api":{"methods":{"upload_begin":{},"download_begin":{}}}}]}
+    , .{});
+    const unavailable_catalog = Catalog.read(unavailable, 47);
+    try testing.expect(!unavailable_catalog.listen and !unavailable_catalog.send and !unavailable_catalog.receive);
 }
 
 test "Rex Blocks: guide serializes requests and handles events monotonically" {
@@ -1506,14 +1548,20 @@ test "Rex Blocks: a block never asked about is settled by the listing taken befo
     for ([_]Case{
         .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:b\"}", .created = false },
         .{ .listed = "{\"block_id\":\"b\",\"owner\":7}", .created = false },
-        .{ .listed = "{\"block_id\":\"other\",\"owner\":\"client:b\"}", .created = true },
+        // Not listed, or listed as nothing: there is nothing this run may close.
+        .{ .listed = "{\"block_id\":\"other\",\"owner\":\"client:b\"}", .created = false },
+        .{ .listed = "{}", .created = false },
         .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\"}", .created = true },
         .{ .listed = "{\"block_id\":\"b\"}", .created = true },
     }) |case| {
         run.created = true;
-        run.settles(&.{try std.json.parseFromSliceLeaky(Value, a, case.listed, .{})});
+        run.settledBy(&.{try std.json.parseFromSliceLeaky(Value, a, case.listed, .{})});
         try testing.expectEqual(case.created, run.created);
     }
+    // No listing could be had: the block is left as it is.
+    run.created = true;
+    run.settledBy(null);
+    try testing.expect(!run.created);
 }
 
 test "Rex Blocks: dropped events use payload session and ignore unrelated drops" {
@@ -1617,6 +1665,32 @@ test "Rex Blocks: dropped events use payload session and ignore unrelated drops"
         \\{"event_type":"block_event","session_id":"s","block_event_name":"title_changed"}
     , .{}));
     try testing.expect(!audio_slot.stop);
+    // A drop that says of what not, for the run's session: it ends the run, and the block is no
+    // longer its own to close where the owner may have changed with the dropped event.
+    const Silent = struct { action: Action, text: []const u8, created: bool };
+    for ([_]Silent{
+        .{ .action = .listen, .text = "{\"session_id\":\"s\"}", .created = false },
+        .{ .action = .microphone, .text = "{\"event_type\":\"block_event\",\"session_id\":\"s\"}", .created = false },
+        .{ .action = .send, .text = "{\"event_type\":\"block_event\",\"session_id\":\"s\"}", .created = true },
+    }) |case| {
+        var quiet_book = Book{};
+        const quiet_slot = quiet_book.find(quiet_book.begin()).?;
+        var quiet = Run{ .core = &core, .slot = quiet_slot, .session = "s", .block = "b", .action = case.action, .ready = true, .link = quiet_book.link, .created = true };
+        quiet_slot.run = &quiet;
+        quiet_book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a, case.text, .{}));
+        try testing.expect(quiet_slot.stop and quiet.created == case.created);
+    }
+    // A run already stopped keeps its block through a drop for the whole link that says of what,
+    // and is no owner change. One that could have carried an owner change still ends its claim.
+    var resting_book = Book{};
+    const resting_slot = resting_book.find(resting_book.begin()).?;
+    var resting = Run{ .core = &core, .slot = resting_slot, .session = "s", .block = "b", .action = .microphone, .ready = true, .link = resting_book.link, .created = true };
+    resting_slot.run = &resting;
+    resting_slot.stop = true;
+    resting_book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a, "{\"event_type\":\"hosts_changed\"}", .{}));
+    try testing.expect(resting.created);
+    resting_book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a, "{\"event_type\":\"block_owner_changed\"}", .{}));
+    try testing.expect(!resting.created);
 }
 
 test "Rex Blocks: cancel before ready and late callbacks after stop are inert" {

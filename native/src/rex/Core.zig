@@ -1081,7 +1081,7 @@ const Pending = union(enum) {
     /// once a listing says it is still this client's.
     late_close_block: []u8,
     /// That block and its session while the listing is asked for. Owned.
-    late_owned: struct { session: []u8, block: []u8 },
+    late_owned: struct { session: []u8, block: []u8, foreign: bool = false },
     /// The upload worker stopped waiting, but later input still needs this write's answer.
     shell_path_result,
     /// The originating pane's port scan, before a callback is shown for approval.
@@ -1412,9 +1412,12 @@ const ShellUploadOp = struct {
     cwd: ?[]u8 = null,
     /// The mkdir helper, fs block, publish helper and clean helper, until they close.
     blocks: [4]?[]u8 = .{ null, null, null, null },
-    /// For each remembered block: another client was named its owner, so it is no longer this
-    /// upload's to close.
-    held: [4]bool = @splat(false),
+    /// Blocks another client was named the owner of, or may hold since a report of an owner
+    /// change was dropped: before or after they were remembered. None is this upload's to close.
+    /// Owned.
+    foreign: [8]?[]u8 = @splat(null),
+    /// No room was left to name one more: every block is treated as another client's.
+    foreign_all: bool = false,
     /// The stage may exist and needs cleanup on this link.
     stage_made: bool = false,
     /// A publish or terminal write still owned by the worker, until the writer takes it.
@@ -1482,26 +1485,52 @@ const ShellUploadOp = struct {
         };
     }
 
-    /// Another client was named the owner of `block`. It is kept, so nothing else takes its
-    /// slot, and it is no longer closed by this upload.
-    fn letGo(self: *ShellUploadOp, block: []const u8) void {
-        for (&self.blocks, &self.held) |*slot, *held| {
-            if (slot.*) |kept| if (std.mem.eql(u8, kept, block)) {
-                held.* = true;
-            };
-        }
+    /// Another client was named the owner of `block`, or may hold it. From then on the block is
+    /// not this upload's to close, whether it was remembered yet or not: a notice can come between
+    /// a helper's answer and the moment the upload takes note of its id.
+    fn letGo(self: *ShellUploadOp, gpa: Allocator, block: []const u8) void {
+        if (self.isForeign(block)) return;
+        const copy = gpa.dupe(u8, block) catch {
+            self.foreign_all = true;
+            return;
+        };
+        for (&self.foreign) |*slot| if (slot.* == null) {
+            slot.* = copy;
+            return;
+        };
+        gpa.free(copy);
+        self.foreign_all = true;
     }
 
-    /// Whether another client holds `block`, of the blocks this upload made.
-    fn letGoOf(self: *const ShellUploadOp, block: []const u8) bool {
-        for (self.blocks, self.held) |slot, held| {
-            if (slot) |kept| if (held and std.mem.eql(u8, kept, block)) return true;
-        }
+    /// Every block the upload remembers so far: for a notice that named no block. One made later
+    /// was not there to be affected.
+    fn letGoAll(self: *ShellUploadOp, gpa: Allocator) void {
+        for (self.blocks) |slot| if (slot) |kept| self.letGo(gpa, kept);
+    }
+
+    /// This client was named the owner of `block` again: the block is this upload's to close once more.
+    fn takeBack(self: *ShellUploadOp, gpa: Allocator, block: []const u8) void {
+        for (&self.foreign) |*slot| if (slot.*) |kept| {
+            if (std.mem.eql(u8, kept, block)) {
+                gpa.free(kept);
+                slot.* = null;
+            }
+        };
+    }
+
+    /// Whether another client holds `block`, or may: not this upload's to close.
+    fn isForeign(self: *const ShellUploadOp, block: []const u8) bool {
+        if (self.foreign_all) return true;
+        for (self.foreign) |slot| if (slot) |kept| if (std.mem.eql(u8, kept, block)) return true;
         return false;
     }
 
     fn freeBlocks(self: *ShellUploadOp, gpa: Allocator) void {
         for (&self.blocks) |*slot| if (slot.*) |kept| {
+            gpa.free(kept);
+            slot.* = null;
+        };
+        for (&self.foreign) |*slot| if (slot.*) |kept| {
             gpa.free(kept);
             slot.* = null;
         };
@@ -2126,8 +2155,11 @@ pub const Core = struct {
     /// The server's `block_creator.list` names the `com.superlogical.fs` creator with
     /// `upload_begin` (#1057); a server started with `--no-fs` names none.
     fs_upload_offered: bool = false,
-    /// That, and the server runs on Linux (`server.version`): an archive can go into the
-    /// folder of a shell's terminal (`shellUpload`).
+    /// The same answer names the terminal creator with `terminal.format`: the helper the
+    /// upload's staging runs in is read through it. A server without it cannot take the
+    /// upload's first step.
+    shell_helper_offered: bool = false,
+    /// All three: an archive can go into the folder of a shell's terminal (`shellUpload`).
     can_upload_to_shell_folder: bool = false,
     /// An event arrived before the bootstrap response: read the state again after it.
     refresh_pending: bool = false,
@@ -4910,6 +4942,25 @@ pub const Core = struct {
         }
     }
 
+    /// The server named another client as the owner of `block`, or said a report that could have
+    /// was dropped: the upload of that session lets the block go.
+    fn uploadLetsGo(self: *Core, session: ?[]const u8, block: []const u8) void {
+        const op = self.shell_upload orelse return;
+        if (session) |s| if (std.mem.eql(u8, op.session, s)) op.letGo(self.gpa, block);
+    }
+
+    /// The same word ends the late cleanup of that block: its listing, when it comes, closes nothing.
+    fn lateCleanupLetsGo(self: *Core, session: ?[]const u8, block: []const u8) void {
+        const s = session orelse return;
+        var it = self.pending.valueIterator();
+        while (it.next()) |pending| switch (pending.*) {
+            .late_owned => |*kept| if (std.mem.eql(u8, kept.session, s) and std.mem.eql(u8, kept.block, block)) {
+                kept.foreign = true;
+            },
+            else => {},
+        };
+    }
+
     /// Whether a listing still names `block` as this client's, or says nothing of its owner.
     /// One it does not list, or one another client holds, is not this phone's to close.
     fn listedAsOurs(payload: ?json.Value, block: []const u8, client_id: []const u8) bool {
@@ -5025,6 +5076,26 @@ pub const Core = struct {
         }
         const value = try shellPayload(a, asked.payload);
         return .{ .value = value, .address = if (asked.address) |address| try a.dupe(u8, address) else null };
+    }
+
+    /// What the server lists for a session's blocks, asked whatever became of the run or of the
+    /// selection: the check before a block this phone made is closed. No stop and no change of
+    /// selection ends it. Only the link's end does, or the server's word.
+    /// Called by Blocks with the lock held.
+    pub fn blockListing(self: *Core, a: Allocator, session: []const u8) !BlockReply {
+        const payload = try protocol.sessionView(self.gpa, session);
+        if (!self.ready) {
+            self.gpa.free(payload);
+            return error.NotConnected;
+        }
+        var asked: Ask = .{};
+        defer asked.deinit(self.gpa);
+        try self.ask(&asked, protocol.methods.listBlocks, payload, null, ticket_wait_ms);
+        if (asked.code) |code| {
+            if (std.mem.eql(u8, code, "revision_too_low") or std.mem.eql(u8, code, "method_not_found")) return error.Unsupported;
+            return error.ServerRefused;
+        }
+        return .{ .value = try shellPayload(a, asked.payload), .address = null };
     }
 
     pub fn endServiceBlock(self: *Core, session: []const u8, block: []const u8) void {
@@ -5378,7 +5449,9 @@ pub const Core = struct {
     }
 
     /// Blocking, on an app thread: ends the forward of the tunnel block `block`, its
-    /// connections, and the block.
+    /// connections, and the block. One another client may have taken since this link held it is
+    /// not closed on no word: the server is asked who holds it first, and only a block still
+    /// named this client's is closed.
     pub fn forwardClose(self: *Core, block: []const u8) !void {
         self.lock.lock();
         const fwd = self.forwardOfBlock(block) orelse {
@@ -5386,12 +5459,30 @@ pub const Core = struct {
             return error.UnknownForward;
         };
         self.removeForward(fwd);
-        // A block this link cannot close now is closed by a later sweep (`forwardSweep`).
-        if (protocol.closeBlock(self.gpa, fwd.session, fwd.block)) |payload| {
-            _ = self.sendRequest(protocol.methods.closeBlock, payload, .close);
-        } else |_| {}
+        // Since this link last held the block, another client may have taken it: `forwardTicket`
+        // takes it back on the next connection, and a sweep after a new link closes only what is
+        // still this client's. An explicit end asks the same before it closes anything.
+        if (fwd.claimed or self.forwardBlockStillOurs(fwd)) {
+            // A block this link cannot close now is closed by a later sweep (`forwardSweep`).
+            if (protocol.closeBlock(self.gpa, fwd.session, fwd.block)) |payload| {
+                _ = self.sendRequest(protocol.methods.closeBlock, payload, .close);
+            } else |_| {}
+        }
         self.release();
         self.endForward(fwd);
+    }
+
+    /// Whether the server names this client as the last owner of a forward's block, asked now.
+    /// False when it cannot be asked, so that nothing is closed on no word.
+    fn forwardBlockStillOurs(self: *Core, fwd: *const Forward) bool {
+        if (!self.ready) return false;
+        const call = protocol.blockCall(self.gpa, fwd.session, fwd.block) catch return false;
+        var info: Ask = .{};
+        defer info.deinit(self.gpa);
+        self.ask(&info, protocol.methods.tunnelInfo, call, null, ticket_wait_ms) catch return false;
+        var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
+        defer arena_state.deinit();
+        return self.isMe(info.string(arena_state.allocator(), "last_owner"));
     }
 
     /// JNI did not deliver the answer. End only the forward this approval opened.
@@ -5846,10 +5937,11 @@ pub const Core = struct {
 
     const ShellError = error{ OutOfMemory, Canceled, TargetChanged, FileExists, Unsupported, NoHelper, Timeout, Busy, NotConnected, BadFileName, FileTooLarge, TooManyEntries, ServerRefused, UploadFailed, HelperFailed, BadAnswer, BadArchive, BadChecksum, NotUstar, CountMismatch, SizeMismatch, NotOneItem, NoSpaceLeft };
 
-    /// Whether an archive can go into a shell's folder on this server: it makes fs blocks
-    /// and runs on Linux. Both answers must have come; a link's end forgets both (#626).
+    /// Whether an archive can go into a shell's folder on this server: it makes fs blocks,
+    /// its terminal gives the helper `format`, and it runs on Linux. The answers must have
+    /// come; a link's end forgets them (#626).
     fn refreshShellUploadLocked(self: *Core) void {
-        const can = self.fs_upload_offered and protocol.linuxPlatform(self.server_platform);
+        const can = self.fs_upload_offered and self.shell_helper_offered and protocol.linuxPlatform(self.server_platform);
         if (can == self.can_upload_to_shell_folder) return;
         self.can_upload_to_shell_folder = can;
         self.dirty = true;
@@ -6097,7 +6189,7 @@ pub const Core = struct {
     /// Closes a block an upload made, finally: no undo holds it. It stays in `op.blocks`
     /// for the tidy when the server did not confirm it.
     fn shellClose(self: *Core, asked: *Ask, op: *ShellUploadOp, session: []const u8, block: []const u8) !void {
-        if (op.letGoOf(block)) return;
+        if (op.isForeign(block)) return;
         if (!op.onLink()) return;
         self.ask(asked, protocol.methods.closeBlock, try protocol.closeBlock(self.gpa, session, block), null, shell_tidy_wait_ms) catch return;
         // A block the server no longer has is as closed.
@@ -6171,9 +6263,11 @@ pub const Core = struct {
         const fs_block = (try shellMadeBlock(&asked, a)) orelse return error.Unsupported;
         if (op.owner) |owner| {
             owner.made(owner.ctx, owner.a, fs_block) catch |err| {
-                // The run says why, as its own failure. A block the run does not hold is not
-                // this upload's to close.
-                if (err != error.NotOwner) self.shellClose(&asked, op, session, fs_block) catch {};
+                // The run says why, as its own failure. From the moment the run took the block it is the
+                // run's to close, after the server is asked who holds it, and one the run found another
+                // client holding is nobody's to close here. Only a run that could not take the block, for
+                // want of memory, leaves it to this upload.
+                if (err == error.OutOfMemory) self.shellClose(&asked, op, session, fs_block) catch {};
                 return if (err == error.OutOfMemory) error.OutOfMemory else error.Canceled;
             };
             op.bound = true;
@@ -7253,6 +7347,7 @@ pub const Core = struct {
         self.resume_records_offered = false;
         self.theme_offered = false;
         self.fs_upload_offered = false;
+        self.shell_helper_offered = false;
         self.can_upload_to_shell_folder = false;
         self.forgetAllFloating();
         self.clearDockTab();
@@ -7941,9 +8036,10 @@ pub const Core = struct {
                 self.askLateOwner(session, block);
             },
             .late_owned => |kept| {
-                // A listing that was refused says nothing against a block this phone's own
-                // request made: it is closed, as before the listing was asked for.
-                if (err != null or listedAsOurs(payload, kept.block, self.client_id)) {
+                // Closed only on the server's word: a listing that names the block this client's, or
+                // names no owner, and no takeover heard of before it. A listing that was refused or
+                // cannot be read is no word: the block is left as it is.
+                if (err == null and !kept.foreign and listedAsOurs(payload, kept.block, self.client_id)) {
                     const close = protocol.closeBlock(gpa, kept.session, kept.block) catch return;
                     _ = self.sendRequest(protocol.methods.closeBlock, close, .close);
                 }
@@ -8275,6 +8371,7 @@ pub const Core = struct {
                 const offered = err == null and protocol.terminalHasMethod(payload orelse .null, "program_resume_records");
                 const theme = err == null and protocol.terminalHasMethod(payload orelse .null, "set_theme");
                 self.fs_upload_offered = err == null and protocol.fsUploadOffered(payload orelse .null);
+                self.shell_helper_offered = err == null and protocol.terminalHasMethod(payload orelse .null, "format");
                 self.refreshShellUploadLocked();
                 if (self.can_clear_terminal == clear and self.can_reset_terminal == reset and self.resume_records_offered == offered and self.theme_offered == theme) return;
                 const drawn = self.can_clear_terminal != clear or self.can_reset_terminal != reset;
@@ -8696,6 +8793,7 @@ pub const Core = struct {
         self.resume_records_offered = false;
         self.theme_offered = false;
         self.fs_upload_offered = false;
+        self.shell_helper_offered = false;
         self.can_upload_to_shell_folder = false;
         _ = self.sendRequest(protocol.methods.listCreators, &.{}, .creators);
         // Diagnostics never hold up bootstrap or turn an unavailable method into a connection error.
@@ -8766,12 +8864,34 @@ pub const Core = struct {
             return;
         }
         const mine = if (session) |s| self.isSelected(s) else false;
-        // A block an upload made that another client now holds is no longer that upload's to close.
+        // A block an upload made that another client now holds, or may hold since a report of its owner
+        // change was dropped, is no longer that upload's to close, whether the upload took note of the
+        // block's id yet or not. The same word ends the late cleanup of a block this phone asked for
+        // after its waiter left.
         if (std.mem.eql(u8, kind_name, "block_owner_changed")) {
-            if (self.shell_upload) |op| {
+            const block = model.str(model.get(payload, "block_id")) orelse "";
+            if (block.len != 0) switch (blocks_mod.ownerOf(payload, "owner", self.client_id)) {
+                // An owner that cannot be read is no proof that the block is this phone's.
+                .other => {
+                    self.uploadLetsGo(session, block);
+                    self.lateCleanupLetsGo(session, block);
+                },
+                .mine => if (self.shell_upload) |op| {
+                    if (session) |s| if (std.mem.eql(u8, op.session, s)) op.takeBack(self.gpa, block);
+                },
+                .unsaid => {},
+            };
+        } else if (std.mem.eql(u8, kind_name, "event_dropped")) {
+            const event_type = model.str(model.get(payload, "event_type")) orelse "";
+            if (event_type.len == 0 or std.mem.eql(u8, event_type, "block_owner_changed")) {
                 const block = model.str(model.get(payload, "block_id")) orelse "";
-                const owner = model.str(model.get(payload, "owner")) orelse "";
-                if (block.len != 0 and owner.len != 0 and !std.mem.eql(u8, owner, self.client_id)) op.letGo(block);
+                if (block.len != 0) {
+                    self.uploadLetsGo(session, block);
+                    self.lateCleanupLetsGo(session, block);
+                } else if (self.shell_upload) |op| {
+                    // For the upload's session, or for the whole link: every block it took note of so far.
+                    if (session == null or std.mem.eql(u8, op.session, session.?)) op.letGoAll(self.gpa);
+                }
             }
         }
         self.services.event(self, session, kind_name, payload);
