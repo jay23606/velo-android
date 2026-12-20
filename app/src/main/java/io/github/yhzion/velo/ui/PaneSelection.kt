@@ -26,6 +26,11 @@ internal class PaneSelection(private val view: PaneSurfaceView, private val conn
         try { color = attrs.getColor(0, Color.CYAN) } finally { attrs.recycle() }
     }
     private var owner: String? = null
+        set(value) {
+            val changed = (field == null) != (value == null)
+            field = value
+            if (changed) view.onSelectionChanged?.invoke(value != null)
+        }
     private var mode: ActionMode? = null
     private var bounds: IntArray? = null
     /** The link under the long press: the tools offer to open it ([linkTap]) and to copy its target. */

@@ -257,6 +257,10 @@ class Settings internal constructor(
     /** Settings › Keyboard › Typing › Open keyboard from its button only (#654): a tap on a pane only selects it. Off until turned on. */
     var keyboardButtonOnly by mutableStateOf(prefs.getBoolean("keyboardButtonOnly", false))
         private set
+    var fullScreenKeyboard by mutableStateOf(prefs.getBoolean("fullScreenKeyboard", false))
+        private set
+    var fourFingerFullScreen by mutableStateOf(prefs.getBoolean("fourFingerFullScreen", true))
+        private set
     /** Whether a key of the key bar is heard (Settings → Keyboard → Typing → Key sounds, #385): on until turned off. */
     var keySounds by mutableStateOf(prefs.getBoolean("keySounds", true))
         private set
@@ -439,6 +443,8 @@ class Settings internal constructor(
     fun saveHaptics(v: Boolean) { haptics = v; prefs.edit().putBoolean("haptics", v).apply() }
     fun saveKeepKeyboard(v: Boolean) { keepKeyboard = v; prefs.edit().putBoolean("keepKeyboard", v).apply() }
     fun saveKeyboardButtonOnly(v: Boolean) { keyboardButtonOnly = v; prefs.edit().putBoolean("keyboardButtonOnly", v).apply() }
+    fun saveFullScreenKeyboard(v: Boolean) { fullScreenKeyboard = v; prefs.edit().putBoolean("fullScreenKeyboard", v).apply() }
+    fun saveFourFingerFullScreen(v: Boolean) { fourFingerFullScreen = v; prefs.edit().putBoolean("fourFingerFullScreen", v).apply() }
     fun saveKeySounds(v: Boolean) { keySounds = v; prefs.edit().putBoolean("keySounds", v).apply(); onKeySoundSetting() }
     fun saveKeySound(v: String) { keySound = v; prefs.edit().putString("keySound", v).apply(); onKeySoundSetting() }
     fun saveKeySoundVolume(v: String) { keySoundVolume = v; prefs.edit().putString("keySoundVolume", v).apply(); onKeySoundSetting() }

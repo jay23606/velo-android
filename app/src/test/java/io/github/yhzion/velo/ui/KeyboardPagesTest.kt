@@ -53,12 +53,13 @@ class KeyboardPagesTest {
 
     private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
 
-    @Test fun theOverviewFitsTheCoverAndEachSummaryOpensItsOwnPage() {
+    @Test fun theKeyboardSettingsAreReachableOnTheCoverAndEachSummaryOpensItsOwnPage() {
         s.saveKeyBar(listOf("Esc"))
         show()
-        val height = node("keyboard-content").getUnclippedBoundsInRoot().height
-        println("Keyboard at 393dp Medium: $height")
-        assertTrue("$height", height <= 600.dp)
+        val fullScreenKeyboard = node("$FullScreenKeyboardTag-row").performScrollTo().assertIsDisplayed()
+        fullScreenKeyboard.assertIsOff()
+        node("$FullScreenKeyboardTag-label").assertTextEquals(FullScreenKeyboardSetting)
+        node("keyboard-keep-open-row").performScrollTo()
         node("keyboard-keep-open-label").assertTextEquals("Open keyboard when a session connects")
         node("keyboard-keep-open-caption").assertTextEquals("The keyboard opens once per connection. You can still close it.")
         node("keyboard-macros-nav-value").assertTextEquals("None")

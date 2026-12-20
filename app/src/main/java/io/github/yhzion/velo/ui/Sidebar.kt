@@ -261,6 +261,7 @@ class SidebarActions(
     val newTabWith: (Remote, session: String, TabStart) -> Unit = { _, _, _ -> },
     /** Activity: open the tab and the pane whose ID is given, the one that reported (#642), as a notification opens a pane. */
     val selectActivity: (Remote, TabRow, block: String?) -> Unit = { remote, row, _ -> selectTab(remote, row) },
+    val enterFullScreen: ((Remote, TabRow) -> Unit)? = null,
 )
 
 /** The server as Rex for Mac names a remote: `account@name`, once when the address already names the account (#641). */
@@ -688,6 +689,7 @@ internal fun Sidebar(
                             homeScreen = actions.homeScreen, onAddToHomeScreen = { actions.addToHomeScreen(remote, row.session, row) },
                             onCopyLink = shareLink?.let { link -> { copyToClipboard(context, link) } },
                             tabStarts = { actions.tabStarts(remote) }, onNewTabWith = { start -> actions.newTabWith(remote, row.session, start) },
+                            enterFullScreen = actions.enterFullScreen?.takeIf { host.active && row.shown && connected }?.let { enter -> { enter(remote, row) } },
                             onReveal = { show -> if (show) revealed = id else if (revealed == id) revealed = null },
                             onSelect = { revealed = null; actions.selectTab(remote, row) },
                             onRename = { revealed = null; actions.renameTab(remote, row) },
@@ -1169,6 +1171,7 @@ private fun TabRowView(
     onCopyLink: (() -> Unit)? = null,
     /** The remote's saved shells and commands, read as the menu opens, and New Tab with… one of them (#672). */
     tabStarts: () -> List<TabStart> = { emptyList() }, onNewTabWith: (TabStart) -> Unit = {},
+    enterFullScreen: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     // New Tab with…: its menu lists the saved entries in the place of the tab menu.
@@ -1270,6 +1273,9 @@ private fun TabRowView(
         // The remote's entries are read from the store each time a menu opens, so one saved in Settings shows the next time.
         val starts = if (menu || picking) tabStarts() else emptyList()
         VeloMenu(menu, onDismissRequest = { menu = false }) {
+            enterFullScreen?.let { enter ->
+                VeloMenuItem(EnterTabFullScreen, { menu = false; enter() }, icon = Icons.Default.Fullscreen)
+            }
             for (item in tabMenu(connected, forward, backward, transfer, homeScreen, unread = activity.badge != null,
                 muted = muted, others = others, newTabWith = starts.isNotEmpty(), copyLink = onCopyLink != null)) {
                 val close = item.action == TabAction.Close || item.action == TabAction.CloseOthers

@@ -87,6 +87,17 @@ class TerminalInputView(context: Context) : View(context) {
     val acceptsFocusedInput: Boolean
         get() = workspaceAcceptsInput && hasFocus() && hasWindowFocus()
 
+    /** Whether the terminal can show the on-screen keyboard, not whether it can receive composed text. */
+    internal var terminalKeyboardAllowed = true
+        set(value) {
+            if (value == field) return
+            field = value
+            if (!value) {
+                endKeyboardRequest()
+                restartEditor()
+            }
+        }
+
     private data class HardwarePress(
         val connection: HostConnection,
         val block: String,
@@ -128,6 +139,7 @@ class TerminalInputView(context: Context) : View(context) {
      * made again when Android starts the input anew before that ([KeyboardRequest]).
      */
     internal fun requestKeyboard() {
+        if (!terminalKeyboardAllowed) return
         // showSoftInput may start the input itself before it asks: that start is not a later one.
         keyboardRequest.ended()
         context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(this, 0)
@@ -259,6 +271,7 @@ class TerminalInputView(context: Context) : View(context) {
         onPasteQuestion = null
         onTapKey = {}
         refreshEditorTarget()
+        terminalKeyboardAllowed = true
     }
 
     /**

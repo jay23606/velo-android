@@ -84,6 +84,7 @@ import io.github.yhzion.velo.ui.theme.VeloDialog
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.veloSizes
+import io.github.yhzion.velo.ui.theme.MinTouch
 import io.github.yhzion.velo.ui.theme.feel
 
 /** Fold posture as observed by the activity. */
@@ -149,6 +150,10 @@ internal fun Workspace(
     val s = app.settings
     val view = LocalView.current
     var sidebar by remember { mutableStateOf(false) }
+    var fullScreen by remember(app) { mutableStateOf(false) }
+    val sidebarShown = sidebar && !fullScreen
+    val terminalKeyboardAllowed = !fullScreen || s.fullScreenKeyboard
+    var keyboardBeforeFullScreen by remember(app) { mutableStateOf<FullScreenImeTarget?>(null) }
     // An Activity row's pane opens in steps, each once the remote's state shows the last (#642): that outlives the tap
     // and the sidebar closing over it. A row chosen meanwhile ends it, so does the person asking the remote to show
     // anything else ([HostConnection.navigations]), and so does another remote becoming the one drawn, by a row, a
@@ -381,7 +386,7 @@ internal fun Workspace(
     // The remote whose details are open ([RemoteDetailsPanel]).
     var remoteDetailsFor by remember { mutableStateOf<Remote?>(null) }
     // Opening the sidebar sweeps the tailnet for Rex servers (at most every few seconds).
-    LaunchedEffect(sidebar) { if (sidebar) Tailnet.sweepSoon() }
+    LaunchedEffect(sidebarShown) { if (sidebarShown) Tailnet.sweepSoon() }
     val config = LocalConfiguration.current
     val compact = isCompact(config.screenWidthDp.toFloat(), config.screenHeightDp.toFloat())
     // The margins really used around the row: the width left beside the sidebar depends on them.
@@ -393,7 +398,7 @@ internal fun Workspace(
     val fit = sidebarFit(s.sidebarDocked, gap, outerX)
     val dockable = fit.dockable
     val covers = fit.place == SidebarPlace.Covers
-    val panesHidden = covers && sidebar
+    val panesHidden = covers && sidebarShown
     // The rail's side, as the core reads the Rail position setting: Left and Right are the screen's own edges.
     val railOnLeft = app.railRules.effectiveOnLeft(s.railPosition, s.railOnLeft)
     // What a screen reader hears after the user moved the rail (#338): set only in [onFlipRail], never on first
@@ -803,6 +808,47 @@ internal fun Workspace(
     val radius = if (compactStyle) VeloTheme.radii.paneCompact else VeloTheme.radii.pane
     // Whether the overview shows, which its motion writes only when it comes or goes (#335, #347).
     val overviewVisible = overview.showing
+    var fullScreenMenu by remember(conn, state.session, window?.id) { mutableStateOf(false) }
+    var revealExit by remember(conn, state.session, window?.id) { mutableStateOf(false) }
+    val selectingText = remember(conn, state.session, window?.id) { mutableStateMapOf<String, Unit>() }
+    var exitPulse by remember { mutableIntStateOf(0) }
+    var exitFocused by remember { mutableStateOf(false) }
+    val exploringTouch = rememberTouchExploration()
+    fun revealFullScreenExit() { revealExit = true; exitPulse++ }
+    LaunchedEffect(fullScreen, exitPulse, exitFocused, exploringTouch) {
+        if (fullScreen && !exitFocused && !exploringTouch) {
+            delay(FullScreenExitDelayMs.toLong())
+            revealExit = false
+        }
+    }
+    val canEnterFullScreen = connected && window != null && !overview.wheel && !overview.pinching && overview.paneMove == null && overview.tabDrag == null
+    fun imeTarget(block: String?): FullScreenImeTarget? {
+        val live = conn.state
+        return block?.takeIf { app.active === conn && conn.connected && live.session == state.session && live.window == window?.id && live.focused == state.focused }
+            ?.let { FullScreenImeTarget(conn, live.session, live.window, it, conn.linkGeneration, conn.focusMoves) }
+    }
+    fun setFullScreen(enter: Boolean, keyboardWasShown: Boolean = keyboard && input.hasFocus()) {
+        if (enter == fullScreen) return
+        if (enter) {
+            if (!canEnterFullScreen || !conn.connected || app.active !== conn) return
+            if (!s.fullScreenKeyboard && input.acceptsFocusedInput && input.finishBarComposition()) return
+            keyboardBeforeFullScreen = if (!s.fullScreenKeyboard && keyboardWasShown) imeTarget(input.target()) else null
+            revealFullScreenExit()
+        } else {
+            if (covers && (overview.isOpen || overviewVisible)) sidebar = false
+            revealExit = false
+            exitFocused = false
+        }
+        overview.keepPositionAfterFullScreen()
+        fullScreenMenu = false
+        fullScreen = enter
+    }
+    LaunchedEffect(fullScreen, mark.level) {
+        if (fullScreen && mark.level == ConnectionLevel.Down) {
+            keyboardBeforeFullScreen = null
+            setFullScreen(false)
+        }
+    }
 
     fun haptic(feel: Feel = Feel.Key) { if (s.haptics) view.feel(feel) }
     // A key's group, asked of the core once per key: each tap tells it three times.
@@ -928,7 +974,7 @@ internal fun Workspace(
     // finger down on the workspace's window, its edges too (a thumb on a pane as the hand shakes the phone: [pressedNow];
     // a finger on the soft keyboard is in the keyboard's window, which this one cannot see). That shake is
     // dropped, with no feel, and not kept for later: the rail would move under the finger, or long after.
-    val feelShakes = !settingsOpen && railAction == RailSwitchAction.Shake
+    val feelShakes = !fullScreen && !settingsOpen && railAction == RailSwitchAction.Shake
     val windowInfo = LocalWindowInfo.current
     val onShake by rememberUpdatedState {
         val held = overlayOpen || !windowInfo.isWindowFocused || overview.wheel || overview.pinching || pressedNow
@@ -944,11 +990,17 @@ internal fun Workspace(
     SideEffect {
         // Bind input only once the workspace that displays this connection is committed.
         input.connection = conn
+        input.terminalKeyboardAllowed = terminalKeyboardAllowed
+        if (!terminalKeyboardAllowed && modifiers.latched.isNotEmpty()) {
+            modifiers.only(emptySet())
+            input.stickyMeta = 0
+        }
         input.target = {
             val live = conn.state
             val tab = live.windows.firstOrNull { it.id == live.window }
             val pane = focused?.takeIf { block ->
-                !overview.awaitingPage && notification?.canUsePane() != false && app.active === conn && live.session == state.session && live.window == state.window &&
+                (!fullScreen || !overview.isOpen && !overview.showing && !overview.pinching) &&
+                    !overview.awaitingPage && notification?.canUsePane() != false && app.active === conn && live.session == state.session && live.window == state.window &&
                     live.focused == state.focused && tab != null && block in tabBlocks(tab)
             }
             // No key goes to a pane the sidebar covers, nor to one whose connection is down. The
@@ -1036,7 +1088,7 @@ internal fun Workspace(
     LaunchedEffect(activeSearch, canAcceptInput) {
         if (activeSearch != null) searchHadFocus = true
         else if (searchHadFocus && canAcceptInput) {
-            if (restoreSearchKeyboard) input.showTerminalKeyboard()
+            if (restoreSearchKeyboard && terminalKeyboardAllowed) input.showTerminalKeyboard()
             else {
                 input.requestFocus()
                 input.hideTerminalKeyboard()
@@ -1055,35 +1107,58 @@ internal fun Workspace(
             transferring != null -> transferring = null
             confirm != null -> confirm = null
             resetting != null -> resetting = null
+            fullScreenMenu -> fullScreenMenu = false
             // A sidebar that covers the panes goes before what is open behind it.
             panesHidden -> sidebar = false
             overview.isOpen -> overview.close()
-            sidebar -> sidebar = false
+            sidebarShown -> sidebar = false
             keyboard -> input.hideTerminalKeyboard()
+            fullScreen && !overview.showing -> setFullScreen(false)
+            fullScreen -> Unit
             else -> activity?.moveTaskToBack(true)
         }
     }
 
     val canType = keyboardPanes.isNotEmpty() && focused != null
-    val canAutoOpen = canAcceptInput && !sidebar && focused != null
+    val canAutoOpen = canAcceptInput && !sidebarShown && focused != null
     var initialKeyboardHandled by remember(conn) { mutableStateOf(false) }
     LaunchedEffect(canAutoOpen) {
         if (canAutoOpen && !initialKeyboardHandled) {
             initialKeyboardHandled = true
-            if (s.keepKeyboard) input.showTerminalKeyboard()
+            if (s.keepKeyboard && terminalKeyboardAllowed) input.showTerminalKeyboard()
         }
     }
-    var paletteImeRequest by remember(conn, state.session, window?.id, focused) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(paletteImeRequest, windowFocused, canAcceptInput) {
+    var paletteImeRequest by remember(conn, state.session, window?.id, focused, terminalKeyboardAllowed) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(paletteImeRequest, windowFocused, canAcceptInput, terminalKeyboardAllowed) {
         val show = paletteImeRequest ?: return@LaunchedEffect
         if (!windowFocused || !canAcceptInput) return@LaunchedEffect
-        // The palette dialog releases its editor when its window is removed.
+        // The palette or tab controls release their window before the terminal takes the keyboard again.
         withFrameNanos { }
-        if (show) input.showTerminalKeyboard() else input.hideTerminalKeyboard()
+        if (show && terminalKeyboardAllowed) input.showTerminalKeyboard() else input.hideTerminalKeyboard()
         paletteImeRequest = null
     }
+    val currentImeTarget = if (keyboardBeforeFullScreen == null) null else imeTarget(focused)
+    LaunchedEffect(keyboardBeforeFullScreen, currentImeTarget, fullScreen, canAcceptInput, settingsOpen, windowFocused) {
+        val before = keyboardBeforeFullScreen ?: return@LaunchedEffect
+        if (before != currentImeTarget) keyboardBeforeFullScreen = null
+        else if (!fullScreen && canAcceptInput && !settingsOpen && windowFocused) {
+            withFrameNanos { }
+            if (!fullScreen && before == imeTarget(input.target())) input.showTerminalKeyboard()
+            keyboardBeforeFullScreen = null
+        }
+    }
+    LaunchedEffect(terminalKeyboardAllowed, windowFocused, keyboard, overlayOpen, settingsOpen) {
+        if (!terminalKeyboardAllowed && windowFocused && !overlayOpen && !settingsOpen && input.hasFocus())
+            input.hideTerminalKeyboard()
+    }
+    val fullScreenGesture: ((Boolean) -> Unit)? = if (s.fourFingerFullScreen && (fullScreen || canEnterFullScreen) &&
+        !sidebarShown && !settingsOpen && !overlayOpen && !fullScreenMenu && windowFocused && !exploringTouch && selectingText.isEmpty()) ({ enter ->
+        setFullScreen(enter)
+        if (fullScreen == enter) haptic(Feel.Confirm)
+    }) else null
+    val fullScreenTap: (() -> Unit)? = if (fullScreen && viewingTerminals && !overlayOpen && !fullScreenMenu && !settingsOpen && windowFocused) ::revealFullScreenExit else null
     fun toggleKeyboard() {
-        if (keyboard) input.hideTerminalKeyboard() else if (canType) input.showTerminalKeyboard()
+        if (keyboard) input.hideTerminalKeyboard() else if (canType && terminalKeyboardAllowed) input.showTerminalKeyboard()
     }
     // What Rex users ask of this phone other than a link (#803, #804), while this workspace is on screen: a session of any
     // remote is shown as a tap on it in the sidebar does, the keyboard of this remote's terminal opens and closes, a tab is
@@ -1097,7 +1172,9 @@ internal fun Workspace(
             // Whether a pane of this remote is there to scroll, not whether the jump moved it (#804): a pane already at the
             // end the request asks for stays where it is, and is answered performed as the keyboard's is (#833).
             scroll = { top -> focused?.also { c.jump(it, if (top) PaneJump.Top else PaneJump.Bottom) } != null },
-        ).take(c, request, shown = c === conn, terminal = { canAcceptInput && windowFocused })
+        ).take(c, request, shown = c === conn, terminal = {
+            canAcceptInput && windowFocused && (terminalKeyboardAllowed || request.action != ActionRequest.SHOW_KEYBOARD)
+        })
     }
     DisposableEffect(app, conn) {
         val taker: (HostConnection, ActionRequest) -> Unit = { c, request -> takeAction(c, request) }
@@ -1106,7 +1183,7 @@ internal fun Workspace(
     }
 
     // Edge to edge: keep panes, key bar and rail clear of the soft keyboard and system bars.
-    WorkspaceRow(railOnLeft, gap,
+    WorkspaceRow(railOnLeft, if (fullScreen) 0.dp else gap,
         Modifier.testTag("screen-workspace").fillMaxSize()
             // The Initial pass sees every event before a child consumes it. Outside the insets and the outer margin,
             // pressedNow says whether any finger is down now on the whole window, the system bars and the margin too.
@@ -1125,7 +1202,7 @@ internal fun Workspace(
             conn.op(if (state.session == null) "newSession" else "newWindow")
         }
         // Where the sidebar covers the panes, the two take turns: the sidebar fills the width.
-        if (sidebar) {
+        if (sidebarShown) {
             // Selecting a row, or making a session on it, makes it the active row first.
             fun on(remote: Remote, f: (HostConnection) -> Unit) {
                 if (remote != activeRemote) notification?.leave?.invoke()
@@ -1174,6 +1251,10 @@ internal fun Workspace(
                         }()
                     }
                 },
+                enterFullScreen = if (canEnterFullScreen) ({ remote, row ->
+                    val live = conn.state
+                    if (remote == app.activeRemote && live.session == row.session && live.window == row.tab) setFullScreen(true)
+                }) else null,
                 selectActivity = { remote, row, drawn ->
                     on(remote) {
                         if (it.connected) showing {
@@ -1221,14 +1302,15 @@ internal fun Workspace(
             val paneBox = remember { mutableStateOf<Rect?>(null) }
             // And the key bar's, which two or more notices over a short pane area stay above (#169).
             val keyBarBox = remember { mutableStateOf<Rect?>(null) }
-            val keyBarShown = keyboard || s.keyBar.isNotEmpty() && focused != null
+            val keyBarShown = terminalKeyboardAllowed && (keyboard || s.keyBar.isNotEmpty() && focused != null)
+            if (!keyBarShown) SideEffect { surfaceDrewBar.value = false }
             // With the keyboard up on a short window the caption gives way to the panes, and the key bar stays (#232):
             // [captionGivesWay], from the pane area's height and the room the caption took with its gap. A shown
             // input method that takes no room (a hardware keyboard's) squeezes nothing: read where the panes are placed.
             val squeezed = keyboard && !fold.tabletop
             val squeezedNow by rememberUpdatedState(squeezed)
             var captionGaveWay by remember { mutableStateOf(false) }
-            val captionRoom = remember { mutableIntStateOf(0) }
+            val captionRoom = remember(fullScreen) { mutableIntStateOf(0) }
             // On a half-folded screen the panes keep the upper half however the caption goes, and the caption and the
             // key bar share what the keyboard leaves under them. Where that is too little for both, the caption gives
             // way there too, so that the key bar stays whole (#261): [captionGivesWayUnderHinge], from what is left over.
@@ -1288,7 +1370,7 @@ internal fun Workspace(
                                     style = VeloTheme.type.caption, textAlign = TextAlign.Center)
                             }
                             // Nothing to show: the way out is on the screen, not in a menu.
-                            val actions = emptyActions(state, removedActive, sidebar = sidebar, copyCommand = notice?.fix != null, noNetwork = noNetwork,
+                            val actions = emptyActions(state, removedActive, sidebar = sidebarShown, copyCommand = notice?.fix != null, noNetwork = noNetwork,
                                 localNetworkAsked = localNetworkAsk.asked())
                             if (actions.isNotEmpty()) {
                                 Spacer(Modifier.height(sizes.rowGap))
@@ -1299,7 +1381,7 @@ internal fun Workspace(
                                             // What the rail's popover does.
                                             EmptyAction.Reconnect -> app.reconnect(conn)
                                             EmptyAction.CopyCommand -> copyFix()
-                                            EmptyAction.ShowRemotes -> sidebar = true
+                                            EmptyAction.ShowRemotes -> { setFullScreen(false); sidebar = true }
                                             EmptyAction.AllowLocalNetwork -> localNetworkAsk.allow()
                                             EmptyAction.OpenSettings -> localNetworkAsk.settings()
                                         }
@@ -1352,10 +1434,15 @@ internal fun Workspace(
                                 }
                             }
                             CompositionLocalProvider(LocalLinkTaps provides linkTaps, LocalCaptionSaid provides captionSaidNow,
-                                LocalPaneTapOpensKeyboard provides !s.keyboardButtonOnly, LocalPaneSearch provides paneSearch) {
+                                LocalPaneTapOpensKeyboard provides (!s.keyboardButtonOnly && terminalKeyboardAllowed), LocalPaneSearch provides paneSearch,
+                                LocalFullScreenPaneTap provides fullScreenTap,
+                                LocalPaneSelectionChanged provides { block, active ->
+                                    if (active) selectingText[block] = Unit else selectingText.remove(block)
+                                }) {
                                 TabStage(conn, state, window, overview, focused, gap, radius, input, controls = !covered, haptics = s.haptics,
                                     grid = s.overviewLayout == OverviewLayout.Grid, fontSize = s.fontSize, railOnLeft = railOnLeft,
                                     showNewTabCard = s.overviewNewTabCard, showNewSessionChip = s.overviewNewSessionChip,
+                                    fullScreen = fullScreen, onFullScreenGesture = fullScreenGesture,
                                     handles = paneHandles.takeIf { showsMoveHandle(state.windows) && conn.connected }, strip = strip,
                                     // A card flown away replaces the move's notice: what comes next is its close's.
                                     onDismiss = { id ->
@@ -1381,6 +1468,7 @@ internal fun Workspace(
                         TabStage(conn, state, null, overview, focused, gap, radius, input, controls = !covered, haptics = s.haptics,
                             grid = s.overviewLayout == OverviewLayout.Grid, fontSize = s.fontSize, railOnLeft = railOnLeft,
                             showNewTabCard = s.overviewNewTabCard, showNewSessionChip = s.overviewNewSessionChip,
+                            fullScreen = fullScreen, onFullScreenGesture = fullScreenGesture,
                             handles = null, strip = strip, onDismiss = {}, onMoved = { _, _, _ -> }, onFocus = {})
                     }
                     // Another session chosen in the overview (#229): the server drops the shown session's view
@@ -1394,7 +1482,8 @@ internal fun Workspace(
                         // here is for the while the view of a session asked for is on its way, and for a shown tab that
                         // draws no pane.
                         if (window != null || !emptyRow) {
-                            SessionStrip(strip, overview, Modifier.align(Alignment.TopCenter), showNewSession = s.overviewNewSessionChip)
+                            val top = if (fullScreen) fullScreenOverviewRoom else 0.dp
+                            SessionStrip(strip, overview, Modifier.align(Alignment.TopCenter).padding(top = top), showNewSession = s.overviewNewSessionChip)
                             // The view asked for is still on its way (#247): the tab this overview closed is said to be
                             // closed here, not later under another session's row.
                             if (state.windows.isEmpty()) {
@@ -1408,6 +1497,13 @@ internal fun Workspace(
                         mark, radius, activeRemote?.icon.orEmpty(), notice?.text,
                         onReconnect = { app.reconnect(conn) },
                     )
+                    if (fullScreen && overviewVisible && !overview.forMove && !overview.wheel)
+                        FullScreenOverviewHeader(overview, { setFullScreen(false) })
+                    if (fullScreen && window != null && connected && viewingTerminals && !overlayOpen && !fullScreenMenu && !settingsOpen &&
+                        windowFocused && selectingText.isEmpty() && !anyNotice && moveNotice == null && closeNotice == null) {
+                        FullScreenPaneExit(revealExit || exploringTouch, window, gap, handles = showsMoveHandle(state.windows),
+                            capsules = corner.takeIf { hasMinimized }, onFocus = { exitFocused = it }, onExit = { setFullScreen(false) })
+                    }
                     // The row of capsules is a child of this box: a drag drops it at the nearest of its four places in this box.
                     // At a top corner the row starts below the panes' move handles and the input-paused capsule (top centre).
                     val topClearance = maxOf(PaneHandleStrip, sizes.overlayMargin + sizes.capsule)
@@ -1438,13 +1534,23 @@ internal fun Workspace(
                     captionGaveWayUnderHinge = captionGivesWayUnderHinge(hingeSqueezedNow && imeInsets.getBottom(density) > 0,
                         captionGaveWayUnderHinge, it.size.height / density.density, captionRoom.intValue / density.density)
                 })
-                CaptionPlace({ squeezed && captionGaveWay || hingeSqueezed && captionGaveWayUnderHinge }) {
+                val fullScreenActions: (@Composable RowScope.() -> Unit)? = if (fullScreen) ({
+                    FullScreenTabMenu(fullScreenMenu, { fullScreenMenu = it }, { setFullScreen(false) },
+                        onOverview = if (window != null || emptyRow) overview::open else null, onPalette = ::openPalette,
+                        onSidebar = { setFullScreen(false); sidebar = true }, keyboard = keyboard,
+                        onKeyboard = if (terminalKeyboardAllowed && canType) ({
+                            if (keyboard) imeRestore?.suppressRestore()
+                            paletteImeRequest = !keyboard
+                        }) else null)
+                }) else null
+                CaptionPlace({ !fullScreen && (squeezed && captionGaveWay || hingeSqueezed && captionGaveWayUnderHinge) }) {
                     if (overviewVisible) {
                         if (captionRoom.intValue == 0) {
                             // First composition while the overview is open: measure the hidden caption so the stage keeps its height.
                             ShownCaption(conn, connected, host = hostLabel, hidden = true,
                                 modifier = Modifier.onSizeChanged { captionRoom.intValue = it.height }.then(captionSlot(gap)),
                                 compact = compactStyle, notification = notification,
+                                fullScreen = fullScreen,
                                 minimized = if (compact) minimizedTerminals else emptyList(), local = openLocalView,
                                 viewLocal = { localView = it })
                         } else {
@@ -1457,7 +1563,7 @@ internal fun Workspace(
                             compact = compactStyle, notification = notification,
                             // On a narrow screen (a folded phone, a split-screen half) the minimap lists the minimized panes too, opened on this device alone (#667).
                             minimized = if (compact) minimizedTerminals else emptyList(), local = openLocalView,
-                            viewLocal = { localView = it })
+                            viewLocal = { localView = it }, actions = fullScreenActions)
                     }
                 }
                 if (keyBarShown) {
@@ -1478,7 +1584,7 @@ internal fun Workspace(
                     // drew it — the overview and the dialogs dim and cover it the same.
                     val surfaceBarOn = surfaceBarNow()
                     val barCovered = overviewVisible || overview.wheel || overview.paneMove != null || panesHidden || !app.windowFocused
-                    val barEnabled = !paused && activeSearch == null && !copyModeSearching && pendingSearch == null
+                    val barEnabled = !paused && activeSearch == null && !copyModeSearching && pendingSearch == null && (!fullScreen || viewingTerminals)
                     val barGrid = rememberKeyBarGrid(s)
                     val barSlot = keyBarSlot(gap, keyBarClearance(compactStyle, outerY, sizes.gapCompact)).onPlaced { keyBarBox.value = it.boundsInParent() }
                     // Where the one row breaks into two on an upright window, the bar shows the two-row grid, and tells its width to the
@@ -1619,6 +1725,7 @@ internal fun Workspace(
         }
         },
     ) {
+        if (!fullScreen) {
         // The rail's window wheel turns through every tab of every session of every connected remote (#510). While the
         // wheel is closed its windows name only the shown session's tabs (#525): a tab of another session stands as its
         // place alone, its name and tile built when the wheel opens ([namedWheelWindows], in onOpen below). Nothing
@@ -1655,6 +1762,7 @@ internal fun Workspace(
             onMenu = { railMenuFor = focused },
             keyboardAvailable = activeSearch == null && !copyModeSearching && (canType || keyboard),
             onKeyboard = { toggleKeyboard(); haptic() },
+            onFullScreen = if (canEnterFullScreen) ({ setFullScreen(true); haptic() }) else null,
             onSidebar = { sidebar = !sidebar; haptic() },
             page = wheelPage,
             // The long press on the sidebar button moves the rail while it is the switch action; a tap is still the sidebar's.
@@ -1713,6 +1821,7 @@ internal fun Workspace(
                     tapJudge = app.railTaps)
             })
         RailMoveAnnouncement({ railMoved }) { railMoved = null }
+        }
     }
 
     if (palette) {
@@ -1860,15 +1969,18 @@ internal fun Workspace(
             }
         }
         val (unitItems, acrossItems) = paletteItems(units).partition { !it.action.isAcrossRemotes() }
-        val commands = unitItems.map { item -> PaletteCommand(item.label, item.enabled, item.note) { run(item.action) } } + listOf(
-            PaletteCommand(ToggleSidebarCommand) { sidebar = !sidebar },
-        ) + listOfNotNull(dockCommand(dockable, s.sidebarDocked)?.let { title ->
-            PaletteCommand(title, run = ::toggleDock)
-        }) + listOf(
+        val commands = unitItems.map { item -> PaletteCommand(item.label, item.enabled, item.note) { run(item.action) } } + listOfNotNull(
+            if (fullScreen) PaletteCommand(ExitTabFullScreen) { setFullScreen(false) }
+            else if (canEnterFullScreen) PaletteCommand(EnterTabFullScreen, description = "Fill the screen with this tab") {
+                setFullScreen(true, keyboardWasShown = terminalKeyboardBeforePalette)
+            } else null,
+            PaletteCommand(ToggleSidebarCommand) { if (fullScreen) { setFullScreen(false); sidebar = true } else sidebar = !sidebar },
+            dockCommand(dockable, s.sidebarDocked)?.let { title -> PaletteCommand(title) { setFullScreen(false); toggleDock() } },
+        ) + listOf(
             // Only the move to the other side: the side the rail is on now is no command.
             PaletteCommand(moveRailCommand(railOnLeft), run = ::onFlipRail),
-            PaletteCommand("Show Tab Overview", state.windows.isNotEmpty()) { overview.open() },
-        ) + listOfNotNull(if (focused != null && focused in terminalPanes) {
+            PaletteCommand(ShowTabOverview, state.windows.isNotEmpty()) { overview.open() },
+        ) + listOfNotNull(if (terminalKeyboardAllowed && focused != null && focused in terminalPanes) {
             PaletteCommand(if (terminalKeyboardBeforePalette) "Hide Keyboard" else "Show Keyboard") {
                 if (terminalKeyboardBeforePalette) imeRestore?.suppressRestore()
                 paletteImeRequest = !terminalKeyboardBeforePalette
@@ -1893,7 +2005,7 @@ internal fun Workspace(
             query = paletteQuery,
             onQueryChange = { paletteQuery = it },
             // A sidebar that covers the panes hides what commands change: they close it.
-            commands = if (covers) closingSidebarAfter(commands) { sidebar = false } else commands,
+            commands = if (covers && !fullScreen) closingSidebarAfter(commands) { if (!fullScreen) sidebar = false } else commands,
             connectedRemotes = connectedPaletteRemotes,
             onNewSessionOn = { remote ->
                 run(PaletteAction.NewSessionOn(remote))
@@ -2081,6 +2193,7 @@ private data class UploadToastKey(val said: String)
 private fun ShownCaption(
     conn: HostConnection, connected: Boolean, host: String, modifier: Modifier, compact: Boolean, notification: PaneNotificationGate?,
     minimized: List<String>, local: String?, viewLocal: (String?) -> Unit, hidden: Boolean = false,
+    fullScreen: Boolean = false, actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     // Derived: a title that leaves the tab's row as it was (a tab named by its label) composes nothing again.
     val row by remember(conn) {
@@ -2103,7 +2216,8 @@ private fun ShownCaption(
             }
         }
     }
-    PaneCaption(row, connected, conn.activityReadState, host = host, modifier = modifier, compact = compact, hidden = hidden,
+    val caption = if (hidden && fullScreen) modifier.heightIn(min = VeloTheme.sizes.control.coerceAtLeast(MinTouch)) else modifier
+    PaneCaption(row, connected, conn.activityReadState, host = host, modifier = caption, compact = compact, hidden = hidden, actions = actions,
         zoom = if (hidden) null else zoom, paneName = { block -> conn.state.let { s -> shownWindow(s)?.let { zoomPaneName(s, it, block) }.orEmpty() } },
         paneResumes = { block -> conn.state.let { s -> shownWindow(s)?.let { zoomPaneResumeLine(s, it, block) } } },
         // A zoom moves the focus, so it leaves the pane a notification opened, as a tap on another pane does.
