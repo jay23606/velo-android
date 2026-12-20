@@ -1,0 +1,443 @@
+package io.github.yhzion.velo.ui
+
+import android.app.Application
+import android.os.Looper
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.core.BlockInfo
+import io.github.yhzion.velo.core.SessionInfo
+import io.github.yhzion.velo.core.UiState
+import io.github.yhzion.velo.fidelity.CorePackage
+import io.github.yhzion.velo.fidelity.HostActivityRule
+import io.github.yhzion.velo.fidelity.ShadowVeloCore
+import io.github.yhzion.velo.fidelity.rememberFakeConnection
+import io.github.yhzion.velo.ui.theme.VeloTheme
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.CopyOnWriteArrayList
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+class RexBlocksTest {
+    private val compose = createComposeRule()
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
+    private val asks = CopyOnWriteArrayList<String>()
+    private var active = true
+    private var closed = 0
+    private val forwarded = CopyOnWriteArrayList<String>()
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+
+    @Before
+    fun start() = reset()
+
+    @After
+    fun reset() {
+        active = true
+        closed = 0
+        asks.clear()
+        forwarded.clear()
+        ShadowVeloCore.commands.clear()
+        ShadowVeloCore.resetRex()
+    }
+
+    private fun uiState(focused: String? = null, blocks: Map<String, BlockInfo> = emptyMap()) = UiState(
+        status = "connected",
+        session = "s",
+        sessions = listOf(SessionInfo("s", "Project")),
+        focused = focused,
+        blocks = blocks,
+    )
+
+    private fun open(
+        catalog: String,
+        shown: UiState = uiState(),
+        hold: ((String, String) -> Boolean)? = null,
+    ) {
+        ShadowVeloCore.rexReply = { session, request ->
+            asks += "$session:$request"
+            if (request.contains("catalog")) catalog else """{"code":"ServerRefused"}"""
+        }
+        if (hold != null) {
+            ShadowVeloCore.rexHold = { session: String, request: String ->
+                val held = hold(session, request)
+                if (held) asks += "$session:$request"
+                held
+            }
+        } else ShadowVeloCore.rexHold = null
+        compose.setContent {
+            val conn = rememberFakeConnection(shown)
+            VeloTheme {
+                if (conn.connected) {
+                    val panel = remember(conn) { RexPanel(conn, "s", "Laptop") { active } }
+                    RexBlocks(panel, { closed++ }, { forwarded += it })
+                }
+            }
+        }
+        waitFor("Laptop · Project")
+        // The catalog is answered on a worker thread: the dialog says it is checking until the reply is drawn, and
+        // no test demands an item's label before then.
+        compose.waitUntil(10000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.onAllNodesWithText("Checking this server…").fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isEmpty()
+        }
+    }
+
+    private fun waitFor(text: String) {
+        compose.waitUntil(10000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isNotEmpty()
+        }
+    }
+
+    @Test
+    fun aSpeakerOnlyHostOffersNoCaptureAndStartSpeakerSendsTheServerRequestRatherThanPlayback() {
+        open("""{"speaker":true,"foreign":true}""")
+        waitFor("Rex Audio…")
+        compose.onNodeWithText("File Browser…").assertDoesNotExist()
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        compose.onNodeWithText("Start microphone").assertDoesNotExist()
+        compose.onNodeWithText("Start speaker").assertIsEnabled()
+        assertEquals(1, asks.size)
+        compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        waitFor("server refused")
+        assertEquals("s:{\"action\":\"speaker\"}", asks.last())
+        assertEquals(emptyList<String>(), ShadowVeloCore.rexPcm)
+    }
+
+    @Test
+    fun aSpeakerStoppedWhileItConnectsReleasesItsWorkerAndReturningToAudioStartsNothing() {
+        open("""{"speaker":true}""", hold = { _, request -> "\"action\":\"speaker\"" in request })
+        // Speaker only and never ready: no device opens, so no PCM moves and nothing asks for the microphone.
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":false}""" }
+        waitFor("Rex Audio…")
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        compose.onNodeWithText("Start microphone").assertDoesNotExist()
+        // An explicit start: the fake host holds the worker as a service while the status stays not ready.
+        fun startSpeaker(runs: Int) {
+            compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+            waitFor("Connecting to Rex speaker…")
+            compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRuns.size == runs }
+            assertEquals(1, ShadowVeloCore.rexRunning.size)
+            compose.onNodeWithText("Stop speaker").assertIsEnabled()
+            compose.onNodeWithText("Stop all").assertIsEnabled()
+        }
+
+        // The native worker returned (rexRunning), not only given up its token: nothing starts again by itself.
+        fun released(runs: Int) {
+            compose.waitUntil(5000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                ShadowVeloCore.rexRuns.size == runs && ShadowVeloCore.rexRunning.isEmpty()
+            }
+        }
+
+        fun quiet() {
+            compose.waitForIdle()
+            compose.onNodeWithText("Connecting to Rex speaker…").assertDoesNotExist()
+            compose.onNodeWithText("Stop all").assertIsNotEnabled()
+            assertEquals(emptyList<String>(), ShadowVeloCore.rexPcm)
+        }
+        startSpeaker(2)
+        compose.onNodeWithText("Stop speaker").performScrollTo().performClick()
+        released(2)
+        waitFor("Start speaker")
+        quiet()
+        assertEquals(2, ShadowVeloCore.rexRuns.size)
+        startSpeaker(3)
+        compose.onNodeWithText("Back").performClick()
+        waitFor("Rex Audio…")
+        released(3)
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        waitFor("Start speaker")
+        compose.onNodeWithText("Rex Speaker → phone audio output").assertExists()
+        quiet()
+        assertEquals(3, ShadowVeloCore.rexRuns.size)
+        assertEquals(listOf("s:{\"action\":\"speaker\"}", "s:{\"action\":\"speaker\"}"), asks.drop(1))
+        assertEquals(3, asks.size)
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun aBrowserCannotOpenOnAReplacementConnection() {
+        open("""{"browser":true}""")
+        waitFor("File Browser…")
+        compose.onNodeWithText("File Browser…").performScrollTo().performClick()
+        compose.onNodeWithText("Open").assertIsEnabled()
+        active = false
+        compose.onNodeWithText("Open").performClick()
+        waitFor("connection changed")
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun reverseNeedsTwoLocalPortNumbersAndDoesNotAcceptAnAddress() {
+        open("""{"listen":true}""")
+        waitFor("Reverse Forward…")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        val ports = compose.onAllNodes(hasSetTextAction())
+        ports[0].performTextInput("8080")
+        ports[1].performTextInput("localhost:22")
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+        ports[1].performTextReplacement("65536")
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+        ports[1].performTextReplacement("9090")
+        compose.onNodeWithText("Start").assertIsEnabled()
+        compose.onNodeWithText("Remote 127.0.0.1:8080 → phone 127.0.0.1:9090").assertExists()
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun aSingleDownloadNeverExpandsAGlobOrNamesTheRoot() {
+        for (path in listOf(
+            "/",
+            "~/",
+            "~",
+            "relative/file",
+            "/folder/*",
+            "~/a?",
+            "/a[b]",
+            "/dir/..",
+            "/dir/.",
+            "/dir/\nfile",
+            "/dir/a\\b"
+        )) {
+            assertFalse(path, receivePath(path))
+        }
+        assertTrue(receivePath("~/a b/notes.txt"))
+        assertTrue(receivePath("/reports"))
+    }
+
+    @Test
+    fun newShellUsesTheExistingNewWindowOperationAndClosesThePanel() {
+        open("""{"shell":true}""")
+        waitFor("New Shell")
+        compose.onNodeWithText("New Shell").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("""{"op":"newWindow"}"""), ShadowVeloCore.commands.filter { "\"op\":\"newWindow\"" in it })
+        assertTrue(ShadowVeloCore.commands.none { "\"op\":\"newSession\"" in it })
+        assertEquals(1, closed)
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun forwardPortForwardsOnlyTheFocusedAvailableShell() {
+        val shell = "block:shell"
+        val browser = "block:browser"
+        open(
+            """{"dial":true}""",
+            shown = uiState(
+                focused = shell,
+                blocks = mapOf(shell to BlockInfo(), browser to BlockInfo(terminalApi = false))
+            )
+        )
+        waitFor(ForwardPortCommand)
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(shell), forwarded)
+        assertEquals(1, closed)
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun forwardPortIsDisabledForAFocusedBrowserAndTakesNoAction() {
+        val browser = "block:browser"
+        val shell = "block:shell"
+        open(
+            """{"dial":true}""",
+            shown = uiState(
+                focused = browser,
+                blocks = mapOf(browser to BlockInfo(terminalApi = false), shell to BlockInfo())
+            )
+        )
+        waitFor(ForwardPortCommand)
+        compose.onNodeWithText("Select a shell pane first", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), forwarded)
+        assertEquals(0, closed)
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun forwardPortIsDisabledForAnUnavailableShell() {
+        val shell = "block:shell"
+        open(
+            """{"dial":true}""",
+            shown = uiState(
+                focused = shell,
+                blocks = mapOf(shell to BlockInfo(unavailableReason = "The shell plugin stopped."))
+            )
+        )
+        waitFor(ForwardPortCommand)
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), forwarded)
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun aShellOnlyServerOffersOnlyTheNewShellAction() {
+        open("""{"shell":true}""")
+        waitFor("New Shell")
+        compose.onNodeWithText("New Shell").assertExists()
+        compose.onNodeWithText("Open a tab").assertExists()
+        for (label in listOf(
+            "File Browser…",
+            "Send to Remote…",
+            "Save to This Device…",
+            ForwardPortCommand,
+            "Reverse Forward…",
+            "Rex Audio…",
+            "Setup Guide"
+        )) {
+            compose.onNodeWithText(label).assertDoesNotExist()
+        }
+        compose.onNodeWithText("Session tools").assertDoesNotExist()
+        compose.onNodeWithText("This server didn't list any supported blocks.").assertDoesNotExist()
+    }
+
+    @Test
+    fun aServerWithoutBlocksSaysSo() {
+        open("""{}""")
+        waitFor("This server didn't list any supported blocks.")
+        for (label in listOf(
+            "New Shell",
+            "File Browser…",
+            ForwardPortCommand,
+            "Reverse Forward…",
+            "Rex Audio…",
+            "Setup Guide"
+        )) {
+            compose.onNodeWithText(label).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aReplacedScopeAtTheSameSessionExpiresThePanelAndSendsNothing() {
+        val shell = "block:shell"
+        open("""{"shell":true,"dial":true}""", shown = uiState(focused = shell, blocks = mapOf(shell to BlockInfo())))
+        waitFor("New Shell")
+        assertEquals(1, asks.size)
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText("New Shell").performScrollTo().performClick()
+        waitFor("connection changed")
+        compose.waitForIdle()
+        assertTrue(ShadowVeloCore.commands.none { "\"op\":\"newWindow\"" in it })
+        assertEquals(emptyList<String>(), forwarded)
+        assertEquals(0, closed)
+        assertEquals(1, asks.size)
+        compose.onNodeWithText(ForwardPortCommand).assertDoesNotExist()
+        compose.onNodeWithText("Refresh").performClick()
+        waitFor("connection changed")
+        assertEquals(1, asks.size)
+        assertEquals(1, ShadowVeloCore.rexRuns.size)
+    }
+
+    @Test
+    fun aReplacedScopeAtTheSameSessionExpiresForwardPortWithoutForwarding() {
+        val shell = "block:shell"
+        open("""{"shell":true,"dial":true}""", shown = uiState(focused = shell, blocks = mapOf(shell to BlockInfo())))
+        waitFor(ForwardPortCommand)
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().performClick()
+        waitFor("connection changed")
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), forwarded)
+        assertEquals(0, closed)
+        assertEquals(1, asks.size)
+        compose.onNodeWithText("New Shell").assertDoesNotExist()
+        assertEquals(1, ShadowVeloCore.rexRuns.size)
+    }
+
+    @Test
+    fun anInactivePanelSendsNothing() {
+        val shell = "block:shell"
+        open("""{"shell":true,"dial":true}""", shown = uiState(focused = shell, blocks = mapOf(shell to BlockInfo())))
+        waitFor("New Shell")
+        active = false
+        compose.onNodeWithText("New Shell").performScrollTo().performClick()
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue(ShadowVeloCore.commands.none { "\"op\":\"newWindow\"" in it })
+        assertEquals(emptyList<String>(), forwarded)
+        assertEquals(0, closed)
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun forwardPortIsDisabledWithoutAFocusedPane() {
+        open("""{"dial":true}""")
+        waitFor(ForwardPortCommand)
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText(ForwardPortCommand).performScrollTo().performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), forwarded)
+        assertEquals(0, closed)
+        assertEquals(1, asks.size)
+    }
+
+    @Test
+    fun guideWithAnUnknownStepOffersStartOverAndSendsTheFirstStep() {
+        open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
+        waitFor("Setup Guide")
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":true,"generation":7,"step":"mystery"}""" }
+        compose.onNodeWithText("Setup Guide").performScrollTo().performClick()
+        waitFor("Another client selected a step Velo doesn't recognize")
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            asks.any { "\"action\":\"guide\"" in it } && ShadowVeloCore.rexRuns.any { "\"action\":\"guide\"" in it.third }
+        }
+        val token = ShadowVeloCore.rexRuns.single { "\"action\":\"guide\"" in it.third }.first
+        assertEquals("s:{\"action\":\"guide\"}", asks.last())
+        compose.onNodeWithText("Start over").assertIsEnabled()
+        compose.onNodeWithText("Next").assertDoesNotExist()
+        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.onNodeWithText("Start over").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(Triple(token, 7L, "")), ShadowVeloCore.rexSteps)
+        compose.onNodeWithText("Close").performClick()
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRuns.size == 2 && ShadowVeloCore.rexRunning.isEmpty()
+        }
+    }
+
+    @Test
+    fun aReplacedScopeStopsTheGuideFromChangingItsStep() {
+        open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
+        waitFor("Setup Guide")
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":true,"generation":4,"step":"tabs"}""" }
+        compose.onNodeWithText("Setup Guide").performScrollTo().performClick()
+        waitFor("2 of 5 · Use your existing session")
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRuns.size == 2
+        }
+        ShadowVeloCore.rexScope = 20L
+        compose.onNodeWithText("Next").performClick()
+        waitFor("connection changed")
+        compose.waitForIdle()
+        assertTrue(ShadowVeloCore.rexSteps.isEmpty())
+        compose.onNodeWithText("Close").performClick()
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRuns.size == 2 && ShadowVeloCore.rexRunning.isEmpty()
+        }
+    }
+}

@@ -1,0 +1,160 @@
+package io.github.yhzion.velo
+
+import android.app.Application
+import android.content.Context
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.core.SessionInfo
+import io.github.yhzion.velo.core.UiState
+import io.github.yhzion.velo.fidelity.CorePackage
+import io.github.yhzion.velo.fidelity.ShadowVeloCore
+import io.github.yhzion.velo.fidelity.publish
+import io.github.yhzion.velo.ui.PortsAnswer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+
+/**
+ * A Rex block's start that gets no thread (#1241). [HostConnection.runRexBlock] reserves its
+ * block (`VeloCore.blockScope`) and counts a forward worker before it starts the thread, so a
+ * start that throws there — a phone out of threads answers OutOfMemoryError — leaks both: the
+ * count a [HostConnection.destroy] waits on before it frees the core, and a token that no worker
+ * ever ran. The start is answered once, by the 0 its caller (RexAction.start) completes on — a
+ * worker that never ran must not complete it too — and the next start still gets its thread and
+ * runs its block. The thread is started by [HostConnection.startWorker], open for this test
+ * alone ([WorkerStarts.failStarts]), so the failure is staged without a real thread shortage; the
+ * core is [ShadowVeloCore], whose `blockScope` answers a scope and a token.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
+class RexWorkerTest {
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val conns = mutableListOf<HostConnection>()
+
+    @After
+    fun clear() {
+        ShadowVeloCore.rexReply = null
+        conns.forEach { it.destroy() }
+    }
+
+    /** The connection of each test, connected to its session, with no worker of its own left running. */
+    private fun connected(): WorkerStarts {
+        val conn = WorkerStarts(context).also { conns += it }
+        conn.publish(UiState(status = "connected", session = "s", sessions = listOf(SessionInfo("s", "Project"))))
+        // The first state's forward sweep runs as a worker: it is let to start, run and end, so
+        // that only a start a test makes fail holds a count after this.
+        idle()
+        conn.awaitWorkers()
+        idle()
+        return conn
+    }
+
+    @Test
+    fun aStartThatGetsNoThreadGivesBackItsReservationAndItsCountAndIsCompletedOnce() {
+        val conn = connected()
+        val core = ShadowVeloCore.starts.last()
+        conn.failStarts = 1
+        var completions = 0
+        val token = conn.runRexBlock("s", conn.rexScope("s"), "{}", null, -1) { completions++ }
+        // As RexAction.start: a 0 is completed by its caller itself, once.
+        if (token == 0L) completions++
+        assertEquals(0L, token)
+        assertEquals(1, completions)
+        // The count the start took went back: destroy frees the core, not waits on it forever.
+        conn.destroy()
+        await { core in ShadowVeloCore.destroyedCores }
+        assertEquals(1, completions)
+    }
+
+    @Test
+    fun aWorkerStillStartsAfterOneThatCouldNot() {
+        val conn = connected()
+        val asks = CopyOnWriteArrayList<String>()
+        ShadowVeloCore.rexReply = { session, request -> asks += "$session:$request"; null }
+        conn.failStarts = 1
+        assertEquals(0L, conn.runRexBlock("s", conn.rexScope("s"), "{}", null, -1) {})
+        // The start that failed ran nothing of its block.
+        assertTrue(asks.isEmpty())
+        val answers = mutableListOf<String?>()
+        val token = conn.runRexBlock("s", conn.rexScope("s"), "{}", null, -1) { answers += it }
+        assertTrue("the next start reserved a worker", token != 0L)
+        await { answers.size == 1 }
+        assertEquals(listOf("s:{}"), asks)
+    }
+
+    /**
+     * A forward of before the blocks, the ports question (#799): a start that gets no thread is
+     * answered once, on main, with the failure its worker would have brought, and holds no count.
+     */
+    @Test
+    fun aPortsQuestionWhoseWorkerCouldNotStartIsAnsweredOnceWithItsFailure() {
+        val conn = connected()
+        val core = ShadowVeloCore.starts.last()
+        conn.failStarts = 1
+        val answers = mutableListOf<PortsAnswer>()
+        conn.panePorts("b") { answers += it }
+        idle()
+        assertEquals(1, answers.size)
+        assertEquals("unreadable", answers.single().code)
+        conn.destroy()
+        await { core in ShadowVeloCore.destroyedCores }
+        assertEquals(1, answers.size)
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /**
+     * A [HostConnection] over [ShadowVeloCore] whose [startWorker] a test holds: the next
+     * [failStarts] of them throw, as a phone out of threads does, and each that runs is counted
+     * out again ([ended]), so the workers of a state a test published are waited for before a
+     * start is made to fail.
+     */
+    private class WorkerStarts(context: Context) : HostConnection(
+        "https://rex-worker.example.ts.net",
+        CoreEnv(
+            emptyArray(), 1f, context.resources.displayMetrics.density, GlyphRasterizer(context.assets),
+            Settings(context.getSharedPreferences("rex-worker", Context.MODE_PRIVATE)),
+            HostStore(context.getSharedPreferences("rex-worker", Context.MODE_PRIVATE)),
+        ),
+        initiallyParked = false, onConnectivityChanged = {},
+    ) {
+        var failStarts = 0
+        val started = mutableListOf<String>()
+        private val ended = mutableListOf<String>()
+
+        override fun startWorker(name: String, body: () -> Unit) {
+            started += name
+            if (failStarts > 0) {
+                failStarts--
+                throw OutOfMemoryError("no thread for $name")
+            }
+            super.startWorker(name) {
+                try {
+                    body()
+                } finally {
+                    synchronized(ended) { ended += name }
+                }
+            }
+        }
+
+        /** Waits until every worker that started has run, its completion one main turn away. */
+        fun awaitWorkers() = await { synchronized(ended) { ended.size } == started.size }
+    }
+}
+
+/** The main turn is taken until [until] holds, within 10s: a worker's post may land after its thread ran. */
+private fun await(until: () -> Boolean) {
+    val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+    while (!until()) {
+        check(System.nanoTime() < end) { "not within 10s" }
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(10)
+    }
+}

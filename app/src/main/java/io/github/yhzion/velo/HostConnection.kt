@@ -508,6 +508,7 @@ open class HostConnection(
     override fun park() {
         if (parked || destroyed) return
         parked = true
+        stopRexBlocks()
         waitingForSessions = false
         restoring = null
         op("park")
@@ -962,28 +963,95 @@ open class HostConnection(
     /** Blocking, on the download's thread: ends the stream of [ticket], whose file the app does not need. */
     internal fun downloadRelease(ticket: String, generation: Long): Boolean = VeloCore.downloadRelease(core, ticket, generation)
 
+    private val blockWorkers = mutableSetOf<Long>()
+
+    internal fun rexScope(session: String): Long = if (destroyed || parked || !connected || state.session != session) 0L
+        else VeloCore.blockScope(core, session, 0)
+
+    /** Reserve before starting the thread: Stop also wins when a worker hasn't reached JNI yet. */
+    internal fun runRexBlock(session: String, scope: Long, request: String, archive: ByteArray?, fd: Int, done: (String?) -> Unit): Long {
+        if (scope == 0L || rexScope(session) != scope) return 0L
+        val token = VeloCore.blockScope(core, session, scope)
+        if (token == 0L) return 0L
+        blockWorkers.add(token)
+        val started = forwardWork<String?>("rex-block", null, {
+            try {
+                VeloCore.runBlock(core, token, session, request, archive, fd)
+            } finally {
+                VeloCore.stopBlock(core, token)
+            }
+        }, answersStartFailure = false) {
+            blockWorkers.remove(token)
+            done(it)
+        }
+        if (started) return token
+        // No thread ran for the token: its reservation is given back, and the start is answered
+        // once, by the 0 its caller completes itself (RexAction.start), never by [done].
+        blockWorkers.remove(token)
+        if (!destroyed) VeloCore.stopBlock(core, token)
+        return 0L
+    }
+
+    internal fun stopRexBlock(token: Long) {
+        if (!destroyed && token in blockWorkers) VeloCore.stopBlock(core, token)
+    }
+
+    private fun stopRexBlocks() {
+        if (blockWorkers.isNotEmpty()) VeloCore.stopBlock(core, 0)
+    }
+
+    internal fun rexStatus(token: Long): String? = if (destroyed || token !in blockWorkers) null else VeloCore.blockStatus(core, token)
+
+    internal fun rexStep(token: Long, generation: Long, step: String) =
+        !destroyed && token in blockWorkers && VeloCore.blockStep(core, token, generation, step)
+
+    /** Audio threads can outlive the service worker by a frame. Never call into a destroyed core. */
+    internal fun rexPcm(token: Long, bytes: ByteArray, capture: Boolean): Int = if (destroyed) -1 else synchronized(coreLock) {
+        if (destroyed) -1 else VeloCore.blockPcm(core, token, bytes, capture)
+    }
+
     /** No thread but main calls the core: it may be destroyed. */
     private fun idle() = !composerRunning && !downloadRunning && forwardWorkers == 0
 
     /**
      * Runs [work] on a thread of its own that may call the core, then [done] on main with its
-     * result, or with [failed] when it threw: the count of workers must go down either way.
+     * result, or with [failed] when it threw. The count of workers goes down either way, and a
+     * core that waited for this worker alone is freed.
+     * No thread could be started for it ([startWorker] threw, as a phone out of threads does):
+     * [failed] still reaches [done] on main, so no caller waits for an answer that never comes,
+     * unless [answersStartFailure] is false ([runRexBlock] answers its caller itself).
      */
-    private fun <T> forwardWork(name: String, failed: T, work: () -> T, done: (T) -> Unit) {
+    private fun <T> forwardWork(name: String, failed: T, work: () -> T, answersStartFailure: Boolean = true, done: (T) -> Unit): Boolean {
         forwardWorkers++
-        Thread({
-            val result = try {
-                work()
-            } catch (e: Throwable) {
-                Log.w(FORWARD_LOG, "$name failed", e)
-                failed
+        val started = try {
+            startWorker(name) {
+                val result = try {
+                    work()
+                } catch (e: Throwable) {
+                    Log.w(FORWARD_LOG, "$name failed", e)
+                    failed
+                }
+                main.post {
+                    forwardWorkers--
+                    if (destroyed && idle()) destroyCore()
+                    done(result)
+                }
             }
-            main.post {
-                forwardWorkers--
-                if (destroyed && idle()) destroyCore()
-                done(result)
-            }
-        }, name).start()
+            true
+        } catch (_: OutOfMemoryError) {
+            Log.w(FORWARD_LOG, "$name could not start")
+            false
+        }
+        if (started) return true
+        forwardWorkers--
+        if (destroyed && idle()) destroyCore()
+        if (answersStartFailure) main.post { done(failed) }
+        return false
+    }
+
+    /** The thread a forward worker ([forwardWork]) runs on: open, as [sendText] is, for a test that makes a start fail. */
+    protected open fun startWorker(name: String, body: () -> Unit) {
+        Thread({ body() }, name).start()
     }
 
     private fun trackCallback(block: String) {
@@ -1029,7 +1097,7 @@ open class HostConnection(
     internal fun panePorts(block: String, done: (PortsAnswer) -> Unit) {
         if (destroyed) return done(PortsAnswer(code = "NotConnected"))
         portsFollowed = PortsFollowed(block, done)
-        forwardWork("pane-ports", PortsAnswer(code = "unreadable"), { PortsAnswer.parse(VeloCore.panePorts(core, block)) }, done)
+        forwardWork("pane-ports", PortsAnswer(code = "unreadable"), { PortsAnswer.parse(VeloCore.panePorts(core, block)) }, done = done)
     }
 
     /**
@@ -1215,6 +1283,7 @@ open class HostConnection(
         // The blocks of other sessions that are drawn are not in the state's `blocks`.
         for (wanted in streams.sent) VeloCore.paneSurface(core, wanted.block, null, 0, 0)
         invalidateComposer()
+        stopRexBlocks()
         destroyed = true
         callbackForwards.clear()
         onCloseSettled(this, Long.MAX_VALUE, 0L, VeloCore.retireCloses(core))

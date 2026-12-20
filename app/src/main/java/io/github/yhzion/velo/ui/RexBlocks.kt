@@ -1,0 +1,463 @@
+package io.github.yhzion.velo.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.yhzion.velo.HostConnection
+import io.github.yhzion.velo.core.remoteLabel
+import io.github.yhzion.velo.core.shellBlock
+import io.github.yhzion.velo.ui.theme.MenuItem
+import io.github.yhzion.velo.ui.theme.VeloDialog
+import io.github.yhzion.velo.ui.theme.VeloTextField
+import io.github.yhzion.velo.ui.theme.VeloTheme
+import kotlinx.coroutines.delay
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** A picker result, permission answer or server reply must never move to another remote or session. */
+internal class RexPanel(
+    val conn: HostConnection,
+    val session: String,
+    remote: String,
+    private val active: () -> Boolean
+) {
+    private val link = conn.linkGeneration
+    private val scope = conn.rexScope(session)
+    private var closed = false
+    private val remoteName = remote.takeUnless { it == "Remote" || it.isBlank() } ?: remoteLabel(conn.url)
+
+    /** Read as it is drawn, so a session the remote renamed shows here without reopening the panel. */
+    val target
+        get() = listOf(
+            remoteName,
+            conn.steady.sessions.firstOrNull { it.id == session }?.label.orEmpty().ifBlank { session })
+            .joinToString(" · ")
+
+    fun current() =
+        !closed && active() && conn.connected && link == conn.linkGeneration && conn.steady.session == session
+
+    fun usable() = current() && scope != 0L && conn.rexScope(session) == scope
+
+    /**
+     * The native scope this panel was opened on is gone although its session and link are the same: no
+     * action may use it, and the person opens the panel again for a fresh one. [current] staying true is
+     * what tells this apart from a panel the workspace is already closing.
+     */
+    fun expired() = !closed && conn.connected && link == conn.linkGeneration && conn.steady.session == session &&
+            scope != conn.rexScope(session)
+
+    fun close() {
+        closed = true
+    }
+
+    fun start(request: String, archive: ByteArray?, fd: Int, done: (String?) -> Unit): Long =
+        if (!usable()) 0 else conn.runRexBlock(session, scope, request, archive, fd, done)
+}
+
+@Serializable
+internal data class RexCatalog(
+    val shell: Boolean = false, val browser: Boolean = false, val send: Boolean = false, val receive: Boolean = false,
+    val guide: Boolean = false, val dial: Boolean = false, val listen: Boolean = false,
+    val microphone: Boolean = false, val speaker: Boolean = false,
+)
+
+@Serializable
+internal data class RexStatus(
+    val ready: Boolean = false, val generation: Long = -1, val step: String = "", val active: Boolean = false,
+    val connections: Int = 0, val refused: Int = 0,
+)
+
+private val blockJson = Json { ignoreUnknownKeys = true }
+
+internal fun rexFailure(code: String?) = when (code) {
+    "TargetChanged", "NotConnected" -> "The connection changed. Open Rex Blocks again."
+    "Busy" -> "This service is busy. Stop it on the other client first."
+    "NotOwner" -> "Another client took control. Velo stopped."
+    "NoDevice", "Starting" -> "The remote audio device isn't ready. Check the audio driver on the remote."
+    "Unsupported", "NoHelper" -> "This server doesn't support that action."
+    "BadPath", "BadFileName" -> "Check the remote path and file name."
+    "FileExists" -> "That name is already in use. Nothing was replaced."
+    "TooLarge", "TooManyEntries", "FileTooLarge" -> "Choose up to 256 items and 8 MiB including the archive headers."
+    "ServerRefused" -> "The server refused the request. Check the path, port or permissions."
+    "Canceled" -> "Stopped."
+    "Timeout", "Unconfirmed" -> "The server didn't confirm the result. Check the remote before trying again."
+    else -> "Velo couldn't finish. Check the remote before trying again."
+}
+
+@Serializable
+private data class RexResult(val status: String? = null, val code: String? = null)
+
+/** One running action. The UI observes changes, not audio samples or tickets. */
+internal class RexAction(private val panel: RexPanel) {
+    var token by mutableStateOf(0L)
+        private set
+    val running get() = token != 0L
+    var status by mutableStateOf(RexStatus())
+        private set
+    var message by mutableStateOf<String?>(null)
+    private var stopping = false
+    private var disposed = false
+    private var stopDevice: (() -> Unit)? = null
+
+    fun device(close: (() -> Unit)?) {
+        stopDevice = close
+    }
+
+    fun start(
+        action: String, archive: ByteArray? = null, fd: Int = -1, args: JsonObjectBuilder.() -> Unit = {},
+        finished: (String?) -> Unit = {},
+    ) {
+        if (running || disposed) return
+        message = null
+        status = RexStatus()
+        stopping = false
+        fun ended(answer: String?) {
+            stopDevice?.invoke()
+            token = 0
+            status = RexStatus()
+            // A reply that reaches a panel whose scope went while its request ran — or whose workspace is
+            // no longer current — is not a success, and its caller is told nothing happened: a picker
+            // answer, a permission answer or a server reply never moves to another scope.
+            val stale = !panel.usable()
+            val result = if (disposed || stopping || stale) null else answer
+            if (!disposed && !stopping) {
+                val reply = result?.let { runCatching { blockJson.decodeFromString<RexResult>(it) }.getOrNull() }
+                if (reply == null || reply.code != null || (action != "catalog" && reply.status !in listOf(
+                        "ok",
+                        "saved"
+                    ))
+                ) {
+                    message = if (stale) rexFailure("TargetChanged") else rexFailure(reply?.code)
+                }
+            }
+            // The caller also owns resources (e.g. a download descriptor) after disposal.
+            finished(result.takeIf { message == null })
+        }
+
+        val request = buildJsonObject { put("action", action); args() }.toString()
+        token = panel.start(request, archive, fd, ::ended)
+        if (token == 0L) {
+            ended(null)
+            message = rexFailure("TargetChanged")
+        }
+    }
+
+    fun stop(reason: String = "Stopped.") {
+        if (!running || stopping) return
+        stopping = true
+        status = RexStatus()
+        message = reason
+        panel.conn.stopRexBlock(token)
+        stopDevice?.invoke()
+    }
+
+    fun dispose() {
+        disposed = true
+        stop()
+    }
+
+    suspend fun observe() {
+        val id = token
+        while (id != 0L && token == id && !stopping) {
+            if (!panel.usable()) {
+                stop(rexFailure("TargetChanged")); return
+            }
+            panel.conn.rexStatus(id)?.let { text ->
+                val next = runCatching { blockJson.decodeFromString<RexStatus>(text) }.getOrNull()
+                if (next == null) stop(rexFailure("BadAnswer")) else status = next
+            }
+            delay(if (status.ready) 200 else 60)
+        }
+    }
+}
+
+internal fun rexActionLifetime(keepOnPause: () -> Boolean, stop: () -> Unit) =
+    LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_STOP || (event == Lifecycle.Event.ON_PAUSE && !keepOnPause())) stop()
+    }
+
+@Composable
+internal fun rememberRexAction(panel: RexPanel, keepOnPause: () -> Boolean = { false }): RexAction {
+    val action = remember(panel) { RexAction(panel) }
+    DisposableEffect(action) { onDispose(action::dispose) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val keep = androidx.compose.runtime.rememberUpdatedState(keepOnPause)
+    DisposableEffect(lifecycle, action) {
+        val observer = rexActionLifetime({ keep.value() }) { action.stop() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(action, action.token) { action.observe() }
+    return action
+}
+
+@Composable
+internal fun BlockNote(text: String) =
+    Text(text, style = VeloTheme.type.value, color = VeloTheme.colors.overlay.secondary)
+
+private enum class Page { Blocks, Browser, Send, Receive, Guide, Listen, Audio }
+
+@Composable
+internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String) -> Unit) = key(panel) {
+    var page by remember { mutableStateOf(Page.Blocks) }
+    var catalog by remember { mutableStateOf<RexCatalog?>(null) }
+    val load = rememberRexAction(panel)
+    DisposableEffect(panel) { onDispose(panel::close) }
+    fun close() {
+        panel.close(); onClose()
+    }
+
+    fun refresh() {
+        catalog = null
+        load.start("catalog") { answer ->
+            catalog = answer?.let { runCatching { blockJson.decodeFromString<RexCatalog>(it) }.getOrNull() }
+        }
+    }
+    LaunchedEffect(panel) { refresh() }
+    // The native scope this panel was opened on can go while its session and link stay. No timer watches
+    // it: it is checked when the person returns — from a document picker, a permission dialog or the
+    // background — and whenever an item would act on it, and a running action's own watch stops it.
+    // Covering the app with a picker alone expires nothing: only a scope that is really gone does, and
+    // then the panel says so instead of silently doing nothing.
+    var expired by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(panel) {
+        if (panel.expired()) expired = true
+        onPauseOrDispose { }
+    }
+    val back = { page = Page.Blocks }
+    val conn = panel.conn
+    val options = catalog
+    key(page) {
+        when (page) {
+            Page.Blocks -> VeloDialog(
+                "Rex Blocks", ::close, "Refresh", ::refresh, cancelText = "Close", focusCancel = true,
+                text = panel.target, confirmEnabled = !load.running, modifier = Modifier.testTag("rex-blocks")
+            ) {
+                if (options == null) BlockNote(load.message ?: "Checking this server…") else if (expired) {
+                    // The scope this dialog was opened on is gone although its session and link are not:
+                    // no item can act on it, and the person is told to open Rex Blocks again.
+                    BlockNote(rexFailure("TargetChanged"))
+                } else {
+                    val pane =
+                        conn.steady.focused?.takeIf { conn.steady.shellBlock(it) && conn.steady.blocks[it]?.unavailableReason == null }
+                    if (options.shell || options.browser) {
+                        BlockNote("Open a tab")
+                        Column {
+                            if (options.shell) MenuItem("New Shell", {
+                                if (panel.usable()) {
+                                    conn.op("newWindow"); close()
+                                } else if (panel.current()) expired = true
+                            })
+                            if (options.browser) MenuItem("File Browser…", { page = Page.Browser })
+                        }
+                    }
+                    if (options.send || options.receive || options.guide || options.dial || options.listen || options.microphone || options.speaker) {
+                        BlockNote("Session tools")
+                        Column {
+                            if (options.send) MenuItem("Send to Remote…", { page = Page.Send })
+                            if (options.receive) MenuItem("Save to This Device…", { page = Page.Receive })
+                            if (options.dial) MenuItem(
+                                ForwardPortCommand,
+                                {
+                                    if (pane != null) {
+                                        if (panel.usable()) {
+                                            close(); onForward(pane)
+                                        } else if (panel.current()) expired = true
+                                    }
+                                },
+                                enabled = pane != null,
+                                note = if (pane == null) "Select a shell pane first" else "This phone to the remote"
+                            )
+                            if (options.listen) MenuItem(
+                                "Reverse Forward…",
+                                { page = Page.Listen },
+                                note = "Remote to this phone"
+                            )
+                            if (options.microphone || options.speaker) MenuItem(
+                                "Rex Audio…", { page = Page.Audio },
+                                note = listOfNotNull(
+                                    "Microphone".takeIf { options.microphone },
+                                    "Speaker".takeIf { options.speaker }).joinToString(" · ")
+                            )
+                            if (options.guide) MenuItem("Setup Guide", { page = Page.Guide })
+                        }
+                    } else if (!options.shell && !options.browser) BlockNote("This server didn't list any supported blocks.")
+                    conn.steady.forwards.filter { it.callbackHost == null }.forEach { forward ->
+                        MenuItem(
+                            "Stop forwarding port ${forward.port}",
+                            {
+                                if (panel.usable()) conn.closeForward(forward.block) else if (panel.current()) expired =
+                                    true
+                            },
+                            note = forwardDetail(forward),
+                            destructive = true,
+                            wrapLabel = true
+                        )
+                    }
+                }
+            }
+
+            Page.Browser -> BrowserPanel(panel, back, ::close)
+            Page.Send -> SendPanel(panel, back)
+            Page.Receive -> ReceivePanel(panel, back)
+            Page.Guide -> GuidePanel(panel, back)
+            Page.Listen -> ReversePanel(panel, back)
+            Page.Audio -> AudioPanel(panel, requireNotNull(options), back)
+        }
+    }
+}
+
+internal fun remotePath(path: String) = (path.startsWith('/') || path == "~" || path.startsWith("~/")) &&
+        path.none { it.isISOControl() } && path.toByteArray().size <= 4096 && (path == "/" || path == "~/" || !path.endsWith(
+    '/'
+))
+
+@Composable
+private fun BrowserPanel(panel: RexPanel, back: () -> Unit, close: () -> Unit) {
+    var folder by remember { mutableStateOf("") }
+    val action = rememberRexAction(panel)
+    val valid = folder.isEmpty() || remotePath(folder)
+    VeloDialog("File Browser", back, "Open", {
+        action.start("browser", args = { put("path", folder) }) { if (it != null) close() }
+    }, text = panel.target, confirmEnabled = valid && !action.running, cancelText = "Back") {
+        VeloTextField(
+            folder, { if (!action.running) folder = it }, label = "Starting folder", placeholder = "Home folder",
+            error = if (valid) null else "Start with / or ~/ and omit the trailing slash.", tagPrefix = "browser-path"
+        )
+        BlockNote(action.message ?: "Use the arrow keys and Enter to browse. Rex sets the grid size.")
+    }
+}
+
+internal data class GuidePage(val step: String, val title: String, val text: String)
+
+internal val guidePages = listOf(
+    GuidePage(
+        "",
+        "Choose a look",
+        "Open Settings → Interface → Appearance to choose a color scheme. This guide doesn't change settings."
+    ),
+    GuidePage(
+        "tabs",
+        "Use your existing session",
+        "Select a session in the sidebar to continue your work. New Shell opens another tab on that remote."
+    ),
+    GuidePage(
+        "files",
+        "Work with files",
+        "Choose File Browser to explore the remote. Use Send or Save in Rex Blocks to copy files between devices."
+    ),
+    GuidePage(
+        "ports",
+        "Preview a server",
+        "In a shell, run a local web server and choose Forward Port to open it from this phone."
+    ),
+    GuidePage(
+        "audio",
+        "Connect audio",
+        "Choose Rex Audio, then start the microphone or speaker. Select the Rex device in the remote program."
+    ),
+)
+
+@Composable
+private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
+    val action = rememberRexAction(panel)
+    LaunchedEffect(action) { action.start("guide") }
+    val state = action.status
+    val index = guidePages.indexOfFirst { it.step == state.step }
+    val page = guidePages.getOrNull(index)
+    val last = index == guidePages.lastIndex
+    fun move(to: Int) {
+        // Moving a step needs the panel's scope: without it nothing is sent, and the guide says so
+        // instead of quietly clearing what it last said.
+        if (!panel.usable()) {
+            action.message = rexFailure("TargetChanged")
+            return
+        }
+        action.message = if (!panel.conn.rexStep(
+                action.token,
+                state.generation,
+                guidePages[to].step
+            )
+        ) "The step changed. Try again." else null
+    }
+    VeloDialog(
+        "Setup Guide",
+        back,
+        if (last) "Done" else if (page == null) "Start over" else "Next",
+        { if (last) back() else move(index + 1) },
+        confirmEnabled = state.ready,
+        cancelText = "Close",
+        text = panel.target
+    ) {
+        if (state.ready) {
+            if (page != null) {
+                Text(
+                    "${index + 1} of ${guidePages.size} · ${page.title}",
+                    style = VeloTheme.type.body,
+                    color = VeloTheme.colors.overlay.text
+                )
+                BlockNote(page.text)
+                if (index > 0) MenuItem("Previous step", { move(index - 1) })
+            } else BlockNote("Another client selected a step Velo doesn't recognize. Start over to show Velo's guide.")
+            BlockNote("Changing steps updates this guide for everyone viewing it.")
+        } else if (action.running) BlockNote("Reading the current step…")
+        action.message?.let { BlockNote(it) }
+    }
+}
+
+@Composable
+private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
+    val action = rememberRexAction(panel)
+    var remote by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    val from = typedPort(remote)
+    val to = typedPort(phone)
+    VeloDialog(
+        "Reverse Forward", back, if (action.running) "Stop" else "Start", {
+            if (action.running) action.stop() else if (from != null && to != null) {
+                action.start("listen", args = { put("remote", from); put("phone", to) })
+            }
+        }, cancelText = "Back", focusCancel = true, text = panel.target, destructive = action.running,
+        confirmEnabled = action.running || (from != null && to != null)
+    ) {
+        if (!action.running) {
+            val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
+            VeloTextField(
+                remote, { remote = it }, Modifier.fillMaxWidth(), label = "Remote port", keyboardOptions = keyboard,
+                error = if (remote.isNotEmpty() && from == null) PortRangeText else null
+            )
+            VeloTextField(
+                phone,
+                { phone = it },
+                Modifier.fillMaxWidth(),
+                label = "Port on this phone",
+                keyboardOptions = keyboard,
+                error = if (phone.isNotEmpty() && to == null) PortRangeText else null
+            )
+            BlockNote("Any program on the remote can reach this phone port until you stop or leave this dialog. Only forward a service you trust.")
+        } else if (action.status.ready) {
+            BlockNote("Forwarding · ${action.status.connections} active · ${action.status.refused} failed")
+        } else if (action.message == null) BlockNote("Starting…")
+        if (from != null && to != null) BlockNote("Remote 127.0.0.1:$from → phone 127.0.0.1:$to")
+        action.message?.let { BlockNote(it) }
+    }
+}

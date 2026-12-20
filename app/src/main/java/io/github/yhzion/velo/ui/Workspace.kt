@@ -314,6 +314,7 @@ internal fun Workspace(
     // The Forward Port picker (#633) and its question act on the connection, the link, the session and the pane they
     // opened on, and end when any of those goes. A port chosen there goes on to the forward question, as a tapped link does.
     var forwardPort by remember(conn) { mutableStateOf<ForwardTarget?>(null) }
+    var blocks by remember(conn, state.session, conn.linkGeneration) { mutableStateOf<RexPanel?>(null) }
     var workspaceLive by remember(conn) { mutableStateOf(true) }
     DisposableEffect(conn) { onDispose { workspaceLive = false } }
     // A forward is made through a shell's programs (#1220): a pane of another creator ends the picker and its question.
@@ -964,7 +965,7 @@ internal fun Workspace(
     // the rail's) or the pane picker. Each is a window of its own over the panes, which takes the
     // keys and the soft keyboard. A pane being moved across the overview holds them back as well.
     val overlayOpen = openLocalView != null || pendingSearch != null || activeSearch != null || pickingPane || openPaneMenu != null || railTarget != null || palette || alertTarget != null ||
-        copyModeFor != null ||
+        copyModeFor != null || blocks != null ||
         confirm != null || composer != null || renaming != null || transferring != null || adding || removing != null || keyboardPaste != null ||
         resetting != null ||
         linkQuestion != null || forwardPort != null || files.download?.shown == true || files.question != null || overview.paneMove != null
@@ -1989,6 +1990,11 @@ internal fun Workspace(
         }
         val (unitItems, acrossItems) = paletteItems(units).partition { !it.action.isAcrossRemotes() }
         val commands = unitItems.map { item -> PaletteCommand(item.label, item.enabled, item.note) { run(item.action) } } + listOfNotNull(
+            if (connected && session != null) PaletteCommand("Rex Blocks…", description = "Shell, file browser, transfers, ports, audio and setup") {
+                if (app.active === conn && !removedActive && conn.steady.session == session) {
+                    blocks = RexPanel(conn, session, remoteName) { workspaceLive && app.active === conn && app.removed == null }
+                }
+            } else null,
             if (fullScreen) PaletteCommand(ExitTabFullScreen) { setFullScreen(false) }
             else if (canEnterFullScreen) PaletteCommand(EnterTabFullScreen, description = "Fill the screen with this tab") {
                 setFullScreen(true, keyboardWasShown = terminalKeyboardBeforePalette)
@@ -2032,6 +2038,10 @@ internal fun Workspace(
             },
             onDismiss = { palette = false },
         )
+    }
+    blocks?.let { panel ->
+        if (!connected || settingsOpen || !panel.current()) LaunchedEffect(panel) { if (blocks === panel) blocks = null }
+        else RexBlocks(panel, onClose = { if (blocks === panel) blocks = null }, onForward = ::forwardPortFor)
     }
     // A question a Rex action asks the person (#657), over the command palette when that is open.
     ScriptPromptHost(app)

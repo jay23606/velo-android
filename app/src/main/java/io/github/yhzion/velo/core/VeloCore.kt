@@ -123,6 +123,14 @@ object VeloCore {
      * outcome is unknown: never retry on null.
      */
     @JvmStatic external fun shellUpload(core: Long, epoch: Long, session: String, block: String, token: Long, name: String, archive: ByteArray, entries: Int, size: Int): String?
+    /** With expected 0 read the current session scope. Otherwise reserve a worker on precisely that scope. */
+    @JvmStatic external fun blockScope(core: Long, session: String, expected: Long): Long
+    /** Worker only. A service lives until it fails, loses its target or receives stopBlock. */
+    @JvmStatic external fun runBlock(core: Long, token: Long, session: String, request: String, archive: ByteArray?, fd: Int): String?
+    @JvmStatic external fun stopBlock(core: Long, token: Long)
+    @JvmStatic external fun blockStatus(core: Long, token: Long): String?
+    @JvmStatic external fun blockStep(core: Long, token: Long, generation: Long, step: String): Boolean
+    @JvmStatic external fun blockPcm(core: Long, token: Long, data: ByteArray, capture: Boolean): Int
     @JvmStatic external fun key(core: Long, block: String, keyCode: Int, metaState: Int, unicode: Int, action: Int)
     @JvmStatic external fun sendText(core: Long, block: String, text: String): Boolean
     @JvmStatic external fun paste(core: Long, block: String, text: String, confirmed: Boolean): Boolean

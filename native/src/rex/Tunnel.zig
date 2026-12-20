@@ -36,9 +36,14 @@ pub const End = enum {
 /// Blocking: opens the data connection of `ticket`, which `data.connect` gave for a `conn:`
 /// stream of the block, on the server at `locator`, and does its handshake.
 pub fn open(gpa: std.mem.Allocator, io: std.Io, locator: []const u8, net: websocket.Net, ticket: []const u8) !*WebSocket {
+    return openStream(gpa, io, locator, net, ticket, subprotocol);
+}
+
+/// The bytes and PCM protocols share the same ticket handshake, without a terminal header.
+pub fn openStream(gpa: std.mem.Allocator, io: std.Io, locator: []const u8, net: websocket.Net, ticket: []const u8, protocol_name: []const u8) !*WebSocket {
     var hello: [17]u8 = undefined;
     try protocol.dataHello(ticket, &hello);
-    const ws = try WebSocket.connect(gpa, io, locator, "/api/data", subprotocol, net);
+    const ws = try WebSocket.connect(gpa, io, locator, "/api/data", protocol_name, net);
     errdefer ws.deinit();
     try handshake(ws, &hello);
     return ws;

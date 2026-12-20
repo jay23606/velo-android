@@ -28,6 +28,7 @@ const upload = @import("Upload.zig");
 const shell_upload = @import("ShellUpload.zig");
 const download = @import("Download.zig");
 const tunnel = @import("Tunnel.zig");
+const blocks_mod = @import("Blocks.zig");
 const url_open = @import("UrlOpen.zig");
 const client_actions = @import("Actions.zig");
 const script_prompt = @import("Prompt.zig");
@@ -1380,7 +1381,12 @@ const ShellUploadOp = struct {
     block: []const u8,
     generation: u64,
     link_epoch: u64,
+    /// The app token of a shell-folder upload (`shellUpload`), 0 for a Files upload.
+    token: u64 = 0,
     link_lost: bool = false,
+    /// The Files dialog targets a folder directly, not a terminal's foreground process.
+    folder: ?[]const u8 = null,
+    canceled: ?*const bool = null,
     /// Set by `shellUploadCancel`: the asks in flight end at once, and the tar stops.
     stop: bool = false,
     stage_name: [shell_upload.stage_prefix.len + shell_upload.hex_len]u8 = undefined,
@@ -1400,9 +1406,16 @@ const ShellUploadOp = struct {
         return !op.link_lost and !op.core.quit and op.core.ready and op.link_epoch == op.core.epoch;
     }
 
+    fn stopped(op: *const ShellUploadOp) bool {
+        return op.stop or (op.canceled != null and op.canceled.?.*);
+    }
+
     fn checkTarget(op: *const ShellUploadOp) error{ Canceled, TargetChanged }!void {
-        if (op.stop) return error.Canceled;
-        if (!op.onLink() or op.generation != op.core.composerGeneration(op.session, op.block)) return error.TargetChanged;
+        if (op.stopped()) return error.Canceled;
+        if (!op.onLink()) return error.TargetChanged;
+        if (op.folder != null) {
+            if (op.generation != op.core.services.scope or !op.core.isSelected(op.session)) return error.TargetChanged;
+        } else if (op.generation != op.core.composerGeneration(op.session, op.block)) return error.TargetChanged;
     }
 
     fn checkEffect(op: *const ShellUploadOp) error{ Canceled, TargetChanged, Busy }!void {
@@ -1452,6 +1465,28 @@ const ShellUploadOp = struct {
             gpa.free(kept);
             slot.* = null;
         };
+    }
+
+    /// Register this upload and give it the private stage name and marker it uses.
+    fn prepare(op: *ShellUploadOp, core: *Core) void {
+        var random: [16]u8 = undefined;
+        core.io.random(&random);
+        op.stage_name = shell_upload.stageName(random);
+        core.io.random(&random);
+        op.marker = shell_upload.marker(random);
+        core.shell_upload = op;
+    }
+
+    /// Release everything the upload kept unless another upload replaced it meanwhile.
+    fn finish(op: *ShellUploadOp, core: *Core) void {
+        if (core.shell_upload) |current| {
+            if (current == op) core.shell_upload = null;
+        }
+        op.freeBlocks(core.gpa);
+        if (op.cwd) |cwd| {
+            op.cwd = null;
+            core.gpa.free(cwd);
+        }
     }
 };
 
@@ -1996,6 +2031,7 @@ pub const Core = struct {
     shell_path_write: ?struct { id: u64, block: []const u8, deadline: i64, sent: bool = false } = null,
     /// The pane whose ports the app follows (#799), as its last `panePorts` left it.
     ports_watch: PortsWatch = .{},
+    services: blocks_mod.Book = .{},
     dock_tab: ?DockTab = null,
     /// The session revision the last pane move ended with: the highest `revision` among
     /// the answers to its requests. An Undo is exact only for that layout, so it is refused
@@ -2371,6 +2407,7 @@ pub const Core = struct {
         defer self.release();
         if (self.quit) return;
         self.epoch += 1;
+        self.services.invalidate(true);
         self.endGreeting();
         if (self.ws) |w| w.close();
         self.lock.signal();
@@ -4777,8 +4814,18 @@ pub const Core = struct {
         return self.askOnLink(a, method, payload, stop, wait_ms, null);
     }
 
+    /// A shell upload's request: cancellation is the upload's own stop or the book slot
+    /// it was given, while a null upload waits as cleanup does (no cancel observed).
+    fn askUpload(self: *Core, a: *Ask, method: []const u8, payload: []u8, operation: ?*const ShellUploadOp, wait_ms: i64) !void {
+        return self.askOnLinkWait(a, method, payload, null, operation, wait_ms, null);
+    }
+
     /// A create can finish after its UI deadline. Keep only the session ID, not the waiter.
     fn askOnLink(self: *Core, a: *Ask, method: []const u8, payload: []u8, stop: ?*const bool, wait_ms: i64, late_close: ?[]u8) !void {
+        return self.askOnLinkWait(a, method, payload, stop, null, wait_ms, late_close);
+    }
+
+    fn askOnLinkWait(self: *Core, a: *Ask, method: []const u8, payload: []u8, stop: ?*const bool, operation: ?*const ShellUploadOp, wait_ms: i64, late_close: ?[]u8) !void {
         var close_owned = late_close;
         defer if (close_owned) |session| self.gpa.free(session);
         a.deinit(self.gpa);
@@ -4791,10 +4838,14 @@ pub const Core = struct {
         while (!a.done) {
             if (self.quit) return error.Canceled;
             if (stop) |s| if (s.*) return error.Canceled;
+            if (operation) |op| if (op.stopped()) return error.Canceled;
             if (self.epoch != epoch or !self.ready) return error.NotConnected;
             const remaining = deadline - ds.nowMs(self.io);
             if (remaining <= 0) return error.Timeout;
-            ds.timedWait(&self.lock, @intCast(remaining));
+            // A book slot is written under the core lock and signals the wait; polling the
+            // upload's cancel also ends promptly when only a bare pointer changes.
+            const slice: i64 = if (operation != null) @min(remaining, shell_wait_slice_ms) else remaining;
+            ds.timedWait(&self.lock, @intCast(slice));
         }
     }
 
@@ -4810,11 +4861,100 @@ pub const Core = struct {
     /// Detached blocks belong to this link; a late answer closes only the block it names.
     /// Takes the request payload, as `ask` does.
     fn askBlock(self: *Core, a: *Ask, session: []const u8, payload: []u8, stop: ?*const bool, wait_ms: i64) !void {
+        return self.askBlockOn(a, session, payload, stop, null, wait_ms);
+    }
+
+    fn askBlockUpload(self: *Core, a: *Ask, session: []const u8, payload: []u8, operation: *const ShellUploadOp, wait_ms: i64) !void {
+        return self.askBlockOn(a, session, payload, null, operation, wait_ms);
+    }
+
+    fn askBlockOn(self: *Core, a: *Ask, session: []const u8, payload: []u8, stop: ?*const bool, operation: ?*const ShellUploadOp, wait_ms: i64) !void {
         const late = self.gpa.dupe(u8, session) catch |err| {
             self.gpa.free(payload);
             return err;
         };
-        return self.askOnLink(a, protocol.methods.newBlock, payload, stop, wait_ms, late);
+        return self.askOnLinkWait(a, protocol.methods.newBlock, payload, stop, operation, wait_ms, late);
+    }
+
+    /// Capture a dialog's exact link and session before Android can open a picker.
+    pub fn blockScope(self: *Core, session: []const u8, expected: u64) u64 {
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (!self.ready or self.quit or self.status != .connected or self.resume_pending or
+            !self.isSelected(session) or !self.isAttached(session)) return 0;
+        // Android delivers a document result before onResume. It may check the session
+        // then, but it cannot reserve or run a worker while the screen is away.
+        if (expected == 0) return self.services.scope;
+        return if (self.url_gate.shown and expected == self.services.scope) self.services.begin() else 0;
+    }
+
+    pub fn stopBlock(self: *Core, token: u64) void {
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (token == 0) self.services.cancel() else self.services.stop(token);
+        self.lock.signal();
+    }
+
+    pub fn runBlock(self: *Core, token: u64, session: []const u8, request: []const u8, archive: []const u8, fd: c_int) ![]u8 {
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (!self.isSelected(session) or !self.ready or !self.isAttached(session) or !self.url_gate.shown) {
+            self.services.stop(token);
+            return error.TargetChanged;
+        }
+        return self.services.execute(self, token, session, request, archive, fd);
+    }
+
+    pub fn blockStatus(self: *Core, token: u64) !?[]u8 {
+        self.lock.lock();
+        defer self.lock.unlock();
+        return self.services.status(self.gpa, token);
+    }
+
+    pub fn blockStep(self: *Core, token: u64, generation: i64, step: []const u8) bool {
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (!self.services.step(token, generation, step)) return false;
+        self.lock.signal();
+        return true;
+    }
+
+    pub fn blockPcm(self: *Core, token: u64, data: []u8, capture: bool) i32 {
+        self.lock.lock();
+        defer self.lock.unlock();
+        const n = self.services.pcm(token, data, capture);
+        if (capture and n > 0) self.lock.signal();
+        return n;
+    }
+
+    const BlockReply = struct { value: json.Value, address: ?[]const u8 };
+
+    /// Called by Blocks with the lock held. Replies outlive the waiter's buffer,
+    /// and a ticket travels with the address from the very same response.
+    pub fn blockReply(self: *Core, a: Allocator, method: []const u8, payload: []u8, session: []const u8, stop: *const bool) !BlockReply {
+        if (stop.* or !self.isSelected(session) or !self.ready) {
+            self.gpa.free(payload);
+            return error.Canceled;
+        }
+        var asked: Ask = .{};
+        defer asked.deinit(self.gpa);
+        if (std.mem.eql(u8, method, protocol.methods.newBlock)) {
+            try self.askBlock(&asked, session, payload, stop, ticket_wait_ms);
+        } else try self.ask(&asked, method, payload, stop, ticket_wait_ms);
+        if (asked.code) |code| {
+            if (std.mem.eql(u8, code, "revision_too_low") or std.mem.eql(u8, code, "method_not_found")) return error.Unsupported;
+            if (std.mem.eql(u8, code, "conflict")) return error.Busy;
+            return error.ServerRefused;
+        }
+        const value = try shellPayload(a, asked.payload);
+        return .{ .value = value, .address = if (asked.address) |address| try a.dupe(u8, address) else null };
+    }
+
+    pub fn endServiceBlock(self: *Core, session: []const u8, block: []const u8) void {
+        if (!self.ready) return;
+        var close: Ask = .{};
+        defer close.deinit(self.gpa);
+        self.ask(&close, protocol.methods.closeBlock, protocol.closeBlock(self.gpa, session, block) catch return, null, shell_tidy_wait_ms) catch {};
     }
 
     fn findForward(self: *const Core, host: []const u8, port: u16) ?*Forward {
@@ -5621,6 +5761,8 @@ pub const Core = struct {
     /// How long a helper may take to its one answer, and how often its text is read meanwhile.
     const shell_helper_wait_ms: i64 = 10_000;
     const shell_helper_poll_ms: u32 = 50;
+    /// How often a shell upload's waits recheck its stop flags without a signal.
+    const shell_wait_slice_ms: i64 = 50;
     const shell_helper_format_max: u32 = 64 * 1024;
     /// A request that only tidies up (a block's close) waits no longer than this.
     const shell_tidy_wait_ms: i64 = 1_000;
@@ -5660,7 +5802,9 @@ pub const Core = struct {
         defer self.lock.unlock();
         if (token == 0 or token != self.shell_upload_token) return;
         self.shell_upload_canceled = true;
-        if (self.shell_upload) |op| op.stop = true;
+        if (self.shell_upload) |op| {
+            if (op.token == token) op.stop = true;
+        }
         self.lock.signal();
     }
 
@@ -5689,19 +5833,21 @@ pub const Core = struct {
         if (epoch == 0 or epoch != self.composerGeneration(session, block)) return self.shellRefusal(error.TargetChanged);
         // Only a terminal of Rex's own has a shell and a folder to upload to (#1220).
         if (self.shellEntry(block) == null) return self.shellRefusal(error.Unsupported);
-        var op: ShellUploadOp = .{ .core = self, .session = session, .block = block, .generation = epoch, .link_epoch = self.epoch };
-        var random: [16]u8 = undefined;
-        self.io.random(&random);
-        op.stage_name = shell_upload.stageName(random);
-        self.io.random(&random);
-        op.marker = shell_upload.marker(random);
-        self.shell_upload = &op;
-        defer {
-            self.shell_upload = null;
-            op.freeBlocks(self.gpa);
-            if (op.cwd) |cwd| self.gpa.free(cwd);
-        }
+        var op: ShellUploadOp = .{ .core = self, .session = session, .block = block, .generation = epoch, .link_epoch = self.epoch, .token = token };
+        op.prepare(self);
+        defer op.finish(self);
         return self.shellRun(&op, session, block, name, archive, entries, size) catch |err| self.shellRefusal(err);
+    }
+
+    /// The same Linux no-replace staging as shellUpload, without typing into a pane.
+    pub fn sendToFolder(self: *Core, session: []const u8, folder: []const u8, name: []const u8, archive: []const u8, entries: usize, size: usize, stop: *const bool) ![]u8 {
+        if (!self.can_upload_to_shell_folder) return error.Unsupported;
+        if (self.shell_upload != null or self.composer != null) return error.Busy;
+        try shell_upload.checkArchive(archive, name, entries, size);
+        var op = ShellUploadOp{ .core = self, .session = session, .block = "", .generation = self.services.scope, .folder = folder, .canceled = stop, .link_epoch = self.epoch };
+        op.prepare(self);
+        defer op.finish(self);
+        return (try self.shellRun(&op, session, "", name, archive, entries, size)) orelse error.Unconfirmed;
     }
 
     /// The error `err` as the app reads it: a code, and no message, so no path or ticket
@@ -5756,7 +5902,7 @@ pub const Core = struct {
             try op.checkEffect();
             const remaining = deadline - ds.nowMs(self.io);
             if (remaining <= 0) return error.Timeout;
-            ds.timedWait(&self.lock, @intCast(remaining));
+            ds.timedWait(&self.lock, @intCast(@min(remaining, shell_wait_slice_ms)));
         }
     }
 
@@ -5808,7 +5954,7 @@ pub const Core = struct {
     /// target. Asked of the server afresh each time.
     fn shellTarget(self: *Core, asked: *Ask, a: Allocator, op: *ShellUploadOp, session: []const u8, block: []const u8) ShellError!shell_upload.Target {
         try op.checkTarget();
-        try self.ask(asked, protocol.methods.terminalProcess, try protocol.blockCall(self.gpa, session, block), &op.stop, ticket_wait_ms);
+        try self.askUpload(asked, protocol.methods.terminalProcess, try protocol.blockCall(self.gpa, session, block), op, ticket_wait_ms);
         if (asked.code != null) return error.ServerRefused;
         return shell_upload.target(try shellPayload(a, asked.payload)) orelse error.TargetChanged;
     }
@@ -5842,16 +5988,17 @@ pub const Core = struct {
             return error.ServerRefused;
         }
         const helper = model.str(model.get(try shellPayload(a, asked.payload), "block_id")) orelse return error.BadAnswer;
-        try op.remember(self.gpa, helper);
         defer self.shellClose(asked, op, session, helper) catch {};
+        try op.remember(self.gpa, helper);
         const deadline = ds.nowMs(self.io) + shell_helper_wait_ms;
         const reply: shell_upload.Reply = reading: {
             while (true) {
                 if (!op.onLink()) return error.NotConnected;
-                if (kind != .clean and op.stop) return error.Canceled;
+                if (kind != .clean and op.stopped()) return error.Canceled;
                 const remaining = deadline - ds.nowMs(self.io);
                 if (remaining <= 0) return error.Timeout;
-                try self.ask(asked, protocol.methods.terminalFormat, try protocol.helperFormat(self.gpa, session, helper, shell_helper_format_max), if (kind == .clean) null else &op.stop, @min(remaining, ticket_wait_ms));
+                const cancel: ?*const ShellUploadOp = if (kind == .clean) null else op;
+                try self.askUpload(asked, protocol.methods.terminalFormat, try protocol.helperFormat(self.gpa, session, helper, shell_helper_format_max), cancel, @min(remaining, ticket_wait_ms));
                 if (asked.code == null) {
                     const value = try shellPayload(a, asked.payload);
                     // With an `id` the text was cut short: more of it is on the server.
@@ -5901,7 +6048,7 @@ pub const Core = struct {
         defer self.shellTidy(&asked, op, session);
 
         // The target as it is now.
-        const first = try self.shellTarget(&asked, a, op, session, block);
+        const first = if (op.folder) |cwd| shell_upload.Target{ .cwd = cwd, .pid = 0, .name = "" } else try self.shellTarget(&asked, a, op, session, block);
         try op.checkTarget();
         var path_buf: [std.fs.max_path_bytes + 256]u8 = undefined;
         const published = try shell_upload.publishedPath(&path_buf, first.cwd, name);
@@ -5929,13 +6076,16 @@ pub const Core = struct {
 
         // The fs block, and its ticket for exactly the stage.
         try op.checkTarget();
-        try self.askBlock(&asked, session, try protocol.newFsBlock(self.gpa, session, first.cwd), &op.stop, ticket_wait_ms);
+        try self.askBlockUpload(&asked, session, try protocol.newFsBlock(self.gpa, session, first.cwd), op, ticket_wait_ms);
         const fs_block = (try shellMadeBlock(&asked, a)) orelse return error.Unsupported;
-        try op.remember(self.gpa, fs_block);
+        op.remember(self.gpa, fs_block) catch |err| {
+            self.shellClose(&asked, op, session, fs_block) catch {};
+            return err;
+        };
         try op.checkTarget();
         var random: [16]u8 = undefined;
         self.io.random(&random);
-        try self.ask(&asked, protocol.methods.fsUploadBegin, try protocol.fsUploadBegin(self.gpa, session, fs_block, random, stage_path, entries, size), &op.stop, ticket_wait_ms);
+        try self.askUpload(&asked, protocol.methods.fsUploadBegin, try protocol.fsUploadBegin(self.gpa, session, fs_block, random, stage_path, entries, size), op, ticket_wait_ms);
         try op.checkTarget();
         if (asked.code != null) return error.ServerRefused;
         // The answer must name a live ticket and the stage, and nothing else: the tar is
@@ -5965,8 +6115,10 @@ pub const Core = struct {
         // directory, still in front; and the pane the app chose, not canceled. The wait
         // above let the lock go, so this is looked at again, under it, before the publish
         // is queued.
-        const again = try self.shellTarget(&asked, a, op, session, block);
-        if (!first.matches(again)) return error.TargetChanged;
+        if (op.folder == null) {
+            const again = try self.shellTarget(&asked, a, op, session, block);
+            if (!first.matches(again)) return error.TargetChanged;
+        }
         try op.checkTarget();
 
         // The publish. From the moment the helper is asked for, an answer that does not
@@ -5997,7 +6149,7 @@ pub const Core = struct {
         if (!shell_upload.plainPath(path) or !std.mem.eql(u8, path, published)) return null;
         op.stage_made = false;
         // Published. Whatever ends the typing now, the app hears where it is.
-        const typed = self.shellType(&asked, a, op, session, block, first, path);
+        const typed = op.folder == null and self.shellType(&asked, a, op, session, block, first, path);
         return try (shell_upload.Answer{ .status = if (typed) .ok else .saved, .path = path }).json(self.gpa);
     }
 
@@ -6368,6 +6520,10 @@ pub const Core = struct {
             // up, the core sends a mark: what the server sent while Velo was away is read before
             // the mark's answer, and a request among it is refused (`UrlOpen.Gate`).
             const shown = model.boolean(value) orelse return;
+            if (!shown) {
+                self.services.pause();
+                self.lock.signal();
+            }
             if (self.url_gate.screen(shown, self.ready)) |mark| self.sendScreenMark(mark);
             // Velo left with a request unfinished, which the core keeps or the person is asked
             // about: the one behind it in the server's line is made once it ends, and was asked
@@ -7143,7 +7299,7 @@ pub const Core = struct {
 
     /// The `idempotency_key` of a create request (#796): 16 random bytes in hex, a new one for
     /// every create.
-    fn createKey(self: *Core) [protocol.create_key_len]u8 {
+    pub fn createKey(self: *Core) [protocol.create_key_len]u8 {
         var random: [protocol.create_key_bytes]u8 = undefined;
         self.io.random(&random);
         return protocol.createKey(random);
@@ -8500,6 +8656,7 @@ pub const Core = struct {
             return;
         }
         const mine = if (session) |s| self.isSelected(s) else false;
+        self.services.event(self, session, kind_name, payload);
         switch (kind) {
             .session_created => {
                 // Attached at once, as every session is; the list answer gives its place.
@@ -9792,6 +9949,8 @@ pub const Core = struct {
     /// Change the selected session: its view and panes go away, but for the panes of
     /// blocks the app demands (`demanded`), which go on streaming.
     fn setSelected(self: *Core, session: ?[]const u8) void {
+        self.services.invalidate(false);
+        self.lock.signal();
         self.invalidateComposerLocked();
         if (self.selected) |old_sel| if (session == null or !std.mem.eql(u8, old_sel, session.?)) self.leaveFocusTold(true);
         const gpa = self.gpa;
@@ -9840,6 +9999,8 @@ pub const Core = struct {
 
     /// Drop sessions, selection, view and panes (another server, disconnect, destroy).
     fn clearModel(self: *Core) void {
+        self.services.invalidate(false);
+        self.lock.signal();
         self.leaveFocusTold(false);
         if (self.selected) |old| self.gpa.free(old);
         self.selected = null;
@@ -11485,6 +11646,7 @@ pub const Core = struct {
     /// The control connection ended. Called with `lock` held; also a test seam for a
     /// dropped link.
     pub fn linkEnded(self: *Core) void {
+        self.services.invalidate(true);
         if (self.shell_upload) |op| op.link_lost = true;
         self.invalidateComposerLocked();
         self.leaveFocusTold(false);

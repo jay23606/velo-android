@@ -1,0 +1,1353 @@
+//! The built-in blocks that can be opened from the session's Rex Blocks dialog.
+//! Only a shell and the browser get windows. Service blocks use the existing control
+//! link, and a single-use ticket and its issuing address never cross into Android.
+const std = @import("std");
+const model = @import("model.zig");
+const protocol = @import("protocol.zig");
+const upload = @import("ShellUpload.zig");
+const download = @import("Download.zig");
+const tunnel = @import("Tunnel.zig");
+const ds = @import("DataStream.zig");
+const Core = @import("Core.zig").Core;
+const Allocator = std.mem.Allocator;
+const Value = std.json.Value;
+const get = model.get;
+const str = model.str;
+const encode = std.json.Stringify.valueAlloc;
+const prefix = "com.superlogical.";
+const audio_revision = 40;
+const max_connections = 8;
+
+fn eq(a: ?[]const u8, b: []const u8) bool {
+    return std.mem.eql(u8, a orelse return false, b);
+}
+
+fn hasTerminalUi(f: Value) bool {
+    for (model.items(get(f, "ui"))) |ui| if (eq(str(ui), "terminal")) return true;
+    return false;
+}
+
+pub const Catalog = struct {
+    shell: bool = false,
+    browser: bool = false,
+    send: bool = false,
+    receive: bool = false,
+    guide: bool = false,
+    dial: bool = false,
+    listen: bool = false,
+    microphone: bool = false,
+    speaker: bool = false,
+
+    fn has(api: Value, group: []const u8, name: []const u8) bool {
+        return (get(get(api, group) orelse .null, name) orelse .null) == .object;
+    }
+
+    pub fn read(value: Value, revision: i64) Catalog {
+        var c = Catalog{};
+        for (model.items(get(value, "creators"))) |creator| {
+            const name = str(get(creator, "name")) orelse continue;
+            const api = get(creator, "api") orelse .null;
+            for (model.items(get(creator, "flavors"))) |f| {
+                const flavor = str(get(f, "flavor")) orelse continue;
+                if (eq(name, protocol.terminal_creator) and eq(flavor, protocol.shell_flavor) and
+                    (revision < protocol.block_ui_revision or hasTerminalUi(f))) c.shell = true;
+                if (eq(name, protocol.fs_creator)) {
+                    if (eq(flavor, prefix ++ "fs.browser") and revision >= protocol.block_ui_revision and hasTerminalUi(f)) c.browser = true;
+                    if (eq(flavor, protocol.fs_flavor)) {
+                        c.send = has(api, "methods", "upload_begin");
+                        c.receive = has(api, "methods", "download_begin");
+                    }
+                }
+                if (eq(name, prefix ++ "onboarding") and eq(flavor, prefix ++ "onboarding.onboarding")) {
+                    c.guide = has(api, "methods", "state") and has(api, "methods", "set_step") and has(api, "events", "step_changed");
+                }
+                if (eq(name, prefix ++ "tunnel") and revision >= 14 and has(api, "methods", "info")) {
+                    if (eq(flavor, protocol.tunnel_dial)) c.dial = true;
+                    if (eq(flavor, prefix ++ "tunnel.listen") and has(api, "events", "connection_requested")) c.listen = true;
+                }
+                if (eq(name, prefix ++ "audio") and revision >= audio_revision and
+                    has(api, "methods", "status") and has(api, "events", "status_changed"))
+                {
+                    if (eq(flavor, prefix ++ "audio.microphone")) c.microphone = true;
+                    if (eq(flavor, prefix ++ "audio.speaker")) c.speaker = true;
+                }
+            }
+        }
+        return c;
+    }
+};
+
+pub const Action = enum { catalog, browser, send, receive, guide, listen, microphone, speaker };
+const Request = struct {
+    action: Action,
+    path: []const u8 = "",
+    name: []const u8 = "",
+    entries: usize = 0,
+    size: usize = 0,
+    phone: u16 = 0,
+    remote: u16 = 0,
+    replace: bool = false,
+};
+
+const Guide = struct {
+    generation: i64 = -1,
+    text: [256]u8 = undefined,
+    len: usize = 0,
+
+    fn update(self: *Guide, value: Value) !void {
+        const generation = model.int(get(value, "generation")) orelse return error.BadAnswer;
+        if (generation < 0) return error.BadAnswer;
+        if (generation <= self.generation) return;
+        // At revision 47 the first step is absent, rather than the empty string.
+        const step_value = get(value, "step");
+        const step: []const u8 = if (step_value) |v| switch (v) {
+            .string => |s| s,
+            .null => "",
+            else => return error.BadAnswer,
+        } else "";
+        if (step.len > self.text.len) return error.BadAnswer;
+        self.generation = generation;
+        self.len = step.len;
+        @memcpy(self.text[0..step.len], step);
+    }
+};
+
+pub const Audio = struct {
+    // 100 ms of 16 kHz mono or 48 kHz stereo PCM16. Drop the oldest complete
+    // samples if the phone or network stalls; never queue stale speech for replay.
+    pub const mic_packet = 640;
+    pub const speaker_packet = 3840;
+    bytes: [speaker_packet * 5]u8 = undefined,
+    head: usize = 0,
+    used: usize = 0,
+
+    fn push(self: *Audio, input: []const u8, capacity: usize) void {
+        const bytes = input[input.len -| capacity..];
+        const tail = (self.head + self.used) % capacity;
+        const n = @min(capacity - tail, bytes.len);
+        @memcpy(self.bytes[tail..][0..n], bytes[0..n]);
+        @memcpy(self.bytes[0 .. bytes.len - n], bytes[n..]);
+        const dropped = self.used + bytes.len -| capacity;
+        self.head = (self.head + dropped) % capacity;
+        self.used += bytes.len - dropped;
+    }
+
+    fn pop(self: *Audio, output: []u8, capacity: usize) usize {
+        const count = @min(output.len, self.used);
+        const n = @min(capacity - self.head, count);
+        @memcpy(output[0..n], self.bytes[self.head..][0..n]);
+        @memcpy(output[n..count], self.bytes[0 .. count - n]);
+        self.head = (self.head + count) % capacity;
+        self.used -= count;
+        return count;
+    }
+};
+
+/// Core.lock guards registration, status, audio and event delivery. The worker
+/// owns its Run until its entire task group has joined. A stop may beat startup.
+pub const Book = struct {
+    scope: u64 = 1,
+    link: u64 = 1,
+    serial: u64 = 0,
+    slots: [4]Slot = @splat(.{}),
+
+    const Slot = struct {
+        token: u64 = 0,
+        stop: bool = false,
+        run: ?*Run = null,
+    };
+
+    fn find(self: *Book, token: u64) ?*Slot {
+        for (&self.slots) |*s| if (s.token == token and token != 0) return s;
+        return null;
+    }
+
+    pub fn begin(self: *Book) u64 {
+        for (&self.slots) |*s| if (s.token == 0) {
+            self.serial += 1;
+            s.* = .{ .token = self.serial };
+            return self.serial;
+        };
+        return 0;
+    }
+
+    pub fn stop(self: *Book, token: u64) void {
+        const s = self.find(token) orelse return;
+        if (s.run == null) {
+            s.* = .{};
+        } else s.stop = true;
+    }
+
+    pub fn cancel(self: *Book) void {
+        for (&self.slots) |*s| self.stop(s.token);
+    }
+
+    /// A permission prompt pauses the activity without hiding it. Only the dialog
+    /// can tell whether playback should continue; capture always stops on pause.
+    pub fn pause(self: *Book) void {
+        for (&self.slots) |*slot| {
+            if (slot.run) |run| if (run.action == .speaker) continue;
+            self.stop(slot.token);
+        }
+    }
+
+    pub fn invalidate(self: *Book, lost_link: bool) void {
+        self.scope += 1;
+        if (lost_link) self.link += 1;
+        self.cancel();
+    }
+
+    pub fn status(self: *Book, gpa: Allocator, token: u64) !?[]u8 {
+        const slot = self.find(token) orelse return null;
+        if (slot.stop) return null;
+        const run = slot.run orelse return null;
+        if (!run.changed) return null;
+        run.changed = false;
+        return try encode(gpa, .{
+            .ready = run.ready,
+            .generation = run.guide.generation,
+            .step = run.guide.text[0..run.guide.len],
+            .connections = run.connections,
+            .refused = run.refused,
+            .active = run.in_use,
+        }, .{});
+    }
+
+    pub fn step(self: *Book, token: u64, generation: i64, next: []const u8) bool {
+        const slot = self.find(token) orelse return false;
+        const run = slot.run orelse return false;
+        if (slot.stop or !run.ready or run.action != .guide or run.pending or run.refresh or run.guide.generation != generation or run.next != null) return false;
+        for ([_][]const u8{ "", "tabs", "files", "ports", "audio" }) |name| if (eq(next, name)) {
+            run.next = name;
+            return true;
+        };
+        return false;
+    }
+
+    pub fn pcm(self: *Book, token: u64, bytes: []u8, capture: bool) i32 {
+        const slot = self.find(token) orelse return -1;
+        const run = slot.run orelse return -1;
+        if (slot.stop or !run.ready) return -1;
+        if (capture) {
+            if (run.action != .microphone or bytes.len != Audio.mic_packet) return -1;
+            run.audio.push(bytes, Audio.mic_packet * 5);
+            return Audio.mic_packet;
+        }
+        if (run.action != .speaker or bytes.len != Audio.speaker_packet) return -1;
+        return @intCast(run.audio.pop(bytes, Audio.speaker_packet * 5));
+    }
+
+    pub fn event(self: *Book, core: *Core, session: ?[]const u8, kind: []const u8, value: Value) void {
+        const payload_session = str(get(value, "session_id"));
+        const event_session = session orelse payload_session;
+        for (&self.slots) |*slot| {
+            const run = slot.run orelse continue;
+            if (event_session != null and !eq(event_session, run.session)) continue;
+            if (payload_session != null and !eq(payload_session, run.session)) continue;
+            if (slot.stop) {
+                if (eq(kind, "block_owner_changed") and run.block.len != 0 and
+                    eq(str(get(value, "block_id")), run.block) and
+                    !eq(str(get(value, "owner")), core.client_id)) run.created = false;
+                continue;
+            }
+            if (eq(kind, "event_dropped")) {
+                const dropped = str(get(value, "block_id"));
+                if (run.block.len == 0) continue;
+                if (dropped) |block| {
+                    if (block.len != 0) {
+                        if (!eq(block, run.block)) continue;
+                        run.lostEvent(core);
+                        continue;
+                    }
+                }
+                if (event_session == null) continue;
+                const event_type = str(get(value, "event_type")) orelse "";
+                const event_name = str(get(value, "block_event_name")) orelse "";
+                if (!run.relevantDrop(event_type, event_name)) continue;
+                run.lostEvent(core);
+                continue;
+            }
+            if (event_session == null or run.block.len == 0 or !eq(str(get(value, "block_id")), run.block)) continue;
+            if (eq(kind, "block_owner_changed")) {
+                const owner = str(get(value, "owner")) orelse "";
+                if (owner.len == 0) {
+                    run.created = false;
+                    run.fail(error.NotOwner);
+                } else if (!eq(owner, core.client_id)) {
+                    run.created = false;
+                    if (run.sensitive()) run.fail(error.NotOwner);
+                }
+            } else if (eq(kind, "block_closed")) {
+                run.fail(error.Unavailable);
+            } else if (eq(kind, "block_availability_changed")) {
+                if ((get(value, "availability") orelse .null) != .null) run.fail(error.Unavailable);
+            } else if (eq(kind, "block_event")) {
+                const creator = str(get(value, "creator_name"));
+                const name = str(get(value, "name"));
+                const data = get(value, "payload");
+                switch (run.action) {
+                    .guide => if (eq(creator, prefix ++ "onboarding") and eq(name, "step_changed")) {
+                        if (data) |payload| {
+                            const before = run.guide.generation;
+                            run.guide.update(payload) catch {
+                                run.refresh = true;
+                                run.next = null;
+                            };
+                            if (before != run.guide.generation) {
+                                run.next = null;
+                                run.changed = true;
+                            }
+                        } else {
+                            run.refresh = true;
+                            run.next = null;
+                        }
+                    },
+                    .listen => if (eq(creator, prefix ++ "tunnel") and eq(name, "connection_requested")) {
+                        if (data) |payload| run.incoming(payload);
+                    },
+                    .microphone, .speaker => if (eq(creator, prefix ++ "audio") and eq(name, "status_changed")) {
+                        if (data) |payload| run.audioEvent(payload) else run.fail(error.BadAnswer);
+                    },
+                    else => {},
+                }
+            }
+            core.lock.signal();
+        }
+    }
+
+    pub fn execute(self: *Book, core: *Core, token: u64, session: []const u8, request: []const u8, archive: []const u8, fd: c_int) ![]u8 {
+        const slot = self.find(token) orelse return error.Canceled;
+        if (slot.run != null) return error.Busy;
+        defer slot.* = .{};
+        var arena: std.heap.ArenaAllocator = .init(core.gpa);
+        defer arena.deinit();
+        const req = try std.json.parseFromSliceLeaky(Request, arena.allocator(), request, .{});
+        for (self.slots) |s| if (s.run) |other| {
+            if (other.action == req.action) return error.Busy;
+        };
+        var run = Run{ .core = core, .slot = slot, .session = session, .action = req.action, .link = self.link };
+        slot.run = &run;
+        defer run.finish();
+        const a = arena.allocator();
+        const catalog = Catalog.read(try run.call(a, protocol.methods.listCreators, &.{}), core.control_api_revision orelse 0);
+        if (req.action == .catalog) return encode(core.gpa, catalog, .{});
+        const offered = switch (req.action) {
+            .catalog => unreachable,
+            inline else => |action| @field(catalog, @tagName(action)),
+        };
+        if (!offered) return error.Unsupported;
+        switch (req.action) {
+            .catalog => unreachable,
+            .browser => {
+                if (req.path.len != 0 and !validPath(req.path)) return error.BadPath;
+                const answer = try run.call(a, protocol.methods.newWindow, try encode(core.gpa, .{
+                    .session_id = session,
+                    .idempotency_key = @as([]const u8, &core.createKey()),
+                    .focus = true,
+                    .layout = .{ .block = .{ .flavor = prefix ++ "fs.browser", .label = "File Browser", .options = .{ .working_dir = if (req.path.len == 0) @as(?[]const u8, null) else req.path } } },
+                }, .{ .emit_null_optional_fields = false }));
+                if (str(get(answer, "window_id")) == null) return error.BadAnswer;
+            },
+            .send => {
+                if (!upload.plainPath(req.path)) return error.BadPath;
+                if (!req.replace) return core.sendToFolder(session, req.path, req.name, archive, req.entries, req.size, &slot.stop);
+                try upload.checkArchive(archive, req.name, req.entries, req.size);
+                try run.transfer(a, req, archive, fd);
+            },
+            .receive => try run.transfer(a, req, archive, fd),
+            .guide => try run.walkthrough(a),
+            .listen => try run.listen(a, req),
+            .microphone, .speaker => try run.stream(a),
+        }
+        return core.gpa.dupe(u8, "{\"status\":\"ok\"}");
+    }
+};
+
+fn validPath(path: []const u8) bool {
+    return upload.plainPath(path) or eq(path, "~") or (std.mem.startsWith(u8, path, "~/") and upload.plainPath(path[1..]));
+}
+
+fn usableName(name: []const u8) bool {
+    if (name.len == 0 or name.len > 255) return false;
+    if (eq(name, ".") or eq(name, "..")) return false;
+    if (std.mem.findAny(u8, name, "/\\") != null) return false;
+    return std.mem.trim(u8, name, " \t\r\n").len != 0;
+}
+
+fn receivePath(path: []const u8) bool {
+    if (path.len > 4096 or !validPath(path)) return false;
+    if (eq(path, "/") or eq(path, "~") or eq(path, "~/")) return false;
+    if (std.mem.findAny(u8, path, "*?[\\") != null) return false;
+    var components = std.mem.splitScalar(u8, path, '/');
+    while (components.next()) |part| {
+        if (eq(part, ".") or eq(part, "..")) return false;
+    }
+    const slash = std.mem.lastIndexOfScalar(u8, path, '/') orelse return false;
+    return usableName(path[slash + 1 ..]);
+}
+
+fn listenInfoOk(answer: Value, expected: []const u8, client_id: []const u8) bool {
+    if (!eq(str(get(answer, "flavor")), "listen")) return false;
+    if (!eq(str(get(answer, "address")), expected)) return false;
+    if (!eq(str(get(answer, "last_owner")), client_id)) return false;
+    if (get(answer, "ssh_agent")) |value| {
+        switch (value) {
+            .null => {},
+            .bool => |on| {
+                if (on) return false;
+            },
+            else => return false,
+        }
+    }
+    return true;
+}
+
+const Run = struct {
+    core: *Core,
+    slot: *Book.Slot,
+    session: []const u8,
+    link: u64,
+    action: Action,
+    block: []const u8 = "",
+    created: bool = false,
+    ready: bool = false,
+    changed: bool = false,
+    failure: ?anyerror = null,
+    guide: Guide = .{},
+    next: ?[]const u8 = null,
+    pending: bool = false,
+    refresh: bool = false,
+    phone: u16 = 0,
+    connections: u8 = 0,
+    refs: [max_connections]?[]u8 = @splat(null),
+    refused: u32 = 0,
+    tasks: std.Io.Group = .init,
+    audio: Audio = .{},
+    in_use: bool = false,
+
+    fn sensitive(self: *Run) bool {
+        return self.action == .microphone or self.action == .speaker or self.action == .listen or
+            self.action == .send or self.action == .receive;
+    }
+
+    fn relevantDrop(self: *const Run, event_type: []const u8, event_name: []const u8) bool {
+        if (eq(event_type, "block_owner_changed") or eq(event_type, "block_closed") or
+            eq(event_type, "block_availability_changed")) return true;
+        if (!eq(event_type, "block_event")) return false;
+        return switch (self.action) {
+            .guide => eq(event_name, "step_changed"),
+            .listen => eq(event_name, "connection_requested"),
+            .microphone, .speaker => eq(event_name, "status_changed"),
+            .send, .receive => true,
+            else => false,
+        };
+    }
+
+    fn lostEvent(self: *Run, core: *Core) void {
+        if (self.action == .guide) {
+            self.refresh = true;
+            core.lock.signal();
+        } else if (self.sensitive()) {
+            self.fail(error.EventsLost);
+        }
+    }
+
+    fn fail(self: *Run, err: anyerror) void {
+        if (err == error.NotOwner or err == error.EventsLost) self.created = false;
+        if (self.failure == null) self.failure = err;
+        self.slot.stop = true;
+        self.core.lock.signal();
+    }
+
+    fn check(self: *Run) !void {
+        if (self.failure) |err| return err;
+        if (self.slot.stop or self.link != self.core.services.link) return error.Canceled;
+    }
+
+    fn active(ctx: *anyopaque) bool {
+        const self: *Run = @ptrCast(@alignCast(ctx));
+        self.core.lock.lock();
+        defer self.core.lock.unlock();
+        return !self.slot.stop and self.failure == null;
+    }
+
+    fn finish(self: *Run) void {
+        const core = self.core;
+        self.slot.stop = true;
+        core.lock.signal();
+        core.lock.unlock();
+        self.tasks.cancel(core.io);
+        core.lock.lock();
+        if (self.created and self.block.len != 0 and self.link == core.services.link) core.endServiceBlock(self.session, self.block);
+        if (self.action == .microphone or self.action == .speaker) std.crypto.secureZero(u8, &self.audio.bytes);
+    }
+
+    fn call(self: *Run, a: Allocator, method: []const u8, payload: []u8) !Value {
+        const reply = try self.core.blockReply(a, method, payload, self.session, &self.slot.stop);
+        try self.check();
+        return reply.value;
+    }
+
+    fn create(self: *Run, a: Allocator, flavor: []const u8, options: anytype) !void {
+        const answer = try self.core.blockReply(a, protocol.methods.newBlock, try encode(self.core.gpa, .{
+            .session_id = self.session,
+            .flavor = flavor,
+            .options = options,
+            .label = "Velo",
+        }, .{}), self.session, &self.slot.stop);
+        self.block = str(get(answer.value, "block_id")) orelse return error.BadAnswer;
+        if (self.block.len == 0) return error.BadAnswer;
+        self.created = true;
+        try self.check();
+    }
+
+    fn methodCall(self: *Run, a: Allocator, method: []const u8, args: anytype) !Value {
+        return self.call(a, method, try encode(self.core.gpa, .{ .session_id = self.session, .block_id = self.block, .args = args }, .{}));
+    }
+
+    fn blocks(self: *Run, a: Allocator) ![]const Value {
+        const answer = try self.call(a, protocol.methods.listBlocks, try protocol.sessionView(self.core.gpa, self.session));
+        const list = get(answer, "blocks") orelse return error.BadAnswer;
+        if (list != .array and list != .null) return error.BadAnswer;
+        return model.items(list);
+    }
+
+    fn verifyOwner(self: *Run, a: Allocator) !void {
+        for (try self.blocks(a)) |b| {
+            if (!eq(str(get(b, "block_id")), self.block)) continue;
+            if (!eq(str(get(b, "owner")), self.core.client_id) or !eq(str(get(b, "placement")), "detached")) {
+                self.created = false;
+                return error.NotOwner;
+            }
+            if ((get(b, "availability") orelse .null) != .null) return error.Unavailable;
+            return;
+        }
+        return error.Unavailable;
+    }
+
+    fn walkthrough(self: *Run, a: Allocator) !void {
+        const flavor = prefix ++ "onboarding.onboarding";
+        for (try self.blocks(a)) |b| {
+            if (eq(str(get(b, "flavor")), flavor) and get(b, "host") == null) {
+                const block = str(get(b, "block_id")) orelse return error.BadAnswer;
+                if (block.len == 0) return error.BadAnswer;
+                self.block = block;
+                break;
+            }
+        } else {
+            try self.create(a, flavor, .{ .step = "" });
+            try self.verifyOwner(a);
+        }
+        self.refresh = true;
+        while (true) {
+            try self.check();
+            if (self.refresh) {
+                self.next = null;
+                self.refresh = false;
+                var turn: std.heap.ArenaAllocator = .init(self.core.gpa);
+                defer turn.deinit();
+                self.pending = true;
+                defer self.pending = false;
+                const answer = try self.methodCall(turn.allocator(), prefix ++ "onboarding.state", struct {}{});
+                try self.guide.update(answer);
+                self.ready = true;
+                self.changed = true;
+            } else if (self.next) |step| {
+                self.next = null;
+                var turn: std.heap.ArenaAllocator = .init(self.core.gpa);
+                defer turn.deinit();
+                self.pending = true;
+                defer self.pending = false;
+                const answer = try self.methodCall(turn.allocator(), prefix ++ "onboarding.set_step", .{ .step = step });
+                try self.guide.update(answer);
+                self.ready = true;
+                self.changed = true;
+            } else self.core.lock.wait();
+        }
+    }
+
+    fn transfer(self: *Run, a: Allocator, req: Request, archive: []const u8, fd: c_int) !void {
+        const core = self.core;
+        const send = req.action == .send;
+        if (!send and (fd < 0 or !receivePath(req.path))) return error.BadPath;
+        try self.create(a, protocol.fs_flavor, struct {}{});
+        try self.verifyOwner(a);
+        var random: [16]u8 = undefined;
+        core.io.random(&random);
+        const payload = if (send)
+            try protocol.fsUploadBegin(core.gpa, self.session, self.block, random, try std.fmt.allocPrint(a, "{s}/", .{std.mem.trimEnd(u8, req.path, "/")}), req.entries, req.size)
+        else
+            try protocol.fsDownloadBegin(core.gpa, self.session, self.block, random, req.path);
+        const reply = try core.blockReply(a, if (send) protocol.methods.fsUploadBegin else prefix ++ "fs.download_begin", payload, self.session, &self.slot.stop);
+        try self.check();
+        const address = reply.address orelse return error.NotConnected;
+        const issued = str(get(reply.value, "ticket")) orelse return error.BadAnswer;
+        if ((model.int(get(reply.value, "expires_in_ms")) orelse 0) <= 0) return error.BadAnswer;
+        if (send) {
+            const destination = str(get(reply.value, "path")) orelse return error.BadAnswer;
+            if (!eq(std.mem.trimEnd(u8, destination, "/"), std.mem.trimEnd(u8, req.path, "/"))) return error.TargetChanged;
+            core.lock.unlock();
+            defer core.lock.lock();
+            try upload.send(core.gpa, core.io, address, core.net, issued, archive, .{ .ctx = self, .active = active, .sent = sent });
+        } else {
+            const entries = model.int(get(reply.value, "entries")) orelse return error.BadAnswer;
+            const size = model.int(get(reply.value, "size")) orelse return error.BadAnswer;
+            const roots = model.int(get(reply.value, "roots")) orelse return error.BadAnswer;
+            if (entries < 1 or entries > upload.max_entries or roots != 1 or size < 0 or size > upload.max_bytes) return error.TooLarge;
+            core.lock.unlock();
+            defer core.lock.lock();
+            var file = File{ .fd = fd };
+            _ = try download.fetch(core.gpa, core.io, address, core.net, issued, .{ .ctx = &file, .write = File.write }, .{ .ctx = self, .active = active }, null);
+        }
+        try self.check();
+    }
+
+    fn sent(ctx: *anyopaque, n: usize) void {
+        const self: *Run = @ptrCast(@alignCast(ctx));
+        self.core.lock.lock();
+        defer self.core.lock.unlock();
+        if (self.slot.stop or self.failure != null) return;
+        self.in_use = n != 0;
+        self.changed = true;
+    }
+
+    const File = struct {
+        fd: c_int,
+        left: usize = upload.max_bytes,
+        fn write(ctx: *anyopaque, bytes: []const u8) !void {
+            const file: *File = @ptrCast(@alignCast(ctx));
+            if (bytes.len > file.left) return error.TooLarge;
+            file.left -= bytes.len;
+            var rest = bytes;
+            while (rest.len != 0) {
+                const n = std.c.write(file.fd, rest.ptr, rest.len);
+                if (n < 0 and std.c._errno().* == @backingInt(std.c.E.INTR)) continue;
+                if (n <= 0) return error.WriteFailed;
+                rest = rest[@intCast(n)..];
+            }
+        }
+    };
+
+    fn listen(self: *Run, a: Allocator, req: Request) !void {
+        if (req.phone == 0 or req.remote == 0) return error.BadPort;
+        self.phone = req.phone;
+        try self.create(a, prefix ++ "tunnel.listen", .{ .address = "127.0.0.1", .port = req.remote });
+        const answer = try self.methodCall(a, protocol.methods.tunnelInfo, struct {}{});
+        var buf: [32]u8 = undefined;
+        const expected = try std.fmt.bufPrint(&buf, "127.0.0.1:{d}", .{req.remote});
+        if (!eq(str(get(answer, "last_owner")), self.core.client_id)) {
+            self.created = false;
+            return error.BadAddress;
+        }
+        if (!listenInfoOk(answer, expected, self.core.client_id)) return error.BadAddress;
+        try self.verifyOwner(a);
+        self.ready = true;
+        self.changed = true;
+        while (!self.slot.stop) self.core.lock.wait();
+        try self.check();
+    }
+
+    fn incoming(self: *Run, data: Value) void {
+        if (!self.ready or !eq(str(get(data, "client")), self.core.client_id)) return;
+        const ref = str(get(data, "ref")) orelse return;
+        if (ref.len <= 5 or ref.len > 128 or !std.mem.startsWith(u8, ref, "conn:")) return;
+        for (ref[5..]) |byte| {
+            if (byte <= 0x20 or byte >= 0x7f) return;
+        }
+        for (self.refs) |held| {
+            if (held) |seen| {
+                if (std.mem.eql(u8, seen, ref)) return;
+            }
+        }
+        self.changed = true;
+        if (self.connections >= max_connections) {
+            self.refused +|= 1;
+            return;
+        }
+        var index: ?usize = null;
+        for (&self.refs, 0..) |*slot, i| {
+            if (slot.* == null) {
+                index = i;
+                break;
+            }
+        }
+        const at = index orelse return self.fail(error.Busy);
+        const copy = self.core.gpa.dupe(u8, ref) catch return self.fail(error.OutOfMemory);
+        self.refs[at] = copy;
+        self.tasks.concurrent(self.core.io, serve, .{ self, copy }) catch {
+            self.refs[at] = null;
+            self.core.gpa.free(copy);
+            return self.fail(error.Busy);
+        };
+        self.connections += 1;
+    }
+
+    fn serve(self: *Run, ref: []u8) void {
+        defer self.core.gpa.free(ref);
+        const result = self.relay(ref);
+        self.core.lock.lock();
+        defer self.core.lock.unlock();
+        for (&self.refs) |*held| {
+            if (held.*) |seen| {
+                if (seen.ptr == ref.ptr) {
+                    held.* = null;
+                    break;
+                }
+            }
+        }
+        self.connections -= 1;
+        self.changed = true;
+        result catch |err| {
+            self.refused +|= 1;
+            if (err == error.NotOwner) self.fail(err);
+        };
+    }
+
+    fn relay(self: *Run, ref: []const u8) !void {
+        const core = self.core;
+        var arena: std.heap.ArenaAllocator = .init(core.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        const issued = blk: {
+            core.lock.lock();
+            defer core.lock.unlock();
+            try self.check();
+            break :blk try self.ticket(a, ref, tunnel.subprotocol);
+        };
+        const ws = try tunnel.open(core.gpa, core.io, issued.address, core.net, issued.text);
+        defer ws.deinit();
+        {
+            core.lock.lock();
+            defer core.lock.unlock();
+            try self.check();
+            try self.verifyOwner(a);
+        }
+        const address = std.Io.net.IpAddress{ .ip4 = .loopback(self.phone) };
+        const local = try address.connect(core.io, .{ .mode = .stream });
+        if (!active(self)) return tunnel.reset(core.io, local);
+        switch (tunnel.relay(core.io, ws, local)) {
+            .not_owner => return error.NotOwner,
+            .reset => return error.Reset,
+            .closed => {},
+        }
+    }
+
+    const Ticket = struct { address: []const u8, text: []const u8 };
+    fn ticket(self: *Run, a: Allocator, ref: []const u8, subprotocol: []const u8) !Ticket {
+        const payload = try protocol.streamConnect(self.core.gpa, self.session, self.block, ref, subprotocol);
+        const reply = try self.core.blockReply(a, protocol.methods.dataConnect, payload, self.session, &self.slot.stop);
+        try self.check();
+        return .{ .address = reply.address orelse return error.NotConnected, .text = str(get(reply.value, "ticket")) orelse return error.BadAnswer };
+    }
+
+    fn checkAudio(self: *Run, data: Value, require_stream: bool) !void {
+        if (!eq(str(get(data, "flavor")), @tagName(self.action))) return error.BadAnswer;
+        const source = get(data, "source") orelse return error.NotOwner;
+        if (source != .object) return error.NotOwner;
+        if (!eq(str(get(source, "client_id")), self.core.client_id)) return error.NotOwner;
+        if (!(model.boolean(get(data, "ready")) orelse false)) {
+            for (model.items(get(data, "problems"))) |problem| {
+                if (eq(str(get(problem, "code")), "starting")) return error.Starting;
+            }
+            return error.NoDevice;
+        }
+        if (require_stream and !(model.boolean(get(source, "streaming")) orelse false)) return error.NoDevice;
+        self.in_use = model.boolean(get(data, if (self.action == .microphone) "listening" else "playing")) orelse false;
+        self.changed = true;
+    }
+
+    fn audioEvent(self: *Run, data: Value) void {
+        self.checkAudio(data, self.ready) catch |err| {
+            if (err == error.Starting and !self.ready) return;
+            self.fail(err);
+        };
+    }
+
+    fn stream(self: *Run, a: Allocator) !void {
+        const core = self.core;
+        const mic = self.action == .microphone;
+        const flavor: []const u8 = if (mic) prefix ++ "audio.microphone" else prefix ++ "audio.speaker";
+        for (try self.blocks(a)) |b| {
+            if (eq(str(get(b, "flavor")), flavor)) return error.Busy;
+        }
+        try self.create(a, flavor, struct {}{});
+        try self.verifyOwner(a);
+        const deadline = ds.nowMs(core.io) + 8000;
+        while (true) {
+            var turn: std.heap.ArenaAllocator = .init(core.gpa);
+            defer turn.deinit();
+            const status = try self.methodCall(turn.allocator(), prefix ++ "audio.status", struct {}{});
+            self.checkAudio(status, false) catch |err| {
+                if (err != error.Starting or ds.nowMs(core.io) >= deadline) return err;
+                core.lock.unlock();
+                std.Io.sleep(core.io, .fromMilliseconds(150), .awake) catch {};
+                core.lock.lock();
+                try self.check();
+                continue;
+            };
+            break;
+        }
+        const sub: []const u8 = if (mic) "rex.data.audio.microphone.pcm16k.v1" else "rex.data.audio.speaker.pcm48k.stereo.v1";
+        const issued = try self.ticket(a, "audio", sub);
+        try self.tasks.concurrent(core.io, audioWorker, .{ self, issued, sub });
+        const expires = ds.nowMs(core.io) + 10000;
+        while (!self.slot.stop) {
+            if (!self.ready and ds.nowMs(core.io) >= expires) return error.Timeout;
+            ds.timedWait(&core.lock, 500);
+        }
+        try self.check();
+    }
+
+    fn audioWorker(self: *Run, issued: Ticket, sub: []const u8) void {
+        self.audioLoop(issued, sub) catch |err| {
+            self.core.lock.lock();
+            defer self.core.lock.unlock();
+            self.fail(err);
+        };
+    }
+
+    fn audioLoop(self: *Run, issued: Ticket, sub: []const u8) !void {
+        const core = self.core;
+        const ws = try tunnel.openStream(core.gpa, core.io, issued.address, core.net, issued.text, sub);
+        defer ws.deinit();
+        ws.max_message_len = 64 * 1024;
+        {
+            core.lock.lock();
+            defer core.lock.unlock();
+            try self.check();
+            var confirmation: std.heap.ArenaAllocator = .init(core.gpa);
+            defer confirmation.deinit();
+            const answer = try self.methodCall(confirmation.allocator(), prefix ++ "audio.status", struct {}{});
+            try self.checkAudio(answer, true);
+            self.ready = true;
+            self.changed = true;
+            core.lock.signal();
+        }
+        if (self.action == .microphone) {
+            var writer = try core.io.concurrent(sendMic, .{ self, ws });
+            defer {
+                core.lock.lock();
+                self.fail(error.StreamEnded);
+                core.lock.unlock();
+                writer.cancel(core.io);
+            }
+            if (try ws.recv() != null) return error.BadStream;
+        } else {
+            while (try ws.recv()) |message| {
+                if (message.opcode != .binary or message.data.len == 0 or message.data.len % 4 != 0) return error.BadStream;
+                core.lock.lock();
+                defer core.lock.unlock();
+                try self.check();
+                self.audio.push(message.data, Audio.speaker_packet * 5);
+            }
+        }
+        return error.StreamEnded;
+    }
+
+    fn sendMic(self: *Run, ws: *@import("../net/WebSocket.zig").WebSocket) void {
+        var buf: [Audio.mic_packet]u8 = undefined;
+        defer std.crypto.secureZero(u8, &buf);
+        while (true) {
+            self.core.lock.lock();
+            while (self.audio.used == 0 and !self.slot.stop) self.core.lock.wait();
+            const stopped = self.slot.stop;
+            const n = self.audio.pop(&buf, Audio.mic_packet * 5);
+            self.core.lock.unlock();
+            if (stopped) return;
+            ws.sendBinary(buf[0..n]) catch return ws.close();
+        }
+    }
+};
+
+const testing = std.testing;
+
+test "Rex Blocks: old connections, unknown creators and missing methods hide unsupported services" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const value = try std.json.parseFromSliceLeaky(Value, arena.allocator(),
+        \\{"creators":[
+        \\{"name":"com.superlogical.fs","flavors":[{"flavor":"com.superlogical.fs.browser","ui":["terminal"]},{"flavor":"com.superlogical.fs.fs"}],"api":{"methods":{"download_begin":{}}}},
+        \\{"name":"foreign","flavors":[{"flavor":"com.superlogical.audio.speaker"}],"api":{"methods":{"status":{}}}},
+        \\{"name":"com.superlogical.tunnel","flavors":[{"flavor":"com.superlogical.tunnel.listen"}],"api":{"methods":{"info":{}}}}]}
+    , .{});
+    const c = Catalog.read(value, 47);
+    try testing.expect(c.browser and c.receive and !c.send and !c.speaker and !c.listen);
+    try testing.expect(!Catalog.read(value, 46).browser);
+    const no_ui = try std.json.parseFromSliceLeaky(Value, arena.allocator(),
+        \\{"creators":[{"name":"com.superlogical.fs","flavors":[{"flavor":"com.superlogical.fs.browser"}]}]}
+    , .{});
+    try testing.expect(!Catalog.read(no_ui, 47).browser);
+}
+
+test "Rex Blocks: old and duplicate guide updates cannot rewind the shared step" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var guide = Guide{};
+    for ([_][]const u8{ "{\"generation\":0}", "{\"generation\":4,\"step\":\"files\"}", "{\"generation\":3,\"step\":\"tabs\"}", "{\"generation\":4}" }) |s|
+        try guide.update(try std.json.parseFromSliceLeaky(Value, arena.allocator(), s, .{}));
+    try testing.expectEqualStrings("files", guide.text[0..guide.len]);
+    try testing.expectEqual(4, guide.generation);
+}
+
+test "Rex Blocks: bounded audio drops old samples and rejects late, cross-direction and stopped packets" {
+    var book = Book{};
+    const old = book.begin();
+    book.invalidate(true);
+    const id = book.begin();
+    const slot = book.find(id).?;
+    var run = Run{ .core = undefined, .slot = slot, .action = .microphone, .link = book.link, .session = "s", .ready = true };
+    slot.run = &run;
+    var packet: [Audio.mic_packet]u8 = undefined;
+    for (0..7) |i| {
+        @memset(&packet, @intCast(i));
+        try testing.expectEqual(Audio.mic_packet, book.pcm(id, &packet, true));
+    }
+    try testing.expectEqual(Audio.mic_packet, run.audio.pop(&packet, 5 * Audio.mic_packet));
+    try testing.expect(std.mem.allEqual(u8, &packet, 2));
+    var out: [Audio.speaker_packet]u8 = undefined;
+    try testing.expectEqual(-1, book.pcm(id, &out, false));
+    try testing.expectEqual(-1, book.pcm(old, &packet, true));
+    book.stop(id);
+    try testing.expectEqual(-1, book.pcm(id, &packet, true));
+}
+
+test "Rex Blocks: a reverse request requires this session, client, block, a live owner and a free slot" {
+    var core: Core = undefined;
+    core.lock = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var book = Book{};
+    const slot = book.find(book.begin()).?;
+    var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = .listen, .ready = true, .link = 1, .connections = 8, .created = true };
+    slot.run = &run;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const event = try std.json.parseFromSliceLeaky(Value, arena.allocator(),
+        \\{"block_id":"b","name":"connection_requested","creator_name":"com.superlogical.tunnel","payload":{"client":"client:a","ref":"conn:abc"}}
+    , .{});
+    book.event(&core, "another", "block_event", event);
+    run.block = "other";
+    book.event(&core, "s", "block_event", event);
+    run.block = "b";
+    client[7] = 'b';
+    book.event(&core, "s", "block_event", event);
+    try testing.expectEqual(0, run.refused);
+    client[7] = 'a';
+    book.event(&core, "s", "block_event", event);
+    try testing.expectEqual(1, run.refused);
+    book.event(&core, "s", "block_owner_changed", try std.json.parseFromSliceLeaky(Value, arena.allocator(), "{\"block_id\":\"b\",\"owner\":\"other\"}", .{}));
+    try testing.expect(slot.stop and !run.created);
+    book.event(&core, "s", "block_event", event);
+    try testing.expectEqual(1, run.refused);
+}
+
+test "Rex Blocks: old revisions, unknown UI and missing capabilities disable services" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const shell = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"creators":[{"name":"com.superlogical.terminal","flavors":[{"flavor":"com.superlogical.terminal.shell","ui":["terminal"]}]}]}
+    , .{});
+    try testing.expect(Catalog.read(shell, 47).shell and Catalog.read(shell, 46).shell);
+    const unknown = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"creators":[
+        \\{"name":"com.superlogical.terminal","flavors":[{"flavor":"com.superlogical.terminal.shell","ui":["map"]}]},
+        \\{"name":"com.superlogical.fs","flavors":[{"flavor":"com.superlogical.fs.browser","ui":["map"]}]}]}
+    , .{});
+    const unknown_catalog = Catalog.read(unknown, 47);
+    try testing.expect(!unknown_catalog.shell and !unknown_catalog.browser);
+    try testing.expect(Catalog.read(unknown, 46).shell);
+    const services = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"creators":[
+        \\{"name":"com.superlogical.audio","flavors":[{"flavor":"com.superlogical.audio.microphone"},{"flavor":"com.superlogical.audio.speaker"}],"api":{"methods":{"status":{}},"events":{"status_changed":{}}}},
+        \\{"name":"com.superlogical.onboarding","flavors":[{"flavor":"com.superlogical.onboarding.onboarding"}],"api":{"methods":{"state":{},"set_step":{}},"events":{"step_changed":{}}}},
+        \\{"name":"com.superlogical.tunnel","flavors":[{"flavor":"com.superlogical.tunnel.listen"}],"api":{"methods":{"info":{}},"events":{"connection_requested":{}}}}]}
+    , .{});
+    const at40 = Catalog.read(services, 40);
+    try testing.expect(at40.microphone and at40.speaker and at40.guide and at40.listen);
+    const at39 = Catalog.read(services, 39);
+    try testing.expect(!at39.microphone and !at39.speaker);
+    const at14 = Catalog.read(services, 14);
+    try testing.expect(at14.listen and !at14.microphone and !at14.speaker);
+    try testing.expect(!Catalog.read(services, 13).listen);
+    const missing = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"creators":[
+        \\{"name":"com.superlogical.audio","flavors":[{"flavor":"com.superlogical.audio.microphone"}],"api":{"events":{"status_changed":{}}}},
+        \\{"name":"com.superlogical.audio","flavors":[{"flavor":"com.superlogical.audio.speaker"}],"api":{"methods":{"status":{}}}},
+        \\{"name":"com.superlogical.onboarding","flavors":[{"flavor":"com.superlogical.onboarding.onboarding"}],"api":{"methods":{"state":{},"set_step":{}}}}]}
+    , .{});
+    const missing_catalog = Catalog.read(missing, 47);
+    try testing.expect(!missing_catalog.microphone and !missing_catalog.speaker and !missing_catalog.guide);
+}
+
+test "Rex Blocks: guide serializes requests and handles events monotonically" {
+    var core: Core = undefined;
+    core.lock = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var book = Book{};
+    const id = book.begin();
+    const slot = book.find(id).?;
+    var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = .guide, .ready = true, .link = book.link };
+    slot.run = &run;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try run.guide.update(try std.json.parseFromSliceLeaky(Value, a, "{\"generation\":1,\"step\":\"tabs\"}", .{}));
+    try testing.expect(book.step(id, 1, "files"));
+    try testing.expect(!book.step(id, 1, "ports"));
+    run.next = null;
+    run.pending = true;
+    try testing.expect(!book.step(id, 1, "files"));
+    run.pending = false;
+    try testing.expect(!book.step(id, 0, "files"));
+    try testing.expect(book.step(id, 1, "files"));
+    const stale = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"block_id":"b","creator_name":"com.superlogical.onboarding","name":"step_changed","payload":{"generation":0,"step":"ports"}}
+    , .{});
+    run.changed = false;
+    book.event(&core, "s", "block_event", stale);
+    try testing.expectEqual(@as(i64, 1), run.guide.generation);
+    try testing.expect(run.next != null);
+    try testing.expectEqualStrings("files", run.next.?);
+    try testing.expect(!run.changed);
+    const newer = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"block_id":"b","creator_name":"com.superlogical.onboarding","name":"step_changed","payload":{"generation":2,"step":"audio"}}
+    , .{});
+    book.event(&core, "s", "block_event", newer);
+    try testing.expectEqual(@as(i64, 2), run.guide.generation);
+    try testing.expectEqualStrings("audio", run.guide.text[0..run.guide.len]);
+    try testing.expect(run.next == null and run.changed);
+    const malformed = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"block_id":"b","creator_name":"com.superlogical.onboarding","name":"step_changed","payload":{"step":"ports"}}
+    , .{});
+    book.event(&core, "s", "block_event", malformed);
+    try testing.expect(run.refresh);
+    try testing.expect(!book.step(id, 2, "ports"));
+    try testing.expectError(error.BadAnswer, run.guide.update(try std.json.parseFromSliceLeaky(Value, a, "{\"generation\":3,\"step\":7}", .{})));
+    try testing.expectEqual(@as(i64, 2), run.guide.generation);
+    const wrong = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"block_id":"b","creator_name":"com.superlogical.other","name":"step_changed","payload":{"generation":3,"step":"ports"}}
+    , .{});
+    book.event(&core, "s", "block_event", wrong);
+    try testing.expectEqual(@as(i64, 2), run.guide.generation);
+}
+
+test "Rex Blocks: receive accepts one safe path and rejects roots, dot components and patterns" {
+    for ([_][]const u8{ "/home/user/file.tar", "~/reports", "~//reports", "/a/.hidden", "~/a/b" }) |path|
+        try testing.expect(receivePath(path));
+    for ([_][]const u8{
+        "",    "/",    "~",        "~/",       "//",       "~/foo/", "/foo/",          ".",    "..",       "/.",      "/..", "/a/./b", "/a/../b",
+        "~/.", "~/..", "~/a/../b", "/a/file*", "/a/file?", "/a/[x]", "/a/back\\slash", "/a/ ", "relative", "~user/x",
+    }) |path| try testing.expect(!receivePath(path));
+    var leaf: [300]u8 = undefined;
+    @memset(&leaf, 'a');
+    leaf[0] = '/';
+    try testing.expect(!receivePath(leaf[0..]));
+    var huge: [4100]u8 = undefined;
+    @memset(&huge, 'a');
+    huge[0] = '/';
+    try testing.expect(!receivePath(huge[0..]));
+}
+
+test "Rex Blocks: reverse listen validates info and rejects duplicate or malformed requests" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const ok = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"flavor":"listen","address":"127.0.0.1:8080","last_owner":"client:a"}
+    , .{});
+    try testing.expect(listenInfoOk(ok, "127.0.0.1:8080", "client:a"));
+    try testing.expect(!listenInfoOk(ok, "127.0.0.1:8081", "client:a"));
+    try testing.expect(!listenInfoOk(ok, "127.0.0.1:8080", "client:b"));
+    const off = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"flavor":"listen","address":"127.0.0.1:8080","last_owner":"client:a","ssh_agent":false}
+    , .{});
+    try testing.expect(listenInfoOk(off, "127.0.0.1:8080", "client:a"));
+    const on = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"flavor":"listen","address":"127.0.0.1:8080","last_owner":"client:a","ssh_agent":true}
+    , .{});
+    try testing.expect(!listenInfoOk(on, "127.0.0.1:8080", "client:a"));
+    const bad = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"flavor":"listen","address":"127.0.0.1:8080","last_owner":"client:a","ssh_agent":"yes"}
+    , .{});
+    try testing.expect(!listenInfoOk(bad, "127.0.0.1:8080", "client:a"));
+    const wrong = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"flavor":"dial","address":"127.0.0.1:8080","last_owner":"client:a"}
+    , .{});
+    try testing.expect(!listenInfoOk(wrong, "127.0.0.1:8080", "client:a"));
+    const missing_owner = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"flavor":"listen","address":"127.0.0.1:8080"}
+    , .{});
+    try testing.expect(!listenInfoOk(missing_owner, "127.0.0.1:8080", "client:a"));
+
+    var core: Core = undefined;
+    core.lock = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var book = Book{};
+    const id = book.begin();
+    const slot = book.find(id).?;
+    var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = .listen, .ready = true, .link = book.link, .connections = 1, .created = true };
+    slot.run = &run;
+    var active = "conn:abc".*;
+    run.refs[0] = active[0..];
+    const dup = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"block_id":"b","name":"connection_requested","creator_name":"com.superlogical.tunnel","payload":{"client":"client:a","ref":"conn:abc"}}
+    , .{});
+    book.event(&core, "s", "block_event", dup);
+    try testing.expectEqual(@as(u8, 1), run.connections);
+    try testing.expectEqual(@as(u32, 0), run.refused);
+    for ([_][]const u8{
+        "{\"block_id\":\"b\",\"name\":\"connection_requested\",\"creator_name\":\"com.superlogical.tunnel\",\"payload\":{\"client\":\"client:a\",\"ref\":\"conn:\"}}",
+        "{\"block_id\":\"b\",\"name\":\"connection_requested\",\"creator_name\":\"com.superlogical.tunnel\",\"payload\":{\"client\":\"client:a\",\"ref\":\"conn:bad ref\"}}",
+        "{\"block_id\":\"b\",\"name\":\"connection_requested\",\"creator_name\":\"com.superlogical.tunnel\",\"payload\":{\"ref\":\"conn:def\"}}",
+        "{\"block_id\":\"b\",\"name\":\"connection_requested\",\"creator_name\":\"com.superlogical.other\",\"payload\":{\"client\":\"client:a\",\"ref\":\"conn:def\"}}",
+        "{\"block_id\":\"b\",\"name\":\"other\",\"creator_name\":\"com.superlogical.tunnel\",\"payload\":{\"client\":\"client:a\",\"ref\":\"conn:def\"}}",
+    }) |text| book.event(&core, "s", "block_event", try std.json.parseFromSliceLeaky(Value, a, text, .{}));
+    try testing.expectEqual(@as(u8, 1), run.connections);
+    try testing.expectEqual(@as(u32, 0), run.refused);
+    const dropped_other = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"event_type":"block_event","session_id":"s","block_id":"other","block_event_name":"connection_requested"}
+    , .{});
+    book.event(&core, "s", "event_dropped", dropped_other);
+    try testing.expect(!slot.stop);
+    book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a, "{\"event_type\":\"hosts_changed\"}", .{}));
+    try testing.expect(!slot.stop);
+    const dropped_ours = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"event_type":"block_event","session_id":"s","block_id":"b","block_event_name":"connection_requested"}
+    , .{});
+    book.event(&core, "s", "event_dropped", dropped_ours);
+    try testing.expect(slot.stop);
+
+    var book2 = Book{};
+    const id2 = book2.begin();
+    const slot2 = book2.find(id2).?;
+    var run2 = Run{ .core = &core, .slot = slot2, .session = "s", .block = "b", .action = .listen, .ready = true, .link = book2.link, .created = true };
+    slot2.run = &run2;
+    book2.event(&core, "s", "block_owner_changed", try std.json.parseFromSliceLeaky(Value, a, "{\"block_id\":\"b\",\"owner\":\"client:a\"}", .{}));
+    try testing.expect(!slot2.stop and run2.created);
+    book2.event(&core, "s", "block_owner_changed", try std.json.parseFromSliceLeaky(Value, a, "{\"block_id\":\"b\"}", .{}));
+    try testing.expect(slot2.stop and !run2.created);
+
+    var book3 = Book{};
+    const id3 = book3.begin();
+    const slot3 = book3.find(id3).?;
+    var run3 = Run{ .core = &core, .slot = slot3, .session = "s", .block = "b", .action = .listen, .ready = true, .link = book3.link, .created = true };
+    slot3.run = &run3;
+    book3.event(&core, "s", "block_availability_changed", try std.json.parseFromSliceLeaky(Value, a, "{\"block_id\":\"b\"}", .{}));
+    try testing.expect(!slot3.stop);
+    book3.event(&core, "s", "block_availability_changed", try std.json.parseFromSliceLeaky(Value, a, "{\"block_id\":\"b\",\"availability\":{\"state\":\"unavailable\"}}", .{}));
+    try testing.expect(slot3.stop);
+}
+
+test "Rex Blocks: audio rejects missing owner, readiness or stream and stops on loss" {
+    var core: Core = undefined;
+    core.lock = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var book = Book{};
+    const id = book.begin();
+    const slot = book.find(id).?;
+    var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = .microphone, .ready = true, .link = book.link, .created = true };
+    slot.run = &run;
+    const ok = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"flavor":"microphone","ready":true,"listening":true,"source":{"client_id":"client:a","streaming":true}}
+    , .{});
+    try run.checkAudio(ok, true);
+    try testing.expect(run.in_use and run.changed);
+    try testing.expectError(error.NotOwner, run.checkAudio(try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"microphone\",\"ready\":true}", .{}), true));
+    try testing.expectError(error.NotOwner, run.checkAudio(try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"microphone\",\"ready\":true,\"source\":{}}", .{}), true));
+    try testing.expectError(error.NotOwner, run.checkAudio(try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"microphone\",\"ready\":true,\"source\":{\"client_id\":\"client:b\",\"streaming\":true}}", .{}), true));
+    try testing.expectError(error.BadAnswer, run.checkAudio(try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"speaker\",\"ready\":true,\"source\":{\"client_id\":\"client:a\",\"streaming\":true}}", .{}), true));
+    try testing.expectError(error.Starting, run.checkAudio(try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"microphone\",\"ready\":false,\"source\":{\"client_id\":\"client:a\"},\"problems\":[{\"code\":\"starting\"}]}", .{}), false));
+    try testing.expectError(error.NoDevice, run.checkAudio(try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"microphone\",\"ready\":false,\"source\":{\"client_id\":\"client:a\"}}", .{}), false));
+    try testing.expectError(error.NoDevice, run.checkAudio(try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"microphone\",\"ready\":true,\"source\":{\"client_id\":\"client:a\"}}", .{}), true));
+    try run.checkAudio(try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"microphone\",\"ready\":true,\"source\":{\"client_id\":\"client:a\"}}", .{}), false);
+    const lost_owner = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"block_id":"b","creator_name":"com.superlogical.audio","name":"status_changed","payload":{"flavor":"microphone","ready":true,"source":{"client_id":"client:b","streaming":true}}}
+    , .{});
+    book.event(&core, "s", "block_event", lost_owner);
+    try testing.expect(slot.stop and !run.created);
+    for ([_][]const u8{
+        "{\"block_id\":\"b\",\"creator_name\":\"com.superlogical.audio\",\"name\":\"status_changed\",\"payload\":{\"flavor\":\"microphone\",\"ready\":false,\"source\":{\"client_id\":\"client:a\"}}}",
+        "{\"block_id\":\"b\",\"creator_name\":\"com.superlogical.audio\",\"name\":\"status_changed\",\"payload\":{\"flavor\":\"microphone\",\"ready\":true,\"source\":{\"client_id\":\"client:a\",\"streaming\":false}}}",
+        "{\"block_id\":\"b\",\"creator_name\":\"com.superlogical.audio\",\"name\":\"status_changed\",\"payload\":{\"flavor\":\"microphone\",\"ready\":true,\"source\":{\"client_id\":\"client:a\"}}}",
+    }) |text| {
+        var b = Book{};
+        const t = b.begin();
+        const s = b.find(t).?;
+        var r = Run{ .core = &core, .slot = s, .session = "s", .block = "b", .action = .microphone, .ready = true, .link = b.link, .created = true };
+        s.run = &r;
+        b.event(&core, "s", "block_event", try std.json.parseFromSliceLeaky(Value, a, text, .{}));
+        try testing.expect(s.stop);
+    }
+    var b2 = Book{};
+    const t2 = b2.begin();
+    const s2 = b2.find(t2).?;
+    var r2 = Run{ .core = &core, .slot = s2, .session = "s", .block = "b", .action = .microphone, .ready = false, .link = b2.link, .created = true };
+    s2.run = &r2;
+    const starting = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"block_id":"b","creator_name":"com.superlogical.audio","name":"status_changed","payload":{"flavor":"microphone","ready":false,"source":{"client_id":"client:a"},"problems":[{"code":"starting"}]}}
+    , .{});
+    b2.event(&core, "s", "block_event", starting);
+    try testing.expect(!s2.stop);
+    const no_payload = try std.json.parseFromSliceLeaky(Value, a,
+        \\{"block_id":"b","creator_name":"com.superlogical.audio","name":"status_changed"}
+    , .{});
+    b2.event(&core, "s", "block_event", no_payload);
+    try testing.expect(s2.stop);
+}
+
+test "Rex Blocks: transfer ownership loss aborts active stream and stops closing the block" {
+    var core: Core = undefined;
+    core.lock = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]Action{ .send, .receive }) |action| {
+        var book = Book{};
+        const id = book.begin();
+        const slot = book.find(id).?;
+        var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = action, .ready = true, .link = book.link, .created = true };
+        slot.run = &run;
+        try testing.expect(Run.active(&run));
+        book.event(&core, "s", "block_owner_changed", try std.json.parseFromSliceLeaky(Value, a,
+            \\{"block_id":"b","owner":"client:b"}
+        , .{}));
+        try testing.expect(slot.stop and !run.created);
+        try testing.expectEqual(@as(?anyerror, error.NotOwner), run.failure);
+        try testing.expect(!Run.active(&run));
+    }
+    var book = Book{};
+    const id = book.begin();
+    const slot = book.find(id).?;
+    var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = .send, .ready = true, .link = book.link, .created = true };
+    slot.run = &run;
+    book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a,
+        \\{"event_type":"block_event","session_id":"s","block_id":"b","block_event_name":"progress"}
+    , .{}));
+    try testing.expect(slot.stop and !run.created);
+    try testing.expectEqual(@as(?anyerror, error.EventsLost), run.failure);
+    try testing.expect(!Run.active(&run));
+}
+
+test "Rex Blocks: dropped events use payload session and ignore unrelated drops" {
+    var core: Core = undefined;
+    core.lock = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    var guide_book = Book{};
+    const guide_id = guide_book.begin();
+    const guide_slot = guide_book.find(guide_id).?;
+    var guide = Run{ .core = &core, .slot = guide_slot, .session = "s", .block = "b", .action = .guide, .ready = true, .link = guide_book.link };
+    guide_slot.run = &guide;
+    for ([_][]const u8{
+        "{\"event_type\":\"hosts_changed\"}",
+        "{\"event_type\":\"block_event\",\"session_id\":\"other\",\"block_id\":\"b\",\"block_event_name\":\"step_changed\"}",
+        "{\"event_type\":\"block_event\",\"session_id\":\"s\",\"block_id\":\"other\",\"block_event_name\":\"step_changed\"}",
+        "{\"event_type\":\"block_event\",\"session_id\":\"s\",\"block_event_name\":\"title_changed\"}",
+    }) |text| {
+        guide_book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a, text, .{}));
+        try testing.expect(!guide.refresh and !guide_slot.stop);
+    }
+    guide_book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a,
+        \\{"event_type":"block_event","session_id":"s","block_event_name":"step_changed"}
+    , .{}));
+    try testing.expect(guide.refresh and !guide_slot.stop);
+
+    const Case = struct { action: Action, event_type: []const u8, name: []const u8 };
+    for ([_]Case{
+        .{ .action = .microphone, .event_type = "block_event", .name = "status_changed" },
+        .{ .action = .speaker, .event_type = "block_event", .name = "status_changed" },
+        .{ .action = .listen, .event_type = "block_event", .name = "connection_requested" },
+        .{ .action = .send, .event_type = "block_event", .name = "progress" },
+        .{ .action = .receive, .event_type = "block_owner_changed", .name = "" },
+    }) |case| {
+        var book = Book{};
+        const id = book.begin();
+        const slot = book.find(id).?;
+        var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = case.action, .ready = true, .link = book.link, .created = true };
+        slot.run = &run;
+        book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a,
+            \\{"event_type":"hosts_changed"}
+        , .{}));
+        book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a,
+            \\{"event_type":"block_event","session_id":"other","block_event_name":"status_changed"}
+        , .{}));
+        try testing.expect(!slot.stop and run.created);
+        const dropped = try std.fmt.allocPrint(a, "{{\"event_type\":\"{s}\",\"session_id\":\"s\",\"block_event_name\":\"{s}\"}}", .{ case.event_type, case.name });
+        book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a, dropped, .{}));
+        try testing.expect(slot.stop and !run.created);
+        try testing.expectEqual(@as(?anyerror, error.EventsLost), run.failure);
+        try testing.expect(!Run.active(&run));
+    }
+
+    var audio_book = Book{};
+    const audio_id = audio_book.begin();
+    const audio_slot = audio_book.find(audio_id).?;
+    var audio = Run{ .core = &core, .slot = audio_slot, .session = "s", .block = "b", .action = .microphone, .ready = true, .link = audio_book.link, .created = true };
+    audio_slot.run = &audio;
+    audio_book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a,
+        \\{"event_type":"block_event","session_id":"s","block_event_name":"title_changed"}
+    , .{}));
+    try testing.expect(!audio_slot.stop);
+}
+
+test "Rex Blocks: cancel before ready and late callbacks after stop are inert" {
+    var core: Core = undefined;
+    core.lock = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var book = Book{};
+    const early = book.begin();
+    book.stop(early);
+    try testing.expect(book.find(early) == null);
+    try testing.expect((try book.status(testing.allocator, early)) == null);
+    const id = book.begin();
+    try testing.expect(id != early);
+    const slot = book.find(id).?;
+    var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = .send, .ready = false, .link = book.link, .created = true };
+    slot.run = &run;
+    book.stop(id);
+    try testing.expect(slot.stop);
+    try testing.expect(!Run.active(&run));
+    run.in_use = false;
+    run.changed = false;
+    Run.sent(&run, 128);
+    try testing.expect(!run.in_use and !run.changed);
+    try testing.expect((try book.status(testing.allocator, id)) == null);
+    var empty: [0]u8 = .{};
+    try testing.expectEqual(@as(i32, -1), book.pcm(id, &empty, true));
+    try testing.expect(!book.step(id, 0, "files"));
+}
+
+test "Rex Blocks: a permission pause keeps speaker audio but never capture or new reservations" {
+    var book = Book{};
+    const mic = book.begin();
+    const speaker = book.begin();
+    const pending = book.begin();
+    var input = Run{ .core = undefined, .session = "s", .link = book.link, .slot = book.find(mic).?, .action = .microphone, .ready = true };
+    var output = Run{ .core = undefined, .session = "s", .link = book.link, .slot = book.find(speaker).?, .action = .speaker, .ready = true };
+    input.slot.run = &input;
+    output.slot.run = &output;
+    output.audio.push(&.{ 1, 2, 3, 4 }, Audio.speaker_packet * 5);
+    book.pause();
+    try testing.expect(book.find(pending) == null);
+    var capture: [Audio.mic_packet]u8 = @splat(0);
+    try testing.expectEqual(-1, book.pcm(mic, &capture, true));
+    var playback: [Audio.speaker_packet]u8 = undefined;
+    try testing.expectEqual(4, book.pcm(speaker, &playback, false));
+    try testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4 }, playback[0..4]);
+    book.stop(speaker);
+    try testing.expectEqual(-1, book.pcm(speaker, &playback, false));
+}

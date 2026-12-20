@@ -24,6 +24,7 @@ test {
     _ = @import("rex/test_size_rules.zig");
     _ = @import("rex/test_theme_rules.zig");
     _ = @import("rex/Download.zig");
+    _ = @import("rex/Blocks.zig");
     // An archive into a shell's folder: the archive check, the fs stream, the helper and its answers (#1057).
     _ = @import("rex/ShellUpload.zig");
     // Its own tests: an import from Core.zig alone does not run them.

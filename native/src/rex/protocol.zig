@@ -1149,6 +1149,15 @@ pub fn fsUploadBegin(gpa: Allocator, session: Id, block: Id, random: [16]u8, pat
 /// `if_none_match` is the version of a copy already held: the server then sends nothing if it
 /// is current.
 pub fn downloadBegin(gpa: Allocator, session: Id, block: Id, random: [16]u8, path: []const u8, if_none_match: ?[]const u8) Allocator.Error![]u8 {
+    return downloadRequest(gpa, session, block, random, path, if_none_match, false);
+}
+
+/// The filesystem block returns a tar, including for a single regular file.
+pub fn fsDownloadBegin(gpa: Allocator, session: Id, block: Id, random: [16]u8, path: []const u8) Allocator.Error![]u8 {
+    return downloadRequest(gpa, session, block, random, path, null, true);
+}
+
+fn downloadRequest(gpa: Allocator, session: Id, block: Id, random: [16]u8, path: []const u8, if_none_match: ?[]const u8, archive: bool) Allocator.Error![]u8 {
     var uuid = random;
     uuid[6] = (uuid[6] & 0x0f) | 0x40;
     uuid[8] = (uuid[8] & 0x3f) | 0x80;
@@ -1162,8 +1171,16 @@ pub fn downloadBegin(gpa: Allocator, session: Id, block: Id, random: [16]u8, pat
     b.key("args");
     b.begin();
     b.field("ref", id);
-    b.field("path", path);
-    if (if_none_match) |version| b.field("if_none_match", version);
+    if (archive) {
+        b.key("paths");
+        b.beginArray();
+        b.string(path);
+        b.endArray();
+        b.fieldValue("recursive", true);
+    } else {
+        b.field("path", path);
+        if (if_none_match) |version| b.field("if_none_match", version);
+    }
     b.end();
     b.end();
     return b.finish();

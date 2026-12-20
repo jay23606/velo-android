@@ -27522,6 +27522,14 @@ fn pluginStreamOf(core: *Core, block: []const u8) ?*ds.DataStream {
     return entry.stream;
 }
 
+/// The pane of `block` is a grid of another creator, such as the file browser, and not Rex's
+/// own terminal. Read under the core's lock: its reader thread rebuilds the entries.
+fn gridPane(core: *Core, block: []const u8) bool {
+    core.lock.lock();
+    defer core.lock.unlock();
+    return !core.entries.get(block).?.shell;
+}
+
 fn waitNoStream(core: *Core, block: []const u8) !void {
     for (0..1000) |_| {
         if (pluginStreamOf(core, block) == null) return;
@@ -28544,4 +28552,395 @@ test "OAuth callback: a shell lost during the ticket wait is not queried by eith
     try testing.expectEqual(reads, queuedFor(core, protocol.methods.terminalPorts, term_block));
     try testing.expect(!core.callbackForwardLive("block:callback"));
     try testing.expectEqual(reads, queuedFor(core, protocol.methods.terminalPorts, term_block));
+}
+
+// Opt in only with a disposable loopback server with a private HOME, an empty
+// ~/sample/child directory and a private sound server. Never use VELO_URL here.
+const LiveBlocks = struct {
+    core: *Core,
+    session: []const u8,
+    scope: u64,
+
+    fn reserve(self: LiveBlocks) !u64 {
+        const token = self.core.blockScope(self.session, self.scope);
+        if (token == 0) return error.StaleSession;
+        return token;
+    }
+
+    fn once(self: LiveBlocks, text: []const u8, archive: []const u8, fd: c_int) ![]u8 {
+        return self.core.runBlock(try self.reserve(), self.session, text, archive, fd);
+    }
+
+    fn find(self: LiveBlocks, desk: *Live, flavor: []const u8) !?[]const u8 {
+        const list = try desk.callOn(self.session, protocol.methods.listBlocks, protocol.sessionView(testing.allocator, self.session));
+        for (model.items(model.get(list, "blocks"))) |item| {
+            if (std.mem.eql(u8, field(item, "flavor"), flavor)) return field(item, "block_id");
+        }
+        return null;
+    }
+
+    fn destroy(self: LiveBlocks) void {
+        self.core.destroy();
+    }
+
+    /// A fresh core on the screen of the same `session`: Velo that started again. The caller
+    /// destroys it.
+    fn fresh(desk: *Live, recorder: *Recorder, url: []const u8, session: []const u8, block: []const u8) !LiveBlocks {
+        const core = try liveForwardCore(recorder, url, session, block, null);
+        errdefer core.destroy();
+        pin(core);
+        try expectCoreOn(core, desk, session);
+        try onScreen(core, true);
+        const live = LiveBlocks{ .core = core, .session = session, .scope = core.blockScope(session, 0) };
+        try testing.expect(live.scope != 0);
+        return live;
+    }
+
+    fn screen(self: LiveBlocks, block: []const u8, needle: []const u8) !void {
+        for (0..200) |_| {
+            if (self.core.paneReady(block)) {
+                // The headless core has no Android surface, so its pixel viewport is empty.
+                const text = try self.core.paneCopy(testing.allocator, block);
+                defer testing.allocator.free(text);
+                if (std.mem.find(u8, text, needle) != null) return;
+            }
+            try std.Io.sleep(testing.io, .fromMilliseconds(25), .awake);
+        }
+        return error.MissingPaneText;
+    }
+
+    const Worker = struct {
+        live: LiveBlocks,
+        token: u64,
+        thread: ?std.Thread = null,
+        failure: ?anyerror = null,
+        ended: std.atomic.Value(bool) = .init(false),
+
+        fn start(self: *Worker, live: LiveBlocks, request: []const u8) !void {
+            self.* = .{ .live = live, .token = try live.reserve() };
+            self.thread = try std.Thread.spawn(.{}, worker, .{ self, request });
+        }
+
+        fn worker(self: *Worker, request: []const u8) void {
+            defer self.ended.store(true, .release);
+            const result = self.live.core.runBlock(self.token, self.live.session, request, "", -1) catch |err| {
+                self.failure = err;
+                return;
+            };
+            testing.allocator.free(result);
+        }
+
+        fn wait(self: *Worker, wanted: []const u8) !void {
+            for (0..500) |_| {
+                if (self.ended.load(.acquire)) return self.failure orelse error.EndedEarly;
+                if (try self.live.core.blockStatus(self.token)) |text| {
+                    defer testing.allocator.free(text);
+                    if (std.mem.find(u8, text, "\"ready\":true") != null and std.mem.find(u8, text, wanted) != null) return;
+                }
+                try std.Io.sleep(testing.io, .fromMilliseconds(25), .awake);
+            }
+            return error.NoServiceStatus;
+        }
+
+        /// Waits for the worker thread to end with `wanted` as its failure.
+        fn expectEnded(self: *Worker, wanted: anyerror) !void {
+            for (0..500) |_| {
+                if (self.ended.load(.acquire)) {
+                    try testing.expectEqual(@as(?anyerror, wanted), self.failure);
+                    return;
+                }
+                try std.Io.sleep(testing.io, .fromMilliseconds(25), .awake);
+            }
+            return error.NoServiceStatus;
+        }
+
+        fn stop(self: *Worker) void {
+            const thread = self.thread orelse return;
+            self.live.core.stopBlock(self.token);
+            thread.join();
+            self.thread = null;
+        }
+    };
+};
+
+test "Rex Blocks: isolated server opens a browser, transfers an archive, shares a step and relays a reverse connection" {
+    const url = std.mem.span(std.c.getenv("VELO_BLOCKS_FIXTURE") orelse return error.SkipZigTest);
+    if (!std.mem.startsWith(u8, url, "http://127.0.0.1:")) return error.ExpectedIsolatedServer;
+    const gpa = testing.allocator;
+    var desk: Live = undefined;
+    try desk.open(url);
+    defer desk.close();
+    const made = try desk.create();
+    defer desk.remove(made.session);
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try liveForwardCore(&recorder, url, made.session, made.block, null);
+    defer core.destroy();
+    pin(core);
+    try expectCoreOn(core, &desk, made.session);
+    try onScreen(core, true);
+    const live = LiveBlocks{ .core = core, .session = made.session, .scope = core.blockScope(made.session, 0) };
+    try testing.expect(live.scope != 0);
+    const caps = try live.once("{\"action\":\"catalog\"}", "", -1);
+    defer gpa.free(caps);
+    const catalog = try std.json.parseFromSlice(@import("Blocks.zig").Catalog, gpa, caps, .{});
+    defer catalog.deinit();
+    const c = catalog.value;
+    try testing.expect(c.shell and c.dial);
+    if (std.c.getenv("VELO_BLOCKS_NO_FS") != null) {
+        try testing.expect(!c.browser and !c.send and !c.receive);
+        try testing.expectError(error.Unsupported, live.once("{\"action\":\"browser\"}", "", -1));
+        return;
+    }
+    try testing.expect(c.browser and c.send and c.receive and c.guide and c.listen and c.microphone and c.speaker);
+    gpa.free(try waitQuiet(core, made.block));
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const file = try tmp.dir.createFile(testing.io, "saved.tar", .{ .read = true });
+    defer file.close(testing.io);
+    // A refused path returns before any filesystem service block is created.
+    try testing.expectError(error.BadPath, live.once("{\"action\":\"receive\",\"path\":\"relative.tar\"}", "", file.handle));
+    try testing.expectError(error.BadPath, live.once("{\"action\":\"receive\",\"path\":\"~/sample/*\"}", "", file.handle));
+    try testing.expect(try live.find(&desk, protocol.fs_flavor) == null);
+    try testing.expect(core.sendText(made.block, "printf 'rex-%s\\n' shell-ok\r"));
+    try live.screen(made.block, "rex-shell-ok");
+    try testing.expectError(error.ServerRefused, live.once("{\"action\":\"browser\",\"path\":\"~/missing-fixture-folder\"}", "", -1));
+    gpa.free(try live.once("{\"action\":\"browser\",\"path\":\"~/sample\"}", "", -1));
+    const browser = (try live.find(&desk, "com.superlogical.fs.browser")) orelse return error.NoBrowser;
+    try live.screen(browser, "child");
+    try testing.expect(core.paneReady(browser));
+    try testing.expect(gridPane(core, browser));
+    try testing.expect(pluginStreamOf(core, browser) != null);
+    try testing.expect(core.paste(browser, "child", true));
+    core.key(browser, 66, 0, 0, 0);
+    core.key(browser, 66, 0, 0, 1);
+    try live.screen(browser, "sample/child");
+    try testing.expectEqual(0, core.composerTarget(made.session, browser, false));
+
+    const tar = try shellTar(gpa, "report.txt", "service bytes");
+    defer gpa.free(tar);
+    const folder = std.mem.span(std.c.getenv("VELO_BLOCKS_FOLDER") orelse return error.NoFixtureFolder);
+    const send = try std.json.Stringify.valueAlloc(gpa, .{ .action = "send", .path = folder, .name = "report.txt", .entries = 1, .size = 13 }, .{});
+    defer gpa.free(send);
+    gpa.free(try live.once(send, tar, -1));
+    try testing.expectError(error.FileExists, live.once(send, tar, -1));
+
+    const replacement = "updated bytes";
+    const replace_tar = try shellTar(gpa, "report.txt", replacement);
+    defer gpa.free(replace_tar);
+    const replace_send = try std.json.Stringify.valueAlloc(gpa, .{
+        .action = "send", .path = folder, .name = "report.txt", .entries = 1, .size = replacement.len, .replace = true,
+    }, .{});
+    defer gpa.free(replace_send);
+    gpa.free(try live.once(replace_send, replace_tar, -1));
+    // The explicit replacement upload creates a service block that is closed when it ends.
+    try testing.expect(try live.find(&desk, protocol.fs_flavor) == null);
+
+    gpa.free(try live.once("{\"action\":\"receive\",\"path\":\"~/sample\"}", "", file.handle));
+    var bytes: [8192]u8 = undefined;
+    const contents = bytes[0..try file.readPositionalAll(testing.io, &bytes, 0)];
+    try testing.expect(std.mem.find(u8, contents, "sample/child") != null);
+    try testing.expect(std.mem.find(u8, contents, replacement) != null);
+    try testing.expect(std.mem.find(u8, contents, "service bytes") == null);
+    try testing.expect(try live.find(&desk, protocol.fs_flavor) == null);
+
+    // A receive whose output takes no bytes fails and closes the helper it made.
+    const sealed_out = try tmp.dir.openFile(testing.io, "saved.tar", .{});
+    defer sealed_out.close(testing.io);
+    try testing.expectError(error.WriteFailed, live.once("{\"action\":\"receive\",\"path\":\"~/sample\"}", "", sealed_out.handle));
+    try testing.expect(try live.find(&desk, protocol.fs_flavor) == null);
+
+    var guide: LiveBlocks.Worker = undefined;
+    try guide.start(live, "{\"action\":\"guide\"}");
+    defer guide.stop();
+    try guide.wait("\"generation\":0");
+    try testing.expect(core.blockStep(guide.token, 0, "tabs"));
+    try guide.wait("\"step\":\"tabs\"");
+    const walk = (try live.find(&desk, "com.superlogical.onboarding.onboarding")) orelse return error.NoGuide;
+    _ = try desk.callOn(made.session, "com.superlogical.onboarding.set_step", std.json.Stringify.valueAlloc(gpa, .{
+        .session_id = made.session, .block_id = walk, .args = .{ .step = "other-client" },
+    }, .{}));
+    try guide.wait("other-client");
+    try testing.expect(!core.blockStep(guide.token, 1, "files"));
+    guide.stop();
+    try testing.expect(try live.find(&desk, "com.superlogical.onboarding.onboarding") == null);
+    try testing.expectEqual(@as(?anyerror, error.Canceled), guide.failure);
+
+    // A guide the desk already made is reused and left open when this worker stops.
+    const desk_walk = try desk.callOn(made.session, protocol.methods.newBlock, std.json.Stringify.valueAlloc(gpa, .{
+        .session_id = made.session,
+        .flavor = "com.superlogical.onboarding.onboarding",
+        .options = .{ .step = "" },
+        .label = "Velo",
+    }, .{}));
+    const existing = model.str(model.get(desk_walk, "block_id")) orelse return error.NoGuide;
+    _ = try desk.callOn(made.session, "com.superlogical.onboarding.set_step", std.json.Stringify.valueAlloc(gpa, .{
+        .session_id = made.session, .block_id = existing, .args = .{ .step = "files" },
+    }, .{}));
+    var desk_guide: LiveBlocks.Worker = undefined;
+    try desk_guide.start(live, "{\"action\":\"guide\"}");
+    defer desk_guide.stop();
+    try desk_guide.wait("\"step\":\"files\"");
+    try testing.expectEqualStrings(existing, (try live.find(&desk, "com.superlogical.onboarding.onboarding")) orelse return error.NoGuide);
+    _ = try desk.callOn(made.session, "com.superlogical.onboarding.set_step", std.json.Stringify.valueAlloc(gpa, .{
+        .session_id = made.session, .block_id = existing, .args = .{ .step = "tabs" },
+    }, .{}));
+    try desk_guide.wait("\"step\":\"tabs\"");
+    desk_guide.stop();
+    try testing.expectEqual(@as(?anyerror, error.Canceled), desk_guide.failure);
+    try testing.expectEqualStrings(existing, (try live.find(&desk, "com.superlogical.onboarding.onboarding")) orelse return error.NoGuide);
+
+    // The first Velo worker ends and its core closes: the desk block stays. A fresh core on
+    // the same session rejoins it at the step the desk set meanwhile, and leaves it open too.
+    {
+        const first_velo = try LiveBlocks.fresh(&desk, &recorder, url, made.session, made.block);
+        defer first_velo.destroy();
+        var first_guide: LiveBlocks.Worker = undefined;
+        try first_guide.start(first_velo, "{\"action\":\"guide\"}");
+        defer first_guide.stop();
+        try first_guide.wait("\"step\":\"tabs\"");
+        try testing.expectEqualStrings(existing, (try first_velo.find(&desk, "com.superlogical.onboarding.onboarding")) orelse return error.NoGuide);
+        first_guide.stop();
+        try testing.expectEqual(@as(?anyerror, error.Canceled), first_guide.failure);
+    }
+    try testing.expectEqualStrings(existing, (try live.find(&desk, "com.superlogical.onboarding.onboarding")) orelse return error.NoGuide);
+    _ = try desk.callOn(made.session, "com.superlogical.onboarding.set_step", std.json.Stringify.valueAlloc(gpa, .{
+        .session_id = made.session, .block_id = existing, .args = .{ .step = "files" },
+    }, .{}));
+    {
+        const fresh_velo = try LiveBlocks.fresh(&desk, &recorder, url, made.session, made.block);
+        defer fresh_velo.destroy();
+        var fresh_guide: LiveBlocks.Worker = undefined;
+        try fresh_guide.start(fresh_velo, "{\"action\":\"guide\"}");
+        defer fresh_guide.stop();
+        try fresh_guide.wait("\"step\":\"files\"");
+        try testing.expectEqualStrings(existing, (try fresh_velo.find(&desk, "com.superlogical.onboarding.onboarding")) orelse return error.NoGuide);
+        fresh_guide.stop();
+        try testing.expectEqual(@as(?anyerror, error.Canceled), fresh_guide.failure);
+    }
+    try testing.expectEqualStrings(existing, (try live.find(&desk, "com.superlogical.onboarding.onboarding")) orelse return error.NoGuide);
+    _ = try desk.callOn(made.session, protocol.methods.closeBlock, protocol.closeBlock(gpa, made.session, existing));
+    try testing.expect(try live.find(&desk, "com.superlogical.onboarding.onboarding") == null);
+
+    var web: LiveWeb = undefined;
+    try web.start();
+    defer web.stop();
+    const loop = std.Io.net.IpAddress{ .ip4 = .loopback(0) };
+    var spare = try loop.listen(testing.io, .{});
+    const port = spare.socket.address.getPort();
+    spare.deinit(testing.io);
+    const request = try std.json.Stringify.valueAlloc(gpa, .{ .action = "listen", .phone = web.port(), .remote = port }, .{});
+    defer gpa.free(request);
+    var listener: LiveBlocks.Worker = undefined;
+    try listener.start(live, request);
+    defer listener.stop();
+    try listener.wait("\"connections\":0");
+    const reply = try browse(port, "GET /reverse");
+    defer gpa.free(reply);
+    try expectPage(reply, "GET /reverse");
+    const held = try connectLoopback(port);
+    defer held.close(testing.io);
+    try listener.wait("\"connections\":1");
+    // A picker can return before Android resumes the activity. Check the session while
+    // hidden, without allowing a new service to start or leaving the old one running.
+    try onScreen(core, false);
+    try listener.expectEnded(error.Canceled);
+    listener.stop();
+    try testing.expect(try live.find(&desk, "com.superlogical.tunnel.listen") == null);
+    try testing.expectEqual(live.scope, core.blockScope(made.session, 0));
+    try testing.expectEqual(0, core.blockScope(made.session, live.scope));
+
+    // Back on the screen the same scope takes a worker again. A listener block taken by the
+    // desk is not closed by this worker.
+    try onScreen(core, true);
+    core.stopBlock(try live.reserve());
+    const takeover_port = try freePort();
+    const takeover_request = try std.json.Stringify.valueAlloc(gpa, .{ .action = "listen", .phone = web.port(), .remote = takeover_port }, .{});
+    defer gpa.free(takeover_request);
+    var takeover: LiveBlocks.Worker = undefined;
+    try takeover.start(live, takeover_request);
+    defer takeover.stop();
+    try takeover.wait("\"connections\":0");
+    const detached = (try live.find(&desk, "com.superlogical.tunnel.listen")) orelse return error.NoListener;
+    _ = try desk.callOn(made.session, protocol.methods.ownBlock, protocol.ownBlock(gpa, made.session, detached));
+    try takeover.expectEnded(error.NotOwner);
+    takeover.stop();
+    try testing.expectEqualStrings(detached, (try live.find(&desk, "com.superlogical.tunnel.listen")) orelse return error.NoListener);
+    _ = try desk.callOn(made.session, protocol.methods.closeBlock, protocol.closeBlock(gpa, made.session, detached));
+    try testing.expect(try live.find(&desk, "com.superlogical.tunnel.listen") == null);
+    try onScreen(core, false);
+    try testing.expectEqual(0, core.blockScope(made.session, live.scope));
+}
+
+// A private Linux audio fixture records Rex Microphone and plays a 0.5 s stereo
+// 48 kHz reply to Rex Speaker: 660 Hz left, 880 Hz right. This check supplies
+// synthetic samples only, never a system input.
+test "Rex Blocks: isolated audio sends 440 Hz and receives 660 Hz left and 880 Hz right samples independently" {
+    const url = std.mem.span(std.c.getenv("VELO_BLOCKS_AUDIO_FIXTURE") orelse return error.SkipZigTest);
+    if (!std.mem.startsWith(u8, url, "http://127.0.0.1:")) return error.ExpectedIsolatedServer;
+    var desk: Live = undefined;
+    try desk.open(url);
+    defer desk.close();
+    const made = try desk.create();
+    defer desk.remove(made.session);
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try liveForwardCore(&recorder, url, made.session, made.block, null);
+    defer core.destroy();
+    pin(core);
+    try expectCoreOn(core, &desk, made.session);
+    try onScreen(core, true);
+    const live = LiveBlocks{ .core = core, .session = made.session, .scope = core.blockScope(made.session, 0) };
+    var mic: LiveBlocks.Worker = undefined;
+    try mic.start(live, "{\"action\":\"microphone\"}");
+    defer mic.stop();
+    try mic.wait("\"ready\":true");
+    var speaker: LiveBlocks.Worker = undefined;
+    try speaker.start(live, "{\"action\":\"speaker\"}");
+    defer speaker.stop();
+    try speaker.wait("\"ready\":true");
+    var packet: [640]u8 = undefined;
+    var output: [3840]u8 = undefined;
+    var loud: [2]usize = .{ 0, 0 };
+    var crossings: [2]usize = .{ 0, 0 };
+    var last: [2]i16 = .{ 0, 0 };
+    for (0..150) |i| {
+        for (0..320) |j| {
+            const t: f64 = @floatFromInt(i * 320 + j);
+            std.mem.writeInt(i16, packet[j * 2 ..][0..2], @intFromFloat(3500 * @sin(2 * std.math.pi * 440 * t / 16000)), .little);
+        }
+        try testing.expectEqual(640, core.blockPcm(mic.token, &packet, true));
+        for (0..6) |_| {
+            const n = core.blockPcm(speaker.token, &output, false);
+            try testing.expect(n >= 0 and @mod(n, 4) == 0);
+            if (n == 0) break;
+            for (0..@intCast(@divExact(n, 4))) |j| for (0..2) |channel| {
+                const v = std.mem.readInt(i16, output[j * 4 + channel * 2 ..][0..2], .little);
+                if (@abs(v) > 500) loud[channel] += 1;
+                if (last[channel] < 0 and v >= 0) crossings[channel] += 1;
+                last[channel] = v;
+            };
+        }
+        try std.Io.sleep(testing.io, .fromMilliseconds(20), .awake);
+    }
+    // 0.5 s of 660 Hz on the left gives about 330 positive crossings; 880 Hz on
+    // the right gives about 440. The ranges reject swapped or duplicated channels.
+    const expected_crossings = [2]usize{ 330, 440 };
+    for (0..2) |channel| {
+        try testing.expect(loud[channel] > 8000);
+        try testing.expect(crossings[channel] > expected_crossings[channel] - 30);
+        try testing.expect(crossings[channel] < expected_crossings[channel] + 30);
+    }
+    speaker.stop();
+    try testing.expectEqual(@as(?anyerror, error.Canceled), speaker.failure);
+    try testing.expectEqual(-1, core.blockPcm(speaker.token, &output, false));
+    try testing.expect(try live.find(&desk, "com.superlogical.audio.speaker") == null);
+    try testing.expect(try live.find(&desk, "com.superlogical.audio.microphone") != null);
+    try testing.expectEqual(640, core.blockPcm(mic.token, &packet, true));
+    try onScreen(core, false);
+    try testing.expectEqual(-1, core.blockPcm(mic.token, &packet, true));
+    mic.stop();
+    try testing.expectEqual(@as(?anyerror, error.Canceled), mic.failure);
+    try testing.expect(try live.find(&desk, "com.superlogical.audio.speaker") == null);
+    try testing.expect(try live.find(&desk, "com.superlogical.audio.microphone") == null);
 }

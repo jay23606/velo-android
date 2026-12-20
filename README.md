@@ -59,6 +59,16 @@ Rex keeps the split, so you pick the direction that suits the way you hold the p
   <img src="docs/media/layout-cover-full.png" width="225" alt="On the cover screen, the game pane fills the screen after a spread; the caption says Full Screen 2/2.">
 </p>
 
+## Use Rex blocks
+
+Open the command palette and choose **Rex Blocks…**. Check the remote and session at the top. The list depends on what that server offers. **Refresh** reads it again.
+
+- **New Shell** and **File Browser** open tabs. Leave the browser folder empty for home. Use arrows and Enter to navigate. Rex controls the grid size. The browser needs a server that advertises a terminal UI (revision 47 or later). Velo doesn't use the revision 49 drag-and-drop API.
+- **Send to Remote** copies a file or folder to an existing remote folder. New-name protection needs Linux and `/usr/bin/python3`. On other hosts, you must explicitly allow replacement. **Save to This Device** retrieves one remote path as a `.tar` archive without unpacking it. Transfers are limited to 256 entries and 8 MiB including headers. Check the destination before retrying an interrupted transfer.
+- **Forward Port** uses the selected shell. **Reverse Forward** lets programs on the remote connect to a TCP port on this phone. Both ends use `127.0.0.1`. Leave the reverse-forward dialog to stop it. A lost link ends relaying but may leave a detached block on the server.
+- In **Rex Audio**, start the microphone to send audio to Rex Microphone, or start the speaker to hear Rex Speaker. Select the corresponding device in the remote program. Only sending needs microphone permission. Leaving the dialog, switching sessions or putting Velo in the background stops audio. Use a trusted, encrypted connection.
+- **Setup Guide** shows Velo's tips. It shares the current step with other clients viewing the same guide, without changing settings.
+
 ## Also in Velo
 
 - A key bar above the on-screen keyboard holds keys such as Ctrl, Esc, Tab and the arrows. Keyboard settings add Space, Shift+Tab, Delete, Paste and an Arrows key that sends all four arrows like a joystick.
@@ -79,7 +89,7 @@ Rex keeps the split, so you pick the direction that suits the way you hold the p
 
 ## Get started
 
-You need a 64-bit ARM phone running Android 11 or later, and a Rex server you can reach. Velo connects to the server; it does not run one. Rex for macOS runs its own Rex server, so a Mac with Rex needs no separate server. On Linux, FreeBSD or Windows, follow the [official installation guide](https://www.superlogical.com/rex/docs/installation) to install the standalone Rex server. Velo shows shells and other blocks that Rex presents as terminals, such as the file browser in Rex Server 1.1.0 Preview. Create the file browser on the server with the Rex CLI or API.
+You need a 64-bit ARM phone running Android 11 or later, and a Rex server you can reach. Velo connects to the server; it does not run one. Rex for macOS runs its own Rex server, so a Mac with Rex needs no separate server. On Linux, FreeBSD or Windows, follow the [official installation guide](https://www.superlogical.com/rex/docs/installation) to install the standalone Rex server. The built-in file browser is available in Rex Server 1.1.0 Preview unless the server disables file access.
 
 1. Download `velo-<tag>-arm64-v8a.apk` from [GitHub Releases](https://github.com/yhzion/velo-android/releases/latest) and install it. The `.sha256` file beside it holds the APK's digest.
 2. In Rex for macOS, open **Settings → Server → Tailscale** and turn on **Serve over Tailscale**. On a standalone Rex server, run `rex server tailscale on` for the current run, or start the server with `--tailscale`. On Tailscale, the tailnet needs MagicDNS and HTTPS certificates. A self-hosted control server such as Headscale issues none, so there start the server with `rex server run --extra-listen tailnet://:7297`; it serves plain HTTP inside the tailnet. In Velo, tap **Log in to Tailscale**, then **Connect** beside your server. You don't need a separate Tailscale app on the phone.

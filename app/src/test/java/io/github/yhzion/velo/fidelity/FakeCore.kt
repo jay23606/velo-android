@@ -17,7 +17,10 @@ import io.github.yhzion.velo.core.VeloCore
 import kotlinx.serialization.json.Json
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The native core, absent from a unit test: no library is loaded, and each call does nothing (each
@@ -120,6 +123,122 @@ class ShadowVeloCore {
 
         @JvmStatic @Implementation fun panePorts(core: Long, block: String): String? =
             ports.takeIf { block == "block:one" && android.os.Looper.myLooper() != android.os.Looper.getMainLooper() }
+
+        @Volatile
+        var rexReply: ((String, String) -> String?)? = null
+
+        /** What `blockScope` answers as the session's scope (`expected` 0); another answer replaces the scope at the same session. */
+        @Volatile
+        var rexScope: Long = 10L
+
+        /** The next rex block token: unique per run, so a late stop never reaches another run or test. */
+        private val rexNextToken = AtomicLong(11L)
+
+        /** Each rex block worker as (token, session, request), and each token whose `runBlock` call is still running, since a test last cleared them. */
+        val rexRuns = CopyOnWriteArrayList<Triple<Long, String, String>>()
+        val rexRunning = CopyOnWriteArrayList<Long>()
+
+        /**
+         * Requests whose worker stays running like a service until `stopBlock` (a guide or an audio stream), which a test
+         * sets. A worker stopped before it starts returns at once.
+         */
+        @Volatile
+        var rexHold: ((String, String) -> Boolean)? = null
+
+        /** What `blockStatus` answers for a running token, as the core's JSON does; null (the default) answers nothing. */
+        @Volatile
+        var rexStatus: ((Long) -> String?)? = null
+
+        private val rexHolds = ConcurrentHashMap<Long, CountDownLatch>()
+        private val rexStopped = CopyOnWriteArrayList<Long>()
+
+        @JvmStatic
+        @Implementation
+        fun blockScope(core: Long, session: String, expected: Long): Long = when {
+            expected == 0L -> rexScope
+            expected == rexScope -> rexNextToken.getAndIncrement()
+            else -> 0L
+        }
+
+        @JvmStatic
+        @Implementation
+        fun runBlock(core: Long, token: Long, session: String, request: String, archive: ByteArray?, fd: Int): String? {
+            rexRunning += token
+            rexRuns += Triple(token, session, request)
+            return try {
+                if (rexHold?.invoke(session, request) == true) {
+                    val stop = CountDownLatch(1)
+                    rexHolds[token] = stop
+                    if (token in rexStopped) stop.countDown()
+                    else try {
+                        stop.await()
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                    null
+                } else rexReply?.invoke(session, request)
+            } finally {
+                rexHolds.remove(token)
+                rexRunning.remove(token)
+            }
+        }
+
+        @JvmStatic
+        @Implementation
+        fun stopBlock(core: Long, token: Long) {
+            if (token == 0L) {
+                rexStopped.addAll(rexRunning)
+                rexHolds.values.forEach { it.countDown() }
+            } else {
+                rexStopped += token
+                rexHolds[token]?.countDown()
+            }
+        }
+
+        @JvmStatic
+        @Implementation
+        fun blockStatus(core: Long, token: Long): String? = rexStatus?.invoke(token)
+
+        /** Each guide step sent as (token, generation, step), since a test last cleared it, and what `blockStep` answers. */
+        val rexSteps = CopyOnWriteArrayList<Triple<Long, Long, String>>()
+        @Volatile
+        var rexStepAnswer: (Long, Long, String) -> Boolean = { _, _, _ -> true }
+
+        @JvmStatic
+        @Implementation
+        fun blockStep(core: Long, token: Long, generation: Long, step: String): Boolean {
+            rexSteps += Triple(token, generation, step)
+            return rexStepAnswer(token, generation, step)
+        }
+
+        /** Each PCM transfer as `token capture bytes`, since a test last cleared it; no bytes move unless a test says how many. */
+        val rexPcm = CopyOnWriteArrayList<String>()
+        @Volatile
+        var rexPcmAnswer: (Boolean, ByteArray) -> Int = { _, _ -> 0 }
+
+        @JvmStatic
+        @Implementation
+        fun blockPcm(core: Long, token: Long, data: ByteArray, capture: Boolean): Int {
+            rexPcm += "$token $capture ${data.size}"
+            return rexPcmAnswer(capture, data)
+        }
+
+        /** Puts the rex stand-ins back as a test finds them and releases any worker still held. */
+        fun resetRex() {
+            rexStopped.addAll(rexRunning)
+            rexHolds.values.forEach { it.countDown() }
+            rexReply = null
+            rexHold = null
+            rexStatus = null
+            rexScope = 10L
+            rexStepAnswer = { _, _, _ -> true }
+            rexPcmAnswer = { _, _ -> 0 }
+            rexRuns.clear()
+            rexRunning.clear()
+            rexSteps.clear()
+            rexPcm.clear()
+            rexHolds.clear()
+        }
 
         /** Each pane's text, by block, as a test sets it; a test that sets it clears it. */
         val paneText = mutableMapOf<String, String>()

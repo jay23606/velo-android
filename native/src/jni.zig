@@ -571,6 +571,69 @@ export fn Java_io_github_yhzion_velo_core_VeloCore_shellUpload(env: Env, _: c.jc
     return jni.newString(gpa, env, answer);
 }
 
+export fn Java_io_github_yhzion_velo_core_VeloCore_blockScope(env: Env, _: c.jclass, core: c.jlong, session: c.jstring, expected: c.jlong) callconv(.c) c.jlong {
+    const self = handleFrom(core) orelse return 0;
+    const s = Text.init(env, session) orelse return 0;
+    defer s.deinit();
+    return @bitCast(self.core.blockScope(s.bytes, @bitCast(expected)));
+}
+
+export fn Java_io_github_yhzion_velo_core_VeloCore_stopBlock(_: Env, _: c.jclass, core: c.jlong, token: c.jlong) callconv(.c) void {
+    const self = handleFrom(core) orelse return;
+    self.core.stopBlock(@bitCast(token));
+}
+
+export fn Java_io_github_yhzion_velo_core_VeloCore_runBlock(env: Env, _: c.jclass, core: c.jlong, token: c.jlong, session: c.jstring, request: c.jstring, archive: c.jbyteArray, fd: c.jint) callconv(.c) c.jstring {
+    const self = handleFrom(core) orelse return null;
+    const s = Text.init(env, session) orelse return null;
+    defer s.deinit();
+    const r = Text.init(env, request) orelse return null;
+    defer r.deinit();
+    const len = if (archive == null) 0 else env.*.*.GetArrayLength.?(env, archive);
+    if (len < 0 or len > shell_upload.max_bytes) return null;
+    const bytes = gpa.alloc(u8, @intCast(len)) catch return null;
+    defer gpa.free(bytes);
+    if (len != 0) env.*.*.GetByteArrayRegion.?(env, archive, 0, len, @ptrCast(bytes.ptr));
+    if (jni.clearException(env)) return null;
+    const answer = self.core.runBlock(@bitCast(token), s.bytes, r.bytes, bytes, fd) catch |err| {
+        var buf: [128]u8 = undefined;
+        const text = std.fmt.bufPrint(&buf, "{{\"code\":\"{s}\"}}", .{@errorName(err)}) catch return null;
+        return jni.newString(gpa, env, text);
+    };
+    defer gpa.free(answer);
+    return jni.newString(gpa, env, answer);
+}
+
+export fn Java_io_github_yhzion_velo_core_VeloCore_blockStatus(env: Env, _: c.jclass, core: c.jlong, token: c.jlong) callconv(.c) c.jstring {
+    const self = handleFrom(core) orelse return null;
+    const text = (self.core.blockStatus(@bitCast(token)) catch return null) orelse return null;
+    defer gpa.free(text);
+    return jni.newString(gpa, env, text);
+}
+
+export fn Java_io_github_yhzion_velo_core_VeloCore_blockStep(env: Env, _: c.jclass, core: c.jlong, token: c.jlong, generation: c.jlong, step: c.jstring) callconv(.c) c.jboolean {
+    const self = handleFrom(core) orelse return 0;
+    const next = Text.init(env, step) orelse return 0;
+    defer next.deinit();
+    return @intFromBool(self.core.blockStep(@bitCast(token), generation, next.bytes));
+}
+
+export fn Java_io_github_yhzion_velo_core_VeloCore_blockPcm(env: Env, _: c.jclass, core: c.jlong, token: c.jlong, data: c.jbyteArray, capture: c.jboolean) callconv(.c) c.jint {
+    const self = handleFrom(core) orelse return -1;
+    if (data == null) return -1;
+    const len = env.*.*.GetArrayLength.?(env, data);
+    const audio = @import("rex/Blocks.zig").Audio;
+    if (len != @as(c.jint, if (capture != 0) audio.mic_packet else audio.speaker_packet)) return -1;
+    var buffer: [audio.speaker_packet]u8 = undefined;
+    const bytes = buffer[0..@intCast(len)];
+    defer std.crypto.secureZero(u8, bytes);
+    if (capture != 0) env.*.*.GetByteArrayRegion.?(env, data, 0, len, @ptrCast(bytes.ptr));
+    if (jni.clearException(env)) return -1;
+    const n = self.core.blockPcm(@bitCast(token), bytes, capture != 0);
+    if (capture == 0 and n > 0) env.*.*.SetByteArrayRegion.?(env, data, 0, n, @ptrCast(bytes.ptr));
+    return if (jni.clearException(env)) -1 else n;
+}
+
 /// downloadGeneration(core: Long): Long
 /// What a download started now passes on: a `downloadCancel` after this ends it.
 export fn Java_io_github_yhzion_velo_core_VeloCore_downloadGeneration(_: Env, _: c.jclass, core: c.jlong) callconv(.c) c.jlong {
