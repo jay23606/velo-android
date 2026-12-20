@@ -5019,8 +5019,7 @@ pub const Core = struct {
             .active => {},
         }
         if (fwd.gone) return fwd.connections != 0;
-        const pane_entry = self.shellEntry(watch.pane) orelse return false;
-        if (!std.mem.eql(u8, pane_entry.session, fwd.session)) return false;
+        if (!self.shellBlockUsable(fwd.session, watch.pane)) return false;
         const request = protocol.blockCall(self.gpa, fwd.session, watch.pane) catch return false;
         const epoch = self.epoch;
         var looked: Ask = .{};
@@ -5364,6 +5363,7 @@ pub const Core = struct {
     /// atomically to a listener identity, so a scan that cannot check that identity stops the relay.
     fn verifyCallbackListener(self: *Core, fwd: *Forward, watch: CallbackWatch) !void {
         if (!self.callbackRelaying(fwd)) return error.Canceled;
+        if (!self.shellBlockUsable(fwd.session, watch.pane)) return error.Canceled;
         const request = try protocol.blockCall(self.gpa, fwd.session, watch.pane);
         var looked: Ask = .{};
         defer looked.deinit(self.gpa);
