@@ -16,7 +16,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 - With Tint with theme on in Dark, the tab title strip below the panes takes the active terminal look’s tint instead of staying black.
 - The selected tab and active rail buttons have a stronger outline, so they are easier to pick out in Light and Dark.
-- On Android 11, three-button navigation is easier to read when swiped into view over the workspace or Settings in Light.
+- Android 11's three-button navigation is easier to read in Light. Settings keeps a faint dark strip at the navigation edge even while the buttons are hidden.
 
 ## 2.50.0 - 2026-12-20
 
