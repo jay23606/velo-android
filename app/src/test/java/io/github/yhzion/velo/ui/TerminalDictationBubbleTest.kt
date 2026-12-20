@@ -69,7 +69,7 @@ class TerminalDictationBubbleTest {
         input.requestFocus()
         controller.windowFocusChanged(true)
         input.onActivityResumed()
-        ime = input.onCreateInputConnection(EditorInfo())
+        ime = checkNotNull(input.onCreateInputConnection(EditorInfo()))
         assertTrue(field().isFocused && field().isEditable)
         ShadowVeloCore.texts.clear()
     }

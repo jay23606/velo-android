@@ -109,6 +109,8 @@ On that build, with Android set to light and the IME enabled for the emulated ha
 
 **Session on last tab closed** is **Keep** (default: the session stays, with no tabs) or **Close**. With Close, closing a session's only tab (from the sidebar, a tab menu, the pane menu, the palette or the overview) first asks the session's question, which counts the tabs that end as the state is while it shows: a tab another device adds meanwhile makes it two, and confirming closes the session. A tab whose program ends never closes its session. This preference stays on this phone only.
 
+**Four-finger full screen** (Customize tabs › Gestures) is on by default. Spread four fingers on the workspace to enter Tab Full Screen and pinch to leave. Switching this off leaves the rail, tab menu and palette commands available. Tab Full Screen keeps its state when switching tabs or opening the overview and does not change a tab's split layout or pane zoom.
+
 #### Program icons
 
 **Show colored icons** and **Shell icon color** are under Interface › Toolbar › Customize tabs › Tab icons. Both
@@ -188,10 +190,11 @@ The **Cursor** group's row shows the current style and opens the editor (#906).
 
 ## Keyboard
 
-**Bar & shortcuts** opens Key bar and Macros. **Software keyboard** has two switches and opens Key feel & sounds. **Gestures** opens Tap gestures.
+**Bar & shortcuts** opens Key bar and Macros. **Software keyboard** has three switches and opens Key feel & sounds. **Gestures** opens Tap gestures.
 
 - **Open keyboard when a session connects** defaults to off. It opens the keyboard once, not whenever it closes.
 - **Open keyboard from its button only** defaults to off, and says "A tap on a pane only selects it." On, a tap on a pane selects it and never shows the keyboard; the rail's Keyboard button still does (#654).
+- **Show keyboard in tab full screen** defaults to off. Off hides the terminal's Android keyboard and Velo key bar in full screen; hardware keys and search fields still work. On follows the existing keyboard settings.
 
 ### Key bar
 
@@ -377,6 +380,7 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 | Interface › Toolbar | `railPosition`, `railSwitchAction`, `railOnLeft` |
 | Interface › Toolbar › Customize tabs | `tabIconColorMode`, `shellIconTheme`, `overviewLayout`, `lastTabClose` |
 | Interface › Panes | `paneStyle` |
+| Interface › Toolbar › Customize tabs › Gestures | `fourFingerFullScreen` |
 | Retired pane colors, preserved for older versions | `paneHighlight`, `paneHighlightCustom` |
 | Interface › Panes › Customize panes | `autoBalanceSplits`, `capsuleCorner` |
 | Interface › Undo Close | `undoCloseLasts` |
@@ -388,7 +392,7 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 | Sidebar state | `sidebarDocked`, `foldedRemotes`, `foldedSessions` |
 | Keyboard › Bar & shortcuts | `keyBar`, `keyBarOrdered`, `keyBarGrid`, `twoRowWidth`, `keyBarSurface` (absent for device default, otherwise `on` or `off`), `keyMacros` (JSON) |
 | Keyboard › Bar & shortcuts › Key bar › Joystick | `joystickDelay`, `joystickVerticalInterval`, `joystickHorizontalInterval` |
-| Keyboard › Software keyboard | `keepKeyboard`, `keyboardButtonOnly` |
+| Keyboard › Software keyboard | `keepKeyboard`, `keyboardButtonOnly`, `fullScreenKeyboard` |
 | Keyboard › Software keyboard › Key feel & sounds | `haptics`, `keySounds`, `keySound`, `keySoundVolume` |
 | Keyboard › Gestures › Tap gestures | `tapGestures`, `doubleTapKey`, `tripleTapKey` |
 | Notifications › Program activity | `activityNotices`, `activitySounds`, `activityVolume` |
@@ -413,11 +417,12 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 ## Settings migration table (#1068)
 
-The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 82 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
+The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 84 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
 
 - **Baseline (93)** includes Appearance 19, Workspace 8, Keyboard 20, Notifications 20, Remotes 18 and About 8.
-- **Current catalog (96)** includes Interface 15, Terminal 14, Keyboard 20, Notifications 20, Remote Hosts 18 and General 9.
+- **Current catalog (98)** includes Interface 16, Terminal 14, Keyboard 21, Notifications 20, Remote Hosts 18 and General 9.
 - **Additions since baseline.** No catalog entries were added through `0ae1b91f`. Color scheme adds one Interface entry. Tint with theme adds one Interface entry (#1115). The overview's Show New Tab card and Show New Session chip add two Interface entries (#1126). Terminal palette adds one Terminal entry. Highlight color and Custom color have been retired. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
+  Tab Full Screen adds one Interface entry and one Keyboard entry (#1203).
 
 Each line in the third column pairs a search title with its normal jump tag or a page top. Several titles share a destination. Paths include section headings. Only the [subpages](#page-routes-and-actions-outside-the-catalog) add a Back step. The [preference keys](#preference-keys) stay in their existing stores, with `velo` as the default. Terminal choices apply across this phone's connections.
 
@@ -438,6 +443,7 @@ Each line in the third column pairs a search title with its normal jump tag or a
 | Workspace › Layout | Interface › Toolbar | Rail position → `workspace-rail-position`<br>Switch action → `workspace-rail-switch-action` | Phone, `railPosition`, `railSwitchAction`, `railOnLeft` | #1084 |
 | Workspace › Layout | Interface › Panes › Customize panes › Floating windows | Minimized windows → `workspace-minimized` | Phone, `capsuleCorner` | #1083 |
 | Workspace › Tabs & splits | Interface › Toolbar › Customize tabs › Closing tabs | Session on last tab closed → `workspace-last-tab` | This phone's close policy, `lastTabClose` | #1082 |
+| New | Interface › Toolbar › Customize tabs › Gestures | Four-finger full screen → `workspace-four-finger-full-screen` | Phone, `fourFingerFullScreen` | #1203 |
 | Workspace › Tabs & splits | Interface › Undo Close | Undo Close lasts → `workspace-undo-close` | Tabs and panes, `undoCloseLasts` | #1084 |
 | Workspace › Tabs & splits | Interface › Panes › Customize panes › Splits & focus | Balance splits after opening or closing → `workspace-auto-balance` | Splits changed on this phone, `autoBalanceSplits` | #1083 |
 | Workspace › Phone | General › This device | Keep screen on while using Velo → `workspace-keep-screen-on` | Phone activity, `keepScreenOn` | #1086 |
@@ -445,6 +451,7 @@ Each line in the third column pairs a search title with its normal jump tag or a
 | Keyboard › Bar & shortcuts | Keyboard › Bar & shortcuts | Joystick → `keyboard-joystick-delay`<br>Repeat delay → `keyboard-joystick-delay`<br>Up and Down → `keyboard-joystick-vertical`<br>Left and Right → `keyboard-joystick-horizontal` | Phone, `joystickDelay`, `joystickVerticalInterval`, `joystickHorizontalInterval` | Keep |
 | Keyboard › Bar & shortcuts | Keyboard › Bar & shortcuts | Macros → `Macros` top<br>Create macro… → `keyboard-create-macro-row` | Phone, `keyMacros` | Keep |
 | Keyboard › Software keyboard | Keyboard › Software keyboard | Open keyboard when a session connects → `keyboard-keep-open`<br>Open keyboard from its button only → `keyboard-button-only` | Phone, `keepKeyboard`, `keyboardButtonOnly` | Keep |
+| New | Keyboard › Software keyboard | Show keyboard in tab full screen → `keyboard-in-tab-full-screen` | Phone, `fullScreenKeyboard` | #1203 |
 | Keyboard › Software keyboard | Keyboard › Software keyboard | Key feel & sounds → `KeyFeel` top<br>Key feel → `keyboard-feel`<br>Haptic feedback → `keyboard-haptics`<br>Key sounds → `keyboard-key-sounds`<br>Volume → `keyboard-volume` | Phone, `keySound`, `haptics`, `keySounds`, `keySoundVolume` | Keep |
 | Keyboard › Gestures | Keyboard › Gestures | Tap gestures → `keyboard-tap-gestures`<br>Double tap → `keyboard-double-tap`<br>Triple tap → `keyboard-triple-tap` | Phone, `tapGestures`, `doubleTapKey`, `tripleTapKey` | Keep |
 | Notifications › Program activity | Notifications › Program activity | Show background notifications → `notifications-background`<br>Play activity sounds → `notifications-sounds`<br>Activity sound volume → `notifications-volume`<br>Alert types → `AlertTypes` top | Phone, `activityNotices`, `activitySounds`, `activityVolume` and Android permission | Keep |

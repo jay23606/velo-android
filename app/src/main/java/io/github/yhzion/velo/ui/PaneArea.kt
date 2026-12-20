@@ -573,6 +573,8 @@ private fun PaneCard(
     val linkTaps = LocalLinkTaps.current
     val captionSaid = LocalCaptionSaid.current
     val tapOpensKeyboard = LocalPaneTapOpensKeyboard.current
+    val fullScreenTap = LocalFullScreenPaneTap.current
+    val selectionChanged = LocalPaneSelectionChanged.current
     val paneSearch = LocalPaneSearch.current
     var reading by remember(conn, block, preview) { mutableStateOf(false) }
     val label = (paneLabel(tabBlocks(window), block) ?: "Pane") + if (focused) ", input target" else ""
@@ -631,6 +633,8 @@ private fun PaneCard(
                     onFocus(block)
                     input.focusAfterPaneTap(focused, tapOpensKeyboard)
                 }
+                v.onShortTap = fullScreenTap.takeUnless { preview }
+                v.onSelectionChanged = if (preview) null else selectionChanged?.let { changed -> { active -> changed(block, active) } }
                 // The app's run of tap gestures: it counts only on the pane that takes keys.
                 v.taps = input.taps
                 v.onTextFocus = { onFocus(block) }

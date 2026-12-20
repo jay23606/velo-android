@@ -87,6 +87,20 @@ class TerminalInputView(context: Context) : View(context) {
     val acceptsFocusedInput: Boolean
         get() = workspaceAcceptsInput && hasFocus() && hasWindowFocus()
 
+    internal var terminalKeyboardAllowed = true
+        set(value) {
+            if (value == field) return
+            field = value
+            endKeyboardRequest()
+            if (!value) {
+                cancelImeInterruption()
+                editors?.close()
+                editors = null
+            }
+            if (hasFocus() && hasWindowFocus())
+                context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(this)
+        }
+
     private data class HardwarePress(
         val connection: HostConnection,
         val block: String,
@@ -107,7 +121,7 @@ class TerminalInputView(context: Context) : View(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
 
-    override fun onCheckIsTextEditor() = true
+    override fun onCheckIsTextEditor() = terminalKeyboardAllowed
 
     // The editors of the keyboard and of an accessibility input method. They write to the bound
     // pane ([editorConnection], [editorBlock]) as it is at each call, so a connection Android
@@ -128,6 +142,7 @@ class TerminalInputView(context: Context) : View(context) {
      * made again when Android starts the input anew before that ([KeyboardRequest]).
      */
     internal fun requestKeyboard() {
+        if (!terminalKeyboardAllowed) return
         // showSoftInput may start the input itself before it asks: that start is not a later one.
         keyboardRequest.ended()
         context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(this, 0)
@@ -259,6 +274,7 @@ class TerminalInputView(context: Context) : View(context) {
         onPasteQuestion = null
         onTapKey = {}
         refreshEditorTarget()
+        terminalKeyboardAllowed = true
     }
 
     /**
@@ -330,7 +346,8 @@ class TerminalInputView(context: Context) : View(context) {
         return false
     }
 
-    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        if (!terminalKeyboardAllowed) return null
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI or
             EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_ACTION_SEND
@@ -363,7 +380,7 @@ class TerminalInputView(context: Context) : View(context) {
         outAttrs.initialSelStart = android.text.Selection.getSelectionStart(preedit).coerceAtLeast(0)
         outAttrs.initialSelEnd = android.text.Selection.getSelectionEnd(preedit).coerceAtLeast(0)
         // Read at each call: the editor writes to the pane bound then, and to nothing while none is.
-        fun bound() = !pasteAsking && editors === state && workspaceAcceptsInput && hasFocus() &&
+        fun bound() = terminalKeyboardAllowed && !pasteAsking && editors === state && workspaceAcceptsInput && hasFocus() &&
             editorConnection != null && editorConnection === connection && editorBlock != null && editorBlock == target()
         return TerminalEditor(this,
             accepts = { bound() && hasWindowFocus() && activityResumed },

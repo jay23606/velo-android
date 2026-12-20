@@ -7,7 +7,7 @@ import android.view.inputmethod.InputMethodManager
 
 /** Focus the terminal editor again even if the system dismissed its last keyboard request. */
 internal fun TerminalInputView.showTerminalKeyboard() {
-    if (requestFocus()) requestKeyboard()
+    if (terminalKeyboardAllowed && requestFocus()) requestKeyboard()
 }
 
 /** A pane tap may move focus without asking Android to open the keyboard (#654). */

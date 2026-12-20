@@ -740,6 +740,7 @@ internal class OverviewState(
         progress = p
         // The workspace shows no row: the next opening starts with the selected tab centred.
         if (p == 0f) {
+            keepViewport = false
             // Not on the first frame of a move's opening, which is at 0 too: only once it has closed with no move.
             forMove = movesOverview(forMove, paneMove != null, p, opening = false)
             rowMotion?.cancel()
@@ -1425,6 +1426,38 @@ internal class OverviewState(
     private var arrangedAnchor = 0
     private var arrangedStage: Stage? = null
 
+    private var keepViewport = false
+
+    fun keepPositionAfterFullScreen() {
+        if (isOpen || showing) keepViewport = true
+    }
+
+    fun resizeStage(grid: Boolean) {
+        if (showing && !wheel && !keepViewport) throwRow(0f, to = if (grid) 0f else null)
+    }
+
+    private fun keepCardDuringResize(was: Stage, now: Stage, row: List<String>, anchor: Int) {
+        val count = rowPlaces(row.size, newTabCard)
+        val oldIndex = if (was.grid != null) heldInGrid(was).firstOrNull()?.index ?: return
+            else frontPlace(arrangedPlaces.own, arrangedAnchor, progress, scroll, was)
+        val other = arrangedPlaces.other(oldIndex)
+        val index = when {
+            other != null -> places.indexOf(other)
+            oldIndex in arrangedRow.indices -> row.indexOf(arrangedRow[oldIndex]).takeIf { it >= 0 }
+            oldIndex == arrangedRow.size && newTabCard -> row.size
+            else -> null
+        }
+        holdRow()
+        rowHeld = false
+        val next = if (index == null) scroll else if (now.grid == null) cardScroll(index, anchor, now) else {
+            val before = cardBox(oldIndex, arrangedAnchor, 1f, scroll, was)
+            val room = (now.height - now.stripRoom).coerceAtLeast(0f)
+            val top = now.stripRoom + (before.top - was.stripRoom).coerceIn(0f, room / 2f)
+            scroll + cardBox(index, anchor, 1f, scroll, now).top - top
+        }
+        scroll = next.coerceIn(scrollBounds(count, anchor, now))
+    }
+
     /**
      * Where a card of the session [session], now the shown one with the tabs [row], stood among the other sessions'
      * cards as the row was drawn before ([arrangedPlaces]), and its place in [row]: the first of its tabs the row drew
@@ -1494,10 +1527,13 @@ internal class OverviewState(
      * When the row changed, the cards that stay slide from where they were drawn before ([before],
      * [drawnPlaces]) to their new places ([rowShifts]), and a tab that is gone leaves nothing behind.
      */
-    fun arranged(tabs: List<String>, row: List<String>, anchor: Int, stage: Stage, before: Map<String, Offset>, session: String?) {
+    fun arranged(tabs: List<String>, row: List<String>, anchor: Int, stage: Stage, before: Map<String, Offset>, session: String?, fullScreen: Boolean = false) {
         // A card of another session in front, as the row was drawn before: when the cards beside the shown session's
         // change under a row at rest (a tab closed elsewhere, a remote came), that card stays where it stands.
         val was = arrangedStage
+        if (!isOpen && !showing) keepViewport = false else if (fullScreen) keepViewport = true
+        val reframe = keepViewport && was != null && arrangedShown && isOpen && !wheel && !forMove && tabDrag == null &&
+            arrangedSession == session && !awaitingRow && (stage.width != was.width || stage.height != was.height || stage.stripRoom != was.stripRoom)
         val front = if (was?.row != null && arrangedSession == session && places != arrangedPlaces && progress > 0f && !rowMoving) {
             frontPlace(arrangedPlaces.own, arrangedAnchor, progress, scroll, was)
         } else null
@@ -1507,12 +1543,13 @@ internal class OverviewState(
         // cards for the first time and centres the tab shown; one that closes goes to its page.
         // Not when this overview changed the shown session's tabs itself: they slide as the user moved them ([arrange]),
         // and a new tab stands where the New Tab card was tapped.
-        val gridHeld = if (was?.grid != null && arrangedShown && stage.grid != null && arrangedSession == session &&
+        val gridHeld = if (!reframe && was?.grid != null && arrangedShown && stage.grid != null && arrangedSession == session &&
             places != arrangedPlaces && isOpen && progress > 0f && !rowMoving && !changedHere(session, row)) heldInGrid(was) else emptyList()
         // Before the shown session's own cards slide to their new places ([arrange]), from where the held card leaves them.
         val gridKept = if (gridHeld.isEmpty()) null else holdInGrid(gridHeld, row, anchor, stage)
         arrange(tabs, row, anchor, stage, before, session)
-        if (front != null && held != null && was != null) {
+        if (reframe && was != null) keepCardDuringResize(was, stage, row, anchor)
+        else if (front != null && held != null && was != null) {
             val now = places.indexOf(held)
             if (now != null) scroll += cardScroll(now, anchor, stage) - cardScroll(front, arrangedAnchor, was)
             // Its card is gone: the row rests on the card nearest, and from a tab of another session it goes back to the

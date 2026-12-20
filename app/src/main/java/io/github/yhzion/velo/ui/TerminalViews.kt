@@ -85,6 +85,9 @@ class PaneSurfaceView(
     /** The Haptic feedback setting, as the workspace's own controls follow it: off, a long press gives none. */
     var haptics: Boolean = true
     var onTap: () -> Unit = {}
+    internal var onShortTap: (() -> Unit)? = null
+    internal var onSelectionChanged: ((Boolean) -> Unit)? = null
+    private var pendingShortTap = false
     /** Where a run of tap gestures is counted ([TapGestureInput]); null for a view that makes none. */
     var taps: TapGestureInput<Pair<HostConnection, String>>? = null
     var inputTarget: Boolean = false
@@ -446,6 +449,7 @@ class PaneSurfaceView(
         releaseLink()
         finger.joined()
         taps?.cancel()
+        pendingShortTap = false
         fingerMode = FingerMode.Ignored
         cancelDetector()
         stopEdgeScroll()
@@ -486,14 +490,16 @@ class PaneSurfaceView(
      * A tap outside the grips dismisses the tools without opening the keyboard. Other taps
      * participate in the normal tap run. The detector doesn't check slop on double-tap up.
      */
-    private fun tapped(e: MotionEvent) {
+    private fun tapped(e: MotionEvent): Boolean {
         if (selection.active) {
             taps?.cancel()
             selection.close()
-            return
+            return false
         }
-        // Moved off at any point, its up included: a drag, also one the detector keeps as a double tap's.
-        if (movedOff || offTap(e.x, e.y)) return taps?.cancel() ?: Unit
+        if (movedOff || offTap(e.x, e.y)) {
+            taps?.cancel()
+            return false
+        }
         // A tap on a link opens it, in a program that takes the mouse too: the program would open it
         // on the remote, where nobody sees it. The pane takes no focus and no keyboard for it.
         pressedLink?.let { link ->
@@ -511,9 +517,10 @@ class PaneSurfaceView(
                 if (isAttachedToWindow && block == tapped && preview == wasPreview && SystemClock.uptimeMillis() - at < LATE_TAP_MS)
                     paneTap(x, y, at)
             }
-            return
+            return false
         }
         paneTap(e.x, e.y, e.eventTime)
+        return true
     }
 
     private fun paneTap(x: Float, y: Float, at: Long) {
@@ -536,12 +543,21 @@ class PaneSurfaceView(
             return true
         }
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            tapped(e)
+            val plain = tapped(e)
+            pendingShortTap = plain && onShortTap != null && e.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
             return true
+        }
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            if (pendingShortTap) {
+                pendingShortTap = false
+                onShortTap?.invoke()
+            }
+            return false
         }
         // The detector takes the second tap of two quick ones as a double tap and gives it no
         // onSingleTapUp: its moves and its up come here.
         override fun onDoubleTapEvent(e: MotionEvent): Boolean {
+            pendingShortTap = false
             if (e.actionMasked == MotionEvent.ACTION_UP) tapped(e)
             return true
         }
@@ -703,6 +719,7 @@ class PaneSurfaceView(
         fingerY = event.y
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                pendingShortTap = false
                 onFinger()
                 downX = event.x
                 downY = event.y

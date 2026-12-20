@@ -67,7 +67,7 @@ private fun replayMatrix(activity: Activity) {
         view.focusAfterPaneTap(focused = true, tapOpensKeyboard = !settings.keyboardButtonOnly)
         if (settings.keyboardButtonOnly) view.showTerminalKeyboard() // the keyboard button
         check(view.acceptsFocusedInput)
-        val ime = view.onCreateInputConnection(EditorInfo())
+        val ime = checkNotNull(view.onCreateInputConnection(EditorInfo()))
         try {
             if (bar != Bar.Absent) {
                 var now = 1000L
