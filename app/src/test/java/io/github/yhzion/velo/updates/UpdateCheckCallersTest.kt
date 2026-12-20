@@ -1,8 +1,11 @@
 package io.github.yhzion.velo.updates
 
+import android.Manifest
+import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.app.job.JobParameters
+import android.app.job.JobScheduler
 import android.os.Build
 import android.os.Looper
 import android.os.PersistableBundle
@@ -16,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -246,6 +250,7 @@ class UpdateCheckCallersTest {
     }
 
     @Test fun theBackgroundCheckStoresTheLimitAsOfItsStart() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         UpdateSettings.select(context, UpdateChannel.Preview)
         UpdateSettings.enable(context, true)
         val generation = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE).getLong(UpdateSettings.GENERATION, -1)
@@ -256,6 +261,27 @@ class UpdateCheckCallersTest {
             assertTrue(service.onStartJob(params))
             settle { shadowOf(service).isJobFinished }
         }
+    }
+
+    @Test fun aBackgroundCheckWhileNotificationsAreBlockedDoesNotAskTheFeed() {
+        shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        UpdateSettings.select(context, UpdateChannel.Preview)
+        assertEquals(UpdateSchedule.Blocked, UpdateSettings.enable(context, true))
+        assertTrue("the choice is saved", UpdateSettings.enabled(context))
+        assertTrue(context.getSystemService(JobScheduler::class.java).allPendingJobs.isEmpty())
+        val generation = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE).getLong(UpdateSettings.GENERATION, -1)
+        val asked = AtomicInteger()
+        ReleaseFeed.source = object : FeedSource {
+            override fun page(page: Int): ApiPage { asked.incrementAndGet(); throw AssertionError("A blocked job asked the feed") }
+            override fun manifest() = throw AssertionError("A blocked job asked the feed")
+            override fun asset(tag: String, name: String) = throw AssertionError("A blocked job asked the feed")
+        }
+        val service = Robolectric.buildService(UpdateCheckJobService::class.java).create().get()
+        val params = ReflectionHelpers.callConstructor(JobParameters::class.java)
+        ReflectionHelpers.setField(params, "extras", PersistableBundle().apply { putLong(UpdateSettings.GENERATION, generation) })
+        assertFalse(service.onStartJob(params))
+        assertEquals(0, asked.get())
+        assertTrue(UpdateSettings.enabled(context))
     }
 
     /** Runs the main looper until [done], while the check's I/O runs on another thread. */

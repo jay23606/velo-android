@@ -261,7 +261,7 @@ internal const val PermissionAsksPrefs = "notification_permission"
 internal const val PermissionAskedKey = "asked"
 
 /** The preferences [PermissionQuestion] keeps its record in. */
-private fun Context.permissionAsks(): SharedPreferences = getSharedPreferences(PermissionAsksPrefs, Context.MODE_PRIVATE)
+internal fun Context.permissionAsks(): SharedPreferences = getSharedPreferences(PermissionAsksPrefs, Context.MODE_PRIVATE)
 
 /** The activity [this] context is in, if it is in one: only an activity can say whether Android still asks for a permission. */
 private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
