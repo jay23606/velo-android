@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.52.0 - 2026-12-20
+
 ### Added
 
 - Velo shows and accepts input in terminal-style blocks from newer Rex servers, including the file browser in Rex Server 1.1.0 Preview.
