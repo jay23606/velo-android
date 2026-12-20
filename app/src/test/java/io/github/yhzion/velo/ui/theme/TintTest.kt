@@ -335,6 +335,14 @@ class TintTest {
         assertFalse(plain.sidebar == tinted.sidebar)
     }
 
+    @Test fun theDarkTabTitleReadsOnThePaintedStrip() {
+        for (look in darkLooks + savedLooks.filterNot { it.isLight }) {
+            val caption = checkNotNull(VeloPalettes.dark.withTint(look).paneCaptionTint) { "${look.name}: no tinted strip" }
+            val ratio = contrast(caption.textOnRaised, caption.surface)
+            assertTrue("${look.name}: title on the painted strip reads at $ratio", ratio >= TintTextFloor)
+        }
+    }
+
 
     /** The numbers docs/design-tokens.md quotes are the ones the derivation gives, byte for byte. */
     @Test fun theBuiltInLooksMeasureAsDocumented() {
