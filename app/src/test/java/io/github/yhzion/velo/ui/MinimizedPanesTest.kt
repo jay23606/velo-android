@@ -2,23 +2,30 @@ package io.github.yhzion.velo.ui
 
 import android.view.View
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -44,6 +51,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 /**
  * Robolectric Compose UI regression coverage for [MinimizedPanes] driven by real [capsules] (#460):
@@ -413,5 +421,38 @@ class MinimizedPanesTest {
         compose.waitForIdle()
         assertEquals(listOf(CapsuleCorner.TopRight), movedTo)
         assertTrue("Long-press drag must not trigger restore tap", shown.isEmpty())
+    }
+
+    @Test
+    fun anOverflowingRowFadesOnlyTheEndsWithMoreBeyondThemAndLetsTheBackdropThrough() {
+        val long = listOf("block:a", "block:b", "block:c")
+        val blocks = long.associateWith { BlockInfo(title = "alice@studio:~/projects/velo-android/logs/$it", program = "/bin/zsh", glyph = "zsh") }
+        val (state, window) = tabState(blocks + (shellBlock to BlockInfo(title = "main", program = "/bin/zsh", glyph = "zsh")), long.map { listOf(it) })
+        val backdrop = Color(0xFF808080)
+        compose.setContent {
+            VeloTheme(UiSize.Medium) {
+                Box(Modifier.size(300.dp, 200.dp).background(backdrop)) {
+                    MinimizedPanes(capsules(state, window, ActivityReadState(), connected = true), enabled = true, onShow = {},
+                        corner = CapsuleCorner.TopLeft, onMoveTo = {}, haptics = false, insets = insets,
+                        modifier = Modifier.align(CapsuleCorner.TopLeft.alignment()))
+                }
+            }
+        }
+        compose.waitForIdle()
+        val row = compose.onNodeWithTag("minimized-panes")
+        // A capsule's glass above its text, 8 in from its top, at [x] dp across the box.
+        fun at(x: Float): Int = compose.onRoot().captureToImage().asAndroidBitmap().let { image ->
+            val density = image.width / compose.onRoot().getBoundsInRoot().right.value
+            image.getPixel((x * density).toInt(), ((insets.top.value + 8f) * density).toInt())
+        }
+        fun isBackdrop(x: Float) = at(x).let { abs(android.graphics.Color.red(it) - 0x80) <= 10 }
+        // The viewport runs from 16 to 284; the second capsule spans its last 100, the first its start.
+        assertFalse("the start is drawn as it is", isBackdrop(30f))
+        assertFalse("outside the fade the glass shows", isBackdrop(250f))
+        assertTrue("the end with more beyond it fades to the backdrop", isBackdrop(283f))
+        row.performSemanticsAction(SemanticsActions.ScrollBy) { it(10_000f, 0f) }
+        compose.waitForIdle()
+        assertTrue("scrolled to its end, the start with more before it fades", isBackdrop(17f))
+        assertFalse("and the end is drawn as it is", isBackdrop(270f))
     }
 }

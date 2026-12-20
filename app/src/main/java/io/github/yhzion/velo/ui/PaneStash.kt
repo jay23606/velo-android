@@ -79,25 +79,26 @@ fun noticeLift(shown: Boolean, corner: CapsuleCorner, rowHeight: Dp, gap: Dp): D
 /**
  * How far the row of capsules stands from the edges of the box it is placed in: [side] from the left, right and
  * bottom edges, and at a top corner [top] from the top edge, which clears the panes' move handles and the
- * input-paused capsule. At a bottom corner its top padding is [side] too.
+ * input-paused capsule. At a bottom corner its top padding is [side] too. At a top corner its right end keeps
+ * [reserve] more, the room of tab full screen's tab controls on the same line (#1250).
  */
-data class CapsuleInsets(val side: Dp, val top: Dp)
+data class CapsuleInsets(val side: Dp, val top: Dp, val reserve: Dp = 0.dp)
 
 /** The padding around the row at [corner]: absolute, as the corners are. */
 fun CapsuleInsets.padding(corner: CapsuleCorner): PaddingValues =
-    PaddingValues.Absolute(left = side, top = if (corner.bottom) side else top, right = side, bottom = side)
+    PaddingValues.Absolute(left = side, top = if (corner.bottom) side else top, right = side + if (corner.bottom) 0.dp else reserve, bottom = side)
 
 /** What the palette and a screen reader call the move of the capsules to [c]. */
 fun moveCornerLabel(c: CapsuleCorner) = "Move Minimized Windows to ${c.label.lowercase()}"
 
 /**
  * Where the top-left of a [row]-sized row stands, in px, at [corner] of a [box]-sized box, with [CapsuleInsets] of
- * [side] and [top] px: what the box's alignment and the row's padding ([padding]) make of it. The far place never
- * lies before the near one. A row too wide for two places across has one, x = [side]. A row too tall for two places
- * down has one, the top corners' y = [top], though at a bottom corner the row's own top padding is [side].
+ * [side], [top] and [reserve] px: what the box's alignment and the row's padding ([padding]) make of it. The far place
+ * never lies before the near one. A row too wide for two places across has one, x = [side]. A row too tall for two
+ * places down has one, the top corners' y = [top], though at a bottom corner the row's own top padding is [side].
  */
-fun capsulePlace(corner: CapsuleCorner, row: Size, box: Size, side: Float, top: Float): Offset {
-    val right = maxOf(side, box.width - side - row.width)
+fun capsulePlace(corner: CapsuleCorner, row: Size, box: Size, side: Float, top: Float, reserve: Float = 0f): Offset {
+    val right = maxOf(side, box.width - side - (if (corner.bottom) 0f else reserve) - row.width)
     val bottom = maxOf(top, box.height - side - row.height)
     return Offset(if (corner.left) side else right, if (corner.bottom) bottom else top)
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,16 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
@@ -51,11 +51,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.R
-import io.github.yhzion.velo.core.WindowInfo
 import io.github.yhzion.velo.ui.theme.Capsule
 import io.github.yhzion.velo.ui.theme.GlassIconButton
 import io.github.yhzion.velo.ui.theme.MenuDivider
@@ -80,8 +78,9 @@ internal const val FullScreenKeyboardTag = "keyboard-in-tab-full-screen"
 
 internal val LocalFullScreenPaneTap = staticCompositionLocalOf<(() -> Unit)?> { null }
 internal val LocalPaneSelectionChanged = staticCompositionLocalOf<((String, Boolean) -> Unit)?> { null }
-internal const val FullScreenExitDelayMs = 3000
-private val ExitInset = 16.dp
+internal const val FullScreenControlsDelayMs = 3000
+/** The room between the minimized capsules' row and the tab controls that end their line (#1250). */
+internal val FullScreenControlsGap = 8.dp
 
 /** An IME shown before entering belongs to this visit to this input target, not to the next tab. */
 internal data class FullScreenImeTarget(
@@ -102,25 +101,39 @@ internal fun rememberTouchExploration(): Boolean {
     return exploring
 }
 
+/**
+ * The tab controls of tab full screen (#1250): one floating `⋯` whose menu exits full screen, opens the command palette,
+ * Tab Overview or the sidebar, and shows or hides the keyboard. It stands at the end of the minimized capsules' line
+ * ([fullScreenControlsPlace]). It fades in while [visible] and out after, drawn without a tap or the focus while it
+ * goes. [onFocus] says whether it holds the keyboard focus, which keeps it shown.
+ */
 @Composable
-internal fun FullScreenTabMenu(
-    expanded: Boolean, onExpanded: (Boolean) -> Unit, onExit: () -> Unit, onOverview: (() -> Unit)?,
-    onPalette: () -> Unit, onSidebar: () -> Unit, keyboard: Boolean, onKeyboard: (() -> Unit)?,
-) = VeloSurface(VeloTheme.colors.chrome) {
-    Box {
-        GlassIconButton(Icons.Default.MoreHoriz, "Tab controls", { onExpanded(true) },
-            Modifier.size(VeloTheme.sizes.control.coerceAtLeast(MinTouch)).testTag("full-screen-tab-controls"))
-        VeloMenu(expanded, onDismissRequest = { onExpanded(false) }, keepImeTarget = true) {
-            fun action(run: () -> Unit): () -> Unit = { onExpanded(false); run() }
-            MenuItem(ExitTabFullScreen, action(onExit), icon = Icons.Default.FullscreenExit, wrapLabel = true)
-            MenuDivider()
-            MenuItem("Command Palette", action(onPalette), icon = Icons.Default.Search)
-            onOverview?.let { MenuItem(ShowTabOverview, action(it), icon = Icons.Default.GridView) }
-            MenuItem("Show Sidebar", action(onSidebar), icon = ImageVector.vectorResource(R.drawable.ic_toolbar_sidebar))
-            onKeyboard?.let { toggle ->
-                MenuItem(if (keyboard) "Hide Keyboard" else "Show Keyboard", action(toggle),
-                    icon = if (keyboard) Icons.Default.KeyboardHide else Icons.Default.Keyboard)
+internal fun FullScreenTabControls(
+    visible: Boolean, expanded: Boolean, onExpanded: (Boolean) -> Unit, onFocus: (Boolean) -> Unit, onExit: () -> Unit,
+    onOverview: (() -> Unit)?, onPalette: () -> Unit, onSidebar: () -> Unit, keyboard: Boolean, onKeyboard: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) = AnimatedVisibility(visible, modifier, enter = fadeIn(tween(100)), exit = fadeOut(tween(180))) {
+    val size = VeloTheme.sizes.control.coerceAtLeast(MinTouch)
+    VeloSurface(VeloTheme.colors.chrome) {
+        if (visible) Box {
+            val reportFocus by rememberUpdatedState(onFocus)
+            DisposableEffect(Unit) { onDispose { reportFocus(false) } }
+            GlassIconButton(Icons.Default.MoreHoriz, "Tab controls", { onExpanded(true) },
+                Modifier.size(size).testTag("full-screen-tab-controls").onFocusChanged { reportFocus(it.isFocused) })
+            VeloMenu(expanded, onDismissRequest = { onExpanded(false) }, keepImeTarget = true) {
+                fun action(run: () -> Unit): () -> Unit = { onExpanded(false); run() }
+                MenuItem(ExitTabFullScreen, action(onExit), icon = Icons.Default.FullscreenExit, wrapLabel = true)
+                MenuDivider()
+                MenuItem("Command Palette", action(onPalette), icon = Icons.Default.Search)
+                onOverview?.let { MenuItem(ShowTabOverview, action(it), icon = Icons.Default.GridView) }
+                MenuItem("Show Sidebar", action(onSidebar), icon = ImageVector.vectorResource(R.drawable.ic_toolbar_sidebar))
+                onKeyboard?.let { toggle ->
+                    MenuItem(if (keyboard) "Hide Keyboard" else "Show Keyboard", action(toggle),
+                        icon = if (keyboard) Icons.Default.KeyboardHide else Icons.Default.Keyboard)
+                }
             }
+        } else Box(Modifier.size(size).glass(Capsule), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.MoreHoriz, null, Modifier.size(VeloTheme.sizes.icon), tint = VeloTheme.surface.onGlass)
         }
     }
 }
@@ -153,67 +166,20 @@ internal fun FullScreenOverviewHeader(overview: OverviewState, onExit: () -> Uni
     }
 }
 
-/** Pick an upper corner only when its whole target fits away from dividers, pane handles and capsules. */
-internal fun fullScreenExitCorner(
-    width: Float, height: Float, edge: Float, inset: Float, dividerReach: Float, handleHalfWidth: Float, handleBottom: Float,
-    panes: List<PaneRect>, floats: List<Rect>, capsules: CapsuleCorner?,
-): CapsuleCorner? {
-    fun fits(corner: CapsuleCorner, left: Float): Boolean {
-        if (capsules == corner || width < edge + inset * 2 || height < edge + inset * 2) return false
-        val target = Rect(left, inset, left + edge, inset + edge)
-        if (floats.any { it.overlaps(target) }) return false
-        return panes.any { pane ->
-            val paneLeft = pane.left + if (pane.left > 0f) dividerReach else 0f
-            val paneRight = pane.right - if (pane.right < width) dividerReach else 0f
-            val paneBottom = pane.bottom - if (pane.bottom < height) dividerReach else 0f
-            val middle = (pane.left + pane.right) / 2f
-            pane.top <= 0f && paneLeft <= target.left && paneRight >= target.right && paneBottom >= target.bottom &&
-                (handleHalfWidth == 0f || target.top >= handleBottom || target.right <= middle - handleHalfWidth || target.left >= middle + handleHalfWidth)
-        }
-    }
-    return when {
-        fits(CapsuleCorner.TopRight, width - inset - edge) -> CapsuleCorner.TopRight
-        fits(CapsuleCorner.TopLeft, inset) -> CapsuleCorner.TopLeft
-        else -> null
-    }
+/**
+ * Where the tab controls stand in the pane area (#1250): its top right, on the line of the minimized capsules at a top
+ * corner ([insets]), centred on a capsule's height, as far in from the right edge as the capsules. The capsules at a top
+ * corner end [FullScreenControlsGap] before them ([fullScreenCapsuleInsets]), so neither covers the other, and both
+ * keep their places whether the controls show or not.
+ */
+@Composable
+internal fun BoxScope.fullScreenControlsPlace(insets: CapsuleInsets): Modifier {
+    val edge = VeloTheme.sizes.control.coerceAtLeast(MinTouch)
+    return Modifier.align(AbsoluteAlignment.TopRight)
+        .absolutePadding(top = insets.top + (MinimizedCapsuleHeight - edge) / 2, right = insets.side)
 }
 
+/** [insets] that keep the tab controls and their gap at the right end of a top corner's row in tab full screen (#1250). */
 @Composable
-internal fun BoxScope.FullScreenPaneExit(
-    visible: Boolean, window: WindowInfo, gap: Dp, handles: Boolean, capsules: CapsuleCorner?,
-    onFocus: (Boolean) -> Unit, onExit: () -> Unit,
-) {
-    val rules = LocalPaneMoveRules.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val size = VeloTheme.sizes.control.coerceAtLeast(MinTouch)
-    BoxWithConstraints(Modifier.matchParentSize()) {
-        val w = constraints.maxWidth.toFloat()
-        val h = constraints.maxHeight.toFloat()
-        val density = LocalDensity.current
-        val corner = remember(window, w, h, density, rtl, capsules, size, gap, handles, rules) {
-            with(density) {
-                val floats = drawnFloating(window).map { f ->
-                    val left = if (rtl) (1f - f.layerBox.x - f.layerBox.w) * w else f.layerBox.x * w
-                    Rect(left, f.layerBox.y * h, left + f.layerBox.w * w, (f.layerBox.y + f.layerBox.h) * h)
-                }
-                val panes = if (window.layout == null && window.zoomed == null) listOf(PaneRect("", 0f, 0f, w, h))
-                    else rules.paneRects(window, w, h, gap.toPx(), rtl)
-                fullScreenExitCorner(w, h, size.toPx(), ExitInset.toPx(), 16.dp.toPx(),
-                    if (handles) 24.dp.toPx() else 0f, PaneHandleStrip.toPx(), panes, floats, capsules)
-            }
-        }
-        if (corner != null) AnimatedVisibility(visible, Modifier.align(corner.alignment()).padding(ExitInset),
-            enter = fadeIn(tween(100)), exit = fadeOut(tween(180))) {
-            VeloSurface(VeloTheme.colors.chrome) {
-                if (visible) {
-                    val reportFocus by rememberUpdatedState(onFocus)
-                    DisposableEffect(Unit) { onDispose { reportFocus(false) } }
-                    GlassIconButton(Icons.Default.FullscreenExit, ExitTabFullScreen, onExit,
-                        Modifier.size(size).testTag("pane-full-screen-exit").onFocusChanged { reportFocus(it.isFocused) })
-                } else Box(Modifier.size(size).glass(Capsule), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.FullscreenExit, null, Modifier.size(VeloTheme.sizes.icon), tint = VeloTheme.surface.onGlass)
-                }
-            }
-        }
-    }
-}
+internal fun fullScreenCapsuleInsets(insets: CapsuleInsets): CapsuleInsets =
+    insets.copy(reserve = VeloTheme.sizes.control.coerceAtLeast(MinTouch) + FullScreenControlsGap)
