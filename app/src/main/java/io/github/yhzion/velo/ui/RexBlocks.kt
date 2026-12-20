@@ -451,9 +451,12 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
     ) {
         if (!action.running) {
             val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
-            // Start waits for two ports. The line names the first one that is missing, above the fields.
-            if (remote.isEmpty()) BlockNote("Enter the remote port.")
-            else if (phone.isEmpty()) BlockNote("Enter the port on this phone.")
+            // Start waits for two ports. The line names every one that is missing, above the fields.
+            when {
+                remote.isEmpty() && phone.isEmpty() -> BlockNote("Enter the remote port and the port on this phone.")
+                remote.isEmpty() -> BlockNote("Enter the remote port.")
+                phone.isEmpty() -> BlockNote("Enter the port on this phone.")
+            }
             VeloTextField(
                 remote, { remote = it }, Modifier.fillMaxWidth(), label = "Remote port", keyboardOptions = keyboard,
                 error = if (remote.isNotEmpty() && from == null) PortRangeText else null
