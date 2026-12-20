@@ -20389,8 +20389,8 @@ test "Core: the ports a pane's programs listen on are asked for its session and 
             \\{"port":18765,"address":"127.0.0.1","protocol":"tcp","first_seen_at":"2026-12-06T02:21:15Z","pid":690984,"inode":1},
             \\{"port":18766,"address":"0.0.0.0","protocol":"tcp","first_seen_at":"2026-12-06T02:21:15Z","pid":690985}],
             \\"processes":[
-            \\{"pid":690984,"user_id":1001,"user":"feel_so_good","name":"python3.14","path":"/usr/bin/python3.14","invoked_path":"/usr/bin/python3","argv0":"python3","cwd":"/home/feel_so_good"},
-            \\{"pid":690985,"user_id":1001,"name":"python3.14","path":"/usr/bin/python3.14","argv0":"python3","cwd":"/home/feel_so_good","environ":null}]}
+            \\{"pid":690984,"user_id":1001,"user":"alice","name":"python3.14","path":"/usr/bin/python3.14","invoked_path":"/usr/bin/python3","argv0":"python3","cwd":"/home/alice"},
+            \\{"pid":690985,"user_id":1001,"name":"python3.14","path":"/usr/bin/python3.14","argv0":"python3","cwd":"/home/alice","environ":null}]}
         );
     }
     try testing.expectEqual(@as(?anyerror, null), worker.err);
