@@ -72,9 +72,10 @@ private fun AudioControl(panel: RexPanel, action: RexAction, capture: Boolean, e
     val name = if (capture) "microphone" else "speaker"
     val state = action.status
     if (state.ready) DisposableEffect(action, id) {
-        val device = RexAudioDevice(app, capture, { bytes -> panel.conn.rexPcm(id, bytes, capture) }) { reason ->
-            if (action.token == id) action.stop(reason)
-        }
+        val device = RexAudioDevice(
+            app, capture, { bytes -> panel.conn.rexPcm(id, bytes, capture) },
+            { reason -> if (action.token == id) action.stop(reason) },
+        )
         action.device(device::close)
         if (panel.usable()) device.start() else action.stop()
         onDispose { device.close(); action.device(null) }
@@ -159,11 +160,19 @@ internal class RexAudioRules(private val stopped: (String) -> Unit) {
     }
 }
 
+/** Starts the thread a device runs on. A test supplies one that cannot. */
+internal fun interface RexAudioSpawn {
+    fun start(work: () -> Unit)
+}
+
+private val audioThread = RexAudioSpawn { work -> Thread(work, "rex-audio").start() }
+
 /** One foreground device per stream. Nonblocking I/O bounds the time to release on Stop,
  * including when no remote program is playing and the audio route is disappearing. */
-private class RexAudioDevice(
+internal class RexAudioDevice(
     private val context: Context, private val capture: Boolean, private val pcm: (ByteArray) -> Int,
     private val stopped: (String) -> Unit,
+    private val spawn: RexAudioSpawn = audioThread,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val rules = RexAudioRules { message -> main.post { stopped(message) } }
@@ -172,15 +181,22 @@ private class RexAudioDevice(
         if (rules.running) rules.rerouted(changed.routedDevice?.id)
     }
 
-    fun start() = Thread({
+    fun start() {
         try {
-            if (capture) record() else play()
-        } catch (_: SecurityException) {
-            rules.fail("Microphone access was revoked.")
-        } catch (_: RuntimeException) {
-            rules.fail("Velo couldn't use this audio device.")
+            spawn.start {
+                try {
+                    if (capture) record() else play()
+                } catch (_: SecurityException) {
+                    rules.fail("Microphone access was revoked.")
+                } catch (_: RuntimeException) {
+                    rules.fail("Velo couldn't use this audio device.")
+                }
+            }
+        } catch (_: OutOfMemoryError) {
+            // No thread to be had. The stream is closed and its owner told, as for any device failure.
+            rules.fail("Velo couldn't start audio. Try again.")
         }
-    }, "rex-audio").start()
+    }
 
     fun close() {
         rules.close()
@@ -247,12 +263,18 @@ private class RexAudioDevice(
                 output.addOnRoutingChangedListener(routing, main)
                 output.play()
                 rules.started(output.routedDevice?.id)
+                var empty = 0
                 while (rules.running) {
                     val count = pcm(packet)
                     if (count < 0) return rules.fail("Speaker stream ended.")
                     if (count == 0) {
-                        Thread.sleep(5); continue
+                        // Silence is asked for less often: the buffer holds 100 ms of sound, so a slower
+                        // ask after a few empty ones loses nothing when the sound starts again.
+                        empty++
+                        Thread.sleep(if (empty > 4) 20 else 5)
+                        continue
                     }
+                    empty = 0
                     var offset = 0
                     while (offset < count && rules.running) {
                         val n = output.write(packet, offset, count - offset, AudioTrack.WRITE_NON_BLOCKING)
