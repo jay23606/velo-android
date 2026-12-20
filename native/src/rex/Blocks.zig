@@ -386,6 +386,16 @@ fn receivePath(path: []const u8) bool {
     return usableName(path[slash + 1 ..]);
 }
 
+/// Who an owner field names. A server that leaves the field out says nothing: that is not
+/// another client's block.
+const Owner = enum { mine, other, unsaid };
+
+fn ownerOf(value: Value, field: []const u8, client: []const u8) Owner {
+    const owner = str(get(value, field)) orelse return .unsaid;
+    if (owner.len == 0) return .unsaid;
+    return if (eq(owner, client)) .mine else .other;
+}
+
 fn listenInfoOk(answer: Value, expected: []const u8, client_id: []const u8) bool {
     if (!eq(str(get(answer, "flavor")), "listen")) return false;
     if (!eq(str(get(answer, "address")), expected)) return false;
@@ -514,15 +524,22 @@ const Run = struct {
 
     fn verifyOwner(self: *Run, a: Allocator) !void {
         for (try self.blocks(a)) |b| {
-            if (!eq(str(get(b, "block_id")), self.block)) continue;
-            if (!eq(str(get(b, "owner")), self.core.client_id) or !eq(str(get(b, "placement")), "detached")) {
-                self.created = false;
-                return error.NotOwner;
-            }
-            if ((get(b, "availability") orelse .null) != .null) return error.Unavailable;
-            return;
+            if (eq(str(get(b, "block_id")), self.block)) return self.checkListed(b);
         }
         return error.Unavailable;
+    }
+
+    /// What the server lists for the block this run made. Another client's block is never
+    /// closed by this run. A block that is still this client's is closed even when the server
+    /// lists it in a form this run cannot use, so nothing this run made is left behind.
+    fn checkListed(self: *Run, b: Value) !void {
+        if (ownerOf(b, "owner", self.core.client_id) == .other) {
+            self.created = false;
+            return error.NotOwner;
+        }
+        const placement = get(b, "placement") orelse .null;
+        if (placement != .null and !eq(str(placement), "detached")) return error.Unavailable;
+        if ((get(b, "availability") orelse .null) != .null) return error.Unavailable;
     }
 
     fn walkthrough(self: *Run, a: Allocator) !void {
@@ -628,6 +645,15 @@ const Run = struct {
         }
     };
 
+    /// Whether the listener this run made is still this client's to use. One that another
+    /// client holds is not this run's to close. A server that says nothing of the owner passes
+    /// here and fails the check after it, so the block this run made is closed with the run.
+    fn listenerOurs(self: *Run, answer: Value) bool {
+        if (ownerOf(answer, "last_owner", self.core.client_id) != .other) return true;
+        self.created = false;
+        return false;
+    }
+
     fn listen(self: *Run, a: Allocator, req: Request) !void {
         if (req.phone == 0 or req.remote == 0) return error.BadPort;
         self.phone = req.phone;
@@ -635,10 +661,7 @@ const Run = struct {
         const answer = try self.methodCall(a, protocol.methods.tunnelInfo, struct {}{});
         var buf: [32]u8 = undefined;
         const expected = try std.fmt.bufPrint(&buf, "127.0.0.1:{d}", .{req.remote});
-        if (!eq(str(get(answer, "last_owner")), self.core.client_id)) {
-            self.created = false;
-            return error.BadAddress;
-        }
+        if (!self.listenerOurs(answer)) return error.BadAddress;
         if (!listenInfoOk(answer, expected, self.core.client_id)) return error.BadAddress;
         try self.verifyOwner(a);
         self.ready = true;
@@ -1200,6 +1223,48 @@ test "Rex Blocks: audio rejects missing owner, readiness or stream and stops on 
     , .{});
     b2.event(&core, "s", "block_event", no_payload);
     try testing.expect(s2.stop);
+}
+
+test "Rex Blocks: a service this run made is closed unless another client owns it" {
+    var core: Core = undefined;
+    core.lock = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var book = Book{};
+    const slot = book.find(book.begin()).?;
+    var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = .listen, .link = book.link, .created = true };
+    slot.run = &run;
+    const Case = struct { listed: []const u8, err: ?anyerror, created: bool };
+    for ([_]Case{
+        .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\",\"placement\":\"detached\"}", .err = null, .created = true },
+        // A server that leaves `placement` out says nothing of it.
+        .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\"}", .err = null, .created = true },
+        // Listed in a form this run cannot use: refused, and still closed with the run.
+        .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\",\"placement\":\"tiled\"}", .err = error.Unavailable, .created = true },
+        .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\",\"availability\":{\"state\":\"unavailable\"}}", .err = error.Unavailable, .created = true },
+        // Another client's: never closed by this run.
+        .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:b\",\"placement\":\"detached\"}", .err = error.NotOwner, .created = false },
+    }) |case| {
+        run.created = true;
+        const outcome: ?anyerror = if (run.checkListed(try std.json.parseFromSliceLeaky(Value, a, case.listed, .{}))) null else |err| err;
+        try testing.expectEqual(case.err, outcome);
+        try testing.expectEqual(case.created, run.created);
+    }
+    // The listener this run made: another client's is let go, and one whose owner the server
+    // did not name stays this run's to close when the check after it fails.
+    for ([_]struct { info: []const u8, ours: bool }{
+        .{ .info = "{\"last_owner\":\"client:a\"}", .ours = true },
+        .{ .info = "{\"last_owner\":\"client:b\"}", .ours = false },
+        .{ .info = "{\"last_owner\":null}", .ours = true },
+        .{ .info = "{}", .ours = true },
+    }) |case| {
+        run.created = true;
+        try testing.expectEqual(case.ours, run.listenerOurs(try std.json.parseFromSliceLeaky(Value, a, case.info, .{})));
+        try testing.expectEqual(case.ours, run.created);
+    }
 }
 
 test "Rex Blocks: transfer ownership loss aborts active stream and stops closing the block" {
