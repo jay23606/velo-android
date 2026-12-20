@@ -322,6 +322,8 @@ class RexFilesTest {
     fun aSendWithAFolderAndNoItemSaysWhatIsMissing() {
         open("""{"send":true}""", safeFolder = true)
         openPanel("Send to Remote…")
+        waitFor("Choose a file or folder to send, and enter the remote folder.")
+        compose.onNodeWithText("Send").assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextInput("/tmp")
         waitFor("Choose a file or folder to send.")
         compose.onNodeWithText("Send").assertIsNotEnabled()

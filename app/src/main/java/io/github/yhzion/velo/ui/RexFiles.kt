@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import io.github.yhzion.velo.ui.theme.MenuItem
 import io.github.yhzion.velo.ui.theme.VeloButton
@@ -132,12 +133,13 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
     ) {
         if (!action.running) {
             // The two choices are buttons: they are the step a person takes first, and Send waits for it. Side by
-            // side where both names fit, one under the other on a narrower dialog: both then stay in view above
-            // the field while the keyboard is open.
+            // side where both names keep one line, one under the other on a narrower dialog. Side by side, both
+            // stay in view above the field while the keyboard is open on the cover display in landscape.
             BoxWithConstraints {
                 val choices =
                     listOf("Choose file…" to { file.launch(arrayOf("*/*")) }, "Choose folder…" to { tree.launch(null) })
-                if (maxWidth >= 320.dp) Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
+                val sideBySide = maxWidth >= 372.dp * LocalDensity.current.fontScale
+                if (sideBySide) Row(horizontalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
                     for ((label, open) in choices) VeloButton(label, open, Modifier.weight(1f), enabled = !reading)
                 } else Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
                     for ((label, open) in choices) VeloButton(label, open, Modifier.fillMaxWidth(), enabled = !reading)
@@ -145,9 +147,10 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
             }
             if (reading) BlockNote("Reading…")
             if (item != null) BlockNote("${item.name} · ${item.entries} items · ${item.size} bytes")
-            // Send waits for an item and then a folder. The line names the first one that is missing, above the
+            // Send waits for an item and a folder. The line names what is missing, both when both are, above the
             // field: with the keyboard open, that is the part of the dialog that stays in view.
             if (!reading) when {
+                item == null && folder.isEmpty() -> BlockNote("Choose a file or folder to send, and enter the remote folder.")
                 item == null -> BlockNote("Choose a file or folder to send.")
                 folder.isEmpty() -> BlockNote("Enter the remote folder to send to.")
             }
