@@ -6,6 +6,9 @@ import android.provider.DocumentsContract
 import android.os.ParcelFileDescriptor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -13,9 +16,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import io.github.yhzion.velo.ui.theme.MenuItem
+import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloDialog
+import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.VeloTextField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -122,8 +128,11 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
         confirmEnabled = action.running || (item != null && valid && !reading && (safe || replace))
     ) {
         if (!action.running) {
-            MenuItem("Choose file…", { file.launch(arrayOf("*/*")) }, enabled = !reading)
-            MenuItem("Choose folder…", { tree.launch(null) }, enabled = !reading)
+            // The two choices are buttons: they are the step a person takes first, and Send waits for it.
+            Column(verticalArrangement = Arrangement.spacedBy(VeloTheme.sizes.gap)) {
+                VeloButton("Choose file…", { file.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !reading)
+                VeloButton("Choose folder…", { tree.launch(null) }, Modifier.fillMaxWidth(), enabled = !reading)
+            }
             if (reading) BlockNote("Reading…")
             if (item != null) BlockNote("${item.name} · ${item.entries} items · ${item.size} bytes")
             VeloTextField(
