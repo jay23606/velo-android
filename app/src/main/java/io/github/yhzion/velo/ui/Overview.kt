@@ -48,6 +48,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -212,6 +213,7 @@ internal fun TabStage(
     input: TerminalInputView, controls: Boolean, haptics: Boolean, handles: PaneHandles?, strip: StripSource, onFocus: (String) -> Unit,
     onDismiss: (String) -> Unit, onMoved: (block: String, place: MovePlace, before: List<WindowInfo>) -> Unit,
     grid: Boolean, fontSize: Float, railOnLeft: Boolean = false, showNewTabCard: Boolean = true, showNewSessionChip: Boolean = true,
+    fullScreen: Boolean = false, onFullScreenGesture: ((Boolean) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val view = LocalView.current
@@ -270,6 +272,8 @@ internal fun TabStage(
     // Where the cards were drawn before this row, taken before any card is laid out for it.
     val drawnBefore = remember(overview, row) { overview.drawnPlaces() }
     // The pane a finger went down on: a second finger makes it the pinch's pane.
+    val fourFingerMode by rememberUpdatedState(fullScreen.takeIf { onFullScreenGesture != null })
+    val fourFingerAction by rememberUpdatedState(onFullScreenGesture)
     val finger = remember { arrayOfNulls<String>(1) }
     DisposableEffect(overview) { onDispose { overview.interrupted(covered = conn.cover.covering) } }
     LaunchedEffect(overview, serverTabs) { overview.serverOrder(serverTabs) }
@@ -309,7 +313,9 @@ internal fun TabStage(
     BoxWithConstraints(Modifier.fillMaxSize()) {
     // The strip's room, as the stage takes it: known here in the first frame, before the stage is laid out
     // (an overview that opens at once has no motion to draw the strip again, #236).
-    val stripRoom = with(density) { stripRoomFor(constraints.maxHeight.toFloat(), LabelRoom.toPx(), StripRoom.toPx()) }
+    val header = if (fullScreen && !overview.forMove && !overview.wheel) fullScreenOverviewRoom else 0.dp
+    val headerPx = with(density) { header.toPx() }
+    val stripRoom = with(density) { stripRoomFor(constraints.maxHeight.toFloat() - headerPx, LabelRoom.toPx(), StripRoom.toPx()) }
     BoxWithConstraints(
         // `overview-stage`: the stage as the design boards name it, for their measurements.
         Modifier.testTag("overview-stage").fillMaxSize().clipToBounds().then(rowSemantics)
@@ -324,7 +330,9 @@ internal fun TabStage(
                 // The gestures end only when they are cut off (the wheel takes the stage, or it leaves the screen):
                 // a pinch then has no end of its own, and its pane draws its text at the size it has (#334).
                 // A fast pinch's preview goes with nothing sent ([OverviewState.dropPreview]).
-                try { stageGestures(overview, conn, finger, gestureEnds, paneMoves) } finally {
+                try {
+                    stageGestures(overview, conn, finger, gestureEnds, paneMoves, { fourFingerMode }) { enter -> fourFingerAction?.invoke(enter) }
+                } finally {
                     overview.letGoRow()
                     overview.dropPreview()
                     conn.settleScales()
@@ -357,7 +365,7 @@ internal fun TabStage(
             val cells = if (grid) GridSpec(gridColumns(width, fontSize, GridPad.toPx(), GridGap.toPx()), GridPad.toPx(), GridGap.toPx(),
                 GridTop.toPx(), ownPlaces, GridHeaderHeight.toPx(), groups?.before.orEmpty(), groups?.after.orEmpty()) else null
             Stage(width, constraints.maxHeight.toFloat(), CardGap.toPx(), CardGap.toPx(), (if (grid) GridLabelRoom else LabelRoom).toPx(),
-                stripRoomFor(constraints.maxHeight.toFloat(), LabelRoom.toPx(), StripRoom.toPx()),
+                stripRoom + headerPx,
                 noteRoom = noteRoom(sizes).toPx(), peek = RowPeek.toPx(), rowPad = RowPad.toPx(), grid = cells,
                 row = if (grid) null else groups)
         }
@@ -374,7 +382,7 @@ internal fun TabStage(
         // Nor is a card more or fewer in another session, in the row or the grid.
         LaunchedEffect(stage.copy(grid = stage.grid?.copy(places = 0, before = emptyList(), after = emptyList()), row = null)) {
             // The rail turns the wheel's drum: nothing else moves it.
-            if (overview.progress > 0f && !overview.wheel) overview.throwRow(0f, to = if (stage.grid != null) 0f else null)
+            overview.resizeStage(grid = stage.grid != null)
         }
         // A finger held at an end of the pane area scrolls the cards under a dragged card, as under a moved pane (#217): at a
         // side in the row, at the top under the strip's room or the bottom in the grid ([edgeScrollAt]); a card held up in
@@ -398,7 +406,7 @@ internal fun TabStage(
             if (drums != null) drums.box(index, turnAnchor, progress, scroll) else cardBox(index, anchor, progress, scroll, stage)
         overview.drawnAnchor = anchor
         // Before this frame is drawn: cards that stay slide from where they were to their new places.
-        SideEffect { overview.arranged(tabs, row, anchor, stage, drawnBefore, state.session) }
+        SideEffect { overview.arranged(tabs, row, anchor, stage, drawnBefore, state.session, fullScreen = fullScreen) }
         // The places that keep surfaces, read as such: a motion that keeps them runs no recomposition here (#347).
         val kept = overview.keptAt(row.size, anchor, stage)
         // While a pane is moved no tab is shown, from its first frame: nothing is sized for the lifted layout.
@@ -769,7 +777,8 @@ internal fun TabStage(
     // Only where the cards keep room enough under it, and not in a pane move's overview ([showsStrip]).
     // Grid cards scrolled up pass under the strip: its room hides them behind the chips.
     // While the rail's wheel turns the strip shows too (#510): its current chip follows the session of the card in front.
-    if (showing && showsStrip(stripRoom, overview.forMove)) SessionStrip(strip, overview, Modifier.align(Alignment.TopCenter), opaque = grid, showNewSession = showNewSessionChip)
+    if (showing && showsStrip(stripRoom, overview.forMove)) SessionStrip(strip, overview,
+        Modifier.align(Alignment.TopCenter).padding(top = header), opaque = grid, showNewSession = showNewSessionChip)
     }
 }
 
@@ -1130,6 +1139,7 @@ private class GestureEnds(
  */
 private suspend fun PointerInputScope.stageGestures(
     overview: OverviewState, conn: HostConnection, finger: Array<String?>, ends: GestureEnds, moves: PaneMoves,
+    fullScreenMode: () -> Boolean?, onFullScreen: (Boolean) -> Unit,
 ) {
     val slop = viewConfiguration.touchSlop
     val longPress = viewConfiguration.longPressTimeoutMillis
@@ -1181,6 +1191,12 @@ private suspend fun PointerInputScope.stageGestures(
         // The gesture ended as a throw of the row.
         var thrown = false
         finger[0] = null
+        var fourFinger: FullScreenSpread? = null
+        var fullScreenAtDown: Boolean? = null
+        var overviewAtDown = false
+        var visitAtDown = 0L
+        var linkAtDown = 0
+        var paneChecked = false
 
         // [cut]: the pinch became another gesture, or the touch was cancelled; it takes no step of the ladder.
         fun endPinch(cut: Boolean) {
@@ -1283,6 +1299,7 @@ private suspend fun PointerInputScope.stageGestures(
             if (pressed.isEmpty()) {
                 // A cancelled touch lifts every finger with the lift already consumed: a pinch then takes no step.
                 if (event.changes.any { it.previousPressed && !it.pressed && it.isConsumed }) cancelled = true
+                if (cancelled || overview.paneMove != null || overview.tabDrag != null) fourFinger?.cancel()
                 // A handle's long press gave this gesture to the move, though its finger lifted before it moved.
                 if (overview.paneMove != null && most > 0) mode = Touch.PaneDrag
                 if (mode != null && mode != Touch.Pane) event.changes.forEach(PointerInputChange::consume)
@@ -1291,9 +1308,26 @@ private suspend fun PointerInputScope.stageGestures(
             if (mode == null) {
                 down = pressed.first().position
                 downTime = time
+                fullScreenAtDown = fullScreenMode()?.takeIf {
+                    overview.progress == if (overview.isOpen) 1f else 0f
+                }
+                overviewAtDown = overview.isOpen
+                visitAtDown = conn.focusMoves
+                linkAtDown = conn.linkGeneration
             }
             at = pressed.first().position
             most = maxOf(most, pressed.size)
+            if (fullScreenAtDown != null) {
+                val blocked = moving || spreading || lifting != null || caught || overview.paneMove != null || overview.tabDrag != null ||
+                    most > 4 || pressed.any { it.type != PointerType.Touch } || event.changes.any { it.isConsumed }
+                val cameFromControl = !paneChecked && most > 1 && !overviewAtDown &&
+                    (finger[0]?.let(conn::hasSelection) != false || time - downTime >= longPress)
+                if (most > 1) paneChecked = true
+                if (blocked || cameFromControl) {
+                    fullScreenAtDown = null
+                    fourFinger?.cancel()
+                }
+            }
             // A pane being moved takes the gesture: the long press on its handle began it, or a press in pick mode.
             val next = if (overview.paneMove != null) Touch.PaneDrag else touchMode(mode, pressed.size, overview.progress)
             if (next != mode) {
@@ -1344,6 +1378,16 @@ private suspend fun PointerInputScope.stageGestures(
                 val before = span(kept.map { it.previousPosition })
                 spread += now - before
                 if (before > 0f) ratio *= now / before
+            }
+            if (mode == Touch.Pane && maxOf(abs(travelX), abs(travelY)) > slop) fullScreenAtDown = null
+            // This classification shares the legacy Swipe stream; there is no wait for a fourth finger.
+            if (mode == Touch.Swipe && pressed.size == 4 && fourFinger == null) {
+                fullScreenAtDown?.let { fourFinger = FullScreenSpread(pressed, enter = !it, slop = slop) }
+            }
+            fourFinger?.sample(pressed, translating = maxOf(abs(travelX), abs(travelY)) > slop)
+            if (fourFinger?.claimed == true) {
+                event.changes.forEach(PointerInputChange::consume)
+                continue
             }
             val stage = overview.stage
             when (mode) {
@@ -1460,6 +1504,11 @@ private suspend fun PointerInputScope.stageGestures(
             if (mode != Touch.Pane) event.changes.forEach(PointerInputChange::consume)
         }
 
+        val startedFull = fullScreenAtDown
+        if (fourFinger?.clear == true && !cancelled && startedFull != null && startedFull == fullScreenMode() &&
+            !overview.awaitingPage && overview.isOpen == overviewAtDown && conn.focusMoves == visitAtDown && conn.linkGeneration == linkAtDown) {
+            onFullScreen(!startedFull)
+        }
         when (mode) {
             Touch.Swipe -> if (moving) {
                 val velocity = speed.perSecond(time)

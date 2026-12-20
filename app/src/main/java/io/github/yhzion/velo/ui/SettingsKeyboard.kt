@@ -153,6 +153,9 @@ private fun KeyboardOverview(s: Settings, open: (SettingsLevel) -> Unit) {
         SwitchRow("Open keyboard from its button only", s.keyboardButtonOnly, s::saveKeyboardButtonOnly,
             subtitle = KeyboardButtonOnlyCaption, tag = "keyboard-button-only", subtitleLine = CaptionLine)
         GroupDivider()
+        SwitchRow(FullScreenKeyboardSetting, s.fullScreenKeyboard, s::saveFullScreenKeyboard,
+            subtitle = FullScreenKeyboardHint, tag = FullScreenKeyboardTag, subtitleLine = CaptionLine)
+        GroupDivider()
         val feel = buildList {
             if (s.haptics) add("Haptics")
             if (s.keySounds) add(KeyVolume.of(s.keySoundVolume).label)

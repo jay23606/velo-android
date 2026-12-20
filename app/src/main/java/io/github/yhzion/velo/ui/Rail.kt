@@ -114,6 +114,7 @@ internal fun WorkspaceRail(
     page: RailPage? = null,
     onLongPressSidebar: (() -> Unit)? = null, railOnLeft: Boolean = false,
     icon: String, route: DefaultRoute,
+    onFullScreen: (() -> Unit)? = null,
     strip: @Composable ColumnScope.() -> Unit = { Spacer(Modifier.weight(1f)) },
 ) {
     val network = rememberDeviceNetwork(route)
@@ -124,7 +125,7 @@ internal fun WorkspaceRail(
     val clock = remember(locale) { SimpleDateFormat("H:mm", locale) }
     RailColumn(clock.format(now), battery, network, mark, remote, failure, keyboard, onReconnect, menuEnabled, fix, onCopyCommand,
         overviewOpen, sidebarOpen, keepScreenOn, onKeepScreenOn, keyboardAvailable, onMenu, onKeyboard, onSidebar, onOverview, menu, page,
-        onLongPressSidebar, railOnLeft, icon, strip)
+        onLongPressSidebar, railOnLeft, icon, onFullScreen, strip)
 }
 
 /** What assistive services call the long press that moves the rail ([railOnLeft]: where it is now): the move to the other side. */
@@ -176,6 +177,7 @@ internal fun RailColumn(
     page: RailPage?,
     onLongPressSidebar: (() -> Unit)? = null, railOnLeft: Boolean = false,
     icon: String,
+    onFullScreen: (() -> Unit)? = null,
     strip: @Composable ColumnScope.() -> Unit,
 ) {
     val sizes = VeloTheme.sizes
@@ -194,7 +196,8 @@ internal fun RailColumn(
     BoxWithConstraints(Modifier.testTag("rail").semantics { isTraversalGroup = true }.width(sizes.rail).fillMaxHeight().onGloballyPositioned { railTop = it.positionInWindow().y }
         .clip(rounded(30.rd)).background(VeloTheme.surface.surface)) {
         // A squeezed rail starts its clock 12 down, a roomy one 16; each keeps below the status bar's clearance.
-        val squeezed = railSqueezed(maxHeight, roomyTop, RailFullBody)
+        val fullBody = RailFullBody + if (onFullScreen != null) sizes.control + 10.rd else 0.dp
+        val squeezed = railSqueezed(maxHeight, roomyTop, fullBody)
         val top = with(density) {
             railTopPadding(statusBar, railTop, StatusBarClearance.toPx(), (if (squeezed) 12 else 16).rd.toPx()).toDp()
         }
@@ -219,6 +222,7 @@ internal fun RailColumn(
             // The tab's place among the window's tabs, where the rail has room: a short rail gives it up for its buttons (#548).
             if (page != null && !squeezed) Text(page.text, Modifier.testTag("rail-page-counter").clearAndSetSemantics { contentDescription = page.description },
                 color = VeloTheme.surface.secondary, style = VeloTheme.type.caption.naturalLines(), maxLines = 1)
+            onFullScreen?.let { GlassIconButton(Icons.Default.Fullscreen, EnterTabFullScreen, it, Modifier.testTag("rail-enter-full-screen")) }
             GlassIconButton(Icons.Default.GridView, "Overview", onOverview, Modifier.testTag("rail-overview"), selected = overviewOpen)
             // The same glyph as the sidebar's own Toggle Sidebar button: both buttons do one thing, so they look alike.
             GlassIconButton(ImageVector.vectorResource(R.drawable.ic_toolbar_sidebar), "Sidebar", onSidebar, Modifier.testTag("rail-sidebar"),

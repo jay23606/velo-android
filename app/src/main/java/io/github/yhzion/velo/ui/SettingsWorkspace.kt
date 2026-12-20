@@ -404,6 +404,11 @@ internal fun CustomizeTabs(s: Settings) {
                     optionTag = { "workspace-last-tab-${it.saved}-option" }, onPick = s::saveLastTabClose)
             }
         }
+        GroupHeader("Gestures", Modifier.testTag("fullscreen-gestures-header"))
+        GroupCard {
+            SwitchRow(FourFingerSetting, s.fourFingerFullScreen, s::saveFourFingerFullScreen,
+                subtitle = FourFingerHint, paragraph = true, tag = FourFingerTag)
+        }
     }
 }
 

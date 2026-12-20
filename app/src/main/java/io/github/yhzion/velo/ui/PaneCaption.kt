@@ -49,6 +49,7 @@ internal fun PaneCaption(
     row: TabRow?, connected: Boolean, readState: ActivityReadState, host: String, modifier: Modifier = Modifier,
     compact: Boolean = false, zoom: ZoomMap? = null, paneName: (String) -> String = { "" }, onZoom: (String) -> Unit = {},
     paneResumes: (String) -> String? = { null }, hidden: Boolean = false,
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) = VeloSurface(VeloTheme.colors.run { paneCaptionTint ?: backdrop }) {
     val colors = VeloTheme.surface
     val activity = row?.let { readState.activity(it, connected) }
@@ -74,17 +75,16 @@ internal fun PaneCaption(
         tileTag = if (hidden) "hidden-caption-tile" else "caption-tab-tile", place = TabTilePlace.Caption,
         // An overview can measure a hidden caption. Keep that pass in Compose, without an opaque native dots surface.
         dotsBackdrop = colors.surface.takeUnless { hidden },
-        trailing = zoom?.let { map ->
-            {
+        trailing = if (zoom != null || actions != null) ({
+            zoom?.let { map ->
                 val unit = VeloTheme.sizes.unit
-                // The screen reader hears it from the minimap, a button.
                 Text(zoomLabel(map), Modifier.testTag("caption-zoom-label").clearAndSetSemantics { },
                     color = colors.accent, style = VeloTheme.type.caption.naturalLines(), maxLines = 1)
-                // As high as the board's 30 in the caption's 40; in the compact row, as high as the tile's box it keeps.
                 ZoomMinimap(map, unit, height = if (compact) tileBox(CaptionTile) else MinimapHeight, enabled = connected,
                     name = paneName, onZoom = onZoom, resumes = paneResumes)
             }
-        },
+            actions?.invoke(this)
+        }) else null,
     )
 }
 

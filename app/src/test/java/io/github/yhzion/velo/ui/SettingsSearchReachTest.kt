@@ -140,6 +140,7 @@ class SettingsSearchReachTest {
         "Pane style" to route(Workspace, setting = "appearance-pane-style"),
         "Show colored icons" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-icon-color"),
         "Shell icon color" to route(Workspace, SettingsLevel.CustomizeTabs, setting = "appearance-shell-theme"),
+        FourFingerSetting to route(Workspace, SettingsLevel.CustomizeTabs, setting = FourFingerTag),
         "Font" to route(Terminal, Font),
         "Import font…" to route(Terminal, Font, "font-import-button"),
         "Text style" to route(Terminal, Font, "font-slot"),
@@ -176,6 +177,7 @@ class SettingsSearchReachTest {
         "Create macro…" to route(Keyboard, Macros, "keyboard-create-macro-row"),
         "Open keyboard when a session connects" to route(Keyboard, setting = "keyboard-keep-open"),
         "Open keyboard from its button only" to route(Keyboard, setting = "keyboard-button-only"),
+        FullScreenKeyboardSetting to route(Keyboard, setting = FullScreenKeyboardTag),
         "Key feel & sounds" to route(Keyboard, KeyFeel),
         "Key feel" to route(Keyboard, KeyFeel, "keyboard-feel"),
         "Haptic feedback" to route(Keyboard, KeyFeel, "keyboard-haptics"),
@@ -261,9 +263,9 @@ class SettingsSearchReachTest {
             shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
         }
         val expected = expected()
-        assertEquals(96, expected.size)
+        assertEquals(98, expected.size)
         assertEquals(listOf("Customize tabs", "Customize panes"), SettingsNavigationEntries.map { it.title })
-        assertEquals(listOf(15, 14, 20, 20, 18, 9), SettingsCategory.entries.map { category ->
+        assertEquals(listOf(16, 14, 21, 20, 18, 9), SettingsCategory.entries.map { category ->
             SettingsCatalog.count { it.category == category }
         })
         assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.map { it.first }.sorted())
