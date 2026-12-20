@@ -23,10 +23,23 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.put
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 
 private const val limits = "One file or folder, up to 256 items and 8 MiB including archive headers."
+
+private val answerJson = Json { ignoreUnknownKeys = true }
+
+@Serializable
+private data class RexSent(val path: String? = null)
+
+/** The folder a sent item is reported in: the one the server's answer confirms, else the folder as typed. */
+internal fun sentFolder(answer: String, typed: String): String {
+    val path = runCatching { answerJson.decodeFromString<RexSent>(answer).path }.getOrNull() ?: return typed
+    return path.substringBeforeLast('/').ifEmpty { "/" }
+}
 
 @Composable
 internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
@@ -95,7 +108,9 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                 ); put("replace", replace)
                 }) { answer ->
                     if (answer != null) {
-                        action.message = "Sent ${item.name} to $folder."
+                        // The path as typed can be a link that points elsewhere by now: the answer names
+                        // the folder the item was confirmed in.
+                        action.message = "Sent ${item.name} to ${sentFolder(answer, folder)}."
                         archive = null
                         replace = false
                     }

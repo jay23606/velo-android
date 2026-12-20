@@ -220,14 +220,12 @@ class RexFilesTest {
         assertTrue(docs.deleted.isEmpty())
     }
 
-    private fun open(catalog: String, safeFolder: Boolean = false) {
+    private fun open(catalog: String, safeFolder: Boolean = false, reply: String = """{"code":"ServerRefused"}""") {
         val state = UiState(
             status = "connected", session = "s", sessions = listOf(SessionInfo("s", "Project")),
             canUploadToShellFolder = safeFolder
         )
-        ShadowVeloCore.rexReply = { _, request ->
-            if (request.contains("catalog")) catalog else """{"code":"ServerRefused"}"""
-        }
+        ShadowVeloCore.rexReply = { _, request -> if (request.contains("catalog")) catalog else reply }
         compose.setContent {
             val conn = rememberFakeConnection(state)
             VeloTheme {
@@ -298,6 +296,24 @@ class RexFilesTest {
         waitFor("Destination: /tmp/notes.txt")
         compose.onNodeWithText("Send").assertIsEnabled()
         compose.onNodeWithText("guarantee a new name", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSentItemIsReportedInTheFolderTheServerConfirmedNotAsTyped() {
+        open("""{"send":true}""", safeFolder = true, reply = """{"status":"saved","path":"/real/dir/notes.txt"}""")
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        compose.onNode(hasSetTextAction()).performTextInput("/tmp/link")
+        waitFor("Destination: /tmp/link/notes.txt")
+        compose.onNodeWithText("Send").performClick()
+        waitFor("Sent notes.txt to /real/dir.")
+    }
+
+    @Test
+    fun aSentItemIsReportedInTheTypedFolderWhenTheAnswerNamesNoOther() {
+        assertEquals("/tmp/link", sentFolder("""{"status":"ok"}""", "/tmp/link"))
+        assertEquals("/tmp/link", sentFolder("not an answer", "/tmp/link"))
+        assertEquals("/", sentFolder("""{"status":"saved","path":"/notes.txt"}""", "/tmp/link"))
     }
 
     @Test
