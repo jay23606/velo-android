@@ -83,6 +83,8 @@ bash $scripts/api-shape-probe.sh preview <version> "${A[1]}" "${A[0]}" 47633 $ru
 REX_PROBE_FS=1 bash $scripts/api-shape-probe.sh preview <version> "${A[1]}" "${A[0]}" 47634 $run/evidence
 ```
 
+- `VELO_REVISION` names the revision Velo announces; the default is 37. Set it when
+  `protocol.api_revision` in `native/src/rex/protocol.zig` changes.
 - `REX_PROBE_FS=1` lets the server touch files inside its temporary HOME. Without it the file
   browser block does not exist.
 - Read `revision-sweep.json` first: for each revision it holds the block's field names, the
@@ -95,8 +97,11 @@ REX_PROBE_FS=1 bash $scripts/api-shape-probe.sh preview <version> "${A[1]}" "${A
 - `data.connect` issues a ticket for every block. An open stream is not proof of a terminal: audio,
   onboarding and tunnel blocks answer WELCOME and then close with "data provider unavailable".
   `ui` is the proof.
-- `com.superlogical.terminal.format` is refused with 409 on a block of another creator, at every
-  revision. A feature that reads the screen through it needs another path for such a block.
+- Every `com.superlogical.terminal` method is refused with 409 `conflict` on a block of another
+  creator, even one whose `ui` lists `terminal`: measured for `format`, `resize`, `title`, `write`
+  and `input` on the file browser block, at revisions 37 and 57. Input reaches such a block through
+  `block.event` (`key`, `paste`, `mouse`, `wheel`, `focus`). The API page names no other way to
+  size it.
 
 Velo's rule is in `docs/native-core.md`, "The announced control API revision": announce the
 highest revision a shipped feature uses and no higher, because a revision Velo announces but does
@@ -108,11 +113,13 @@ Run a compare-only pass of the extractor against the committed catalog. Read `re
 `tools/rex-icons/extract/README.md` first.
 
 ```sh
-W=~/yhzion/velo-wt/research-main-<date> bash $scripts/icons-probe.sh > $run/evidence/icons-probe.log 2>&1
+W=~/yhzion/velo-wt/research-main-<date> MAC=<mac-ssh-alias> bash $scripts/icons-probe.sh > $run/evidence/icons-probe.log 2>&1
 ```
 
 - The script runs the extractor for the installed app and the stable, preview and snapshot channels
-  with `--compare tools/rex-icons/snapshot`. It leaves the worktree unchanged.
+  with `--compare tools/rex-icons/snapshot`. It leaves the worktree unchanged. `MAC` is the SSH
+  alias of the Mac that has Xcode command-line tools. The repository names it only as
+  `<mac-ssh-alias>`; pass the real alias in the environment.
 - For a changed target, run the field-level diff in a second environment (CPython 3.13):
   `uv venv --python 3.13 $scratch/gen`, `uv pip install --python $scratch/gen/bin/python --no-build -r tools/rex-icons/requirements.txt`,
   then `generate.py diff snapshot $scratch/<target>` from `tools/rex-icons`.
