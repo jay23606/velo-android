@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.51.0 - 2026-12-20
+
 ### Added
 
 - Tab Full Screen hides the sidebar, rail and keyboard, and stays on across tabs and Tab Overview. Use the rail or spread four fingers to enter. The keyboard can be enabled in Settings.
