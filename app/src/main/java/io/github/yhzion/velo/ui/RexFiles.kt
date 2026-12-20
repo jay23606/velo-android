@@ -150,7 +150,7 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
             // Send waits for an item and a folder. The line names what is missing, both when both are, above the
             // field: with the keyboard open, that is the part of the dialog that stays in view.
             if (!reading) when {
-                item == null && folder.isEmpty() -> BlockNote("Choose a file or folder to send, and enter the remote folder.")
+                item == null && folder.isEmpty() -> BlockNote("Choose a file or folder, then enter the remote folder.")
                 item == null -> BlockNote("Choose a file or folder to send.")
                 folder.isEmpty() -> BlockNote("Enter the remote folder to send to.")
             }
