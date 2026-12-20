@@ -633,8 +633,8 @@ const Lead = struct {
     /// Names the lead in pending requests.
     serial: u64,
     seen: bool = true,
-    /// Its terminal was asked about on this control connection.
-    asked: bool = false,
+    /// While paused, the last caption stays visible but only a new view may restart reads.
+    reads: enum { due, asked, paused } = .due,
     title: ?[]u8 = null,
     program: []u8 = &.{},
     agent: ?[]const u8 = null, // static process identity
@@ -653,6 +653,15 @@ const Lead = struct {
     status: Refresh = .{},
     title_refresh: Refresh = .{},
     resume_refresh: Refresh = .{},
+
+    fn resetReads(lead: *Lead) void {
+        if (lead.reads == .asked) lead.reads = .due;
+        lead.last_resume_request = 0;
+        lead.process = .{};
+        lead.status = .{};
+        lead.title_refresh = .{};
+        lead.resume_refresh = .{};
+    }
 
     const Refresh = struct {
         inflight: bool = false,
@@ -4123,8 +4132,13 @@ pub const Core = struct {
         // A minimized terminal no tab draws: Rex's own with its row, or another creator's (#1220).
         if (!self.quit and self.ready) if (self.minimizedTerminal(block)) |hidden| {
             if (!self.entries.contains(block)) {
-                // A minimized block is one of the selected session's view.
-                if (self.selected) |session| self.createEntry(block, session, null, .minimized_preview, .of(hidden.asBlock()));
+                // A change may precede the view that describes the new instance. Keep the
+                // viewer attached, but wait for that view before opening its stream (#1234).
+                var caps: Caps = .of(hidden.asBlock());
+                if (self.stashed.get(block)) |row| if (row.reads == .paused) {
+                    caps.unavailable = true;
+                };
+                if (self.selected) |session| self.createEntry(block, session, null, .minimized_preview, caps);
             }
             if (self.entries.get(block)) |entry| if (entry.minimized_preview) {
                 entry.pane.attachSurface(win, w, h) catch {};
@@ -7010,11 +7024,7 @@ pub const Core = struct {
         for ([_]*std.StringHashMapUnmanaged(*Lead){ &self.leads, &self.stashed, &self.beside }) |map| {
             var leads = map.valueIterator();
             while (leads.next()) |l| {
-                l.*.asked = false;
-                l.*.process = .{};
-                l.*.status = .{};
-                l.*.title_refresh = .{};
-                l.*.resume_refresh = .{};
+                l.*.resetReads();
                 self.copyResumeRecord(&l.*.resume_record, .{});
             }
         }
@@ -8542,11 +8552,10 @@ pub const Core = struct {
                         entry.recovered = true;
                     };
                 }
-                // Stop background reads immediately. The next view recreates the row with a
-                // fresh serial even when the restart fits between two reads of the view.
+                // Stop reads now, even if no view ever shows the block as unavailable.
                 for ([_]*std.StringHashMapUnmanaged(*Lead){ &self.leads, &self.beside, &self.stashed }) |map| {
                     const lead = map.get(block) orelse continue;
-                    if (std.mem.eql(u8, lead.session, s)) self.destroyLead(map, lead);
+                    if (std.mem.eql(u8, lead.session, s)) self.pauseLead(lead);
                 }
                 if (mine) {
                     self.requestView();
@@ -10712,18 +10721,9 @@ pub const Core = struct {
         if (follow.view) |*view| for (view.windows) |*w| {
             const face = model.leadBlock(w);
             for (w.blocks) |*block| {
-                // Retire the old lead and its reads while unavailable. Recovery creates a new
-                // serial, so neither an event nor a late answer can refresh the wrong instance.
-                if (!block.shellApi() or block.unavailable != null) continue;
-                if (face != null and block == face.?) {
-                    const lead = self.leads.get(block.id) orelse self.createLead(&self.leads, follow.session, block.id) orelse continue;
-                    lead.seen = true;
-                    if (!lead.asked) self.requestLead(lead);
-                } else {
-                    const other = self.beside.get(block.id) orelse self.createLead(&self.beside, follow.session, block.id) orelse continue;
-                    other.seen = true;
-                    if (!other.asked) self.requestBeside(other);
-                }
+                if (!block.shellApi()) continue;
+                const map = if (face != null and block == face.?) &self.leads else &self.beside;
+                self.syncLead(map, follow.session, block, false);
             }
         };
         for ([_]*std.StringHashMapUnmanaged(*Lead){ &self.leads, &self.beside }) |map| {
@@ -10739,8 +10739,32 @@ pub const Core = struct {
         }
     }
 
-    /// A lead of `block` of `session` in `map` (`leads`, `stashed` or `beside`).
-    fn createLead(self: *Core, map: *std.StringHashMapUnmanaged(*Lead), session: []const u8, block: []const u8) ?*Lead {
+    /// Late answers must not reach the restarted program, but its tab or minimized row
+    /// keeps the last known caption until fresh answers arrive (#1234).
+    fn pauseLead(self: *Core, lead: *Lead) void {
+        if (lead.reads == .paused) return;
+        self.cancelResumeRead(lead.last_resume_request);
+        self.unawait(.{ .serial = lead.serial });
+        lead.serial = self.next_serial;
+        self.next_serial += 1;
+        lead.resetReads();
+        lead.reads = .paused;
+        // Keep the candidate's name, not the old instance's grant (#800).
+        if (lead.resume_record.eligible) self.setResumeRecord(lead.id, .{ .program = lead.resume_record.program });
+    }
+
+    fn syncLead(self: *Core, map: *std.StringHashMapUnmanaged(*Lead), session: []const u8, b: *const model.Block, reattached: bool) void {
+        const lead = map.get(b.id) orelse self.createLead(map, session, b) orelse return;
+        lead.seen = true;
+        if (b.unavailable != null) return self.pauseLead(lead);
+        if (!reattached and lead.reads == .asked) return;
+        lead.reads = .due;
+        if (map == &self.beside) self.requestBeside(lead) else self.requestLead(lead);
+    }
+
+    /// A lead of `b` of `session` in `map` (`leads`, `stashed` or `beside`).
+    fn createLead(self: *Core, map: *std.StringHashMapUnmanaged(*Lead), session: []const u8, b: *const model.Block) ?*Lead {
+        const block = b.id;
         const gpa = self.gpa;
         const lead = gpa.create(Lead) catch return null;
         const id = gpa.dupe(u8, block) catch {
@@ -10777,9 +10801,9 @@ pub const Core = struct {
             }
             // A minimized pane goes on saying what resumes (#800); nothing asks a block beside a lead.
             if (map == &self.stashed) self.copyResumeRecord(&lead.resume_record, entry.resume_record);
-            lead.asked = self.ready and !entry.recovered and !entry.unavailable and entry.program.len > 0;
-            // Outstanding pane requests still address the old serial after handover.
-            if (lead.asked) {
+            // Only a running shell can take over outstanding reads from the old serial.
+            if (self.ready and b.unavailable == null and !entry.recovered and !entry.unavailable and entry.program.len > 0) {
+                lead.reads = .asked;
                 if (full and self.pending.contains(entry.last_status_request)) self.requestLeadStatus(lead);
                 if (self.pending.contains(entry.last_process_request)) self.requestLeadProcess(lead);
                 if (map == &self.stashed and self.pending.contains(entry.last_resume_request)) self.requestLeadResume(lead);
@@ -10794,7 +10818,7 @@ pub const Core = struct {
             self.setText(&lead.cwd, was.cwd);
             lead.agent = was.agent;
             lead.process_glyph = was.process_glyph;
-            if (!full) lead.asked = was.asked and !was.process.inflight;
+            if (!full and was.reads == .asked and !was.process.inflight) lead.reads = .asked;
         }
         self.dirty = true;
         return lead;
@@ -10826,21 +10850,21 @@ pub const Core = struct {
 
     /// Ask what the lead's terminal runs, reports and is titled.
     fn requestLead(self: *Core, lead: *Lead) void {
-        if (!self.ready) return;
+        if (!self.ready or lead.reads == .paused) return;
         self.requestLeadProcess(lead);
         self.requestLeadStatus(lead);
         self.requestLeadTitle(lead);
         // A minimized pane's row is a pane's row, which says what resumes (#800); the row of a
         // followed session's tab is not.
         if (self.stashed.get(lead.id) == lead) self.requestLeadResume(lead);
-        lead.asked = true;
+        lead.reads = .asked;
     }
 
     /// Ask what a block beside a followed tab's lead runs (#226).
     fn requestBeside(self: *Core, other: *Lead) void {
-        if (!self.ready) return;
+        if (!self.ready or other.reads == .paused) return;
         self.requestLeadProcess(other);
-        other.asked = true;
+        other.reads = .asked;
     }
 
     fn requestLeadTitle(self: *Core, lead: *Lead) void {
@@ -10875,7 +10899,7 @@ pub const Core = struct {
 
     /// Ask for the minimized pane's resume candidates (#800).
     fn requestLeadResume(self: *Core, lead: *Lead) void {
-        if (!self.resume_records_offered or self.resume_pending) return;
+        if (!self.resume_records_offered or self.resume_pending or lead.reads == .paused) return;
         if (lead.resume_refresh.inflight) {
             lead.resume_refresh.again = true;
             return;
@@ -10900,6 +10924,7 @@ pub const Core = struct {
         if (!terminalEvent(payload)) return;
         if (self.leads.get(block)) |lead| return self.leadEvent(lead, payload);
         const other = self.beside.get(block) orelse return;
+        if (other.reads == .paused) return;
         if (std.mem.eql(u8, model.str(model.get(payload, "name")) orelse "", "process_changed")) self.requestLeadProcess(other);
     }
 
@@ -10907,6 +10932,7 @@ pub const Core = struct {
     /// selected, or a minimized pane of the selected one. A block beside a lead asks only
     /// when its process changes (`followedBlockEvent`); any other block costs no request.
     fn leadEvent(self: *Core, lead: *Lead, payload: json.Value) void {
+        if (lead.reads == .paused) return;
         const name = model.str(model.get(payload, "name")) orelse return;
         if (std.mem.eql(u8, name, "process_changed")) {
             self.requestLeadProcess(lead);
@@ -11003,12 +11029,9 @@ pub const Core = struct {
         while (it.next()) |l| l.*.seen = false;
         if (self.view) |view| for (view.windows) |w| for (w.hidden) |h| {
             // Only a terminal of Rex's own has a row: its methods say what it runs (#1220).
-            if (!h.shellApi() or h.unavailable != null) continue;
+            if (!h.shellApi()) continue;
             if (self.entries.get(h.id)) |entry| if (entry.seen) continue;
-            const lead = self.stashed.get(h.id) orelse self.createLead(&self.stashed, view.session, h.id) orelse continue;
-            lead.seen = true;
-            if (reattached) lead.asked = false;
-            if (!lead.asked) self.requestLead(lead);
+            self.syncLead(&self.stashed, view.session, &h.asBlock(), reattached);
         };
         sweep: while (true) {
             var rest = self.stashed.valueIterator();
@@ -11244,6 +11267,9 @@ pub const Core = struct {
         }
         const back = was_unavailable or entry.recovered;
         entry.recovered = false;
+        // The UI may not have seen an unavailable frame. Recheck the shown grid on
+        // the next online step; SizeRules coalesces a later fit of the same surface.
+        if (back and caps.shell and entry.size.shown) entry.size.ask_pending = true;
         if (entry.stream) |stream| {
             if (back) {
                 stream.stop();
@@ -11265,7 +11291,7 @@ pub const Core = struct {
             return (if (view) |v| hiddenOf(v, block) else null) orelse .{ .id = block, .layer = "", .terminal = true };
         const v = view orelse return null;
         const hidden = hiddenOf(v, block) orelse return null;
-        if (!hidden.terminal or (hidden.shellApi() and hidden.unavailable == null)) return null;
+        if (!hidden.terminal or hidden.shellApi()) return null;
         for (v.windows) |w| for (w.blocks) |b| if (std.mem.eql(u8, b.id, block)) return null;
         return hidden;
     }
