@@ -120,6 +120,14 @@ class TintTest {
                 need("focus ring", c.focus, c.glassSelected, TintMarkFloor)
                 need("switch thumb", c.switchKnob, c.accent, TintMarkFloor)
             }
+            if (name == "sidebar") {
+                need("shown tab outline", c.selectedEdge, c.surface, TintMarkFloor)
+                need("shown tab outline", c.selectedEdge, c.selected, TintMarkFloor)
+            }
+            if (name == "chrome") {
+                need("active rail outline", c.selectedEdge, c.surface, TintMarkFloor)
+                need("active rail outline", c.selectedEdge, c.glassSelected, TintMarkFloor)
+            }
         }
         colors.paneFocus.compositeOver(colors.backdrop.surface).let { over ->
             val ratio = contrast(over, colors.backdrop.surface)

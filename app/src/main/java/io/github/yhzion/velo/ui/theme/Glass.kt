@@ -58,9 +58,9 @@ import kotlin.math.roundToInt
 @Composable
 fun Modifier.glass(shape: Shape = Capsule, selected: Boolean = false): Modifier {
     val c = VeloTheme.surface
-    val edge = VeloTheme.sizes.edge
-    return if (selected) clip(shape).background(c.glassSelected).border(edge, c.selectedEdge, shape)
-    else glass(c, shape, edge)
+    val sizes = VeloTheme.sizes
+    return if (selected) clip(shape).background(c.glassSelected).border(sizes.selectionRing, c.selectedEdge, shape)
+    else glass(c, shape, sizes.edge)
 }
 
 /**
