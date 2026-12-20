@@ -613,6 +613,8 @@ const Follow = struct {
     want_revision: i64 = -1,
     inflight: bool = false,
     again: bool = false,
+    /// As for the selected session, availability changes are not ordered by view revision.
+    view_floor: u64 = 0,
     /// The view was asked for or brought on this control connection.
     asked: bool = false,
     /// The view is this connection's word: read on it. One held from the connection before
@@ -2092,6 +2094,9 @@ pub const Core = struct {
     want_revision: i64 = -1,
     view_inflight: bool = false,
     view_again: bool = false,
+    /// First request id that can confirm the latest block availability event (#1234).
+    /// The server can answer an earlier session.view after the event at the same revision.
+    view_floor: u64 = 0,
     /// The sessions the core does not show, by session id: every listed session but the
     /// selected one, also for a parked core, which shows none (#518).
     follows: std.StringHashMapUnmanaged(*Follow) = .empty,
@@ -7844,6 +7849,7 @@ pub const Core = struct {
                 self.view_inflight = false;
                 // A later answer than a late one it would bring (#613).
                 self.forgetLate(.view);
+                if (request_id < self.view_floor) return self.requestView();
                 if (err) |e| {
                     // A destroyed session is reported by its own event.
                     if (!std.mem.eql(u8, e.code, "session_not_found")) self.noteResponseError(e);
@@ -7856,7 +7862,7 @@ pub const Core = struct {
             // any update, an older view than the one held dropped. It clears no mark: a
             // request on its way now is another one, which waits for its own answer.
             .late_view => |gen| {
-                if (gen != self.select_gen or self.view == null or err != null) return;
+                if (gen != self.select_gen or self.view == null or err != null or request_id < self.view_floor) return;
                 // A request on its way was sent for the revisions known then: the view this
                 // installs asks it for nothing more (`installView`), a change after it does.
                 const again = self.view_again;
@@ -7867,7 +7873,7 @@ pub const Core = struct {
             // would have been, the view of the selected session too.
             .late_follow => |session| {
                 const follow = self.follows.get(session) orelse return;
-                if (err != null) return;
+                if (err != null or request_id < follow.view_floor) return;
                 _ = self.applyFollowView(follow, payload orelse .null);
                 if (self.adoptsFollowed(follow)) self.adopt();
             },
@@ -7895,6 +7901,7 @@ pub const Core = struct {
                 const follow = self.follows.get(session) orelse return;
                 follow.inflight = false;
                 self.forgetLate(.{ .follow = session });
+                if (request_id < follow.view_floor) return self.requestFollowView(follow);
                 // A failure is nothing the user did; a destroyed session is reported by
                 // its own event.
                 if (err == null) _ = self.applyFollowView(follow, payload orelse .null);
@@ -8558,8 +8565,12 @@ pub const Core = struct {
                     if (std.mem.eql(u8, lead.session, s)) self.pauseLead(lead);
                 }
                 if (mine) {
+                    self.view_floor = self.next_id;
                     self.requestView();
-                } else if (self.follows.get(s)) |follow| self.requestFollowView(follow);
+                } else if (self.follows.get(s)) |follow| {
+                    follow.view_floor = self.next_id;
+                    self.requestFollowView(follow);
+                }
             },
             // The server freed a block. One it kept for an undo sends this only at the end of
             // its hold (#631).
@@ -9816,6 +9827,7 @@ pub const Core = struct {
         self.unawait(.view);
         self.forgetLate(.view);
         self.view_again = false;
+        self.view_floor = 0;
         self.dropPicked();
         // Nor a pane that waits for a view of its float: one whose request is on its way stays noted.
         self.settleFloating();
@@ -10150,7 +10162,7 @@ pub const Core = struct {
             self.awaited.swapRemoveAt(i);
             lost = true;
             const held = self.pending.fetchRemove(wait.id) orelse continue;
-            if (self.giveUp(held.value, &said)) |late| self.keepLate(wait.id, late) else freePending(self.gpa, held.value);
+            if (self.giveUp(wait.id, held.value, &said)) |late| self.keepLate(wait.id, late) else freePending(self.gpa, held.value);
         }
         return lost;
     }
@@ -10195,11 +10207,17 @@ pub const Core = struct {
     /// `said`: the shown session was told of a loss in this turn. Returns what to keep under
     /// the request's id for its late answer (`keepLate`), which owns what `p` owned; with
     /// null `p` is freed.
-    fn giveUp(self: *Core, p: Pending, said: *bool) ?Pending {
+    fn giveUp(self: *Core, request_id: u64, p: Pending, said: *bool) ?Pending {
         switch (p) {
             .view => |gen| {
                 if (gen != self.select_gen) return null;
                 self.view_inflight = false;
+                // A coalesced availability event still needs its first post-event read.
+                // A late answer to the older request cannot satisfy it.
+                if (request_id < self.view_floor) {
+                    self.requestView();
+                    return null;
+                }
                 // A change it was to ask for once more is the next change's to ask (#600),
                 // or its late answer's: nothing of it waits for the next request's answer.
                 self.view_again = false;
@@ -10256,6 +10274,10 @@ pub const Core = struct {
                 follow.inflight = false;
                 // Not read on this connection after all: the next list asks again.
                 follow.asked = false;
+                if (request_id < follow.view_floor) {
+                    self.requestFollowView(follow);
+                    return null;
+                }
                 const behind = if (follow.view) |v| follow.want_revision > v.revision else follow.want_revision >= 0;
                 const again = follow.again;
                 follow.again = false;
