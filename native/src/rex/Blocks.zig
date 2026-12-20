@@ -252,19 +252,19 @@ pub const Book = struct {
             }
             if (eq(kind, "event_dropped")) {
                 const dropped = str(get(value, "block_id"));
+                const event_type = str(get(value, "event_type")) orelse "";
+                const event_name = str(get(value, "block_event_name")) orelse "";
                 if (run.block.len == 0) continue;
                 if (dropped) |block| {
                     if (block.len != 0) {
                         if (!eq(block, run.block)) continue;
-                        run.lostEvent(core);
+                        run.lostEvent(core, event_type);
                         continue;
                     }
                 }
                 if (event_session == null) continue;
-                const event_type = str(get(value, "event_type")) orelse "";
-                const event_name = str(get(value, "block_event_name")) orelse "";
                 if (!run.relevantDrop(event_type, event_name)) continue;
-                run.lostEvent(core);
+                run.lostEvent(core, event_type);
                 continue;
             }
             if (event_session == null or run.block.len == 0 or !eq(str(get(value, "block_id")), run.block)) continue;
@@ -350,7 +350,16 @@ pub const Book = struct {
             },
             .send => {
                 if (!upload.plainPath(req.path)) return error.BadPath;
-                if (!req.replace) return core.sendToFolder(session, req.path, req.name, archive, req.entries, req.size, &slot.stop);
+                if (!req.replace) {
+                    // This run owns the fs block the upload makes, as it owns every block it makes:
+                    // another client taking it ends the run and the upload with it, and the block stays.
+                    return core.sendToFolder(session, req.path, req.name, archive, req.entries, req.size, &slot.stop, .{
+                        .ctx = &run,
+                        .a = a,
+                        .owned = &run.created,
+                        .made = Run.made,
+                    }) catch |err| if (run.failure) |failed| failed else err;
+                }
                 try upload.checkArchive(archive, req.name, req.entries, req.size);
                 try run.transfer(a, req, archive, fd);
             },
@@ -391,9 +400,12 @@ fn receivePath(path: []const u8) bool {
 const Owner = enum { mine, other, unsaid };
 
 fn ownerOf(value: Value, field: []const u8, client: []const u8) Owner {
-    const owner = str(get(value, field)) orelse return .unsaid;
-    if (owner.len == 0) return .unsaid;
-    return if (eq(owner, client)) .mine else .other;
+    const owner = get(value, field) orelse return .unsaid;
+    // Null and an empty name say nothing. Anything that is not a name is not this client.
+    if (owner == .null) return .unsaid;
+    const name = str(owner) orelse return .other;
+    if (name.len == 0) return .unsaid;
+    return if (eq(name, client)) .mine else .other;
 }
 
 fn listenInfoOk(answer: Value, expected: []const u8, client_id: []const u8) bool {
@@ -453,17 +465,21 @@ const Run = struct {
         };
     }
 
-    fn lostEvent(self: *Run, core: *Core) void {
+    /// The server dropped an event of this run's block. A dropped report of an owner change, or
+    /// one that does not say of what, leaves the owner unknown: the block is no longer this run's
+    /// to close. Any other dropped event says nothing of the owner, and the block stays this run's.
+    fn lostEvent(self: *Run, core: *Core, event_type: []const u8) void {
         if (self.action == .guide) {
             self.refresh = true;
             core.lock.signal();
         } else if (self.sensitive()) {
+            if (event_type.len == 0 or eq(event_type, "block_owner_changed")) self.created = false;
             self.fail(error.EventsLost);
         }
     }
 
     fn fail(self: *Run, err: anyerror) void {
-        if (err == error.NotOwner or err == error.EventsLost) self.created = false;
+        if (err == error.NotOwner) self.created = false;
         if (self.failure == null) self.failure = err;
         self.slot.stop = true;
         self.core.lock.signal();
@@ -509,6 +525,15 @@ const Run = struct {
         if (self.block.len == 0) return error.BadAnswer;
         self.created = true;
         try self.check();
+    }
+
+    /// Told by an upload of the fs block it made for this run. The run holds that block as one
+    /// it created: another client taking it ends the run and the upload with it, and the block stays.
+    fn made(ctx: *anyopaque, a: Allocator, block: []const u8) Allocator.Error!void {
+        const self: *Run = @ptrCast(@alignCast(ctx));
+        self.block = try a.dupe(u8, block);
+        self.created = true;
+        self.verifyOwner(a) catch |err| if (err == error.NotOwner) self.fail(err);
     }
 
     fn methodCall(self: *Run, a: Allocator, method: []const u8, args: anytype) !Value {
@@ -786,6 +811,18 @@ const Run = struct {
         };
     }
 
+    /// The first audio status that is not ready. False while the device is still starting within
+    /// its time: the status is asked for again. Any other refusal stands, and another client named
+    /// as the source leaves the block it made with that client, as a loss heard of later does.
+    fn firstStatus(self: *Run, status: Value, expired: bool) !bool {
+        self.checkAudio(status, false) catch |err| {
+            if (err == error.Starting and !expired) return false;
+            if (err == error.NotOwner) self.fail(err);
+            return err;
+        };
+        return true;
+    }
+
     fn stream(self: *Run, a: Allocator) !void {
         const core = self.core;
         const mic = self.action == .microphone;
@@ -800,15 +837,11 @@ const Run = struct {
             var turn: std.heap.ArenaAllocator = .init(core.gpa);
             defer turn.deinit();
             const status = try self.methodCall(turn.allocator(), prefix ++ "audio.status", struct {}{});
-            self.checkAudio(status, false) catch |err| {
-                if (err != error.Starting or ds.nowMs(core.io) >= deadline) return err;
-                core.lock.unlock();
-                std.Io.sleep(core.io, .fromMilliseconds(150), .awake) catch {};
-                core.lock.lock();
-                try self.check();
-                continue;
-            };
-            break;
+            if (try self.firstStatus(status, ds.nowMs(core.io) >= deadline)) break;
+            core.lock.unlock();
+            std.Io.sleep(core.io, .fromMilliseconds(150), .awake) catch {};
+            core.lock.lock();
+            try self.check();
         }
         const sub: []const u8 = if (mic) "rex.data.audio.microphone.pcm16k.v1" else "rex.data.audio.speaker.pcm48k.stereo.v1";
         const issued = try self.ticket(a, "audio", sub);
@@ -1223,6 +1256,33 @@ test "Rex Blocks: audio rejects missing owner, readiness or stream and stops on 
     , .{});
     b2.event(&core, "s", "block_event", no_payload);
     try testing.expect(s2.stop);
+    // The first status naming another client as the source ends the run there, and the block it
+    // made stays with that client. Any other refusal leaves the block this run's to close.
+    for ([_][]const u8{
+        "{\"flavor\":\"microphone\",\"ready\":true,\"source\":{\"client_id\":\"client:b\",\"streaming\":true}}",
+        "{\"flavor\":\"microphone\",\"ready\":false,\"source\":{\"client_id\":\"client:a\"}}",
+    }, [_]bool{ false, true }) |text, ours| {
+        var b3 = Book{};
+        const s3 = b3.find(b3.begin()).?;
+        var r3 = Run{ .core = &core, .slot = s3, .session = "s", .block = "b", .action = .microphone, .link = b3.link, .created = true };
+        s3.run = &r3;
+        try testing.expectError(if (ours) error.NoDevice else error.NotOwner, r3.firstStatus(try std.json.parseFromSliceLeaky(Value, a, text, .{}), false));
+        if (ours) {
+            try testing.expect(!s3.stop and r3.created);
+        } else {
+            try testing.expect(s3.stop and !r3.created);
+            try testing.expectEqual(@as(?anyerror, error.NotOwner), r3.failure);
+        }
+    }
+    var b4 = Book{};
+    const s4 = b4.find(b4.begin()).?;
+    var r4 = Run{ .core = &core, .slot = s4, .session = "s", .block = "b", .action = .microphone, .link = b4.link, .created = true };
+    s4.run = &r4;
+    const starting_status = try std.json.parseFromSliceLeaky(Value, a, "{\"flavor\":\"microphone\",\"ready\":false,\"source\":{\"client_id\":\"client:a\"},\"problems\":[{\"code\":\"starting\"}]}", .{});
+    // Still starting within its time: asked again, and the run goes on.
+    const again = try r4.firstStatus(starting_status, false);
+    try testing.expect(again == false and !s4.stop and r4.created);
+    try testing.expectError(error.Starting, r4.firstStatus(starting_status, true));
 }
 
 test "Rex Blocks: a service this run made is closed unless another client owns it" {
@@ -1247,6 +1307,8 @@ test "Rex Blocks: a service this run made is closed unless another client owns i
         .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:a\",\"availability\":{\"state\":\"unavailable\"}}", .err = error.Unavailable, .created = true },
         // Another client's: never closed by this run.
         .{ .listed = "{\"block_id\":\"b\",\"owner\":\"client:b\",\"placement\":\"detached\"}", .err = error.NotOwner, .created = false },
+        // An owner that is not a name is not this client's.
+        .{ .listed = "{\"block_id\":\"b\",\"owner\":7}", .err = error.NotOwner, .created = false },
     }) |case| {
         run.created = true;
         const outcome: ?anyerror = if (run.checkListed(try std.json.parseFromSliceLeaky(Value, a, case.listed, .{}))) null else |err| err;
@@ -1259,6 +1321,7 @@ test "Rex Blocks: a service this run made is closed unless another client owns i
         .{ .info = "{\"last_owner\":\"client:a\"}", .ours = true },
         .{ .info = "{\"last_owner\":\"client:b\"}", .ours = false },
         .{ .info = "{\"last_owner\":null}", .ours = true },
+        .{ .info = "{\"last_owner\":\"\"}", .ours = true },
         .{ .info = "{}", .ours = true },
     }) |case| {
         run.created = true;
@@ -1294,12 +1357,28 @@ test "Rex Blocks: transfer ownership loss aborts active stream and stops closing
     const slot = book.find(id).?;
     var run = Run{ .core = &core, .slot = slot, .session = "s", .block = "b", .action = .send, .ready = true, .link = book.link, .created = true };
     slot.run = &run;
+    // A dropped progress event says nothing of the owner: the run ends, and the block it made is
+    // still its own to close.
     book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a,
         \\{"event_type":"block_event","session_id":"s","block_id":"b","block_event_name":"progress"}
     , .{}));
-    try testing.expect(slot.stop and !run.created);
+    try testing.expect(slot.stop and run.created);
     try testing.expectEqual(@as(?anyerror, error.EventsLost), run.failure);
     try testing.expect(!Run.active(&run));
+    // A dropped report of an owner change leaves the owner unknown, and so does a drop that does
+    // not say of what: the block is no longer this run's to close.
+    for ([_][]const u8{
+        "{\"event_type\":\"block_owner_changed\",\"session_id\":\"s\",\"block_id\":\"b\"}",
+        "{\"session_id\":\"s\",\"block_id\":\"b\"}",
+    }) |text| {
+        var lost_book = Book{};
+        const lost_slot = lost_book.find(lost_book.begin()).?;
+        var lost = Run{ .core = &core, .slot = lost_slot, .session = "s", .block = "b", .action = .listen, .ready = true, .link = lost_book.link, .created = true };
+        lost_slot.run = &lost;
+        lost_book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a, text, .{}));
+        try testing.expect(lost_slot.stop and !lost.created);
+        try testing.expectEqual(@as(?anyerror, error.EventsLost), lost.failure);
+    }
 }
 
 test "Rex Blocks: dropped events use payload session and ignore unrelated drops" {
@@ -1330,13 +1409,13 @@ test "Rex Blocks: dropped events use payload session and ignore unrelated drops"
     , .{}));
     try testing.expect(guide.refresh and !guide_slot.stop);
 
-    const Case = struct { action: Action, event_type: []const u8, name: []const u8 };
+    const Case = struct { action: Action, event_type: []const u8, name: []const u8, created: bool };
     for ([_]Case{
-        .{ .action = .microphone, .event_type = "block_event", .name = "status_changed" },
-        .{ .action = .speaker, .event_type = "block_event", .name = "status_changed" },
-        .{ .action = .listen, .event_type = "block_event", .name = "connection_requested" },
-        .{ .action = .send, .event_type = "block_event", .name = "progress" },
-        .{ .action = .receive, .event_type = "block_owner_changed", .name = "" },
+        .{ .action = .microphone, .event_type = "block_event", .name = "status_changed", .created = true },
+        .{ .action = .speaker, .event_type = "block_event", .name = "status_changed", .created = true },
+        .{ .action = .listen, .event_type = "block_event", .name = "connection_requested", .created = true },
+        .{ .action = .send, .event_type = "block_event", .name = "progress", .created = true },
+        .{ .action = .receive, .event_type = "block_owner_changed", .name = "", .created = false },
     }) |case| {
         var book = Book{};
         const id = book.begin();
@@ -1352,7 +1431,7 @@ test "Rex Blocks: dropped events use payload session and ignore unrelated drops"
         try testing.expect(!slot.stop and run.created);
         const dropped = try std.fmt.allocPrint(a, "{{\"event_type\":\"{s}\",\"session_id\":\"s\",\"block_event_name\":\"{s}\"}}", .{ case.event_type, case.name });
         book.event(&core, null, "event_dropped", try std.json.parseFromSliceLeaky(Value, a, dropped, .{}));
-        try testing.expect(slot.stop and !run.created);
+        try testing.expect(slot.stop and run.created == case.created);
         try testing.expectEqual(@as(?anyerror, error.EventsLost), run.failure);
         try testing.expect(!Run.active(&run));
     }

@@ -26808,7 +26808,18 @@ fn shellAnswerHelper(core: *Core, block: []const u8, op: []const u8, line: []con
 /// The fs block is made, and its `upload_begin` answered with a ticket for `path`: the stage
 /// the core asked for, unless a test names another place.
 fn shellAnswerBegin(core: *Core, path: ?[]const u8) !void {
+    try shellAnswerFsBlock(core);
+    try shellAnswerTicket(core, path);
+}
+
+/// The server makes the fs block.
+fn shellAnswerFsBlock(core: *Core) !void {
     try shellStep(core, protocol.methods.newBlock, "\"com.superlogical.fs.fs\"", "{\"block_id\":\"block:f1\",\"revision\":1}");
+}
+
+/// The fs block's `upload_begin` answered with a ticket for `path`: the stage the core asked
+/// for, unless a test names another place.
+fn shellAnswerTicket(core: *Core, path: ?[]const u8) !void {
     const id = try waitAsk(core, protocol.methods.fsUploadBegin);
     const asked = try lastQueued(core, protocol.methods.fsUploadBegin);
     defer testing.allocator.free(asked);
@@ -26992,8 +27003,35 @@ const FolderWorker = struct {
     fn run(w: *FolderWorker, core: *Core) void {
         core.lock.lock();
         defer core.lock.unlock();
-        w.answer = core.sendToFolder("session:a", w.folder, shell_name, w.archive, 1, shell_bytes.len, &w.stop) catch |err| blk: {
+        w.answer = core.sendToFolder("session:a", w.folder, shell_name, w.archive, 1, shell_bytes.len, &w.stop, null) catch |err| blk: {
             w.failure = err;
+            break :blk null;
+        };
+    }
+};
+
+/// A folder send whose run owns the fs block: told of the block when it is made, and asked
+/// whether the run still holds it.
+const OwnedFolderWorker = struct {
+    base: FolderWorker,
+    /// The block the upload said it made, as copied for the run.
+    made: ?[]u8 = null,
+    owned: bool = false,
+
+    fn told(ctx: *anyopaque, a: std.mem.Allocator, block: []const u8) std.mem.Allocator.Error!void {
+        const w: *OwnedFolderWorker = @ptrCast(@alignCast(ctx));
+        w.made = try a.dupe(u8, block);
+        w.owned = true;
+    }
+
+    fn run(w: *OwnedFolderWorker, core: *Core) void {
+        core.lock.lock();
+        defer core.lock.unlock();
+        defer if (w.made) |made| testing.allocator.free(made);
+        w.base.answer = core.sendToFolder("session:a", w.base.folder, shell_name, w.base.archive, 1, shell_bytes.len, &w.base.stop, .{
+            .ctx = w, .a = testing.allocator, .owned = &w.owned, .made = told,
+        }) catch |err| blk: {
+            w.base.failure = err;
             break :blk null;
         };
     }
@@ -27071,6 +27109,100 @@ test "send to folder: an item confirmed outside the measured folder is not vouch
     try testing.expectEqual(@as(?anyerror, error.Unconfirmed), worker.failure);
     try testing.expectEqual(@as(?[]u8, null), worker.answer);
     try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+}
+
+test "send to folder: the run's fs block is the run's to close, and another client holding it ends the upload" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+
+    // Kept by its run through the publish: the upload is told of the block once and asks
+    // nothing of it.
+    var kept: OwnedFolderWorker = .{ .base = .{ .archive = archive, .folder = "/home/me/proj" } };
+    const first = try std.Thread.spawn(.{}, OwnedFolderWorker.run, .{ &kept, core });
+    {
+        defer first.join();
+        try folderThroughTar(core, &fake, "/home/me/proj", shell_cwd);
+        try testing.expectEqualStrings("block:f1", kept.made orelse return error.NotTold);
+        try testing.expect(kept.owned);
+        const published = try shellPublished();
+        defer gpa.free(published);
+        try shellAnswerHelper(core, "block:h2", "\"publish\"", published);
+    }
+    try testing.expectEqual(@as(?anyerror, null), kept.base.failure);
+    const kept_answer = kept.base.answer orelse return error.NoAnswer;
+    defer gpa.free(kept_answer);
+    try testing.expectEqualStrings("{\"status\":\"saved\",\"path\":\"" ++ shell_path ++ "\"}", kept_answer);
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:f1\""));
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+    try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
+    const uploads_before = fake.uploadCount();
+
+    // Held by another client while the tar waits for its ticket: the upload ends, asks nothing
+    // of the block and sends no tar, and its stage is cleaned.
+    var taken: OwnedFolderWorker = .{ .base = .{ .archive = archive, .folder = "/home/me/proj" } };
+    const second = try std.Thread.spawn(.{}, OwnedFolderWorker.run, .{ &taken, core });
+    {
+        defer second.join();
+        const measured = try std.fmt.allocPrint(gpa, "{{\"status\": \"ok\", \"path\": \"{s}\"}}", .{shell_cwd});
+        defer gpa.free(measured);
+        const line = try shellLine(gpa, measured);
+        defer gpa.free(line);
+        try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
+        try shellAnswerFsBlock(core);
+        for (0..400) |_| {
+            if (taken.made != null) break;
+            try std.Io.sleep(testing.io, .fromMilliseconds(5), .awake);
+        } else return error.NotTold;
+        taken.owned = false;
+        try shellAnswerTicket(core, null);
+        const cleaned = try shellLine(gpa, "{\"status\": \"ok\"}");
+        defer gpa.free(cleaned);
+        try shellAnswerHelper(core, "block:h3", "\"clean\"", cleaned);
+    }
+    try testing.expectEqual(@as(?anyerror, error.Canceled), taken.base.failure);
+    try testing.expectEqual(@as(?[]u8, null), taken.base.answer);
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:f1\""));
+    try testing.expectEqual(uploads_before, fake.uploadCount());
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.newBlock, "\"clean\""));
+    try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
+    try testing.expectEqual(@as(usize, 0), recorder.errorCount());
+}
+
+test "shell upload: a name that cannot make a path in the shell's directory refuses before the stage is made" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: ShellWorker = undefined;
+    const started = try shellStart(&worker, core, archive);
+    {
+        defer started.thread.join();
+        const long = try gpa.alloc(u8, 4090);
+        defer gpa.free(long);
+        @memset(long, 'a');
+        long[0] = '/';
+        const process = try std.fmt.allocPrint(gpa, "{{\"last_exit\":null,\"child\":{{\"pid\":7,\"name\":\"bash\",\"cwd\":\"{s}\"}},\"foreground\":{{\"pid\":7,\"name\":\"bash\",\"cwd\":\"{s}\"}},\"home\":\"/home/me\"}}", .{ long, long });
+        defer gpa.free(process);
+        try shellAnswerTarget(core, process);
+    }
+    const answer_text = worker.answer orelse return error.NoAnswer;
+    defer gpa.free(answer_text);
+    try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"BadFileName\"}", answer_text);
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.newBlock, "\"mkdir\""));
 }
 
 test "shell upload: a name that is taken publishes nothing, types nothing, and says FileExists" {
@@ -28815,6 +28947,8 @@ test "Rex Blocks: isolated server opens a browser, transfers an archive, shares 
     const send = try std.json.Stringify.valueAlloc(gpa, .{ .action = "send", .path = folder, .name = "report.txt", .entries = 1, .size = 13 }, .{});
     defer gpa.free(send);
     gpa.free(try live.once(send, tar, -1));
+    // The run owns the fs block of that send, and closes it when the send ends.
+    try testing.expect(try live.find(&desk, protocol.fs_flavor) == null);
     try testing.expectError(error.FileExists, live.once(send, tar, -1));
 
     const replacement = "updated bytes";

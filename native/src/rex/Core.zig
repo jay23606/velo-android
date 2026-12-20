@@ -1372,6 +1372,16 @@ const Composer = struct {
     }
 };
 
+/// The block run a folder send is part of. The run owns the fs block the upload makes: it is
+/// told of the block when it is made (`made`, which copies into `a`), the upload ends while the
+/// run no longer holds it (`owned`), and the run closes the block itself.
+pub const UploadOwner = struct {
+    ctx: *anyopaque,
+    a: Allocator,
+    owned: *const bool,
+    made: *const fn (ctx: *anyopaque, a: Allocator, block: []const u8) Allocator.Error!void,
+};
+
 /// One upload to the folder of a shell's terminal, on its worker's stack while it runs
 /// (`Core.shellUpload`). The app's cancel reaches it under Core.lock (`stop`); no pointer
 /// to it is kept once the call ends. Its blocks' ids are owned.
@@ -1387,6 +1397,9 @@ const ShellUploadOp = struct {
     /// The Files dialog targets a folder directly, not a terminal's foreground process.
     folder: ?[]const u8 = null,
     canceled: ?*const bool = null,
+    /// The run that owns the fs block of a folder send, from the moment it was told of it.
+    owner: ?UploadOwner = null,
+    bound: bool = false,
     /// Set by `shellUploadCancel`: the asks in flight end at once, and the tar stops.
     stop: bool = false,
     stage_name: [shell_upload.stage_prefix.len + shell_upload.hex_len]u8 = undefined,
@@ -1413,6 +1426,8 @@ const ShellUploadOp = struct {
     fn checkTarget(op: *const ShellUploadOp) error{ Canceled, TargetChanged }!void {
         if (op.stopped()) return error.Canceled;
         if (!op.onLink()) return error.TargetChanged;
+        // Another client holds the fs block this upload's run made: the run says why.
+        if (op.bound and !op.owner.?.owned.*) return error.Canceled;
         if (op.folder != null) {
             if (op.generation != op.core.services.scope or !op.core.isSelected(op.session)) return error.TargetChanged;
         } else if (op.generation != op.core.composerGeneration(op.session, op.block)) return error.TargetChanged;
@@ -5839,12 +5854,14 @@ pub const Core = struct {
         return self.shellRun(&op, session, block, name, archive, entries, size) catch |err| self.shellRefusal(err);
     }
 
-    /// The same Linux no-replace staging as shellUpload, without typing into a pane.
-    pub fn sendToFolder(self: *Core, session: []const u8, folder: []const u8, name: []const u8, archive: []const u8, entries: usize, size: usize, stop: *const bool) ![]u8 {
+    /// The same Linux no-replace staging as shellUpload, without typing into a pane. `owner` is
+    /// the block run the send is part of: it owns the fs block the staging makes and closes it.
+    /// Null leaves the block to this call, as for a send with no run.
+    pub fn sendToFolder(self: *Core, session: []const u8, folder: []const u8, name: []const u8, archive: []const u8, entries: usize, size: usize, stop: *const bool, owner: ?UploadOwner) ![]u8 {
         if (!self.can_upload_to_shell_folder) return error.Unsupported;
         if (self.shell_upload != null or self.composer != null) return error.Busy;
         try shell_upload.checkArchive(archive, name, entries, size);
-        var op = ShellUploadOp{ .core = self, .session = session, .block = "", .generation = self.services.scope, .folder = folder, .canceled = stop, .link_epoch = self.epoch };
+        var op = ShellUploadOp{ .core = self, .session = session, .block = "", .generation = self.services.scope, .folder = folder, .canceled = stop, .link_epoch = self.epoch, .owner = owner };
         op.prepare(self);
         defer op.finish(self);
         return (try self.shellRun(&op, session, "", name, archive, entries, size)) orelse error.Unconfirmed;
@@ -6052,6 +6069,8 @@ pub const Core = struct {
         try op.checkTarget();
         var path_buf: [std.fs.max_path_bytes + 256]u8 = undefined;
         op.cwd = try self.gpa.dupe(u8, first.cwd);
+        // A name that cannot make a path there refuses before anything is made in the directory.
+        if (!shell_upload.plainPath(try shell_upload.publishedPath(&path_buf, first.cwd, name))) return error.BadFileName;
         // The stage: private, marked as this upload's, made by the helper in that directory.
         // Asked for before it is made, so a helper that does not answer leaves it to tidy.
         op.stage_made = true;
@@ -6064,7 +6083,6 @@ pub const Core = struct {
             // names the same directory another way, and the publish answer is compared with
             // the name the helper measured.
             .ok => |found| if (op.folder != null) if (found) |cwd| {
-                if (!shell_upload.plainPath(cwd)) return error.BadAnswer;
                 const confirmed = try self.gpa.dupe(u8, cwd);
                 self.gpa.free(op.cwd.?);
                 op.cwd = confirmed;
@@ -6083,11 +6101,18 @@ pub const Core = struct {
         const published = try shell_upload.publishedPath(&path_buf, first.cwd, name);
         if (!shell_upload.plainPath(published)) return error.BadFileName;
 
-        // The fs block, and its ticket for exactly the stage.
+        // The fs block, and its ticket for exactly the stage. A folder send's run is told of the
+        // block and closes it with the run; an upload with no run remembers its own.
         try op.checkTarget();
         try self.askBlockUpload(&asked, session, try protocol.newFsBlock(self.gpa, session, first.cwd), op, ticket_wait_ms);
         const fs_block = (try shellMadeBlock(&asked, a)) orelse return error.Unsupported;
-        op.remember(self.gpa, fs_block) catch |err| {
+        if (op.owner) |owner| {
+            owner.made(owner.ctx, owner.a, fs_block) catch |err| {
+                self.shellClose(&asked, op, session, fs_block) catch {};
+                return err;
+            };
+            op.bound = true;
+        } else op.remember(self.gpa, fs_block) catch |err| {
             self.shellClose(&asked, op, session, fs_block) catch {};
             return err;
         };
