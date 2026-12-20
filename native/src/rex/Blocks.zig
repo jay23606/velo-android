@@ -1797,4 +1797,12 @@ test "Rex Blocks: an archive is whole only with a header for every entry, its co
     try testing.expect(pieced.whole(512 + 1024 + 12 + 1024, 1, 0));
     Stream.go(&pieced, &.{"w"});
     try testing.expect(!pieced.whole(512 + 1024 + 13 + 1024, 1, 0));
+    // The end in pieces shorter than itself, with a header before it: one byte of what came before is still
+    // in front of the end, until the last piece has pushed it out.
+    const third: [341]u8 = @splat(0);
+    var thirds = Run.File{ .fd = -1 };
+    Stream.go(&thirds, &.{ &header, &third, &third, &third });
+    try testing.expect(!thirds.whole(512 + 1024, 1, 0));
+    Stream.go(&thirds, &.{"\x00"});
+    try testing.expect(thirds.whole(512 + 1025, 1, 0));
 }
