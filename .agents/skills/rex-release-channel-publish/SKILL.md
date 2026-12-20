@@ -21,4 +21,5 @@ Do not follow the old procedure in this skill. The current repository differs fr
 - Each release has three assets: the arm64-v8a APK, its `.sha256`, and `velo-update.json`.
 - The repository is public, and app updates read the public release feed; the old "private repository 404" premise no longer applies.
 - `VERSION` and `CHANGELOG.md` are prepared in a reviewed pull request merged to `main`.
-- The installed package is `io.github.yhzion.velo` (debug builds use `io.github.yhzion.velo.dev`), not `io.rexdesk.fold`. Discover the Fold8 serial with `adb devices`; the old fixed serial no longer applies.
+- Release and default debug builds both use `io.github.yhzion.velo`. The debug build has no `applicationIdSuffix` in `app/build.gradle.kts`. `.dev` requires an explicitly isolated build, as in `velo-debug-apk-on-velvet`.
+- Check the target serial, package and signer before an authorized install. A debug key cannot update the official release with `install -r`. On a signature mismatch, stop. Never uninstall the user's app or clear its data to force an install. Discover the Fold8 serial with `adb devices`; the old fixed serial no longer applies.

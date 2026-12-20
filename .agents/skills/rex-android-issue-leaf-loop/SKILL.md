@@ -1,6 +1,6 @@
 ---
 name: rex-android-issue-leaf-loop
-description: "RETIRED redirect: the predecessor-repo issue-to-PR loop is replaced by velo-android-local-gates-and-pr, the Velo campaign skills, and the workpool review contract"
+description: "RETIRED redirect: use velo-android-local-gates-and-pr for individual PRs and velo-epic-rally-campaign-infra for epic and follow-up rallies."
 ---
 
 # Retired: predecessor-repo issue loop
@@ -12,7 +12,7 @@ Current repository: `~/yhzion/velo-android` (public `yhzion/velo-android`), pack
 ## Current owners
 
 - Issue intake, worktrees, local unit and Zig gates, changelog gate, commits and pull-request conventions: `velo-android-local-gates-and-pr`.
-- Wave/leaf campaign orchestration, controller dispatch, gates, reviews and shipping: `velo-followup-rally-review-loop` and `velo-epic-rally-campaign-infra`, following `~/yhzion/velo-campaign-629/open-issues/HANDBOOK.md`.
+- Epic and follow-up rallies, controller dispatch, gates, reviews and shipping: `velo-epic-rally-campaign-infra`, following `~/yhzion/velo-campaign-629/open-issues/HANDBOOK.md`.
 - Review dispatch (since 2026-12-13): the controller dispatches one review as one workpool item per `~/yhzion/velo-campaign-629/reviews/REVIEW-WORKPOOL.md`; `reviews/bin/mk-prompt.sh` and `reviews/bin/rules.md` build the prompt. The review's last line must be exactly `판정: 통과` or `판정: 수정 필요`. Default reviewer kind: `bunker-fast-scout`; pinned PR-round reviewer: `velo-bf-reviewer`. Active project agents live in `.omp/agents/` (`bunker-fast-builder`, `bunker-fast-scout`, `velo-bf-reviewer`, `velo-ds-builder`); global `visual-qc-reviewer` lives in `~/.omp/agent/agents/visual-qc-reviewer.md`. `astra-code-reviewer` is archived under `~/.omp/agent/agents-archive-20261213/` and is not active.
 - Parallel small-fix waves: `velo-android-parallel-fix-wave-to-prs`.
 - Mutation evidence for new or changed tests: `velo-android-kotlin-mutation-proofs`.
