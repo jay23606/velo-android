@@ -1,6 +1,6 @@
 ---
 name: velo-epic-rally-campaign-infra
-description: "Plan or run a Velo Android epic or follow-up rally as the campaign controller. Select the ledger, assign leaves, verify gates and dispatch independent reviews. Stop at the requested stage; shipping requires explicit authorization."
+description: "Plan or run a Velo Android epic or follow-up rally, or show the velotop status board. Select the ledger, assign leaves, verify gates and dispatch independent reviews. Stop at the requested stage; shipping requires explicit authorization."
 x-omp-provenance:
   generator: learn
   created: 2026-12-10T05:39:19.151Z
@@ -26,7 +26,7 @@ Use the existing campaign at `~/yhzion/velo-campaign-629`. Paths below are relat
 
 **Execution:** identify the last authorized stage for each leaf. A local build stops before push. A PR-only request stops at handover. A review-only request ends with the verdict, not a fix dispatch. Write those limits into each brief. Only the controller can ship, and only with explicit permission covering the merge, issue closure, comments and cleanup. A passing review does not grant it. Device access and publication require separate requests.
 
-For independent PRs outside a campaign use `velo-android-parallel-fix-wave-to-prs`. For status only use `zcode-velo-epic-status-audit`. Independent review and builder fixes remain separate roles: `velo-campaign-leaf-readonly-review` and `velo-campaign-review-fix-round`.
+For independent PRs outside a campaign use `velo-android-parallel-fix-wave-to-prs`. For a status report use `zcode-velo-epic-status-audit`. To show the dashboard, use only **Velotop status board** below. Independent review and builder fixes remain separate roles: `velo-campaign-leaf-readonly-review` and `velo-campaign-review-fix-round`.
 
 ## Prepare the leaves
 
@@ -56,6 +56,23 @@ For independent PRs outside a campaign use `velo-android-parallel-fix-wave-to-pr
 ## Release handoff
 
 Shipping a leaf is not a release. For an explicitly requested Edge release, promotion or direct stable release, use `velo-android-release` and `docs/releasing.md`. Its **Emulator smoke** section owns saved-port discovery and ADB reversal; never reuse a historical port.
+
+## Velotop status board
+
+Open a board only on request. This does not start a campaign, change a ledger or authorize shipping. Choose the wrapper for the requested scope:
+
+- All sessions: `~/yhzion/velo-android-status-all/run.sh` runs `~/yhzion/velo-board/board.py --all`.
+- One epic: `~/yhzion/velo-android-status/run.sh` runs the same board with `--dir .` in its status directory.
+
+Verify the wrapper and its status directory first. The board reads `status.env` (`LEDGER`, `RELEASE_RUN`, `RELEASE_TAG`, `REX_SESSION`, `AGENT_PREFIX`), `steps.json` or `stages.json` for steps, and `progress.md` or the ledger for the log. The pane widget needs a live `REX_SESSION`. Do not repoint another session's board.
+
+Set `RUN` to the wrapper's absolute path. Confirm the intended Rex session and anchor block, then open a pane without taking focus:
+
+```sh
+rex split -s "$REX_SESSION" -b "$REX_BLOCK" --split=right --label velotop --focus=false --json -- bash "$RUN"
+```
+
+Record the returned block ID as `WATCH_BLOCK=<id>` in the board's `watch-block` file. `r` refreshes the board, `t` changes the timeline range and `q` quits the current process. Both wrappers restart it after three seconds.
 
 ## Campaign pitfalls
 

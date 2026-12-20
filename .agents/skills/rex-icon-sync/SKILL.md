@@ -1,14 +1,17 @@
 ---
 name: rex-icon-sync
-description: Update Velo Android's program icon catalog on request, including “sync Rex icons” or “Rex 아이콘 동기화”. Compare the installed Mac app or a requested Rex channel and open a pull request for a verified change. For program tiles only.
+description: "Update Velo Android's program icon catalog on request, including “sync Rex icons” or “Rex 아이콘 동기화”. Compare catalog data, never Rex artwork. Open a PR for a verified change. For program tiles only."
 ---
 
 # Sync Rex program icons
 
 Start at the Velo repository root. Read [the tool guide](../../../tools/rex-icons/README.md)
 and [extractor guide](../../../tools/rex-icons/extract/README.md). Use those tools to decode,
-publish and generate. Never import, display or compare against Rex artwork. Leave scheduled
-jobs, other worktrees, the launcher and connection icons alone.
+publish and generate. Leave scheduled jobs, other worktrees, the launcher and connection icons alone.
+
+Compare catalog data only. **Never import, copy, display or compare against Rex artwork**
+(#1011). This includes `Assets.car` and `SuperBlockIcons_SuperBlockIcons.bundle`. Do not
+copy SF Symbols from the Mac app either. If asked to port those assets, stop before extraction.
 
 ## Compare first
 
