@@ -27665,6 +27665,7 @@ test "Core: keys and text for a block of another creator go as block.event key a
     defer core.destroy();
 
     core.key(plugin_block, 20, 0, 0, 0); // KEYCODE_DPAD_DOWN, down
+    core.key(plugin_block, 20, 0, 0, 2); // held
     core.key(plugin_block, 20, 0, 0, 1); // and up
     core.key(plugin_block, 66, 0, 0, 0); // KEYCODE_ENTER
     core.key(plugin_block, 66, 0, 0, 1);
@@ -27682,6 +27683,7 @@ test "Core: keys and text for a block of another creator go as block.event key a
     const plain = "\",\"mods\":\"\",\"consumed_mods\":\"\",\"text\":\"\",\"unshifted_codepoint\":0,\"composing\":false,\"action\":\"";
     const want = [_][]const u8{
         key ++ "arrow_down" ++ plain ++ "press\"}}}",
+        key ++ "arrow_down" ++ plain ++ "repeat\"}}}",
         key ++ "arrow_down" ++ plain ++ "release\"}}}",
         key ++ "enter" ++ plain ++ "press\"}}}",
         key ++ "enter" ++ plain ++ "release\"}}}",
@@ -27847,19 +27849,22 @@ test "Core: owed theme restores are dropped for a block of another creator (#122
     defer recorder.deinit();
     const core = try withPlugin(&recorder, "");
     defer core.destroy();
-    core.lock.lock();
-    core.owed_restores.append(core.gpa, .{
-        .session = try core.gpa.dupe(u8, "session:a"),
-        .block = try core.gpa.dupe(u8, plugin_block),
-        .args = try core.gpa.dupe(u8, "{}"),
-        .request = null,
-    }) catch unreachable;
-    core.lock.unlock();
+    {
+        core.lock.lock();
+        defer core.lock.unlock();
+        const session = try core.gpa.dupe(u8, "session:a");
+        errdefer core.gpa.free(session);
+        const block = try core.gpa.dupe(u8, plugin_block);
+        errdefer core.gpa.free(block);
+        const args = try core.gpa.dupe(u8, "{}");
+        errdefer core.gpa.free(args);
+        try core.owed_restores.append(core.gpa, .{ .session = session, .block = block, .args = args, .request = null });
+    }
     try answer(core, (try pendingId(core, .creators)).?, creators_with_theme);
     try testing.expectEqual(@as(usize, 0), queuedFor(core, set_theme, plugin_block));
     core.lock.lock();
+    defer core.lock.unlock();
     try testing.expectEqual(@as(usize, 0), core.owed_restores.items.len);
-    core.lock.unlock();
 }
 
 test "Core: a block named foreign sends no theme restore when it leaves the view (#1220)" {
@@ -27882,8 +27887,8 @@ test "Core: a block named foreign sends no theme restore when it leaves the view
     try testing.expect(core.entries.get(plugin_block) == null);
     try testing.expectEqual(@as(usize, 0), queuedFor(core, set_theme, plugin_block));
     core.lock.lock();
+    defer core.lock.unlock();
     try testing.expectEqual(@as(usize, 0), core.owed_restores.items.len);
-    core.lock.unlock();
 }
 
 test "Core: a delayed paneWrite revalidates the shell before writing after an availability change (#1220)" {
@@ -28102,4 +28107,165 @@ test "Core: a minimized block of another creator is previewed on its own stream 
     for (terminal_methods) |method| try testing.expectEqual(@as(usize, 0), queuedFor(core, method, plugin_block));
     core.minimizedPreview(plugin_block, null, 0, 0);
     try testing.expect(core.entries.get(plugin_block) == null);
+}
+
+test "Core: a plugin restarted between views receives focus once even at the same revision (#1234)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const core = try withPluginFocused(&recorder, plugin_block, "");
+    defer core.destroy();
+    var buf: [2048]u8 = undefined;
+    const view = try pluginView(&buf, 1, plugin_block, "");
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:p\"" ++ plugin_crashed ++ "}");
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:p\"}");
+    // Both answers already show the restarted plugin. Neither shows it unavailable.
+    for (0..2) |_| try answer(core, (try pendingId(core, .view)).?, view);
+    const events = try blockEventsFor(core, arena.allocator(), plugin_block);
+    try testing.expectEqual(@as(usize, 2), events.len);
+    for (events) |event| try testing.expect(std.mem.find(u8, event, "\"type\":\"focus\",\"payload\":{\"action\":\"in\"}") != null);
+}
+
+test "Core: recovery reads a shown shell's details once without reattaching (#1234)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try bootstrapped(&recorder);
+    defer core.destroy();
+    var buf: [2048]u8 = undefined;
+    try answerAttach(core, try pluginViewWithTerm(&buf, 1, term_block, "", plugin_crashed));
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+    const methods = [_][]const u8{ process_method, protocol.methods.terminalProgramStatus, protocol.methods.terminalTitle, resume_method };
+    for (methods) |method| try testing.expectEqual(@as(usize, 0), queuedFor(core, method, term_block));
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:t\"}");
+    try answer(core, (try pendingId(core, .view)).?, try pluginView(&buf, 1, term_block, ""));
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, (try pendingId(core, .view)).?, try pluginView(&buf, 2, term_block, ""));
+    for (methods) |method| {
+        try testing.expectEqual(@as(usize, 1), queuedFor(core, method, term_block));
+        try testing.expectEqual(@as(usize, 0), queuedFor(core, method, plugin_block));
+    }
+}
+
+test "Core: followed leads and their neighbors defer reads and reject the old instance's answers (#1234)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const live = try tabsView(a, "session:b", 1, "w", &.{.{ .window = "w", .blocks = &.{ "lead", "other" }, .focused = "lead" }}, true);
+    const down = try std.mem.replaceOwned(u8, a, live, "\"label\":\"shell\"", "\"label\":\"shell\"" ++ plugin_crashed);
+    try answerAttach(core, down);
+    const blocks = [_][]const u8{ "lead", "other" };
+    for (blocks) |block| {
+        try blockEvent(core, "session:b", block, "process_changed", "{}");
+        try testing.expectEqual(@as(usize, 0), queuedFor(core, process_method, block));
+    }
+    const back = "{\"block_id\":\"lead\"}";
+    try sessionEvent(core, "session:b", "block_availability_changed", back);
+    try answer(core, try requestId(core, view_method, "session:b"), live);
+    const stale = try requestId(core, process_method, "\"lead\"");
+    try blockEvent(core, "session:b", "lead", "process_changed", "{}");
+    try sessionEvent(core, "session:b", "block_availability_changed", "{\"block_id\":\"lead\"" ++ plugin_crashed ++ "}");
+    try answer(core, try requestId(core, view_method, "session:b"), down);
+    try blockEvent(core, "session:b", "lead", "program_status_changed", "{}");
+    try sessionEvent(core, "session:b", "block_availability_changed", back);
+    try answer(core, try requestId(core, view_method, "session:b"), live);
+    for (blocks) |block| try testing.expectEqual(@as(usize, 2), queuedFor(core, process_method, block));
+    for ([_][]const u8{ protocol.methods.terminalTitle, protocol.methods.terminalProgramStatus }) |method| {
+        try testing.expectEqual(@as(usize, 2), queuedFor(core, method, "lead"));
+        try testing.expectEqual(@as(usize, 0), queuedFor(core, method, "other"));
+    }
+    try answer(core, try requestId(core, process_method, "\"lead\""), "{\"foreground\":{\"name\":\"vim\"}}");
+    try answer(core, stale, "{\"foreground\":{\"name\":\"old\"}}");
+    try testing.expectEqualStrings("vim", core.leads.get("lead").?.program);
+}
+
+test "Core: an unavailable minimized shell keeps its message and refreshes on return (#1234)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try bootstrapped(&recorder);
+    defer core.destroy();
+    var buf: [1024]u8 = undefined;
+    const live = try stashedView(&buf, 1, true);
+    const match = "\"block_id\":\"block:m\",\"creator_name\":\"com.superlogical.terminal\"";
+    try answerAttach(core, try std.mem.replaceOwned(u8, a, live, match, match ++ plugin_crashed));
+    try answer(core, (try pendingId(core, .creators)).?, creators_with_resume);
+    try blockEvent(core, "session:a", "block:m", "process_changed", "{}");
+    try blockEvent(core, "session:a", "block:m", "program_resume_changed", "{}");
+    try testing.expectEqualStrings("the plugin crashed", field(try blockOf(&recorder, a, "block:m"), "unavailableReason"));
+    const methods = [_][]const u8{ process_method, protocol.methods.terminalProgramStatus, protocol.methods.terminalTitle, resume_method };
+    for (methods) |method| try testing.expectEqual(@as(usize, 0), queuedFor(core, method, "block:m"));
+    try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:m\"}");
+    try answer(core, (try pendingId(core, .view)).?, live);
+    for (methods) |method| try testing.expectEqual(@as(usize, 1), queuedFor(core, method, "block:m"));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.dataConnect, "block:m"));
+}
+
+test "Core: an abandoned ticket cannot answer the replacement stream's wait (#1234)" {
+    for ([_]bool{ true, false }) |refused| {
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try withPlugin(&recorder, "");
+        defer core.destroy();
+        const connect = protocol.methods.dataConnect;
+        try waitQueuedFor(core, connect, plugin_block, 1);
+        const old = try requestId(core, connect, plugin_block);
+        var buf: [2048]u8 = undefined;
+        try sessionEvent(core, "session:a", "block_availability_changed", "{\"block_id\":\"block:p\"}");
+        try answer(core, (try pendingId(core, .view)).?, try pluginView(&buf, 1, term_block, ""));
+        try waitQueuedFor(core, connect, plugin_block, 2);
+        const current = try requestId(core, connect, plugin_block);
+        try testing.expect(current != old);
+        if (refused) try answerError(core, old, "block_unavailable") else try answer(core, old, "{\"ticket\":\"" ++ own_ticket ++ "\"}");
+        {
+            core.lock.lock();
+            defer core.lock.unlock();
+            try testing.expect(core.pending.contains(current));
+            try testing.expect(core.entries.get(plugin_block).?.ticket_state == .waiting);
+        }
+        try testing.expectEqual(@as(usize, 0), recorder.errorCount());
+        try answerError(core, current, "block_unavailable");
+        try testing.expectEqual(@as(usize, 1), recorder.errorCount());
+    }
+}
+
+test "OAuth callback: a shell lost during the ticket wait is not queried by either relay check (#1234)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withUrlTaker(&recorder, true);
+    defer core.destroy();
+    defer UrlTaker.reset();
+    var fixture: CallbackFixture = .{ .port = try freePort() };
+    defer if (fixture.result) |s| testing.allocator.free(s);
+    try fixture.prepare(core);
+    {
+        const worker = try std.Thread.spawn(.{}, CallbackFixture.open, .{ &fixture, core });
+        defer worker.join();
+        try fixture.report(core, 77);
+        try answerAsk(core, protocol.methods.newBlock, "tunnel.dial", "{\"block_id\":\"block:callback\"}");
+        try fixture.report(core, 77);
+    }
+    try testing.expectEqual(@as(?anyerror, null), fixture.err);
+    defer core.forwardClose("block:callback") catch {};
+    core.command("{\"op\":\"urlOpened\",\"call\":\"callback-request\",\"outcome\":\"opened\"}");
+    try answer(core, try requestId(core, reply_method, ""), "{}");
+    const browser = try connectLoopback(fixture.port);
+    defer browser.close(testing.io);
+    const ticket = try waitAskFor(core, protocol.methods.dataConnect, "block:callback");
+    try waitConnections(&recorder, 1);
+    const reads = queuedFor(core, protocol.methods.terminalPorts, term_block);
+    var buf: [2048]u8 = undefined;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, (try pendingId(core, .view)).?, try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try answer(core, ticket, "{\"ticket\":\"" ++ own_ticket ++ "\"}");
+    try waitConnections(&recorder, 0);
+    try testing.expectEqual(reads, queuedFor(core, protocol.methods.terminalPorts, term_block));
+    try testing.expect(!core.callbackForwardLive("block:callback"));
+    try testing.expectEqual(reads, queuedFor(core, protocol.methods.terminalPorts, term_block));
 }

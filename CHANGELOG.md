@@ -14,6 +14,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ### Fixed
 
+- After a restart, terminal panes regain focus, fit the screen and refresh their titles and program details. Holding a hardware key sends repeats instead of separate presses.
 - Four-finger spreads and pinches still switch Tab Full Screen when the fingers drift together. Spreading also works beside an open sidebar.
 - Notify me about updates keeps your On or Off choice even when Android blocks notifications or cannot schedule the background check.
 

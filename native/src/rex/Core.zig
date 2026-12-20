@@ -8093,7 +8093,7 @@ pub const Core = struct {
             },
             .ticket => |serial| {
                 const entry = self.entryBySerial(serial) orelse return;
-                if (entry.ticket_state != .waiting) return;
+                if (entry.ticket_state != .waiting or streamStopped(entry)) return;
                 const ticket = model.str(model.get(payload orelse .null, "ticket"));
                 // Kept with the address that issued it, the one this answer came from
                 // (`Issued`); without memory for the address it is not kept.
@@ -10702,7 +10702,9 @@ pub const Core = struct {
         if (follow.view) |*view| for (view.windows) |*w| {
             const face = model.leadBlock(w);
             for (w.blocks) |*block| {
-                if (!block.shellApi()) continue;
+                // Retire the old lead and its reads while unavailable. Recovery creates a new
+                // serial, so neither an event nor a late answer can refresh the wrong instance.
+                if (!block.shellApi() or block.unavailable != null) continue;
                 if (face != null and block == face.?) {
                     const lead = self.leads.get(block.id) orelse self.createLead(&self.leads, follow.session, block.id) orelse continue;
                     lead.seen = true;
@@ -10928,26 +10930,27 @@ pub const Core = struct {
         if (self.view) |view| for (view.windows) |w| for (w.blocks) |b| {
             if (!b.terminal) continue;
             if (self.entries.get(b.id)) |entry| {
-                if (entry.minimized_preview) {
+                const restoring = entry.minimized_preview;
+                if (restoring) {
                     entry.pane.detachSurface();
                     entry.minimized_preview = false;
-                    // Restoring retires the row and its pending read in syncStashed below.
-                    if (!reattached) self.requestResume(entry);
                 }
                 if (entry.seen) continue;
                 entry.seen = true;
-                // Demanded until now: its stream goes on as this pane's.
-                if (entry.watched) self.promote(entry, view.session);
+                const refresh = reattached or entry.watched or entry.unavailable or entry.recovered or !entry.shell;
+                if (entry.watched) {
+                    entry.watched = false;
+                    self.inherit(entry);
+                }
                 // Its tickets are asked for in the session that draws it.
                 self.setEntrySession(entry, view.session);
                 // Its stream ended (say, a server restart): open a new one. One of a block the
                 // server says is unavailable stops, and one of a block back starts afresh.
                 self.followBlock(entry, .of(b), reattached);
-                // Block events sent while the link was down are gone.
-                if (reattached) {
-                    self.requestBlockInfo(entry);
-                    if (entry.pane.hidePreedit()) self.checkPreedit(entry);
-                }
+                // Ask only after installing the new capabilities, including on promotion and
+                // restore. The old instance's metadata does not describe the one back (#1234).
+                if (refresh) self.requestBlockInfo(entry) else if (restoring) self.requestResume(entry);
+                if (reattached and entry.pane.hidePreedit()) self.checkPreedit(entry);
             } else {
                 self.createEntry(b.id, view.session, ticketFor(tickets, b.id), .shown, .of(b));
             }
@@ -10987,7 +10990,7 @@ pub const Core = struct {
         while (it.next()) |l| l.*.seen = false;
         if (self.view) |view| for (view.windows) |w| for (w.hidden) |h| {
             // Only a terminal of Rex's own has a row: its methods say what it runs (#1220).
-            if (!h.shellApi()) continue;
+            if (!h.shellApi() or h.unavailable != null) continue;
             if (self.entries.get(h.id)) |entry| if (entry.seen) continue;
             const lead = self.stashed.get(h.id) orelse self.createLead(&self.stashed, view.session, h.id) orelse continue;
             lead.seen = true;
@@ -11052,7 +11055,7 @@ pub const Core = struct {
                 if (self.view) |*own| if (drawnTerminal(own, block) != null) continue;
                 // A pane of the session shown until now. When the demand names the one
                 // shown from here on (the tab went there), that session's view makes it a
-                // pane again, in its own name (`promote`).
+                // pane again, in its own name.
                 self.demote(entry);
             }
             self.setEntrySession(entry, session);
@@ -11088,15 +11091,6 @@ pub const Core = struct {
             if (!entry.*.watched or entry.*.unavailable) continue;
             if (entry.*.stream) |stream| stream.restart() else self.startStream(entry.*, null);
         }
-    }
-
-    /// The session of the watched `entry` is shown: it is a pane of `session` from here on,
-    /// on the stream it has. It starts from what its tab showed and asks as a pane made now.
-    fn promote(self: *Core, entry: *Entry, session: []const u8) void {
-        entry.watched = false;
-        self.setEntrySession(entry, session);
-        self.inherit(entry);
-        self.requestBlockInfo(entry);
     }
 
     /// The session of `entry` is no longer shown and its block is demanded: it is looked at
@@ -11219,7 +11213,11 @@ pub const Core = struct {
             self.invalidateComposerLocked();
             self.dirty = true;
             if (!caps.shell or caps.unavailable) entry.input.clearRetainingCapacity();
-            if (self.focus_told) |old| if (std.mem.eql(u8, old, entry.id) and (caps.shell or caps.unavailable)) self.forgetFocusTold();
+        }
+        // A restart can finish between views. The block id survived, but the program that
+        // received focus did not. Let syncFocus tell only the new instance (#1234).
+        if (!was_shell and (caps.shell or caps.unavailable or entry.recovered)) {
+            if (self.focus_told) |old| if (std.mem.eql(u8, old, entry.id)) self.forgetFocusTold();
         }
         if (caps.unavailable) {
             entry.recovered = false;
@@ -11699,7 +11697,10 @@ pub const Core = struct {
             if (!self.isAttached(entry.session)) return .retry;
         } else if (self.resume_pending or self.selected == null) return .retry;
         const payload = protocol.dataConnect(self.gpa, entry.session, entry.id) catch return .retry;
+        const request = self.next_id;
         if (!self.sendRequest(protocol.methods.dataConnect, payload, .{ .ticket = entry.serial })) return .retry;
+        // A replacement stream reuses the entry's serial, not this request id (#1234).
+        defer _ = self.pending.remove(request);
 
         entry.ticket_state = .waiting;
         defer entry.ticket_state = .none;
