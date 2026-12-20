@@ -13,7 +13,7 @@ x-omp-provenance:
 
 # Static Rex Server artifact audit
 
-This is the no-execution supplement to `rex-api-change-audit`, not a replacement for an isolated server test. It establishes compiled revision history and request field names, not which fields a negotiated connection receives or what a real client accepts.
+This is the no-execution supplement to `follow-up-rex-changelog`, not a replacement for an isolated server test. It establishes compiled revision history and request field names, not which fields a negotiated connection receives or what a real client accepts.
 
 ## Locate Go functions
 
