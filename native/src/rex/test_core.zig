@@ -27176,6 +27176,52 @@ test "send to folder: the run's fs block is the run's to close, and another clie
     try testing.expectEqual(@as(usize, 0), recorder.errorCount());
 }
 
+test "send to folder: a helper another client holds is left to it, and the upload goes on" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: FolderWorker = .{ .archive = archive, .folder = "/home/me/proj" };
+    const thread = try std.Thread.spawn(.{}, FolderWorker.run, .{ &worker, core });
+    {
+        defer thread.join();
+        const made = try std.fmt.allocPrint(gpa, "{{\"block_id\":\"block:h1\",\"revision\":1}}", .{});
+        defer gpa.free(made);
+        try shellStep(core, protocol.methods.newBlock, "\"mkdir\"", made);
+        const helper = try std.fmt.allocPrint(gpa, "\"block_id\":\"block:h1\"", .{});
+        defer gpa.free(helper);
+        _ = try waitAskFor(core, protocol.methods.terminalFormat, helper);
+        // Another client takes the helper before it answers. The upload goes on and leaves the
+        // terminal to that client: every block still this upload's is closed as before.
+        try sessionEvent(core, "session:a", "block_owner_changed", "{\"block_id\":\"block:h1\",\"owner\":\"client:other\"}");
+        const measured = try std.fmt.allocPrint(gpa, "{{\"status\": \"ok\", \"path\": \"{s}\"}}", .{shell_cwd});
+        defer gpa.free(measured);
+        const line = try shellLine(gpa, measured);
+        defer gpa.free(line);
+        try shellStep(core, protocol.methods.terminalFormat, helper, line);
+        try shellAnswerFsBlock(core);
+        try shellAnswerTicket(core, null);
+        try fake.waitForEof();
+        const published = try shellPublished();
+        defer gpa.free(published);
+        try shellAnswerHelper(core, "block:h2", "\"publish\"", published);
+    }
+    try testing.expectEqual(@as(?anyerror, null), worker.failure);
+    const answer_text = worker.answer orelse return error.NoAnswer;
+    defer gpa.free(answer_text);
+    try testing.expectEqualStrings("{\"status\":\"saved\",\"path\":\"" ++ shell_path ++ "\"}", answer_text);
+    try testing.expectEqual(@as(usize, 0), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:h1\""));
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:f1\""));
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:h2\""));
+    try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
+}
+
 test "shell upload: a name that cannot make a path in the shell's directory refuses before the stage is made" {
     const gpa = testing.allocator;
     const archive = try shellTar(gpa, shell_name, shell_bytes);

@@ -1412,6 +1412,9 @@ const ShellUploadOp = struct {
     cwd: ?[]u8 = null,
     /// The mkdir helper, fs block, publish helper and clean helper, until they close.
     blocks: [4]?[]u8 = .{ null, null, null, null },
+    /// For each remembered block: another client was named its owner, so it is no longer this
+    /// upload's to close.
+    held: [4]bool = @splat(false),
     /// The stage may exist and needs cleanup on this link.
     stage_made: bool = false,
     /// A publish or terminal write still owned by the worker, until the writer takes it.
@@ -1477,6 +1480,24 @@ const ShellUploadOp = struct {
                 return;
             }
         };
+    }
+
+    /// Another client was named the owner of `block`. It is kept, so nothing else takes its
+    /// slot, and it is no longer closed by this upload.
+    fn letGo(self: *ShellUploadOp, block: []const u8) void {
+        for (&self.blocks, &self.held) |*slot, *held| {
+            if (slot.*) |kept| if (std.mem.eql(u8, kept, block)) {
+                held.* = true;
+            };
+        }
+    }
+
+    /// Whether another client holds `block`, of the blocks this upload made.
+    fn letGoOf(self: *const ShellUploadOp, block: []const u8) bool {
+        for (self.blocks, self.held) |slot, held| {
+            if (slot) |kept| if (held and std.mem.eql(u8, kept, block)) return true;
+        }
+        return false;
     }
 
     fn freeBlocks(self: *ShellUploadOp, gpa: Allocator) void {
@@ -6076,6 +6097,7 @@ pub const Core = struct {
     /// Closes a block an upload made, finally: no undo holds it. It stays in `op.blocks`
     /// for the tidy when the server did not confirm it.
     fn shellClose(self: *Core, asked: *Ask, op: *ShellUploadOp, session: []const u8, block: []const u8) !void {
+        if (op.letGoOf(block)) return;
         if (!op.onLink()) return;
         self.ask(asked, protocol.methods.closeBlock, try protocol.closeBlock(self.gpa, session, block), null, shell_tidy_wait_ms) catch return;
         // A block the server no longer has is as closed.
@@ -8744,6 +8766,14 @@ pub const Core = struct {
             return;
         }
         const mine = if (session) |s| self.isSelected(s) else false;
+        // A block an upload made that another client now holds is no longer that upload's to close.
+        if (std.mem.eql(u8, kind_name, "block_owner_changed")) {
+            if (self.shell_upload) |op| {
+                const block = model.str(model.get(payload, "block_id")) orelse "";
+                const owner = model.str(model.get(payload, "owner")) orelse "";
+                if (block.len != 0 and owner.len != 0 and !std.mem.eql(u8, owner, self.client_id)) op.letGo(block);
+            }
+        }
         self.services.event(self, session, kind_name, payload);
         switch (kind) {
             .session_created => {
