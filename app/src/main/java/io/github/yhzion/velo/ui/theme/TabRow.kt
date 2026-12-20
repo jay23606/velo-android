@@ -76,8 +76,8 @@ fun TabListRow(
     Row(
         modifier.part("tab-row").fillMaxWidth().heightIn(min = VeloTheme.sizes.tabRow).clip(Capsule)
             .background(if (selected) c.selected else Color.Transparent)
-            // The pill alone is subtle over the sidebar: the ring of the selected edge says which tab is shown (#917, #1188).
-            .then(if (selected) Modifier.border(hairline(), c.selectedEdge, Capsule) else Modifier)
+            // The shown tab needs a stronger outline than the nearby filter field (#1188).
+            .then(if (selected) Modifier.border(VeloTheme.sizes.selectionRing, c.selectedEdge, Capsule) else Modifier)
             .combinedClickable(onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
             .semantics {
                 contentDescription = (tileSaid + listOfNotNull(title.takeIf { titleSaid }, subtitleSaid ?: subtitle)).joinToString(", ")

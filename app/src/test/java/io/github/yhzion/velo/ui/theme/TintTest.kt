@@ -120,6 +120,14 @@ class TintTest {
                 need("focus ring", c.focus, c.glassSelected, TintMarkFloor)
                 need("switch thumb", c.switchKnob, c.accent, TintMarkFloor)
             }
+            if (name == "sidebar") {
+                need("shown tab outline", c.selectedEdge, c.surface, TintMarkFloor)
+                need("shown tab outline", c.selectedEdge, c.selected, TintMarkFloor)
+            }
+            if (name == "chrome") {
+                need("active rail outline", c.selectedEdge, c.surface, TintMarkFloor)
+                need("active rail outline", c.selectedEdge, c.glassSelected, TintMarkFloor)
+            }
         }
         colors.paneFocus.compositeOver(colors.backdrop.surface).let { over ->
             val ratio = contrast(over, colors.backdrop.surface)
@@ -325,6 +333,14 @@ class TintTest {
         assertEquals(plain.backdrop.secondary, tinted.backdrop.secondary)
         assertTrue(tinted.dark)
         assertFalse(plain.sidebar == tinted.sidebar)
+    }
+
+    @Test fun theDarkTabTitleReadsOnThePaintedStrip() {
+        for (look in darkLooks + savedLooks.filterNot { it.isLight }) {
+            val caption = checkNotNull(VeloPalettes.dark.withTint(look).paneCaptionTint) { "${look.name}: no tinted strip" }
+            val ratio = contrast(caption.textOnRaised, caption.surface)
+            assertTrue("${look.name}: title on the painted strip reads at $ratio", ratio >= TintTextFloor)
+        }
     }
 
 

@@ -201,7 +201,7 @@ class ControlsEdgesTest {
         assertEquals(sheet.surface, other[8, other.height / 2])
     }
 
-    /** #1188: the sidebar's tab rows are not ListRow; their shown tab gets the same pill and selected-edge ring. */
+    /** The shown tab must read more clearly than the ordinary filter field rim (#1188). */
     @Test fun aSelectedTabRowKeepsItsPillAndIsRingedWithTheSelectedEdge() {
         show {
             TabListRow("Chosen", {}, Modifier.fillMaxWidth().testTag("chosen"), selected = true, id = "chosen", tile = {})
@@ -210,7 +210,7 @@ class ControlsEdgesTest {
         val chosen = pixels("chosen")
         val other = pixels("other")
         val mid = chosen.height / 2
-        assertEquals("the ring around the shown tab row", sheet.selectedEdge, chosen[1, mid])
+        assertEquals("the selected tab's rim goes deeper than a 1 dp rim at 420 dpi", sheet.selectedEdge, chosen[4, mid])
         assertEquals("the pill inside the ring", sheet.selected, chosen[8, mid])
         assertEquals("no ring on a tab row that is not shown", sheet.surface, other[1, other.height / 2])
         assertEquals(sheet.surface, other[8, other.height / 2])
@@ -226,7 +226,7 @@ class ControlsEdgesTest {
         val chosen = pixels("chosen")
         val other = pixels("other")
         val mid = chosen.height / 2
-        assertEquals("the ring around a selected glass button", chrome.selectedEdge, chosen[1, mid])
+        assertEquals("the active button's rim goes deeper than a 1 dp rim at 420 dpi", chrome.selectedEdge, chosen[4, mid])
         assertEquals("the selected fill inside the ring", chrome.glassSelected, chosen[8, mid])
         assertTrue("no selected ring on an unselected glass button", chrome.selectedEdge != other[1, other.height / 2])
         assertEquals(chrome.glass, other[8, other.height / 2])
