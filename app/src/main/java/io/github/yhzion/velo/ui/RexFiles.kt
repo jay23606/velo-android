@@ -326,7 +326,6 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
             // went away meanwhile, is told so and saves nothing; the archive stays until the panel does.
             scopeGone()
         } else if (uri?.scheme == ContentResolver.SCHEME_CONTENT && file != null && !disposed.get()) {
-            action.message = null
             saving = true
             scope.launch {
                 try {
