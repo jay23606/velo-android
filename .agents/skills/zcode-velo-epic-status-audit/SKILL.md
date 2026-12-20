@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a2580d-31dc-70e0-afcb-d9de7c2cc7ba
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # ZCode velo-android epic status audit (read-only)
@@ -22,11 +22,11 @@ x-omp-provenance:
 
 ## Fixed coordinates
 
-- Repository: `/home/feel_so_good/yhzion/velo-android` (GitHub `yhzion/velo-android`).
-- Campaign: `/home/feel_so_good/yhzion/velo-campaign-629` — `LEDGER.md`, `reviews/<n>/`, `open-issues/rex-catchup/bin/{wf_gate,wf_review,wf_ship}.py`, `open-issues/bin/{ship,cleanup-wt}.sh`.
+- Repository: `~/yhzion/velo-android` (GitHub `yhzion/velo-android`).
+- Campaign: `~/yhzion/velo-campaign-629` — `LEDGER.md`, `reviews/<n>/`, `open-issues/rex-catchup/bin/{wf_gate,wf_review,wf_ship}.py`, `open-issues/bin/{ship,cleanup-wt}.sh`.
 - Review layout: since 2026-12-13, one review is one workpool item (`reviews/REVIEW-WORKPOOL.md`), with prompts built by `reviews/bin/mk-prompt.sh` plus `reviews/bin/rules.md`. There is no queue file, flock, or pgrep mutex; old queue scripts are only under `reviews/bin/legacy-2026-12-13/`. Do not report queue occupancy as a live mechanism.
-- Worktrees: `/home/feel_so_good/yhzion/velo-wt/<n>-<slug>`.
-- ZCode DB: `/home/feel_so_good/.zcode/cli/db/db.sqlite` — `dwf_run` (status, caps_max_concurrency, spent_tokens), `dwf_event`, `dwf_node`, `model_usage` (status, error_type, tokens, started_at ms), `session`. Logs: `~/.zcode/cli/log/zcode-YYYY-MM-DD.jsonl`. Rollouts: `~/.zcode/cli/rollout/`.
+- Worktrees: `~/yhzion/velo-wt/<n>-<slug>`.
+- ZCode DB: `~/.zcode/cli/db/db.sqlite` — `dwf_run` (status, caps_max_concurrency, spent_tokens), `dwf_event`, `dwf_node`, `model_usage` (status, error_type, tokens, started_at ms), `session`. Logs: `~/.zcode/cli/log/zcode-YYYY-MM-DD.jsonl`. Rollouts: `~/.zcode/cli/rollout/`.
 - Workflow scripts: `<repo>/.zcode/workflow-runs/dwfrun-<id>.mjs` — `payload` contains LEAVES, batch, and concurrency constants.
 
 ## Lanes (10, dispatch together, all read-only)

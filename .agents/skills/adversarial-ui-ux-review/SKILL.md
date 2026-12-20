@@ -7,7 +7,7 @@ x-omp-provenance:
   sessions:
     - 01a26882-1af3-7143-ad29-f41b36d3a71e
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Adversarial UI/UX review of Velo

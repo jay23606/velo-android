@@ -9,7 +9,7 @@ x-omp-provenance:
     - 01a227b1-81b2-7104-b33e-bbf31d6e28f8
     - 01a25450-2c26-71f0-aa16-cd09d23e915c
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Cleaning up velo-android worktrees, branches and velo-wt residue

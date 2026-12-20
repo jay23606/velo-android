@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a26e25-dc47-76e3-bf34-2921a47d1761
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Velo UI design consultation dispatch loop

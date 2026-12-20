@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a2917b-a222-72e6-bf25-617eb56590ad
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # velo-wt loose residue cleanup

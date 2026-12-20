@@ -8,12 +8,12 @@ x-omp-provenance:
   sessions:
     - 01a23707-6be8-7421-839a-6a0fda225b2e
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Pane text-scale persistence check on Velvet (post-#473 regression)
 
-This procedure creates synthetic sessions on the Velvet (LG LM-F100N, `100.70.107.18:5555`) to measure whether a pane's pinch text scale survives tab switches and visits to another session's tab. The original symptom — scale reset to the baseline after visiting another session's tab — was fixed by #473. The current expected result is **scale preserved**; a reset back to baseline is a regression.
+This procedure creates synthetic sessions on the Velvet (LG LM-F100N, `<velvet-ip>:5555`) to measure whether a pane's pinch text scale survives tab switches and visits to another session's tab. The original symptom — scale reset to the baseline after visiting another session's tab — was fixed by #473. The current expected result is **scale preserved**; a reset back to baseline is a regression.
 
 ## Current implementation (verified at HEAD)
 
@@ -25,7 +25,7 @@ This procedure creates synthetic sessions on the Velvet (LG LM-F100N, `100.70.10
 ## 0. Preparation
 
 - Check and take `~/yhzion/velo-wt/.velvet-lock` for this session; remove it at the end.
-- Always call adb as `env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s 100.70.107.18:5555`.
+- Always call adb as `env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s <velvet-ip>:5555`.
 - **Find the server the phone is actually connected to.** Read the port from `adb reverse --list` (mapping `tcp:P tcp:P`) and confirm with `rex -S http://127.0.0.1:P api call session.list`. It may differ from the local default `rex` server. The test server is disposable; recreate sessions if they vanish.
 - Keep the screen awake: `settings put system screen_off_timeout 1800000; svc power stayon true`.
 

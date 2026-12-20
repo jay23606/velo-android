@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a27e68-d682-72cd-bdce-587a5719d106
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Rex for Mac Settings: live catalog comparison

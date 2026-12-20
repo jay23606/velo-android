@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a28bd3-9e83-73ed-8caf-7e6b8f581e63
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Moving a settings row between categories and restoring group structure in velo-android

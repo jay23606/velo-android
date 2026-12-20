@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 68859c17-313a-4507-a643-b4862e267eca
   projects:
-    - /home/feel_so_good/yhzion/velo-wt/921-notifications
+    - ~/yhzion/velo-wt/921-notifications
 ---
 
 # Campaign leaf fix round (builder)
@@ -17,7 +17,7 @@ Use this in the `~/yhzion/velo-campaign-629` campaign after a leaf's review ends
 
 ## 1. Starting the round
 
-- Read `/home/feel_so_good/yhzion/velo-campaign-629/open-issues/HANDBOOK.md` first. The review output `reviews/<n>/<r>-review.out` has lines that `read` truncates at 768 characters; re-read cut lines with `sed -n 'Np' <file> | fold -w 300` (measured lines of 774 and 812 characters in #921 round 3).
+- Read `~/yhzion/velo-campaign-629/open-issues/HANDBOOK.md` first. The review output `reviews/<n>/<r>-review.out` has lines that `read` truncates at 768 characters; re-read cut lines with `sed -n 'Np' <file> | fold -w 300` (measured lines of 774 and 812 characters in #921 round 3).
 - If `WORKER_PARKED` exists at the worktree root, stop. Run `git fetch`, then `git merge-base --is-ancestor origin/main HEAD` to check whether the controller's main merge is already included.
 - Check for evidence-name collisions first. A round-1 builder may have left `patches/<n>/r3-summary.txt`, `r3-xml/`, `r3.log`, and `mutations-r3.txt`; such files belong to another run. Name this round's files without collisions, such as `r<N>-run-K-*`, `r<N>-final-head-*`, `r<N>-mut-*`, and `r<N>-mutations.*`, and never overwrite old files.
 

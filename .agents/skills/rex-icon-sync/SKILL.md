@@ -16,14 +16,14 @@ jobs, other worktrees, the launcher and connection icons alone.
    commit. Record its starting SHA and keep the caller's checkout untouched. Set `scratch` to
    a new private directory outside Git. Follow the guides to create the separate extraction
    and generation environments, named `extract` and `python` here.
-2. From the new root set `icons=tools/rex-icons`. Default to the installed Rex on `mac-ego`.
+2. From the new root set `icons=tools/rex-icons`. Default to the installed Rex on `<mac-ssh-alias>`.
    Use the requested SSH alias, alternate `--app` or `--channel stable|preview|snapshot` if given.
    The extractor checks signatures and identity, manages its own read-only mount, verifies
    the source digests and always detaches downloaded images. Report and resolve any detach
    failure against that exact mount. Do not mount an image by hand.
 
 ```sh
-"$extract" "$icons/extract/extract.py" --host mac-ego \
+"$extract" "$icons/extract/extract.py" --host <mac-ssh-alias> \
   --compare "$icons/snapshot" --out "$scratch/incoming"
 ```
 

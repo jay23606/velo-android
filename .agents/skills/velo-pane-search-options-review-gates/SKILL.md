@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - c7700686-74e1-47af-ae45-2a15571a5d7a
   projects:
-    - /home/feel_so_good/yhzion/velo-wt/928-search-options
+    - ~/yhzion/velo-wt/928-search-options
 ---
 
 # Velo pane search options: review gates

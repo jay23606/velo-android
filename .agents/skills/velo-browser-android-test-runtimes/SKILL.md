@@ -8,7 +8,7 @@ x-omp-provenance:
   sessions:
     - 01a25815-cc86-74db-ac1d-39f36ceb6611
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Testing Velo in browser-based Android runtimes (unkernel family)

@@ -9,8 +9,8 @@ x-omp-provenance:
     - 01a23707-6be8-7421-839a-6a0fda225b2e
     - 01a24a6e-a329-7043-928b-8724a4166833
   projects:
-    - /home/feel_so_good/yhzion/velo-android
-    - /home/feel_so_good/yhzion/velo-wt/653-text-contrast
+    - ~/yhzion/velo-android
+    - ~/yhzion/velo-wt/653-text-contrast
 ---
 
 # Velo Edge channel release
@@ -55,7 +55,7 @@ Run the shared checklist in `velo-android-direct-stable-release` §5 with `TAG=v
 ## 4. Fold8 install (only when the user requests it)
 
 - If only "publish" is requested, do not install; report that the APK is ready.
-- The device is `z-fold8` (`SM-F971N`) over Tailscale ADB. Its wireless-debugging port is dynamic: on 2026-12-19 it was `100.105.97.3:43911`, while the formerly used fixed port is refused. Do not hardcode a port: discover the live serial from `adb devices -l`, and if the device is missing see the `finding-adb-port-over-tailscale` skill (wireless-debugging port discovery or re-arming via Mac USB). `tailscale status | rg z-fold8` must not show `offline`.
+- The device is `<fold8-node>` (`SM-F971N`) over Tailscale ADB. Its wireless-debugging port is dynamic: on 2026-12-19 it was `<fold8-ip>:<port>`, while the formerly used fixed port is refused. Do not hardcode a port: discover the live serial from `adb devices -l`, and if the device is missing see the `finding-adb-port-over-tailscale` skill (wireless-debugging port discovery or re-arming via Mac USB). `tailscale status | rg <fold8-node>` must not show `offline`.
 
 ```sh
 A="env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037"

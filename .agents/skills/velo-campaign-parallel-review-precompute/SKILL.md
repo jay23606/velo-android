@@ -8,17 +8,17 @@ x-omp-provenance:
   sessions:
     - 01a2580d-31dc-70e0-afcb-d9de7c2cc7ba
   projects:
-    - /home/feel_so_good/yhzion/velo-android
+    - ~/yhzion/velo-android
 ---
 
 # Retired: parallel review precompute (historical note)
 
-This skill is retired. Current campaign review dispatch is owned by `/home/feel_so_good/yhzion/velo-campaign-629/reviews/REVIEW-WORKPOOL.md`, and the reviewer answer format is owned by `/home/feel_so_good/yhzion/velo-campaign-629/reviews/bin/rules.md`.
+This skill is retired. Current campaign review dispatch is owned by `~/yhzion/velo-campaign-629/reviews/REVIEW-WORKPOOL.md`, and the reviewer answer format is owned by `~/yhzion/velo-campaign-629/reviews/bin/rules.md`.
 
 ## Current procedure
 
 - One review is one workpool item in the controller's omp session: dispatch with the prompt from `reviews/bin/mk-prompt.sh` using `agent(prompt, agent="bunker-fast-scout")` (or another pinned reviewer kind), and return the verdict in the item's result. The last line of the review is exactly `판정: 통과` or `판정: 수정 필요`.
-- There is no queue file, no flock, no pgrep mutex, no 20 s polling, no `.precomputed-review-*` marker, and no `wf_review.py` precompute patch. Builders must not append to a review queue or run a review; see `/home/feel_so_good/yhzion/velo-campaign-629/open-issues/HANDBOOK.md`.
+- There is no queue file, no flock, no pgrep mutex, no 20 s polling, no `.precomputed-review-*` marker, and no `wf_review.py` precompute patch. Builders must not append to a review queue or run a review; see `~/yhzion/velo-campaign-629/open-issues/HANDBOOK.md`.
 - Legacy runners and queue scripts (`run-review-opus.sh`, `run-review-bf.sh`, `review-queue.sh`, `queue.txt`, etc.) are preserved only under `reviews/bin/legacy-2026-12-13/` for rollback/reference. Do not use them as current tooling. The current `open-issues/rex-catchup/bin/wf_review.py` still points at the missing `reviews/bin/run-review-opus.sh`, so do not rely on it for new reviews.
 
 ## Historical record (HISTORICAL, 2026-12-09)
