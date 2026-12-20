@@ -27959,6 +27959,31 @@ test "Core: a ports_changed after the followed shell becomes unavailable asks no
     try testing.expectEqual(reads, queuedFor(core, protocol.methods.terminalPorts, term_block));
 }
 
+test "Core: a queued port refresh stops if the shell becomes unavailable before the first reply (#1234)" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withPlugin(&recorder, "");
+    defer core.destroy();
+    const none = "{\"status\":\"ok\",\"ports\":[],\"processes\":[]}";
+    const initial = try askPorts(core, none);
+    defer testing.allocator.free(initial);
+    try blockEvent(core, "session:a", term_block, "ports_changed", none);
+    const read = (try pendingId(core, .ports_follow)).?;
+    try blockEvent(core, "session:a", term_block, "ports_changed", none);
+    try testing.expectEqual(@as(usize, 2), queuedFor(core, ports_method, term_block));
+    var buf: [2048]u8 = undefined;
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
+    try answer(core, (try pendingId(core, .view)).?, try pluginViewWithTerm(&buf, 2, term_block, "", plugin_crashed));
+    try answer(core, read, none);
+    try testing.expectEqual(@as(usize, 2), queuedFor(core, ports_method, term_block));
+    try testing.expect((try pendingId(core, .ports_follow)) == null);
+    try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":3}");
+    try answer(core, (try pendingId(core, .view)).?, try pluginView(&buf, 3, term_block, ""));
+    try blockEvent(core, "session:a", term_block, "ports_changed", none);
+    try answer(core, (try pendingId(core, .ports_follow)).?, none);
+    try testing.expectEqual(@as(usize, 3), queuedFor(core, ports_method, term_block));
+}
+
 test "Core: a block that goes unavailable loses its stream and its input, and one back at the same revision streams afresh after its view is read (#1220)" {
     var recorder: Recorder = .{};
     defer recorder.deinit();
