@@ -21,7 +21,7 @@ class TerminalFontsTest {
         }
     }
 
-    @Test fun savedJetBrainsSelectionRestoresStockJetBrainsMono() {
+    @Test fun savedJetBrainsSelectionRestoresJetBrainsMono() {
         val prefs = FakePrefs()
         prefs.edit().putString("font", "jetbrains").apply()
         val font = Settings(prefs).font
@@ -32,15 +32,7 @@ class TerminalFontsTest {
             listOf("Regular", "Bold", "Italic", "BoldItalic").map { "fonts/JetBrainsMono-$it.ttf" },
             faces,
         )
-        val upstreamHashes = listOf(
-            "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
-            "5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb",
-            "9d0a1f7a708e6af183f1193b7e81d40da294f5c67682c085d8401c60aac8ded4",
-            "4039d5ce0ed225bf9c8b2c8c6436290ae2f356b7e90d70fa666227238324aa3b",
-        )
-        for ((face, hash) in faces.zip(upstreamHashes)) {
-            assertEquals(face, hash, sha256(File(assets, face)))
-        }
+        assertFalse(font.hangul)
     }
 
     @Test fun retiredJetendardSelectionKeepsBundledHangul() {

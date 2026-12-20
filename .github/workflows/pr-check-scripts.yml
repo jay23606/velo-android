@@ -14,6 +14,8 @@ on:
       - 'app/src/test/resources/velo-update.json'
       - 'CHANGELOG.md'
       - 'tools/rex-icons/**'
+      - 'tools/fonts/**'
+      - 'app/src/main/assets/fonts/**'
       - 'app/src/main/res/**/ic_drawn_*'
       - 'app/src/main/res/**/ic_glyph_*'
       - 'app/src/main/java/io/github/yhzion/velo/ui/icon/**'
@@ -68,6 +70,13 @@ jobs:
 
       - name: Test verify-apk-notices.py
         run: python3 .github/scripts/test-verify-apk-notices.py
+
+      - name: Test the font subsetter
+        run: |
+          cd tools/fonts
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run --no-project --no-build --python 3.13 --with-requirements requirements.txt \
+            python -m unittest discover -s .
 
       - name: Verify the program icon catalog
         run: |

@@ -54,7 +54,7 @@ Bundled fonts (licenses/fonts/)
 ------------------------------
 The font-specific notices accompany the binaries in app/src/main/assets/fonts/.
 See PROVENANCE.txt in that directory for upstream releases and checksums. The
-following upstream faces carry the SIL Open Font License 1.1 notices below.
+following bundled faces carry the SIL Open Font License 1.1 notices below.
 
   Cascadia Code 2407.24          CascadiaCode-OFL.txt
   D2Coding Ligature 1.4.0        D2Coding-OFL.txt, Nanum-OFL.txt
@@ -65,6 +65,10 @@ following upstream faces carry the SIL Open Font License 1.1 notices below.
   OpenMono 1.001                 OpenMono-OFL.txt
   OpenMono Nerd 1.001            OpenMono-OFL.txt, openmono-nerd/NERD-FONTS.md
 
+Velo subsets Fira Code, Iosevka, JetBrains Mono, OpenMono and OpenMono Nerd.
+It removes unused OpenType alternates and their rules, keeping the character
+coverage, hinting and Nerd Font icons. The other three families are unchanged.
+
 Use these fonts under the OFL, not the app's MIT license. Bundling with Velo
 is allowed with the original copyright and license; do not sell the fonts
 on their own or use reserved names for modified versions without permission.
@@ -74,7 +78,7 @@ Jetendard 0.1.0 is not redistributed. Its saved selection resolves to D2Coding.
 
 Iosevka is Copyright (c) 2015-2026, Renzhi Li (aka. Belleve Invis). It declares
 no Reserved Font Name. Velo ships its default-spacing family, in Regular, Bold,
-Italic and Bold Italic, as upstream published them.
+Italic and Bold Italic.
 
 OpenMono is Anomaly's build of Iosevka: Copyright (c) 2015-2026 Renzhi Li (aka.
 Belleve Invis), Copyright (c) 2025 Ahmed Hatem and Copyright (c) 2026 Anomaly.
@@ -83,9 +87,8 @@ Fonts v3.5.1, each under its own license (MIT, Apache-2.0, CC-BY-4.0, OFL-1.1,
 Bitstream-Vera and the Unlicense; the Codicons text also keeps the Git logo's
 CC-BY-3.0 credit). openmono-nerd/NERD-FONTS.md is their index: it names each
 set's copyright line (or that upstream has none), its source commit and license,
-and the licenses folder beside it holds the sixteen license texts. Velo ships
-both fonts as upstream published them. Some of the icons are the logos of their
-programs' owners, who keep their trademarks.
+and the licenses folder beside it holds the sixteen license texts. Some of
+the icons are the logos of their programs' owners, who keep their trademarks.
 
 Program logos
 -------------
