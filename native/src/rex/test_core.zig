@@ -16263,7 +16263,25 @@ test "Core: ending a forward this link no longer holds asks who holds the block,
             core.forwardClose(block) catch {};
         }
     };
-    for ([_][]const u8{ "{\"last_owner\":\"client:other\"}", "{\"last_owner\":\"" ++ me ++ "\"}" }) |info| {
+    // How the link learns that it may no longer hold the block: the server names another client as
+    // its owner, names no one, or says a report that could have been was dropped. A notice of
+    // another block, or of another kind of event, says nothing of it.
+    const Notice = struct { kind: []const u8, payload: []const u8, asks: bool, then: ?[]const u8 = null, then_in: ?[]const u8 = null };
+    for ([_]Notice{
+        .{ .kind = "block_owner_changed", .payload = "{\"block_id\":\"block:fwd\",\"owner\":\"client:other\"}", .asks = true },
+        .{ .kind = "block_owner_changed", .payload = "{\"block_id\":\"block:fwd\",\"owner\":\"\"}", .asks = true },
+        .{ .kind = "event_dropped", .payload = "{\"event_type\":\"block_owner_changed\",\"block_id\":\"block:fwd\"}", .asks = true },
+        // For the whole session: any block may be the one it told of.
+        .{ .kind = "event_dropped", .payload = "{\"event_type\":\"block_owner_changed\"}", .asks = true },
+        .{ .kind = "block_owner_changed", .payload = "{\"block_id\":\"block:other\",\"owner\":\"client:other\"}", .asks = false },
+        .{ .kind = "event_dropped", .payload = "{\"event_type\":\"block_event\",\"block_id\":\"block:fwd\"}", .asks = false },
+        // Taken, then named this client's again by a notice of the whole link: that may be another
+        // session's block of the same id, so the forward is not given back, and its end still asks.
+        .{ .kind = "block_owner_changed", .payload = "{\"block_id\":\"block:fwd\",\"owner\":\"client:other\"}", .asks = true, .then = "{\"block_id\":\"block:fwd\",\"owner\":\"" ++ me ++ "\"}" },
+        // Taken, then named this client's again in another session: a block of the same id there is
+        // not this forward, so the forward is not given back, and its end still asks.
+        .{ .kind = "block_owner_changed", .payload = "{\"block_id\":\"block:fwd\",\"owner\":\"client:other\"}", .asks = true, .then_in = "session:b" },
+    }) |notice| for ([_][]const u8{ "{\"last_owner\":\"client:other\"}", "{\"last_owner\":\"" ++ me ++ "\"}" }) |info| {
         var recorder: Recorder = .{};
         defer recorder.deinit();
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -16281,23 +16299,30 @@ test "Core: ending a forward this link no longer holds asks who holds the block,
             try answer(core, id, "{\"block_id\":\"block:fwd\",\"revision\":1}");
         }
         try testing.expectEqual(@as(?anyerror, null), worker.err);
-        // Another client took the block since this link held it.
-        {
-            core.lock.lock();
-            defer core.lock.unlock();
-            for (core.forwards.items) |fwd| if (std.mem.eql(u8, fwd.block, "block:fwd")) {
-                fwd.claimed = false;
-            };
-        }
+        try sessionEvent(core, "session:a", notice.kind, notice.payload);
+        if (notice.then) |payload| try receiveFmt(core,
+            \\{{"type":"event","seq":51,"payload":{{"type":"session_event","payload":{{"event":{{"type":"block_owner_changed","payload":{s}}}}}}}}}
+        , .{payload});
+        if (notice.then_in) |s|
+            try sessionEvent(core, s, "block_owner_changed", "{\"block_id\":\"block:fwd\",\"owner\":\"" ++ me ++ "\"}");
+        const asked_before = queued(core, protocol.methods.tunnelInfo);
         const closer = try std.Thread.spawn(.{}, Closer.run, .{ core, @as([]const u8, "block:fwd") });
-        // The server is asked first, and its word decides.
-        const asked = try waitAsk(core, protocol.methods.tunnelInfo);
-        try answer(core, asked, info);
-        closer.join();
-        const mine = std.mem.indexOf(u8, info, "client:other") == null;
-        try testing.expectEqual(@as(usize, if (mine) 1 else 0), queued(core, protocol.methods.closeBlock));
+        if (notice.asks) {
+            // The server is asked first, and its word decides.
+            const asked = try waitAsk(core, protocol.methods.tunnelInfo);
+            try answer(core, asked, info);
+            closer.join();
+            const mine = std.mem.indexOf(u8, info, "client:other") == null;
+            try testing.expectEqual(asked_before + 1, queued(core, protocol.methods.tunnelInfo));
+            try testing.expectEqual(@as(usize, if (mine) 1 else 0), queued(core, protocol.methods.closeBlock));
+        } else {
+            // The forward still holds the block: it is closed as it is, without a question.
+            closer.join();
+            try testing.expectEqual(asked_before, queued(core, protocol.methods.tunnelInfo));
+            try testing.expectEqual(@as(usize, 1), queued(core, protocol.methods.closeBlock));
+        }
         try testing.expectEqual(@as(usize, 0), (try lastForwards(&recorder, arena.allocator())).len);
-    }
+    };
 }
 
 test "Core: the listing a run's last check needs is asked whatever session is selected, and ends with the link" {
@@ -16334,6 +16359,20 @@ test "Core: the listing a run's last check needs is asked whatever session is se
     try answerError(core, again, "internal");
     second.join();
     try testing.expectEqual(@as(usize, 99), refused);
+    // The link ends while the listing is waited for: the wait ends with it, and the answer of the
+    // link that comes next is not read as this listing's.
+    var ended: usize = 99;
+    const third = try std.Thread.spawn(.{}, Asker.run, .{ core, &ended });
+    _ = try waitAsk(core, protocol.methods.listBlocks);
+    const before = ds.nowMs(core.io);
+    core.lock.lock();
+    core.linkEnded();
+    core.lock.unlock();
+    third.join();
+    // Ended by the link's end, and not by its wait running out, which takes ten seconds.
+    try testing.expect(ds.nowMs(core.io) - before < 5000);
+    try testing.expectEqual(@as(usize, 99), ended);
+    try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
     try testing.expectEqual(@as(usize, 0), recorder.errorCount());
 }
 
@@ -16486,6 +16525,18 @@ test "Core: the sweep closes the tunnel blocks this client left behind, and only
     const core = try withTerminal(&recorder, me);
     defer core.destroy();
     try openForward(core, try freePort());
+    // A Rex Blocks run is open on a listen block: that one is the run's to end.
+    var run: @import("Blocks.zig").Run = .{
+        .core = core,
+        .slot = &core.services.slots[0],
+        .session = "session:a",
+        .block = "block:live",
+        .action = .listen,
+        .link = core.services.link,
+    };
+    try testing.expect(core.services.begin() != 0);
+    core.services.slots[0].run = &run;
+    defer core.services.slots[0] = .{};
 
     var sweeper: Sweeper = .{};
     {
@@ -16496,16 +16547,23 @@ test "Core: the sweep closes the tunnel blocks this client left behind, and only
             \\{"block_id":"block:fwd","creator_name":"com.superlogical.tunnel","flavor":"com.superlogical.tunnel.dial"},
             \\{"block_id":"block:old","creator_name":"com.superlogical.tunnel","flavor":"com.superlogical.tunnel.dial"},
             \\{"block_id":"block:theirs","creator_name":"com.superlogical.tunnel","flavor":"com.superlogical.tunnel.dial"},
-            \\{"block_id":"block:listen","creator_name":"com.superlogical.tunnel","flavor":"com.superlogical.tunnel.listen"}]}
+            \\{"block_id":"block:listen","creator_name":"com.superlogical.tunnel","flavor":"com.superlogical.tunnel.listen"},
+            \\{"block_id":"block:live","creator_name":"com.superlogical.tunnel","flavor":"com.superlogical.tunnel.listen"}]}
         );
         try answerAsk(core, "com.superlogical.tunnel.info", "\"block_id\":\"block:old\"", "{\"flavor\":\"dial\",\"target\":\"localhost:3000\",\"last_owner\":\"client:me\",\"connections\":0}");
         try answerAsk(core, "com.superlogical.tunnel.info", "\"block_id\":\"block:theirs\"", "{\"flavor\":\"dial\",\"target\":\"localhost:3000\",\"last_owner\":\"client:other\",\"connections\":0}");
+        // A reverse forward whose end got no word from the server is swept as a forward's block is.
+        try answerAsk(core, "com.superlogical.tunnel.info", "\"block_id\":\"block:listen\"", "{\"flavor\":\"listen\",\"target\":\"127.0.0.1:8080\",\"last_owner\":\"client:me\",\"connections\":0}");
         try answerAsk(core, "session.list_blocks", "\"payload\":{\"session_id\":\"session:b\"}", "{\"blocks\":[]}");
     }
     try testing.expectEqual(@as(?anyerror, null), sweeper.err);
-    try testing.expectEqual(@as(usize, 2), queued(core, "com.superlogical.tunnel.info"));
-    try testing.expectEqual(@as(usize, 1), queued(core, protocol.methods.closeBlock));
-    try expectQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:old\"");
+    try testing.expectEqual(@as(usize, 3), queued(core, "com.superlogical.tunnel.info"));
+    try testing.expectEqual(@as(usize, 2), queued(core, protocol.methods.closeBlock));
+    try expectQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:listen\"");
+    try testing.expectEqual(@as(usize, 1), queuedFor(core, protocol.methods.closeBlock, "block:old"));
+    // The run's own listen block is neither asked for nor closed.
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, "com.superlogical.tunnel.info", "block:live"));
+    try testing.expectEqual(@as(usize, 0), queuedFor(core, protocol.methods.closeBlock, "block:live"));
 }
 
 test "Core: a core that goes closes the blocks of its forwards first" {
@@ -25417,6 +25475,9 @@ test "terminalHasMethod (#647): reads the terminal creator's methods, and nothin
     try std.testing.expect(!protocol.terminalHasMethod(without, "reset"));
     // Another creator's `reset` is not the terminal's; a method that is not an object is none.
     const elsewhere = try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":[{\"name\":\"com.superlogical.fs\",\"api\":{\"methods\":{\"reset\":{}}}},{\"name\":\"com.superlogical.terminal\",\"api\":{\"methods\":{\"reset\":null}}}]}", .{});
+    // A creator the server says is unavailable offers nothing, whatever its API lists.
+    const unavailable = try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":[{\"name\":\"com.superlogical.terminal\",\"availability\":{\"state\":\"unavailable\"},\"api\":{\"methods\":{\"reset\":{}}}}]}", .{});
+    try std.testing.expect(!protocol.terminalHasMethod(unavailable, "reset"));
     try std.testing.expect(!protocol.terminalHasMethod(elsewhere, "reset"));
     try std.testing.expect(!protocol.terminalHasMethod(.null, "reset"));
     try std.testing.expect(!protocol.terminalHasMethod(try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":\"none\"}", .{}), "reset"));
@@ -26995,6 +27056,8 @@ test "shell upload: offered by a Linux server whose creators name the fs upload,
     try testing.expect(!protocol.fsUploadOffered(try std.json.parseFromSliceLeaky(std.json.Value, a, no_fs, .{})));
     try testing.expect(protocol.fsUploadOffered(try std.json.parseFromSliceLeaky(std.json.Value, a, with_fs, .{})));
     try testing.expect(!protocol.fsUploadOffered(try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":[{\"name\":\"com.superlogical.fs\",\"flavors\":[{\"flavor\":\"com.superlogical.fs.fs\"}],\"api\":{\"methods\":{\"download_begin\":{}}}}]}", .{})));
+    // A creator the server says is unavailable offers nothing, whatever its API lists.
+    try std.testing.expect(!protocol.fsUploadOffered(try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":[{\"name\":\"com.superlogical.fs\",\"availability\":{\"state\":\"unavailable\"},\"flavors\":[{\"flavor\":\"com.superlogical.fs.fs\"}],\"api\":{\"methods\":{\"upload_begin\":{}}}}]}", .{})));
 }
 
 test "shell upload: staged by the helper, sent to the fs block, published under its name, its path typed, every block closed" {
@@ -27308,19 +27371,30 @@ test "send to folder: a helper another client may hold is left alone, and one gi
     const gpa = testing.allocator;
     const archive = try shellTar(gpa, shell_name, shell_bytes);
     defer gpa.free(archive);
-    const Notice = struct { session: []const u8 = "session:a", kind: []const u8, first: []const u8, back: ?[]const u8 = null, h1: usize };
+    const Notice = struct { session: []const u8 = "session:a", kind: []const u8, first: []const u8, back: ?[]const u8 = null, back_in: []const u8 = "session:a", link_back: ?[]const u8 = null, h1: usize, before_answer: bool = false };
     for ([_]Notice{
         .{ .kind = "event_dropped", .first = "{\"event_type\":\"block_owner_changed\",\"block_id\":\"block:h1\"}", .h1 = 0 },
         // A drop that says of what not.
         .{ .kind = "event_dropped", .first = "{\"block_id\":\"block:h1\"}", .h1 = 0 },
         .{ .kind = "block_owner_changed", .first = "{\"block_id\":\"block:h1\",\"owner\":7}", .h1 = 0 },
+        // A change of owner that names no one is still a change: the helper may be another client's.
+        .{ .kind = "block_owner_changed", .first = "{\"block_id\":\"block:h1\",\"owner\":\"\"}", .h1 = 0 },
         // For the upload's whole session: every block it took note of so far. The fs block and
         // the publish helper are made later, and are closed as before.
         .{ .kind = "event_dropped", .first = "{\"event_type\":\"block_owner_changed\"}", .h1 = 0 },
-        // Another session's helper of the same id is not this upload's.
+        // The same notice while the helper is still being made: it may have told of that one.
+        .{ .kind = "event_dropped", .first = "{\"event_type\":\"block_owner_changed\"}", .h1 = 0, .before_answer = true },
+        // Another session's helper of the same id is not this upload's, nor is its notice.
         .{ .session = "session:b", .kind = "block_owner_changed", .first = "{\"block_id\":\"block:h1\",\"owner\":\"client:other\"}", .h1 = 1 },
+        .{ .session = "session:b", .kind = "event_dropped", .first = "{\"event_type\":\"block_owner_changed\"}", .h1 = 1, .before_answer = true },
         // Taken, then given back: this upload's to close again.
         .{ .kind = "block_owner_changed", .first = "{\"block_id\":\"block:h1\",\"owner\":\"client:other\"}", .back = "{\"block_id\":\"block:h1\",\"owner\":\"" ++ me ++ "\"}", .h1 = 1 },
+        // Taken, then named this client's again by a notice of the whole link: that may be another
+        // session's block of the same id, so the helper is not given back.
+        .{ .kind = "block_owner_changed", .first = "{\"block_id\":\"block:h1\",\"owner\":\"client:other\"}", .link_back = "{\"block_id\":\"block:h1\",\"owner\":\"" ++ me ++ "\"}", .h1 = 0 },
+        // Taken, then named this client's again in another session: a block of the same id there is
+        // not this helper, so it is not given back.
+        .{ .kind = "block_owner_changed", .first = "{\"block_id\":\"block:h1\",\"owner\":\"client:other\"}", .back = "{\"block_id\":\"block:h1\",\"owner\":\"" ++ me ++ "\"}", .back_in = "session:b", .h1 = 0 },
     }) |case| {
         var fake: ShellFake = .{};
         defer fake.deinit();
@@ -27335,12 +27409,19 @@ test "send to folder: a helper another client may hold is left alone, and one gi
             defer thread.join();
             const made = try std.fmt.allocPrint(gpa, "{{\"block_id\":\"block:h1\",\"revision\":1}}", .{});
             defer gpa.free(made);
-            try shellStep(core, protocol.methods.newBlock, "\"mkdir\"", made);
+            if (case.before_answer) {
+                const asked = try waitAskFor(core, protocol.methods.newBlock, "\"mkdir\"");
+                try sessionEvent(core, case.session, case.kind, case.first);
+                try answer(core, asked, made);
+            } else try shellStep(core, protocol.methods.newBlock, "\"mkdir\"", made);
             const helper = try std.fmt.allocPrint(gpa, "\"block_id\":\"block:h1\"", .{});
             defer gpa.free(helper);
             _ = try waitAskFor(core, protocol.methods.terminalFormat, helper);
-            try sessionEvent(core, case.session, case.kind, case.first);
-            if (case.back) |back| try sessionEvent(core, "session:a", "block_owner_changed", back);
+            if (!case.before_answer) try sessionEvent(core, case.session, case.kind, case.first);
+            if (case.link_back) |payload| try receiveFmt(core,
+                \\{{"type":"event","seq":51,"payload":{{"type":"session_event","payload":{{"event":{{"type":"block_owner_changed","payload":{s}}}}}}}}}
+            , .{payload});
+            if (case.back) |back| try sessionEvent(core, case.back_in, "block_owner_changed", back);
             const measured = try std.fmt.allocPrint(gpa, "{{\"status\": \"ok\", \"path\": \"{s}\"}}", .{shell_cwd});
             defer gpa.free(measured);
             const line = try shellLine(gpa, measured);
@@ -27364,6 +27445,57 @@ test "send to folder: a helper another client may hold is left alone, and one gi
         try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:h2\""));
         try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
     }
+}
+
+test "send to folder: blocks let go one after another leave the upload's own helpers its to close" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    var fake: ShellFake = .{};
+    defer fake.deinit();
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try shellCore(&recorder, &fake);
+    defer core.destroy();
+    defer fake.release();
+    var worker: FolderWorker = .{ .archive = archive, .folder = "/home/me/proj" };
+    const thread = try std.Thread.spawn(.{}, FolderWorker.run, .{ &worker, core });
+    {
+        defer thread.join();
+        const made = try std.fmt.allocPrint(gpa, "{{\"block_id\":\"block:h1\",\"revision\":1}}", .{});
+        defer gpa.free(made);
+        try shellStep(core, protocol.methods.newBlock, "\"mkdir\"", made);
+        const helper = try std.fmt.allocPrint(gpa, "\"block_id\":\"block:h1\"", .{});
+        defer gpa.free(helper);
+        _ = try waitAskFor(core, protocol.methods.terminalFormat, helper);
+        // More blocks taken by other clients than an upload keeps helpers, none of them this
+        // upload's: what it makes itself is still its to close.
+        for (0..12) |n| {
+            const taken = try std.fmt.allocPrint(gpa, "{{\"block_id\":\"block:x{d}\",\"owner\":\"client:other\"}}", .{n});
+            defer gpa.free(taken);
+            try sessionEvent(core, "session:a", "block_owner_changed", taken);
+        }
+        const measured = try std.fmt.allocPrint(gpa, "{{\"status\": \"ok\", \"path\": \"{s}\"}}", .{shell_cwd});
+        defer gpa.free(measured);
+        const line = try shellLine(gpa, measured);
+        defer gpa.free(line);
+        try shellStep(core, protocol.methods.terminalFormat, helper, line);
+        try shellStep(core, protocol.methods.closeBlock, "\"block_id\":\"block:h1\"", "{}");
+        try shellAnswerFsBlock(core);
+        try shellAnswerTicket(core, null);
+        try fake.waitForEof();
+        const published = try shellPublished();
+        defer gpa.free(published);
+        try shellAnswerHelper(core, "block:h2", "\"publish\"", published);
+    }
+    try testing.expectEqual(@as(?anyerror, null), worker.failure);
+    const answer_text = worker.answer orelse return error.NoAnswer;
+    defer gpa.free(answer_text);
+    try testing.expectEqualStrings("{\"status\":\"saved\",\"path\":\"" ++ shell_path ++ "\"}", answer_text);
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:h1\""));
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:f1\""));
+    try testing.expectEqual(@as(usize, 1), shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:h2\""));
+    try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
 }
 
 test "send to folder: a helper let go while its close waited is not confused with the next helper" {
@@ -27686,7 +27818,9 @@ test "shell upload: cancel after archive EOF stops the confirmation wait and tid
 
 /// An upload canceled while its fs block is being made. Answers what is asked before the
 /// create, cancels, and answers the clean helper: the create's own answer is left for the test.
-fn lateFsCreate(core: *Core, archive: []const u8, worker: *ShellWorker) !u64 {
+/// `unnamed`, when given, is a notice that a report was dropped, sent for the session while the
+/// create is still waited for.
+fn lateFsCreate(core: *Core, archive: []const u8, worker: *ShellWorker, unnamed: ?[]const u8) !u64 {
     var late_id: u64 = undefined;
     {
         const started = try shellStart(worker, core, archive);
@@ -27696,6 +27830,7 @@ fn lateFsCreate(core: *Core, archive: []const u8, worker: *ShellWorker) !u64 {
         try shellAnswerTarget(core, shell_process);
         try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
         late_id = try waitAskFor(core, protocol.methods.newBlock, "com.superlogical.fs.fs");
+        if (unnamed) |payload| try sessionEvent(core, "session:a", "event_dropped", payload);
         core.shellUploadCancel(started.token);
         try shellAnswerHelper(core, "block:h3", "\"clean\"", line);
     }
@@ -27706,7 +27841,7 @@ test "shell upload: a late fs create is closed after cancellation while still th
     const gpa = testing.allocator;
     const archive = try shellTar(gpa, shell_name, shell_bytes);
     defer gpa.free(archive);
-    for ([_]struct { owner: []const u8, closes: usize, refused: bool = false, notice: ?[]const u8 = null }{
+    for ([_]struct { owner: []const u8, closes: usize, refused: bool = false, notice: ?[]const u8 = null, when: enum { listed, gone, waiting } = .listed }{
         .{ .owner = "", .closes = 1 },
         .{ .owner = ",\"owner\":\"client:other\"", .closes = 0 },
         // An empty owner says nothing: still this phone's to close. One that cannot be read is no proof.
@@ -27718,6 +27853,13 @@ test "shell upload: a late fs create is closed after cancellation while still th
         // still names this phone closes nothing.
         .{ .owner = "", .closes = 0, .notice = "{\"block_id\":\"block:late-fs\",\"owner\":\"client:other\"}" },
         .{ .owner = "", .closes = 0, .notice = "{\"event_type\":\"block_owner_changed\",\"block_id\":\"block:late-fs\"}" },
+        // A change of owner that names no one is still a change: nothing is closed on it.
+        .{ .owner = "", .closes = 0, .notice = "{\"block_id\":\"block:late-fs\",\"owner\":\"\"}" },
+        // A notice that named no block: it may have told of this one. After the listing was asked,
+        // after the waiter left, and while the create was still waited for.
+        .{ .owner = "", .closes = 0, .notice = "{\"event_type\":\"block_owner_changed\"}" },
+        .{ .owner = "", .closes = 0, .notice = "{\"event_type\":\"block_owner_changed\"}", .when = .gone },
+        .{ .owner = "", .closes = 0, .notice = "{\"event_type\":\"block_owner_changed\"}", .when = .waiting },
         // A takeover of another block says nothing of this one.
         .{ .owner = "", .closes = 1, .notice = "{\"block_id\":\"block:other\",\"owner\":\"client:other\"}" },
     }) |case| {
@@ -27729,14 +27871,15 @@ test "shell upload: a late fs create is closed after cancellation while still th
         defer core.destroy();
         defer fake.release();
         var worker: ShellWorker = undefined;
-        const late_id = try lateFsCreate(core, archive, &worker);
+        const late_id = try lateFsCreate(core, archive, &worker, if (case.when == .waiting) case.notice else null);
         const result = worker.answer orelse return error.NoAnswer;
         defer gpa.free(result);
         try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Canceled\"}", result);
+        if (case.when == .gone) try sessionEvent(core, "session:a", "event_dropped", case.notice.?);
         try answer(core, late_id, "{\"block_id\":\"block:late-fs\"}");
         // The listing is asked for first: a block another client holds by then is left to it.
         const listing = try requestId(core, protocol.methods.listBlocks, "session:a");
-        if (case.notice) |payload|
+        if (case.when == .listed) if (case.notice) |payload|
             try sessionEvent(core, "session:a", if (std.mem.indexOf(u8, payload, "event_type") != null) "event_dropped" else "block_owner_changed", payload);
         if (case.refused) {
             try answerError(core, listing, "internal");

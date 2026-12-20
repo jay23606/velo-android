@@ -894,11 +894,13 @@ pub fn undoCloseAnswer(payload: json.Value) ?UndoClose {
 
 /// Whether a `block_creator.list` answer says the terminal creator gives its blocks `method`
 /// (`creators[].api.methods`), as `reset` for Reset Terminal (#647). False for an answer that
-/// does not: a server without the method.
+/// does not: a server without the method, or one that says the creator is unavailable, whatever
+/// its API lists.
 pub fn terminalHasMethod(payload: json.Value, method: []const u8) bool {
     for (model.items(model.get(payload, "creators"))) |creator| {
         const name = model.str(model.get(creator, "name")) orelse continue;
         if (!std.mem.eql(u8, name, terminal_creator)) continue;
+        if ((model.get(creator, "availability") orelse .null) != .null) return false;
         const given = model.get(model.get(creator, "api") orelse .null, "methods") orelse return false;
         const named = model.get(given, method) orelse return false;
         return named == .object;
@@ -913,11 +915,13 @@ pub const fs_flavor = "com.superlogical.fs.fs";
 
 /// Whether a `block_creator.list` answer says the server makes `com.superlogical.fs.fs`
 /// blocks whose `upload_begin` a client can call (`creators[].api.methods`). False for an
-/// answer that does not: a server without the creator (`--no-fs`).
+/// answer that does not: a server without the creator (`--no-fs`), or one that says the creator
+/// is unavailable, whatever its API lists.
 pub fn fsUploadOffered(payload: json.Value) bool {
     for (model.items(model.get(payload, "creators"))) |creator| {
         const name = model.str(model.get(creator, "name")) orelse continue;
         if (!std.mem.eql(u8, name, fs_creator)) continue;
+        if ((model.get(creator, "availability") orelse .null) != .null) return false;
         const method = model.get(model.get(model.get(creator, "api") orelse .null, "methods") orelse .null, "upload_begin") orelse return false;
         if (method != .object) return false;
         for (model.items(model.get(creator, "flavors"))) |flavor| {
