@@ -402,18 +402,20 @@ class RexFilesTest {
     }
 
     @Test
-    fun aSendFolderThatIsNotAllowedSaysWhyAboveTheFieldAndInIt() {
+    fun aSendFolderThatIsNotAllowedSaysWhyOnceUnderTheField() {
         open("""{"send":true}""", safeFolder = true)
         openPanel("Send to Remote…")
         pickFile("notes".byteInputStream())
         compose.onNode(hasSetTextAction()).performTextInput("/tmp/")
         waitFor("Omit the trailing slash.")
         compose.onNodeWithText("Send").assertIsNotEnabled()
-        assertEquals(
-            "the line above the field and the field's error both name the folder",
-            2,
-            compose.onAllNodesWithText("Omit the trailing slash.")
-                .fetchSemanticsNodes(atLeastOneRootRequired = false).size
+        // Once, under the field: said above it as well, a short screen with the keyboard open shows the copy
+        // and hides the field's.
+        compose.onAllNodesWithText("Omit the trailing slash.").assertCountEquals(1)
+        assertTrue(
+            "the reason is under the field",
+            compose.onNodeWithText("Omit the trailing slash.").getBoundsInRoot().top >
+                    compose.onNode(hasSetTextAction()).getBoundsInRoot().bottom
         )
         compose.onNode(hasSetTextAction()).performTextReplacement("/tmp")
         waitFor("Destination: /tmp/notes.txt")
@@ -547,7 +549,7 @@ class RexFilesTest {
     }
 
     @Test
-    fun aReceivePathThatIsNotAllowedSaysItsTrueReasonAboveTheFieldAndInIt() {
+    fun aReceivePathThatIsNotAllowedSaysItsTrueReasonOnceUnderTheField() {
         open("""{"receive":true}""")
         openPanel("Save to This Device…")
         val field = compose.onNode(hasSetTextAction())
@@ -564,10 +566,10 @@ class RexFilesTest {
             field.performTextReplacement(path)
             waitFor(reason)
             compose.onNodeWithText("Receive").assertIsNotEnabled()
-            assertEquals(
+            compose.onAllNodesWithText(reason).assertCountEquals(1)
+            assertTrue(
                 path,
-                2,
-                compose.onAllNodesWithText(reason).fetchSemanticsNodes(atLeastOneRootRequired = false).size
+                compose.onNodeWithText(reason).getBoundsInRoot().top > field.getBoundsInRoot().bottom
             )
         }
     }

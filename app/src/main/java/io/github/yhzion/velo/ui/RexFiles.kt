@@ -178,13 +178,12 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
             if (reading) BlockNote("Reading…")
             if (item != null) BlockNote("${item.name} · ${item.entries} items · ${item.size} bytes")
             // Send waits for an item, a folder and, on a server that cannot promise a new name, an approval. The
-            // line names what is wrong or missing, above the field: with the keyboard open, that is the part of
-            // the dialog that stays in view.
+            // line names what is missing, above the field: with the keyboard open, that is the part of the dialog
+            // that stays in view. A folder that is refused says why under the field, once.
             if (!reading && !replaced) when {
                 item == null && folder.isEmpty() -> BlockNote("Choose a file or folder, then enter the remote folder.")
                 item == null -> BlockNote("Choose a file or folder to send.")
                 folder.isEmpty() -> BlockNote("Enter the remote folder to send to.")
-                folderProblem != null -> BlockNote(folderProblem)
                 !safe && !replace -> BlockNote("Allow replacement before you send.")
             }
             // The field shows no example path: on the phone it read as a value already typed, beside a disabled Send.
@@ -407,11 +406,9 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
         focusCancel = true
     ) {
         if (pending == null && !action.running) {
-            // Receive waits for one remote path. The line names what is missing or wrong, above the field, as Send does.
-            if (!replaced) when {
-                path.isEmpty() -> BlockNote("Enter the remote file or folder to receive.")
-                pathProblem != null -> BlockNote(pathProblem)
-            }
+            // Receive waits for one remote path. The line names what is missing, above the field, as Send does.
+            // A path that is refused says why under the field, once.
+            if (!replaced && path.isEmpty()) BlockNote("Enter the remote file or folder to receive.")
             VeloTextField(
                 path,
                 {

@@ -534,6 +534,13 @@ class RexBlocksTest {
         compose.onAllNodesWithText("The server refused the request. Check the path, port or permissions.")
             .assertCountEquals(0)
         compose.onNodeWithText("Start").assertIsEnabled()
+        // The remote port is corrected the same way: a second refusal of the first pair is not left under it.
+        compose.onNodeWithText("Start").performClick()
+        waitFor("server refused")
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("8081")
+        compose.onAllNodesWithText("The server refused the request. Check the path, port or permissions.")
+            .assertCountEquals(0)
+        compose.onNodeWithText("Start").assertIsEnabled()
     }
 
     @Test
