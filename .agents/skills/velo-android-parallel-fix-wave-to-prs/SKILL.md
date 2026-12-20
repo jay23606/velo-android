@@ -1,6 +1,6 @@
 ---
 name: velo-android-parallel-fix-wave-to-prs
-description: Parallel wave of small Velo fixes: dispatch isolated-worktree implementers, validate each PR, and open PRs. Covers shared-checkout contamination, inverted conditions, concurrent Gradle, and Zig cache traps.
+description: "Parallel wave of small Velo fixes: dispatch isolated-worktree implementers, validate each PR, and open PRs. Covers shared-checkout contamination, inverted conditions, concurrent Gradle, and Zig cache traps."
 x-omp-provenance:
   generator: learn
   created: 2026-11-29T23:27:26.129Z
