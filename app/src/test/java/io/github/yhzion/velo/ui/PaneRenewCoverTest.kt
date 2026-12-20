@@ -22,6 +22,7 @@ import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
 import io.github.yhzion.velo.fidelity.rememberFakeConnection
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -94,6 +95,32 @@ class PaneRenewCoverTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test fun aResizeWhileUnavailableFitsOnceOnRecoveryAndNeverAfterRebinding() {
+        drawPane()
+        giveSurfaces()
+        val pane = compose.runOnIdle {
+            (view.rootView as android.view.ViewGroup).descendants.filterIsInstance<PaneSurfaceView>().single()
+        }
+        fun fits() = ShadowVeloCore.commands.filter { "\"op\":\"fit\"" in it }
+        compose.runOnIdle {
+            pane.unavailable = true
+            pane.surfaceChanged(pane.holder, PixelFormat.OPAQUE, pane.width + 100, pane.height)
+            pane.surfaceChanged(pane.holder, PixelFormat.OPAQUE, pane.width + 200, pane.height)
+        }
+        settle()
+        assertTrue(fits().isEmpty())
+        compose.runOnIdle { pane.unavailable = false }
+        settle()
+        assertEquals(listOf("{\"op\":\"fit\",\"block\":\"w\"}"), fits())
+        compose.runOnIdle {
+            pane.unavailable = true
+            pane.unavailable = false
+            pane.block = "another"
+        }
+        settle()
+        assertEquals(1, fits().size)
     }
 
     @Test fun aPaneCardBornShownGainsNoCoverWhenTheOverviewMakesItAPreview() {

@@ -106,6 +106,33 @@ class HardwareDeadKeyTest {
     private fun keyEvent(action: Int, code: Int, meta: Int = 0, unicode: Int = 0, repeat: Int = 0): KeyEvent =
         MappedKeyEvent(action, code, meta, { unicode }, repeat)
 
+    @Test fun aHeldKeyRepeatsOnlyOnItsOriginalPaneAndReleasesThereAfterASwitch() {
+        val (view, conn) = setupView()
+        val down = KeyEvent.KEYCODE_DPAD_DOWN
+        for (count in 0..2) {
+            assertTrue(view.dispatchHardwareKey(keyEvent(KeyEvent.ACTION_DOWN, down, repeat = count), true))
+        }
+        view.target = { "pane-2" }
+        assertTrue(view.dispatchHardwareKey(keyEvent(KeyEvent.ACTION_DOWN, down, repeat = 3), true))
+        assertTrue(view.dispatchHardwareKey(keyEvent(KeyEvent.ACTION_UP, down), false))
+        assertEquals(listOf(0, 2, 2, 1).map { SentKey("pane-1", down, 0, 0, it) }, conn.sentKeys)
+    }
+
+    @Test fun aHeldKeyForwardedByTheEditorAlsoRepeats() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val (view, conn) = setupView()
+        controller.get().setContentView(view)
+        controller.windowFocusChanged(true)
+        view.requestFocus()
+        shadowOf(Looper.getMainLooper()).idle()
+        val editor = view.onCreateInputConnection(EditorInfo())
+        val code = KeyEvent.KEYCODE_A
+        assertTrue(editor.sendKeyEvent(keyEvent(KeyEvent.ACTION_DOWN, code, unicode = 'a'.code)))
+        assertTrue(editor.sendKeyEvent(keyEvent(KeyEvent.ACTION_DOWN, code, unicode = 'a'.code, repeat = 1)))
+        assertTrue(editor.sendKeyEvent(keyEvent(KeyEvent.ACTION_UP, code, unicode = 'a'.code)))
+        assertEquals(listOf(0, 2, 1), conn.sentKeys.map { it.action })
+    }
+
     @Test fun shiftSixThenATypesACircumflexAndKeepsDeadKeyOnRelease() {
         val (view, conn) = setupView()
         val deadCircumflex = KeyCharacterMap.COMBINING_ACCENT or 0x02C6

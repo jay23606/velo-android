@@ -85,7 +85,7 @@ class PaneSurfaceView(
         set(value) {
             if (field == value) return
             field = value
-            if (value) dropFinger()
+            if (value) dropFinger() else if (attached) scheduleFit()
         }
     /**
      * When this pane stops being a preview it is back where it was shown before (the overview
@@ -209,6 +209,12 @@ class PaneSurfaceView(
     private var surfaceW = 0
     private var surfaceH = 0
     private val reportFit = Runnable { if (attached && !preview && !unavailable && block.isNotEmpty()) conn.fit(block) }
+
+    // A resize can settle while the pane is unavailable. Fit its latest surface on return (#1234).
+    private fun scheduleFit() {
+        removeCallbacks(reportFit)
+        if (!preview && !unavailable && block.isNotEmpty()) postDelayed(reportFit, FIT_DELAY_MS)
+    }
     private var fingerX = 0f
     private var fingerY = 0f
     private val finger = FirstFinger()
@@ -379,10 +385,7 @@ class PaneSurfaceView(
         val back = away || covered || (arrived && !preview && returns)
         away = false
         attach(back)
-        if (resized && !preview && block.isNotEmpty()) {
-            removeCallbacks(reportFit)
-            postDelayed(reportFit, FIT_DELAY_MS)
-        }
+        if (resized) scheduleFit()
     }
     override fun surfaceDestroyed(h: SurfaceHolder) {
         attached = false

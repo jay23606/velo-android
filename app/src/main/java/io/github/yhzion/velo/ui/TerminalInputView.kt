@@ -18,6 +18,10 @@ import io.github.yhzion.velo.core.takesInput
 /** A keyboard paste ([keyboardTextIsPaste]) into [block] of [conn] that waits for the user: the dialog's [title] ([pasteQuestion]) and the [text]. */
 internal class KeyboardPaste(val conn: HostConnection, val block: String, val title: String, val text: String)
 
+// Android repeats a down event. Both the terminal encoder and Rex's block input use 2 for a repeat (#1234).
+private val KeyEvent.terminalAction: Int
+    get() = if (action == KeyEvent.ACTION_DOWN && repeatCount > 0) 2 else action
+
 /**
  * Invisible view that owns the soft keyboard. Committed text goes to `sendText`,
  * key events to `VeloCore.key`, both for the focused block of [connection]. A committed text
@@ -108,7 +112,7 @@ class TerminalInputView(context: Context) : View(context) {
     ) {
         fun send(event: KeyEvent) {
             val meta = event.metaState or stickyMeta
-            connection.key(block, event.keyCode, meta, unicode ?: event.getUnicodeChar(meta), event.action)
+            connection.key(block, event.keyCode, meta, unicode ?: event.getUnicodeChar(meta), event.terminalAction)
         }
     }
     private val hardwarePresses = mutableMapOf<Pair<Int, Int>, HardwarePress>()
@@ -610,7 +614,7 @@ class TerminalInputView(context: Context) : View(context) {
     private fun forward(event: KeyEvent, destination: HostConnection, block: String) {
         if (event.action == KeyEvent.ACTION_DOWN) hardwareDeadKey.clear()
         val meta = event.metaState or stickyMeta
-        destination.key(block, event.keyCode, meta, event.getUnicodeChar(meta), event.action)
+        destination.key(block, event.keyCode, meta, event.getUnicodeChar(meta), event.terminalAction)
         if (event.action == KeyEvent.ACTION_UP) consumeStickyMeta()
     }
 
