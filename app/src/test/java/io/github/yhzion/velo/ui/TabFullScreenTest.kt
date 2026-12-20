@@ -30,6 +30,8 @@ import io.github.yhzion.velo.FakePaneMoveRules
 import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.PaneNotificationLaunches
 import io.github.yhzion.velo.ShadowEndPullNative
+import io.github.yhzion.velo.core.BlockInfo
+import io.github.yhzion.velo.core.FloatingLayer
 import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.TabInfo
@@ -85,7 +87,8 @@ class TabFullScreenTest {
         ShadowVeloCore.texts.clear()
     }
 
-    private fun workspace(grid: Boolean = true, keyboard: Boolean = false, gesture: Boolean = true, state: UiState = onA) {
+    private fun workspace(grid: Boolean = true, keyboard: Boolean = false, gesture: Boolean = true, state: UiState = onA,
+        capsules: CapsuleCorner? = null) {
         val app = AppController(ApplicationProvider.getApplicationContext(), FakeRailRules(), FakeRailTapJudges()::make,
             FakeRailShake(), FakeKeySoundCore(), FakeGlobalTabRules()).also { this.app = it }
         app.settings.apply {
@@ -93,6 +96,7 @@ class TabFullScreenTest {
             saveFullScreenKeyboard(keyboard)
             saveFourFingerFullScreen(gesture)
             saveHaptics(false)
+            capsules?.let(::saveCapsuleCorner)
         }
         app.addRemote("Studio", "https://studio.example.ts.net")
         conn = checkNotNull(app.active)
@@ -169,7 +173,6 @@ class TabFullScreenTest {
     private fun fullScreenOverview() {
         tag("rail").assertDoesNotExist()
         tag("full-screen-tab-controls").assertDoesNotExist()
-        tag("pane-full-screen-exit").assertDoesNotExist()
         tag("overview-full-screen-back").assertIsDisplayed()
         tag("overview-full-screen-exit").assertIsDisplayed()
     }
@@ -501,20 +504,84 @@ class TabFullScreenTest {
         fullScreenTab()
     }
 
-    @Test fun exitButtonTimesOutAndAShortTapBringsItBackWithoutChangingThePane() {
+    @Test fun tabControlsTimeOutAndAShortTapBringsThemBackWithoutChangingThePane() {
         workspace()
         enter()
-        tag("pane-full-screen-exit").assertIsDisplayed()
+        tag("full-screen-tab-controls").assertIsDisplayed()
         val size = tag("overview-stage").getBoundsInRoot()
-        settle(FullScreenExitDelayMs.toLong() + 200L)
-        tag("pane-full-screen-exit").assertDoesNotExist()
+        settle(FullScreenControlsDelayMs.toLong() + 200L)
+        tag("full-screen-tab-controls").assertDoesNotExist()
         attachSurfaces()
         tag("pane-2").performTouchInput { click(center) }
         settle()
-        tag("pane-full-screen-exit").assertIsDisplayed()
+        tag("full-screen-tab-controls").assertIsDisplayed()
         assertEquals(size, tag("overview-stage").getBoundsInRoot())
         val focus = ShadowVeloCore.commands.filter { "\"op\":\"focus\"" in it }
         assertTrue(focus.single().contains("\"block\":\"serve\""))
         assertFalse(keyboardVisible())
+    }
+
+    /** Tab A with [n] minimized floating panes whose long titles fill their capsules. */
+    private fun minimizedOnA(n: Int): UiState {
+        val shelved = (1..n).map { "m$it" }
+        val a = tabs[0].copy(minimized = true, floating = shelved.map { FloatingLayer(it) }, minimizedBlocks = shelved,
+            minimizedLayers = shelved.map { listOf(it) })
+        return onA.copy(windows = listOf(a, tabs[1]),
+            blocks = shelved.associateWith { BlockInfo(title = "alice@studio:~/projects/velo-android/$it", program = "/bin/zsh", glyph = "zsh") })
+    }
+
+    private fun capsule(n: Int) = tag("minimized-capsule-m$n")
+
+    @Test fun fullScreenKeepsTheCaptionAndEndsTheCapsuleLineWithTheTabControls() {
+        workspace(state = minimizedOnA(4), capsules = CapsuleCorner.TopLeft)
+        val regular = tag("pane-caption").getBoundsInRoot()
+        enter()
+        val caption = tag("pane-caption").getBoundsInRoot()
+        assertEquals((regular.bottom - regular.top).value, (caption.bottom - caption.top).value, .5f)
+        val stage = tag("overview-stage").getBoundsInRoot()
+        val controls = tag("full-screen-tab-controls").getBoundsInRoot()
+        val first = capsule(1).getBoundsInRoot()
+        assertEquals("one line", (first.top + first.bottom).value / 2, (controls.top + controls.bottom).value / 2, .5f)
+        assertEquals("as far in as the capsules", (first.left - stage.left).value, (stage.right - controls.right).value, .5f)
+        assertTrue("the capsules overflow", capsule(4).getUnclippedBoundsInRoot().right > controls.left)
+        for (n in 1..4) assertTrue("capsule $n ends before the tab controls",
+            capsule(n).getBoundsInRoot().right.value <= (controls.left - FullScreenControlsGap).value + .5f)
+        settle(FullScreenControlsDelayMs.toLong() + 200L)
+        tag("full-screen-tab-controls").assertDoesNotExist()
+        assertEquals("the capsules stay when the tab controls hide", first, capsule(1).getBoundsInRoot())
+    }
+
+    @Test fun capsulesAtTheTopRightEndTheGapBeforeTheTabControls() {
+        workspace(state = minimizedOnA(2), capsules = CapsuleCorner.TopRight)
+        enter()
+        val controls = tag("full-screen-tab-controls").getBoundsInRoot()
+        val last = capsule(2).getBoundsInRoot()
+        assertEquals((controls.left - FullScreenControlsGap).value, last.right.value, .5f)
+        assertEquals((controls.top + controls.bottom).value / 2, (last.top + last.bottom).value / 2, .5f)
+    }
+
+    @Test fun anotherTabShowsTheTabControlsAgain() {
+        workspace()
+        enter()
+        settle(FullScreenControlsDelayMs.toLong() + 200L)
+        tag("full-screen-tab-controls").assertDoesNotExist()
+        compose.runOnIdle { conn.publish(onB) }
+        settle()
+        tag("full-screen-tab-controls").assertIsDisplayed()
+    }
+
+    @Test fun theTabControlsStayWhileTheirMenuIsOpenAndHideAfterItCloses() {
+        workspace()
+        enter()
+        click("full-screen-tab-controls")
+        settle(FullScreenControlsDelayMs.toLong() + 200L)
+        label(ExitTabFullScreen).assertIsDisplayed()
+        tag("full-screen-tab-controls").assertIsDisplayed()
+        back()
+        label(ExitTabFullScreen).assertDoesNotExist()
+        tag("full-screen-tab-controls").assertIsDisplayed()
+        settle(FullScreenControlsDelayMs.toLong() + 200L)
+        tag("full-screen-tab-controls").assertDoesNotExist()
+        tag("rail").assertDoesNotExist()
     }
 }

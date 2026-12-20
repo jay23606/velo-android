@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -28,6 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -47,6 +54,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import io.github.yhzion.velo.ui.theme.Feel
 import io.github.yhzion.velo.ui.theme.TabTile
@@ -60,6 +69,31 @@ val MinimizedCapsuleHeight: Dp @Composable get() = VeloTheme.sizes.menuItem
 /** How much larger the row of capsules is drawn while a long press holds it. */
 private const val LiftedRowScale = 1.05f
 
+/** How far into the row its ends fade where more capsules lie beyond them (#1250). */
+private val RowFade = 24.dp
+
+/**
+ * Fades the ends of a sideways [scroll] over [RowFade] where more lies beyond them (#1250): a mask on the row itself, so it
+ * suits any backdrop and theme. A row that fits draws as it is, with no layer of its own.
+ */
+private fun Modifier.fadingEnds(scroll: ScrollState): Modifier = graphicsLayer {
+    compositingStrategy = if (scroll.maxValue > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+}.drawWithContent {
+    drawContent()
+    val before = scroll.value > 0
+    val after = scroll.value < scroll.maxValue
+    if (!before && !after) return@drawWithContent
+    // The scroll's start is the right end in a right-to-left layout.
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    val left = if (rtl) after else before
+    val right = if (rtl) before else after
+    val fade = RowFade.toPx().coerceAtMost(size.width / 2)
+    if (left) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = fade),
+        size = Size(fade, size.height), blendMode = BlendMode.DstIn)
+    if (right) drawRect(Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - fade, endX = size.width),
+        topLeft = Offset(size.width - fade, 0f), size = Size(fade, size.height), blendMode = BlendMode.DstIn)
+}
+
 /**
  * The row of capsules while a long press holds it ([liftRow]). [row] is where the row was placed: its parent is the
  * box whose corners it stands in. [lifted] is true from the long press until the finger lets go, and [offset] is how
@@ -72,8 +106,8 @@ private class RowLift {
 }
 
 /**
- * The minimized floating windows of the shown tab, one glass capsule each, side by side from the left
- * and scrolling sideways when they do not fit. A capsule shows its first pane's program tile (with any
+ * The minimized floating windows of the shown tab, one glass capsule each, side by side from the left and scrolling
+ * sideways when they do not fit, their ends fading where more lie beyond ([fadingEnds]). A capsule shows its first pane's program tile (with any
  * progress pie or unread dot), [Capsule.text] on one line, and its trailing activity mark ([Capsule.mark]);
  * a tap calls [onShow]. They take no taps while [enabled] is false (no connection to send it on).
  * The row stands at [corner] of the box it is placed in, [insets] from its edges. A long press on a capsule
@@ -97,6 +131,7 @@ internal fun MinimizedPanes(
     val feel by rememberUpdatedState(haptics)
     val edges by rememberUpdatedState(insets)
     val lift = remember { RowLift() }
+    val scroll = rememberScrollState()
     Row(
         // Its padding is what the drop's places ([capsulePlace]) are made of.
         modifier.testTag("minimized-panes").padding(insets.padding(corner)).onGloballyPositioned { lift.row = it }
@@ -107,7 +142,7 @@ internal fun MinimizedPanes(
                 scaleX = scale
                 scaleY = scale
             }
-            .horizontalScroll(rememberScrollState()).semantics { contentDescription = "Minimized panes"; isTraversalGroup = true },
+            .fadingEnds(scroll).horizontalScroll(scroll).semantics { contentDescription = "Minimized panes"; isTraversalGroup = true },
         horizontalArrangement = Arrangement.spacedBy(sizes.gapCompact),
     ) {
         for (capsule in capsules) key(capsule.block) {
@@ -124,7 +159,7 @@ internal fun MinimizedPanes(
                             val side = edges.side.toPx()
                             val top = edges.top.toPx()
                             dropCorner(shown, delta, viewConfiguration.touchSlop) {
-                                capsulePlace(it, row.toSize(), box.toSize(), side, top)
+                                capsulePlace(it, row.toSize(), box.toSize(), side, top, edges.reserve.toPx())
                             }?.let {
                                 // Let go at another corner, the move is felt as done, as a dropped tab card is (#309).
                                 if (feel) view.feel(Feel.Confirm)

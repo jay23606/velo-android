@@ -298,6 +298,16 @@ class PaneStashTest {
     }
 
     @Test
+    fun inTabFullScreenTheTopRightPlaceEndsBeforeTheTabControls() {
+        // 56 kept at the right end of a top corner: the tab controls and their gap (#1250). A bottom corner keeps none.
+        val row = Size(250f, 48f)
+        val box = Size(411f, 700f)
+        assertEquals(Offset(89f, 64f), capsulePlace(CapsuleCorner.TopRight, row, box, side = 16f, top = 64f, reserve = 56f))
+        assertEquals(Offset(145f, 636f), capsulePlace(CapsuleCorner.BottomRight, row, box, side = 16f, top = 64f, reserve = 56f))
+        assertEquals(Offset(16f, 64f), capsulePlace(CapsuleCorner.TopLeft, row, box, side = 16f, top = 64f, reserve = 56f))
+    }
+
+    @Test
     fun theFarPlaceOfARowTooLargeForTwoIsTheNearOne() {
         // Wider than the box between its sides: right is left. Taller than the box below the top inset: bottom is top.
         assertEquals(Offset(16f, 636f), capsulePlace(CapsuleCorner.BottomRight, Size(400f, 48f), Size(411f, 700f), side = 16f, top = 64f))
