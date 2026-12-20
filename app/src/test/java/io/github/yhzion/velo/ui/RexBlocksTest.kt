@@ -206,6 +206,11 @@ class RexBlocksTest {
     }
 
     @Test
+    fun anIncompleteArchiveIsSaidInWordsThatTellWhatWasSaved() {
+        assertEquals("The remote sent an incomplete archive. Nothing was saved. Try again.", rexFailure("Incomplete"))
+    }
+
+    @Test
     fun aBusyServiceIsNotBlamedOnAnotherClient() {
         // Busy is also what the core answers while this phone's own run closes its block, or while another of its
         // uploads uses the connection: the sentence has to be true of both.

@@ -131,6 +131,7 @@ internal fun rexFailure(code: String?) = when (code) {
     "TooLarge", "TooManyEntries", "FileTooLarge" -> "Choose up to 256 items and 8 MiB including the archive headers."
     "ServerRefused" -> "The server refused the request. Check the path, port or permissions."
     "Canceled" -> "Stopped."
+    "Incomplete" -> "The remote sent an incomplete archive. Nothing was saved. Try again."
     "Timeout", "Unconfirmed" -> "The server didn't confirm the result. Check the remote before trying again."
     else -> "Velo couldn't finish. Check the remote before trying again."
 }

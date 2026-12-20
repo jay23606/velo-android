@@ -750,7 +750,10 @@ const Run = struct {
             core.lock.unlock();
             defer core.lock.lock();
             var file = File{ .fd = fd };
-            _ = try download.fetch(core.gpa, core.io, address, core.net, issued, .{ .ctx = &file, .write = File.write }, .{ .ctx = self, .active = active }, null);
+            const got = try download.fetch(core.gpa, core.io, address, core.net, issued, .{ .ctx = &file, .write = File.write }, .{ .ctx = self, .active = active }, null);
+            // The server said what the archive holds. A stream short of that, or one that does not end in
+            // the archive's end, is no whole archive, and is not offered to be saved.
+            if (!file.whole(got, @intCast(entries), @intCast(size))) return error.Incomplete;
         }
         try self.check();
     }
@@ -767,10 +770,14 @@ const Run = struct {
     const File = struct {
         fd: c_int,
         left: usize = upload.max_bytes,
+        /// The last 1024 bytes, as an archive ends with its two zero blocks.
+        tail: [1024]u8 = @splat(0),
+
         fn write(ctx: *anyopaque, bytes: []const u8) !void {
             const file: *File = @ptrCast(@alignCast(ctx));
             if (bytes.len > file.left) return error.TooLarge;
             file.left -= bytes.len;
+            file.keep(bytes);
             var rest = bytes;
             while (rest.len != 0) {
                 const n = std.c.write(file.fd, rest.ptr, rest.len);
@@ -778,6 +785,23 @@ const Run = struct {
                 if (n <= 0) return error.WriteFailed;
                 rest = rest[@intCast(n)..];
             }
+        }
+
+        /// Keeps what came last.
+        fn keep(file: *File, bytes: []const u8) void {
+            if (bytes.len >= file.tail.len) {
+                @memcpy(&file.tail, bytes[bytes.len - file.tail.len ..]);
+                return;
+            }
+            std.mem.copyForwards(u8, file.tail[0 .. file.tail.len - bytes.len], file.tail[bytes.len..]);
+            @memcpy(file.tail[file.tail.len - bytes.len ..], bytes);
+        }
+
+        /// Whether `got` bytes are a whole archive of `entries` entries holding `size` bytes of content:
+        /// every entry has its 512-byte header and the archive its 1024 bytes of end blocks, and those
+        /// blocks are what came last. Padding only makes an archive longer.
+        fn whole(file: *const File, got: usize, entries: usize, size: usize) bool {
+            return got >= size + 512 * entries + 1024 and std.mem.allEqual(u8, &file.tail, 0);
         }
     };
 
@@ -1740,4 +1764,37 @@ test "Rex Blocks: a permission pause keeps speaker audio but never capture or ne
     try testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4 }, playback[0..4]);
     book.stop(speaker);
     try testing.expectEqual(-1, book.pcm(speaker, &playback, false));
+}
+
+test "Rex Blocks: an archive is whole only with a header for every entry, its content, the end blocks, and the end written last" {
+    const header: [512]u8 = @splat(1);
+    const end: [1024]u8 = @splat(0);
+    const x: [511]u8 = @splat('x');
+    const y: [7]u8 = @splat('y');
+    const z: [5]u8 = @splat('z');
+    const Stream = struct {
+        fn go(file: *Run.File, pieces: []const []const u8) void {
+            for (pieces) |piece| file.keep(piece);
+        }
+    };
+    var file = Run.File{ .fd = -1 };
+    Stream.go(&file, &.{ &header, "notes" });
+    // What the server said the archive holds is met only by the headers, the content and the end blocks.
+    try testing.expect(!file.whole(512 + 5, 1, 5));
+    Stream.go(&file, &.{&end});
+    try testing.expect(file.whole(512 + 5 + 1024, 1, 5));
+    // Short of what the server said it holds, by entries or by content.
+    try testing.expect(!file.whole(512 + 5 + 1024, 2, 5));
+    try testing.expect(!file.whole(512 + 5 + 1024, 1, 6));
+    // The count is met and the end did not come last.
+    Stream.go(&file, &.{"q"});
+    try testing.expect(!file.whole(512 + 5 + 1024 + 1, 1, 5));
+    Stream.go(&file, &.{ &x, &end });
+    try testing.expect(file.whole(512 + 5 + 1024 + 1 + 511 + 1024, 1, 5));
+    // The end in pieces, each shorter than the end itself: the last 1024 bytes are kept across them.
+    var pieced = Run.File{ .fd = -1 };
+    Stream.go(&pieced, &.{ &header, &end, &y, &z, &end });
+    try testing.expect(pieced.whole(512 + 1024 + 12 + 1024, 1, 0));
+    Stream.go(&pieced, &.{"w"});
+    try testing.expect(!pieced.whole(512 + 1024 + 13 + 1024, 1, 0));
 }
