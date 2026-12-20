@@ -111,7 +111,7 @@ class TabFullScreenTest {
             val editor = remember { TerminalInputView(view.context).also { input = it } }
             CompositionLocalProvider(
                 LocalKeyLayoutRules provides BoardKeyRules, LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
-                LocalKeyFeelRules provides FakeKeyFeelRules(), LocalKeyStrokeRules provides FakeKeyStrokeRules(),
+                LocalRemoteTapRules provides FakeRemoteTapRules(), LocalKeyFeelRules provides FakeKeyFeelRules(), LocalKeyStrokeRules provides FakeKeyStrokeRules(),
                 LocalHapticOutput provides RecordingHapticOutput(), LocalModifierLockRules provides FakeModifierLockRules(),
                 LocalPaneMoveRules provides geometry, LocalReorderRules provides FakeReorderRules(),
             ) {
@@ -280,6 +280,80 @@ class TabFullScreenTest {
         fullScreenTab()
         spread(out = false)
         tag("rail").assertIsDisplayed()
+        assertTrue(selectedTabs().isEmpty())
+        noLayoutCommands()
+    }
+
+    private fun drift(out: Boolean) = tag("overview-stage").performTouchInput {
+        val origin = Offset(width * .28f, height * .48f)
+        val size = minOf(width, height) * .07f
+        val shift = Offset(.7f, .6f) * size
+        val corners = listOf(Offset(1f, -1f), Offset(-1f, -1f), Offset(1f, 1f), Offset(-1f, 1f))
+        fun at(i: Int, t: Float) = origin + shift * t + corners[i] * (size * if (out) 1f + t else 2f - t)
+        for (i in corners.indices) {
+            down(i, at(i, 0f))
+            advanceEventTime(16L)
+        }
+        for (step in 1..8) {
+            for (i in corners.indices) updatePointerTo(i, at(i, step / 8f))
+            move()
+        }
+    }
+
+    @Test fun spreadAndPinchSurviveDriftAndOnlySwitchAfterTheLastLift() {
+        workspace()
+        val stage = tag("overview-stage")
+        drift(out = true)
+        stage.performTouchInput { up(3) }
+        tag("rail").assertIsDisplayed()
+        stage.performTouchInput { for (i in 2 downTo 0) up(i) }
+        settle()
+        fullScreenTab()
+        drift(out = false)
+        stage.performTouchInput { up(3) }
+        fullScreenTab()
+        stage.performTouchInput { for (i in 2 downTo 0) up(i) }
+        settle()
+        tag("rail").assertIsDisplayed()
+        assertTrue(selectedTabs().isEmpty())
+        noLayoutCommands()
+    }
+
+    @Test fun aNewContactAfterTwoFingersLiftCancelsTheSpread() {
+        workspace()
+        drift(out = true)
+        tag("overview-stage").performTouchInput {
+            up(3)
+            up(2)
+            down(4, center)
+            up(4)
+            up(1)
+            up(0)
+        }
+        settle()
+        tag("rail").assertIsDisplayed()
+        assertTrue(selectedTabs().isEmpty())
+        noLayoutCommands()
+    }
+
+    @Config(qualifiers = "w821dp-h1088dp-420dpi")
+    @Test fun spreadWorksBesideTheDockedSidebarAndPinchRestoresIt() {
+        workspace()
+        compose.runOnIdle { app!!.settings.saveSidebarDocked(false) }
+        click("rail-sidebar")
+        settle()
+        tag("overview-stage").assertDoesNotExist()
+        click("sidebar-dock")
+        settle()
+        tag("sidebar").assertIsDisplayed()
+        tag("overview-stage").assertIsDisplayed()
+        attachSurfaces()
+        spread(out = true)
+        fullScreenTab()
+        tag("sidebar").assertDoesNotExist()
+        spread(out = false)
+        tag("rail").assertIsDisplayed()
+        tag("sidebar").assertIsDisplayed()
         assertTrue(selectedTabs().isEmpty())
         noLayoutCommands()
     }
