@@ -1,0 +1,23 @@
+---
+name: velo-program-icon-emulator-smoke
+description: "Verify Velo Android program icons in a real, isolated foldable emulator: exact merged APK, real Rex foreground-program identities, five-pane unread stack, monochrome pixels, and bundled artwork notices."
+x-omp-provenance:
+  generator: manage_skill
+  created: 2026-12-16T03:43:13.861Z
+  updated: 2026-12-16T03:43:13.861Z
+  sessions:
+    - 01a27ce1-c810-715b-a1fb-e475006c453a
+  projects:
+    - /home/feel_so_good/yhzion/velo-android
+---
+
+# Velo program-icon smoke on an isolated emulator
+
+Use for live sidebar/caption icon or artwork verification, not for publishing an Edge release. This supplement to `velo-android-local-gates-and-pr` and `velo-android-release-publish-verify-and-emulator-smoke` covers the fixture and evidence traps. Proven on PR #1052 / issue #1053, Android API 37 x86_64, 390 dpi.
+
+1. Build `:app:assembleDebug` (including both native tasks) in a detached worktree of the exact target SHA, not the shared checkout. Preserve the APK and evidence outside the removable worktree. Run `python3 .github/scripts/verify-apk-notices.py APK SHA` for packaged assets. After install, use `adb -s SERIAL shell pm path io.github.yhzion.velo` and `sha256sum` of the returned `base.apk` to match the local APK before relying on the screen.
+2. Clone **only** `config.ini` from a known compatible AVD, e.g. `velo-fold.avd`, into a private `ANDROID_AVD_HOME`. Make a matching `<new-name>.ini` pointing `path=` to the scratch `.avd` directory and `target=` to the installed image; give the config a distinct `AvdId` and `avd.ini.displayname`. Do not copy user data or snapshots. Launch the SDK emulator headless with `-no-window -no-snapshot -no-audio -gpu swiftshader_indirect` on a checked-free console/ADB port pair. Scope every ADB call to its serial; confirm `adb -s SERIAL emu avd name` and `sys.boot_completed` before acting. `cmd uimode night yes` and `wm dismiss-keyguard` affect only this disposable device.
+3. Start a private Rex fixture server on `http://127.0.0.1:PORT`, with separate HOME/config/state, `--autostart=false`, `--restore=false`, and `--allow-anonymous` **only on loopback**. Use explicit `rex -S http://127.0.0.1:PORT` on **every** fixture command, with inherited `REX_URL`, `REX_BLOCK`, `REX_SESSION`, and `REX_CLIENT` unset. Expose it to the test app with `adb -s SERIAL reverse tcp:PORT tcp:PORT`. Pair through the app's address field.
+4. For deterministic foreground identities, compile one tiny native executable that prints its `argv[0]` basename, flushes stdout, then blocks in `for (;;) pause();`. Hard-link it under recognized command names (`antigravity`, `vim`, `htop`, `pnpm`, `proton-pass`, `neovim`). Launch each link directly with `rex new` / `rex split` / `rex window new --shell=none -- /absolute/path/to/link`; use `--focus=false` on splits and the control tab. A shell wrapper that `exec`s `sleep` makes Rex report `sleep` and exercises the wrong icon. Confirm IDs with `rex block call -s SESSION -b BLOCK process` (its output is already JSON; this command did not take `--json`). Inspect `.windows[].layers[].layout` for `block_id` leaves to verify five panes in the main tab and one in the control tab.
+5. Dock Sidebar to show the row and pane caption in one frame. For the selected five-pane row, long-press → **Mark as Unread**; verify both the `5 panes`/`Unread` semantics and the rendered count and badge. Capture with `adb -s SERIAL shell screencap -p /sdcard/smoke.png` then `adb -s SERIAL pull /sdcard/smoke.png …`; `exec-out screencap` produced invalid PNGs on this AVD. For the UI tree use `uiautomator dump /sdcard/smoke.xml`, then read the file; discard missing/invalid fresh dumps rather than reusing stale XML. When the task names color or geometry, sample unobstructed background pixels and the face (not the taller stack box). On the default medium UI at 390 dpi, 30/18 dp faces measured 73/44 px. Switch **Settings → Appearance → Show colored icons → Never**; closing settings may clear the selected row’s unread state, so re-mark it before matched captures. Compare RGB channel spread **inside** the mark, excluding badge and text. Report these live samples as smoke coverage, not a whole-catalog claim.
+6. In **Settings → About → Open source licenses → Program and Tailscale logos**, actually open a changed artwork entry and Tailscale’s nine-dot entry; verify rendered credit/source and redistribution text, not only that the list opens. Retain the evidence and check the emulator crash buffer for Velo. Remove the reverse mapping and stop only the disposable AVD and Rex services, then remove their scratch data. This does not install to a user device or authorize tagging or publication.
