@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.content.pm.ApplicationInfo
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings as SystemSettings
 import android.view.KeyEvent
 import android.view.ViewGroup
@@ -75,6 +76,7 @@ import io.github.yhzion.velo.ui.theme.SystemBarBackground
 import io.github.yhzion.velo.ui.theme.VeloColors
 import io.github.yhzion.velo.ui.theme.VeloPalettes
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.allowsDarkNavigationIcons
 import io.github.yhzion.velo.ui.theme.isLight
 import io.github.yhzion.velo.ui.theme.rootColors
 import io.github.yhzion.velo.updates.AutoUpdateCheck
@@ -335,17 +337,21 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun WindowColors(root: FrameLayout, colors: VeloColors, lightBars: Boolean) {
-        SideEffect { applyWindowColors(root, colors, lightBars) }
+        val lightNavigation = lightBars && allowsDarkNavigationIcons()
+        SideEffect { applyWindowColors(root, colors, lightBars, lightNavigation) }
     }
 
-    private fun applyWindowColors(root: FrameLayout, colors: VeloColors, lightBars: Boolean) {
+    private fun applyWindowColors(
+        root: FrameLayout, colors: VeloColors, lightBars: Boolean,
+        lightNavigation: Boolean = lightBars && allowsDarkNavigationIcons(Build.VERSION.SDK_INT, navigationVisible = false),
+    ) {
         // Also cover the area exposed between frames during IME resize.
         val fill = colors.chrome.surface.toArgb()
         window.setBackgroundDrawable(ColorDrawable(fill))
         root.setBackgroundColor(fill)
         WindowCompat.getInsetsController(window, window.decorView).run {
             isAppearanceLightStatusBars = lightBars
-            isAppearanceLightNavigationBars = lightBars
+            isAppearanceLightNavigationBars = lightNavigation
         }
     }
 

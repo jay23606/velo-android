@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.ui.theme.VeloPalettes
+import io.github.yhzion.velo.ui.theme.allowsDarkNavigationIcons
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,5 +34,11 @@ class WindowAppearanceTest {
                 attributes.recycle()
             }
         }
+    }
+
+    @Test fun android11ReservesDarkNavigationIconsForTheNormallyVisibleBar() {
+        assertEquals(false, allowsDarkNavigationIcons(sdk = 30, navigationVisible = false))
+        assertEquals(true, allowsDarkNavigationIcons(sdk = 30, navigationVisible = true))
+        assertEquals(true, allowsDarkNavigationIcons(sdk = 31, navigationVisible = false))
     }
 }

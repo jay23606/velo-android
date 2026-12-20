@@ -161,13 +161,14 @@ internal fun OverlayHost(
             }
         }
         DialogBarBackground(scrim) { status, navigation ->
+            val darkNavigationAllowed = allowsDarkNavigationIcons()
             SideEffect {
                 val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
                 // Outside MainActivity, inherit the host window's two flags independently.
                 val host = if (status == null) activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) } else null
                 WindowCompat.getInsetsController(window, view).run {
                     isAppearanceLightStatusBars = status ?: host?.isAppearanceLightStatusBars ?: false
-                    isAppearanceLightNavigationBars = navigation ?: host?.isAppearanceLightNavigationBars ?: false
+                    isAppearanceLightNavigationBars = darkNavigationAllowed && (navigation ?: host?.isAppearanceLightNavigationBars ?: false)
                 }
             }
             OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, scrim, content)

@@ -1,6 +1,9 @@
 package io.github.yhzion.velo.ui.theme
 
+import android.os.Build
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.areNavigationBarsVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
@@ -88,6 +91,20 @@ private fun Color.prefersDarkIcons(): Boolean {
     // Compare black and white against the composite, including every intervening scrim.
     val value = luminance() + 0.05f
     return value / 0.05f > 1.05f / value
+}
+
+// Android 11 can keep the previous dark button tint when it draws a dark scrim for transient
+// navigation. The transient bar is still reported as hidden to the app. Request light buttons
+// in that state; Android chooses the gesture handle's color itself.
+internal fun allowsDarkNavigationIcons(sdk: Int, navigationVisible: Boolean): Boolean =
+    sdk != Build.VERSION_CODES.R || navigationVisible
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun allowsDarkNavigationIcons(): Boolean {
+    val sdk = Build.VERSION.SDK_INT
+    val visible = sdk == Build.VERSION_CODES.R && WindowInsets.areNavigationBarsVisible
+    return allowsDarkNavigationIcons(sdk, visible)
 }
 
 /** Register in window order, keeping that order when the insets, layout or palette change. */
