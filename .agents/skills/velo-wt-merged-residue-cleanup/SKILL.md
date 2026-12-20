@@ -18,11 +18,18 @@ x-omp-provenance:
 
 Use when asked to "clean up merged worktrees/branches (local and remote)", "measure whether it is safe to clean", or "clean up velo-wt" in `~/yhzion/velo-android`. Base is `origin/main`. Sessions in this repository usually delete their own worktree right after merging, so references are often already empty; what remains is under `~/yhzion/velo-wt/` (worktrees, briefs, evidence, probes, APKs). This skill owns Velo-specific cleanup traps; generic multi-repository policy lives in the global `merged-branch-worktree-census-cleanup` and `yhzion-worktree-stale-3lens-audit` skills.
 
+## Registration and occupancy (read-only)
+
+For each candidate path under `~/yhzion/velo-wt`, report its registration, current holders and signs of recent use. This check does not decide what to delete.
+
+1. From the Velo repository, read `git worktree list --porcelain -z`. Match complete absolute paths from the NUL-delimited `worktree ` fields (including spaces). Record HEAD, branch or detached state and locks. Flag ancestors and descendants of registered paths too; an overlapping path is not loose residue.
+2. Check `/proc/<pid>/cwd` targets and NUL-separated `/proc/<pid>/cmdline` arguments for the path or its children. Report PIDs, not command lines or secrets. Check active leases such as `.velvet-lock` and recent `.gradle/*/fileChanges/last-build.bin` activity. Do not remove locks.
+3. Hold occupied, locked or ambiguous items. Repeat immediately before removal; stop on changed identity, new activity or incomplete evidence. Return to the caller. A request for inventory or a safety assessment ends with a report.
+
 ## Step 1 — Exhaustive reference census
 
-1. `git fetch --all --prune`; `git worktree list --porcelain`; `git branch -vv`; `git branch -r`; `git ls-remote --heads origin`; `git stash list`; `ls .git/worktrees`; `git worktree prune --dry-run -v`.
-2. In each worktree run `git status --porcelain=v1 -b --untracked-files=all` — only a branch header means clean.
-3. Check occupancy and recent activity with `ls -l /proc/*/cwd | grep velo-wt`, presence of `.velvet-lock`, and the mtime of `.gradle/*/fileChanges/last-build.bin`.
+1. Use **Registration and occupancy (read-only)**. For the full Git census, check `git branch -vv`, `git branch -r`, `git ls-remote --heads origin`, `git stash list`, `git rev-parse --git-common-dir` and `git worktree prune --dry-run -v`. Refresh refs before a merge decision; do not prune as part of inventory.
+2. In each registered worktree run `git status --porcelain=v1 -b --untracked-files=all --ignored=matching`. Inspect ignored output directories for unique APKs, evidence bundles, canvases and nested repositories. Clean tracked files do not make these disposable.
 
 ## Step 2 — Per-item merge decision
 
@@ -39,21 +46,20 @@ Dispatch three read-only lenses in parallel: (1) code facts — refute "unmerged
 
 | Item | Action |
 |---|---|
-| PR CLOSED (unmerged, owner closed it) | Delete worktree + local and remote branch |
-| PR OPEN or DRAFT | Hold; remove the worktree only and keep the branch |
-| Worktree with uncommitted changes | Hold or guide to commit |
-| velo-wt residue without `.git` | Ask the user for scope |
+| PR MERGED | Consider cleanup only after verifying the tip, evidence and occupancy. |
+| PR CLOSED without merging | Preserve unless retirement is authorized and the exact commits are retained elsewhere. |
+| PR OPEN or DRAFT | Keep the worktree and branch. |
+| Dirty, occupied or unique evidence | Hold. Preserve the work and resolve ownership first. |
+| Unregistered residue | Classify separately with `velo-wt-loose-residue-cleanup`. Git cleanup approval does not cover loose files. |
 
 - Deleting an open PR's head branch prevents merging until it is restored, so the order is "PR merge -> cleanup".
-- Closed PR commits remain in `refs/pull/<n>/head`, so deleting the branch does not lose them. Verify with `git ls-remote origin 'refs/pull/<n>/head'` before deleting.
-- Delete `refs/heads/<branch>` with `git branch -D`, and the remote with `git push origin --delete <branch>`.
-- Remove a worktree with `git worktree remove <path>` only when clean (use `--force` when dirty), then run `git worktree prune -v`.
+- For authorized cleanup only, verify the exact tip against `git ls-remote origin 'refs/pull/<n>/head'` and the current branch refs. Do not assume the PR ref includes later local work. Recheck the registration and occupancy, PR state, HEAD and worktree contents just before acting.
+- Remove only the confirmed clean, unused worktree with `git worktree remove <path>`. Do not force removal. Delete a branch only when no worktree or open PR needs it and its tip is unchanged. Use `git branch -d <branch>` for a merged local branch and `git push origin --delete <branch>` for an authorized remote deletion. Hold unexpected refusals for review. Stashes need separate consideration.
 
 ## Traps
 
 - Never delete the `~/yhzion/velo-wt` directory itself; repository plan docs reference `~/yhzion/velo-wt/.velvet-lock` (the lock file is session-scoped and absent when idle).
-- `297-watch.sh` and `side-install.gradle` (a Gradle init script not in main) live in the velo-wt root and are not removed by worktree deletion. Only check them separately if you use `rm -rf velo-wt`.
-- What deletion reclaims is regenerable cache: `.gradle/ .kotlin/ app/build/ build/ native/.zig-cache/ native/zig-pkg/` — about 1G per tree.
+- Keep root tools such as `297-watch.sh` and `side-install.gradle`. Distinguish regenerable caches from saved artifacts even under `build/`, `.gradle/`, `.kotlin/`, `native/.zig-cache/` or `native/zig-pkg/`.
 - Evidence directories contain `shared_prefs` backups (such as `velvet/orig/velo.xml`) with a plaintext Rex remote login token. Verify directly with `grep -c -E 'name="token:[^"]+">[^<]+' <file>`; an agent's "no secrets" keyword search misses it.
 - logcat captures contain account emails and Wi-Fi identifiers.
 - Design canvases (`*-canvas/`, `*/canvas/`) are external inputs for `tools/fidelity` and may be the only local copy; preserve them whole.

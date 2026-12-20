@@ -13,22 +13,22 @@ x-omp-provenance:
 
 # Verifying Velo changes on the Velvet
 
-Use this to verify velo changes on the physical LG Velvet (Tailscale adb `<velvet-ip>:5555`). HISTORICAL origin: measured 2026-12-11 on #880 (.dev build) and official 2.34.1 APK. All adb commands below use `ADB="env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s <velvet-ip>:5555"`.
+For an authorized LG Velvet check, follow only **Velvet lock** in `velo-velvet-frame-cost-measurement` before the first device command and through cleanup, even for install-only runs. Do not use its performance setup. The lock grants no installation rights. HISTORICAL: measured 2026-12-11 on #880 (.dev build) and official 2.34.1 APK.
 
 ## A. Install a published official release
 
-The official app `io.github.yhzion.velo` is signed with the CI release key. Published APKs update in place with `install -r`, preserving data.
+The official app `io.github.yhzion.velo` is signed with the CI release key. Published APKs update in place with `install -r`, preserving data. Do this only on the user's explicit request: it replaces the installed build of the production app.
 
 1. Download with `gh release download vX.Y.Z -R yhzion/velo-android -p 'velo-vX.Y.Z-arm64-v8a.apk*'`.
 2. Verify integrity with `sha256sum -c *.sha256`.
-3. Install with `$ADB install -r <apk>` (about 10 seconds for 60 MB).
+3. Verify the release package and signer, then require `Success` from `$ADB install -r <apk>`. Stop on mismatch; never uninstall to force an update.
 4. Confirm the version with `$ADB shell dumpsys package io.github.yhzion.velo | grep -m1 versionName`.
 
 ## B. Debug build without publishing
 
-- The debug build type has no `applicationIdSuffix`, so the debug APK shares the official appId but has a different signature; `install -r` fails.
+- The debug build type has no `applicationIdSuffix`, so the debug APK shares the official appId but has a different signature; `install -r` fails. Never clear the mismatch by uninstalling `io.github.yhzion.velo`, which carries the user's real remote sessions: use the `.dev` build below, and add that test app only with the user's explicit consent.
 - Before building, temporarily add `applicationIdSuffix = ".dev"` to the debug block of `app/build.gradle.kts`. Revert it when done and do not commit it.
-- `io.github.yhzion.velo.dev` matches this workstation's debug key (`~/.android/debug.keystore` exists).
+- Verify the resulting package is `io.github.yhzion.velo.dev` and check the signer before any authorized install. The presence of `~/.android/debug.keystore` alone does not establish compatibility.
 - If `.dev` app data is empty, onboarding appears: tap "Add by QR code or address" and enter the server's ts.net address. The phone's system Tailscale routes the connection.
 - The first character of `input text` can be eaten by field focus. Check the field value in a screenshot after typing.
 
@@ -37,8 +37,7 @@ The official app `io.github.yhzion.velo` is signed with the CI release key. Publ
 - adb invocation: `ADB="env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s <velvet-ip>:5555"`; use `$ADB` in place of bare `adb`. Other devices are often attached (`adb devices -l` shows Fold8 and others), so always specify the Velvet serial.
 - `velvet help` lists the current verbs: `up|down`, `tap X Y`, `key NAME|CODE`, `longtap X Y [MS]`, `swipe X1 Y1 X2 Y2 [MS]`, `pinch CX CY R1 R2 [MS]`, `text "..."`, `ctx [--all]`, `texts`, `apps`, `start PKG|PKG/COMP`, `shot [NAME]`, `state`, `wake`, `lock`, `unlock`. Captures are saved to `/tmp/velvet/NAME.png`; passing a path as `NAME` fails.
 - If `velvet unlock` raises `BrokenPipeError`, restart the daemon with `velvet down; velvet up` and retry.
-- Before interaction, in the device shell: `$ADB shell 'settings put system screen_off_timeout 1800000; svc power stayon true'`.
-- After interaction, in the device shell: `$ADB shell 'settings put system screen_off_timeout 60000; svc power stayon false'`, then `velvet lock`, `velvet down`.
+- If screen changes are authorized, record the original `system screen_off_timeout` and `global stay_on_while_plugged_in` with `$ADB shell settings get` before changing them. Restore the exact settings on exit, not guessed defaults. `velvet lock` sleeps the screen; it does not release the session lock. Stop only a daemon you started, then release the session lock.
 
 ## Close-flow measurement (protect the user's tabs)
 

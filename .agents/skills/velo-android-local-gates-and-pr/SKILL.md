@@ -59,23 +59,25 @@ grep -E 'Build Summary|run test test-|failed|does not end with' /tmp/velo-zig.lo
 
 ## Change gate
 
-- Changing `app/` or `native/` requires an item under `## Unreleased` in `CHANGELOG.md`: one `- ` line under a standard heading such as `### Changed`, at most 200 characters after `- `. A PR with no user-visible change may carry the `skip-changelog` label, but the 200-character limit still runs (`docs/releasing.md`).
-- After committing, run `bash .github/scripts/changelog.sh pr-check origin/main HEAD`. The script reads files from git, so it is meaningless before the commit. It runs directly in this harness now; the old `reject` builtin workaround is obsolete.
+- For a user-visible change under `app/` or `native/`, add or update a `- ` item under `## Unreleased` in `CHANGELOG.md` using a standard subsection. Keep each item within 200 UTF-16 code units after `- ` (`docs/releasing.md`).
+- **After committing, before pushing**, run `bash .github/scripts/changelog.sh pr-check origin/main HEAD` in the change's worktree. It reads Git objects, not working files. Fix failures and repeat on the new commit. Record the checked SHA and rerun if the base or head changes.
+- Only for a change with no user-visible effect and a PR that will carry `skip-changelog`, use `bash .github/scripts/changelog.sh pr-check --skip-entry origin/main HEAD` and pass `--label skip-changelog` at PR creation. This waives only the entry requirement. Never bypass a missing required entry.
 
 ## Commit and PR conventions
 
 - Commit subject: `type(scope): English declarative sentence`, e.g. `feat(updates): install updates without a second confirmation on Android 12 and later`. Changelogs and docs are in English.
-- PR title: an English sentence without a prefix. Body: a paragraph describing the change, a "Verified locally with ..." line, and what was not verified.
+- PR title: an English sentence without a prefix. Describe the change, name the commit or APK for each local verification claim, and say what was not verified.
 - Other sessions work in `~/yhzion/velo-wt/<N>-<slug>` worktrees on `feat/<N>-<slug>` branches.
 
-## Issue-driven flow (first measured 2026-11-30, #351 → PR #353)
+## Issue-driven flow
 
-When the user says "github issue driven", follow this order. The user merges (unless a campaign or merge skill is driving the merge):
+Use for one issue-driven PR or once per issue in an independent wave. Stop at the requested stage. Opening a PR does not authorize merging it.
 
-1. Open the issue first. Title is an English declarative sentence (#312), body has `## What`, `## Measured`, `## Cause`, `## To do`. `gh issue create --repo yhzion/velo-android --title "..." --label bug --body-file <file>`.
-2. Create the worktree and branch from the issue number: `git fetch origin main && git worktree add ~/yhzion/velo-wt/<N>-<slug> -b feat/<N>-<slug> origin/main`.
-3. If the session cwd is the main checkout, create the draft with eval `commit.draft({ repo: "../velo-wt/<N>-<slug>" })` and commit with `d.commit(title, ["- body"], { fixes: N })`.
-4. `git push -u origin feat/<N>-<slug>`, then `gh pr create --repo yhzion/velo-android --base main --head feat/<N>-<slug> --title "..." --body-file <file>`. The first body line is `Fixes #N.`.
+1. **Intake:** reuse the issue or, when requested, create one with an English title and `## What`, `## Measured`, `## Cause`, `## To do`. Use `gh issue create --repo yhzion/velo-android --title "..." --label bug --body-file <file>` for a bug, or `enhancement` for an improvement.
+2. **Isolation:** create a dedicated worktree, e.g. `git fetch origin main && git worktree add -b feat/<N>-<slug> ~/yhzion/velo-wt/<N>-<slug> origin/main`. Implement and test there. For a parallel wave, return to the coordinator for dispatch and validation before committing.
+3. **Commit:** follow **Commit and PR conventions**. From the main checkout, use Python eval `d = await commit.draft(repo="../velo-wt/<N>-<slug>")`, select only this change, inspect `await d.diff()` and run `await d.commit(title, body, fixes=N)` for a complete fix. Omit `fixes` if the issue must stay open.
+4. **Check:** apply **Change gate** to the committed head. Stop on failure or if worktree changes are missing from that commit.
+5. **Submit:** push the checked branch with `git push -u origin <branch>` from its worktree. Use `gh pr create --repo yhzion/velo-android --base main --head <branch> --title "..." --body-file <absolute-path>` with the label chosen above. Start the body with `Fixes #N.` only for a complete fix; otherwise use `Part of #N.` without closing keywords. Verify the PR head and labels match the gate.
 
 ## Shipping from the shared main checkout
 
@@ -117,14 +119,13 @@ Method without a phone, first measured 2026-11-30:
 
 ## Instrumentation verification and device screenshots
 
-- Start an emulator from the current host AVD setup: `$HOME/Android/Sdk/emulator/emulator -avd velo-fold ...` (see “Emulator smoke” in `velo-android-release` for the launch, lock, and `ready.log` recipe; serial is `emulator-5554` without `-port`).
-- Install and run on a chosen serial:
-  `adb -P 5037 -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`, then the same for `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`, then `adb -P 5037 -s <serial> shell am instrument -w io.github.yhzion.velo.test/io.github.yhzion.velo.GlyphRasterizerInstrumentation`.
+- For a shared AVD, follow only the lock, launch and teardown instructions under **Emulator smoke** in `velo-android-release`. Use the serial of the instance you verified. For paired screenshots use `rex-android-emulator-ab-capture`; for Undroid instrumentation use `undroid16-browser-android-instrumentation`.
+- For authorized local instrumentation, install `app/build/outputs/apk/debug/app-debug.apk` and then `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` with `adb -P 5037 -s <serial> install -r -t <apk>`. Require `Success` for both. Stop on a signing mismatch; do not uninstall to resolve it. Run `adb -P 5037 -s <serial> shell am instrument -w io.github.yhzion.velo.test/io.github.yhzion.velo.GlyphRasterizerInstrumentation`.
 - `GlyphRasterizerInstrumentation` is an `Instrumentation()`, not JUnit, so it has no runner: the component is `io.github.yhzion.velo.test/io.github.yhzion.velo.GlyphRasterizerInstrumentation`, and `-e class` or `androidx.test.runner.AndroidJUnitRunner` must not be used.
 - Emulator fonts may lack U+F120 (Nerd icon). The current `GlyphRasterizerInstrumentation` glyph list includes `\uF120`, so `drawsAsOneThreadWould` can fail with "the reference drew too little" (HISTORICAL: 2.16.2 and the fixed build behaved the same). To reach the remaining checks, temporarily change `glyphs.size - 2` (line 134) to `- 4`, rebuild, and restore it afterward; never commit that change. Some environments pass `sharedSetsKeepNoRasterizer` and stop at `drawsAsOneThreadWould(CASCADIA_CODE)`.
 - androidTest compilation cannot read `internal` symbols of the main module (no friend path). Keep test-only code such as wire-format decoders inside the test file, not in main.
-- Device screen evidence: start an isolated server with `HOME=<tmp> rex --autostart=false server run --listen http://127.0.0.1:<port> --allow-anonymous --state-dir <tmp>/state --restore=false`, create a session, then `adb reverse tcp:<port> tcp:<port>`. On the app's first screen choose "Add by QR code or address" → enter the address → Add; dismiss the notification permission dialog with "Not now". In debug builds, `debugFencePrefix` defaults to `""` via `.orEmpty()` when unset (it is `null` only in non-debug builds), so no fence prefix blocks the connection.
-- Before/after comparisons use the same app data: `adb install -r -d <older APK>` keeps saved remotes, font, and text size even when versionCode is lower. Sidebar open state varies per launch and moves the panel origin, so derive the crop origin for each scene from `uiautomator dump` SurfaceView bounds (or vertical-edge detection). Upload verification images to uploads.github.com in one request and embed them in the PR body.
+- Device screen evidence: start an isolated server with `HOME=<tmp> rex --autostart=false server run --listen http://127.0.0.1:<port> --allow-anonymous --state-dir <tmp>/state --restore=false`, create a test session there, then use `adb -s <serial> reverse --no-rebind tcp:<port> tcp:<port>`. On the test app's first screen choose "Add by QR code or address" → enter the address → Add; dismiss the notification permission dialog with "Not now". In debug builds an unset `debugFencePrefix` defaults to `""` via `.orEmpty()`, so no fence prefix blocks the connection. Remove only your own mapping and stop your fixture afterward.
+- Sidebar state can move the panel origin between launches. Derive the crop for each scene from `uiautomator dump` SurfaceView bounds or vertical-edge detection. Share only approved, redacted images in the PR.
 
 ## Worktree and tool traps
 

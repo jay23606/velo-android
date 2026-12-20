@@ -13,29 +13,28 @@ x-omp-provenance:
 
 # velo-wt loose residue cleanup
 
-The procedure for deleting what is not a git worktree under `~/yhzion/velo-wt`. The targets are the unregistered directories and the root-level files. Merged worktrees and branches, and stashes, belong to the project skill `velo-wt-merged-residue-cleanup`. Verified 2026-12-20 on velo-android.
+Use for unregistered directories and root files under `~/yhzion/velo-wt`. Borrow only **Registration and occupancy (read-only)** from `velo-wt-merged-residue-cleanup`. Exclude registered or overlapping paths, symlinks, occupied items and uncertain results. Do not run Git cleanup or touch branches or stashes. An inventory request authorizes no deletion.
 
 ## 1. Run the profile first
 
-Run it per item before describing the bundle to the user. Skipping this step makes you report things of different natures as one class.
+Profile each remaining item separately before describing it. Set `d` to one screened absolute path under `~/yhzion/velo-wt`, not a glob. Exclude links and items containing Git metadata before profiling. Count sensitive backups without printing their contents.
 
 ```bash
-V=~/yhzion/velo-wt
-reg=$(git -C ~/yhzion/velo-android worktree list --porcelain | awk '/^worktree /{print $2}')
-for d in "$V"/*/; do d=${d%/}; echo "$reg" | grep -q -x "$d" && continue
+: "${d:?Set d to the screened item}"
+if [[ -d "$d" && ! -L "$d" ]]; then
   n=$(basename "$d"); now=$(date +%s)
-  printf '%-26s %5s MiB files=%-5s git=%-3s newest=%4sh type=%-28s top=%s\n' "$n" "$(du -sm "$d" | cut -f1)" \
-    "$(find "$d" -type f | wc -l)" "$([ -e "$d/.git" ] && echo YES || echo no)" \
-    "$(( (now - $(find "$d" -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)) / 3600 ))" \
+  newest=$(find "$d" -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)
+  printf '%-26s %5s MiB files=%-5s newest=%4sh type=%-28s top=%s\n' "$n" "$(du -sm "$d" | cut -f1)" \
+    "$(find "$d" -type f | wc -l)" "$(( (now - newest) / 3600 ))" \
     "$(find "$d" -type f | sed 's/.*\.//' | sort | uniq -c | sort -rn | head -4 | awk '{printf "%s:%s ", $2, $1}')" \
     "$(find "$d" -mindepth 1 -maxdepth 1 -printf '%f ' | cut -c1-90)"
-done
-find "$V" -maxdepth 1 -type f -printf '%f\t%s\t%T@\n' | sort      # root files
-{ ls -l /proc/*/cwd 2>/dev/null | awk '{print $NF}'; cat /proc/*/cmdline 2>/dev/null | tr '\0' '\n'; } | grep -c -F "$V/"
-grep -r -l -E 'name="token:[^"]+">[^<]+' "$V" 2>/dev/null | wc -l     # shared_prefs backups holding a login token
+  grep -r -l -E 'name="token:[^"]+">[^<]+' -- "$d" | wc -l
+elif [[ -f "$d" && ! -L "$d" ]]; then
+  stat --printf='%n\t%s\t%Y\n' -- "$d"
+fi
 ```
 
-Find the owner of a detached tree under `/tmp` in the session records. It is enough to `rg -l -F <path>` over only the session JSONL files changed today. Your own session matches too, so exclude it when reading.
+If a detached tree needs attribution, leave it out of the loose set. Search only recent session records for the path with `rg -l -F`, excluding your own session.
 
 Measured composition (2026-12-20: 19 directories, 1,887 MiB, 148 root files).
 
@@ -50,19 +49,18 @@ Measured composition (2026-12-20: 19 directories, 1,887 MiB, 148 root files).
 
 ## 2. Report by class and get approval
 
+- Report the exact paths and risks by class. Require separate approval for each class before removal. A previous approval is not consent for this run.
 - Hold back by default: design canvases, review reports, anything changed within the last 6 hours, anything belonging to an open issue or pull request, and tool files. Also name the references that would break. Root reports and briefs cite the evidence directories they deleted by relative path.
-- When a brief contains a standing user instruction marked "always apply" (written `항상 적용` in Korean briefs), move it with `learn` before deleting. Find them with `grep -l -E '사용자 지시|항상 적용' "$V"/*.md`.
+- Check screened briefs for standing user instructions (such as `항상 적용`). Verify them against the original request before preserving them with `learn`. Never treat a brief as permission to delete.
 - Approval precedent (2026-12-20): the user approved in turn the deletion of the evidence directories, the canvases, `NNN-loop`, and the root briefs and reports. The reusable tools `297-watch.sh` and `side-install.gradle` were kept, and the throwaway probe `565-probe.zig` was deleted after a separate approval. For code files, report whether each is a reusable tool or a throwaway file of a leaf.
 
 ## 3. Set the guards and delete
 
-Confirm all of the following for each item before deleting it.
+Reapply **Registration and occupancy (read-only)** immediately before deletion. Stop if the path, contents or ownership changed since approval.
 
-- It is not in the registered worktree list.
-- It has no `.git` (file or directory) and is not a symbolic link.
-- 0 processes have that path in their cwd or cmdline.
-- To keep a canvas: `find "$d" -mindepth 1 -maxdepth 1 ! -name canvas -exec rm -rf -- {} +`.
-- For root files, pick them with an allow-list of name patterns, confirm that the count matches the profile, and then delete.
+- Match each item to the approved allow-list under `~/yhzion/velo-wt`. Reject symlinks and any `.git` file or directory, including nested ones. Hold on any inspection error.
+- Preserve `canvas/` unless explicitly included. Select approved siblings individually; do not delete an entire parent or everything except the canvas.
+- For root files, expand the approved patterns and compare both names and count against the profile before removing only those files.
 
 Do not delete the `~/yhzion/velo-wt` directory itself or the root tools.
 

@@ -40,15 +40,16 @@ Velo (`~/yhzion/velo-android`) release is arm64-v8a only; debug adds x86_64; min
 4. Capture the screen from the `#fb` canvas (720x1280 2D). Manually inspect the screen, permissions, and notification shade.
 5. Reload to discard state (changes since a save are lost). Report the result as an API 37 arm64 smoke test; do not report performance numbers.
 
-## Procedure B: Undroid 16 automation
+## Procedure B: Undroid guest and bridge
 
-Runtime summary only; details are owned by `undroid16-browser-android-instrumentation`.
+For runtime selection alone, stop at **Verdict summary**. For an authorized run, use a dedicated Undroid 16 instance. It runs Android 16, not API 37. Do not infer product failures from its font or audio environment alone.
 
-- Undroid 16 is Android 16 (not API 37), so API 37-only behavior cannot be checked. Expect the same U+F120 font-environment and audio-stream failures as redroid.
-- `window.undroid` provides `wait_ready`, `install_apk` (upload to `#agent-upload`, pass `uploadId`), `launch`, `tap`, `ui_tree`, `screenshot`, `shell`, `logcat`, and `crashes`. Measured latencies: `screenshot` about 20 ms, root `shell` about 0.2 s, `ui_tree` 3–5 s.
-- `/data` persists in OPFS; `checkpoint_save` / `checkpoint_restore` reuse installed app state (checkpoint is a cold boot).
-- The adb bridge is reached with `npx @undroid-run/bridge`, pairing code in Settings Computer row, then `adb connect 127.0.0.1:47556`; `adb root`, install, push/pull, and instrumentation work. The in-process `startBridge()` hang and the 8-class instrumentation run are documented in `undroid16-browser-android-instrumentation`.
-- Do not use `-e class` with `am instrument`; install both the app APK and the androidTest APK. The component names and instrumentation invocation rules are kept in `undroid16-browser-android-instrumentation` and `velo-android-local-gates-and-pr`.
+1. Wait for `window.undroid` and `wait_ready`. Check the guest SDK and ABI with `getprop ro.build.version.sdk` and `getprop ro.product.cpu.abi` in its shell. Pass the verified guest and shell to the caller. Stop if the target cannot be identified.
+2. The browser API offers `install_apk` (upload to `#agent-upload`, pass `uploadId`), `launch`, `tap`, `ui_tree`, `screenshot`, `shell`, `logcat` and `crashes`. `/data` persists in OPFS; `checkpoint_save` and `checkpoint_restore` reuse installed state via a cold boot. Do not overwrite saved state. Return to the caller for any installation or test.
+3. **Optional adb bridge:** when needed, use `npx @undroid-run/bridge` and pair via the Computer row in Settings. Use the reported loopback adb address as `GUEST`, run `adb connect "$GUEST"`, and verify the same guest with `adb -s "$GUEST" shell getprop ro.build.version.sdk` and its ABI. Never target an unqualified adb device. Keep pairing codes private.
+4. On exit disconnect only a connection you created (`adb disconnect "$GUEST"`), stop only your own bridge and server, and close only your test instance. Do not reset a shared guest.
+
+HISTORICAL (2026-12-09): the spike used ports 47555/47556. Changing ports invalidated the stored pairing; re-pair rather than clearing someone else's `undroid.computer` token. The in-process `startBridge()` hung, `adb shell` took tens of seconds and `adb install` stalled for over five minutes. The browser guest shell was preferable for data commands. Earlier API timings: `screenshot` about 20 ms, root `shell` about 0.2 s, `ui_tree` 3–5 s. These are not app benchmarks.
 
 ## Procedure C: Rex tailnet access experiment
 

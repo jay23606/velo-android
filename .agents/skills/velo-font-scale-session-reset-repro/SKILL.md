@@ -24,10 +24,10 @@ This procedure creates synthetic sessions on the Velvet (LG LM-F100N, `<velvet-i
 
 ## 0. Preparation
 
-- Check and take `~/yhzion/velo-wt/.velvet-lock` for this session; remove it at the end.
-- Always call adb as `env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s <velvet-ip>:5555`.
-- **Find the server the phone is actually connected to.** Read the port from `adb reverse --list` (mapping `tcp:P tcp:P`) and confirm with `rex -S http://127.0.0.1:P api call session.list`. It may differ from the local default `rex` server. The test server is disposable; recreate sessions if they vanish.
-- Keep the screen awake: `settings put system screen_off_timeout 1800000; svc power stayon true`.
+- Follow only **Velvet lock** in `velo-velvet-frame-cost-measurement` before the first adb or `velvet` command and through cleanup. Use the approved test installation; do not install a performance build.
+- Always call adb as `ADB="env -u ADB_SERVER_SOCKET -u ANDROID_ADB_SERVER_ADDRESS adb -P 5037 -s <velvet-ip>:5555"` and use `$ADB` in place of bare `adb`.
+- **Find the server the phone is actually connected to.** Read the port from `$ADB reverse --list` (mapping `tcp:P tcp:P`) and confirm with `rex -S http://127.0.0.1:P api call session.list`. It may differ from the local default `rex` server. The test server is disposable; recreate sessions if they vanish.
+- If screen changes are authorized, record the original timeout, stay-awake and font settings before testing. To keep the screen awake use `$ADB shell 'settings put system screen_off_timeout 1800000; svc power stayon true'`.
 
 ## 1. Synthetic fixture, sessions, and tabs
 
@@ -58,4 +58,4 @@ Create `font-a`, `font-b`, and `font-c` with `session.create`, each with 3 `init
 
 ## 4. Evidence
 
-Screenshots (`velvet shot`) at every step, the two size JSONs, and a re-check of the Settings value. Remove the lock when done.
+Keep screenshots (`velvet shot`) at every step, the two size JSONs and a re-check of the Settings value. On every exit restore exactly the values you changed and stop only the synthetic sessions you created. Release the lock as **Velvet lock** in `velo-velvet-frame-cost-measurement` describes.
