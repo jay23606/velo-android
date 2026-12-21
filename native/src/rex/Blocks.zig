@@ -2012,13 +2012,18 @@ test "Rex Blocks: a new shown session ends the dialogs' runs and capture, and ke
     // Another server, a disconnect or the core's end (the model cleared) ends the speaker, as the link's end does.
     book.invalidate(false);
     try testing.expect(book.find(speaker).?.stop);
-    // The link's end still ends it, and so does Stop all.
-    book.invalidate(true);
-    try testing.expect(book.find(mic).?.stop);
+    // A lost link ends a speaker that was kept.
+    var linked = Book{};
+    const kept = linked.begin();
+    var speaker2 = Run{ .core = undefined, .session = "s", .link = linked.link, .slot = linked.find(kept).?, .action = .speaker, .ready = true };
+    speaker2.slot.run = &speaker2;
+    linked.invalidate(true);
+    try testing.expect(linked.find(kept).?.stop);
+    // So does Stop all.
     var second = Book{};
     const again = second.begin();
-    var speaker2 = Run{ .core = undefined, .session = "s", .link = second.link, .slot = second.find(again).?, .action = .speaker, .ready = true };
-    speaker2.slot.run = &speaker2;
+    var speaker3 = Run{ .core = undefined, .session = "s", .link = second.link, .slot = second.find(again).?, .action = .speaker, .ready = true };
+    speaker3.slot.run = &speaker3;
     second.cancel();
     try testing.expect(second.find(again).?.stop);
 }
