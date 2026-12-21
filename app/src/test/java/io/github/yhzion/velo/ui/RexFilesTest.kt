@@ -51,7 +51,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,6 +94,13 @@ class RexFilesTest {
 
         /** The size each document reports, where a test gave one. One it did not is not said. */
         val sizes = mutableMapOf<Uri, Long>()
+
+        /** Where a test asks for it, the columns come in this provider's own order, whatever was asked for. */
+        var ownOrder = false
+
+        /** The thread this provider last answered a query on: a save's work is not the main thread's. */
+        @Volatile
+        var queriedOn: Thread? = null
         override fun onCreate() = true
         override fun getType(uri: Uri) = "application/octet-stream"
         override fun query(
@@ -100,10 +109,12 @@ class RexFilesTest {
             selection: String?,
             selectionArgs: Array<out String>?,
             sortOrder: String?
-        ): Cursor =
-            MatrixCursor(projection!!).apply {
+        ): Cursor {
+            val columns = if (ownOrder) arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE) else projection!!
+            queriedOn = Thread.currentThread()
+            return MatrixCursor(columns).apply {
                 addRow(
-                    projection.map<String, Any?> {
+                    columns.map<String, Any?> {
                         when (it) {
                             OpenableColumns.DISPLAY_NAME -> name
                             OpenableColumns.SIZE -> sizes[uri]
@@ -112,6 +123,7 @@ class RexFilesTest {
                     }.toTypedArray()
                 )
             }
+        }
 
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
@@ -181,6 +193,7 @@ class RexFilesTest {
     /** The colours the pages draw a field's text in: those of the overlay surface a dialog gives its content, read where the panels are composed. */
     private var onGlass = Color.Unspecified
     private var disabled = Color.Unspecified
+
     /** Where the text begins inside the field's pill, in px. */
     private var insetPx = 0
 
@@ -206,7 +219,9 @@ class RexFilesTest {
     /** The caption drawn above a field's input: its label, or the reason in the label's place. It is drawn text
      *  only, so tests find it by its tag. */
     private fun caption(tag: String) = compose.onNode(
-        SemanticsMatcher("the caption of $tag") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("$tag-caption:") == true },
+        SemanticsMatcher("the caption of $tag") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("$tag-caption:") == true
+        },
         useUnmergedTree = true,
     )
 
@@ -328,7 +343,8 @@ class RexFilesTest {
      */
     private fun inkOf(tag: String, typed: String): Pair<Color, Color> {
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(typed, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNodeWithText(typed, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val image = compose.onNodeWithTag("$tag-input", useUnmergedTree = true).captureToImage()
         val px = image.toPixelMap()
         val end = insetPx + layouts.single().size.width
@@ -1028,7 +1044,9 @@ class RexFilesTest {
         docs.sizes[saved] = 0L
         answerSave { ShadowVeloCore.rexScope = 20L }
         waitFor("connection changed")
-        compose.runOnIdle { }
+        // The document is taken back off the main thread, so it is gone once that work has run.
+        compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); docs.deleted == listOf(saved) }
+        assertNotSame("the document is taken back off the main thread", Looper.getMainLooper().thread, docs.queriedOn)
         assertEquals(0, out.taken.size())
         assertEquals("the archive goes only when the panel does", 1, archives())
         assertEquals("the picker's empty document is taken back", listOf(saved), docs.deleted)
@@ -1051,16 +1069,29 @@ class RexFilesTest {
         assertArrayEquals(bytes, out.taken.toByteArray())
         assertTrue(docs.deleted.isEmpty())
     }
+
     @Test
     fun anUnusedSaveChoiceTakesBackOnlyADocumentThatIsStillEmpty() {
         // A provider that does not say the size leaves it unknown: the document is left as it is.
-        retractEmptyDocument(resolver, saved)
+        runBlocking { retractEmptyDocument(resolver, saved) }
         assertTrue(docs.deleted.isEmpty())
         docs.sizes[saved] = 70L
-        retractEmptyDocument(resolver, saved)
+        runBlocking { retractEmptyDocument(resolver, saved) }
         assertTrue("a document that holds bytes is left", docs.deleted.isEmpty())
         docs.sizes[saved] = 0L
-        retractEmptyDocument(resolver, saved)
+        runBlocking { retractEmptyDocument(resolver, saved) }
+        assertEquals(listOf(saved), docs.deleted)
+    }
+
+    @Test
+    fun anUnusedSaveChoiceReadsTheSizeWhereTheProviderPutsIt() {
+        // A provider may answer with its own columns in its own order: here the name comes first.
+        docs.ownOrder = true
+        docs.sizes[saved] = 70L
+        runBlocking { retractEmptyDocument(resolver, saved) }
+        assertTrue("a document that holds bytes is left", docs.deleted.isEmpty())
+        docs.sizes[saved] = 0L
+        runBlocking { retractEmptyDocument(resolver, saved) }
         assertEquals(listOf(saved), docs.deleted)
     }
 
@@ -1105,9 +1136,11 @@ class RexFilesTest {
         val release = CountDownLatch(1)
         open("""{"receive":true}""")
         ShadowVeloCore.rexReply =
-            { _, request -> if (request.contains("receive")) {
-            release.await(); null
-        } else """{"code":"ServerRefused"}""" }
+            { _, request ->
+                if (request.contains("receive")) {
+                    release.await(); null
+                } else """{"code":"ServerRefused"}"""
+            }
         openPanel("Save to This Device…")
         compose.onNode(hasSetTextAction()).performTextInput("~/notes.txt")
         compose.onNodeWithText("Receive").performClick()
@@ -1131,9 +1164,11 @@ class RexFilesTest {
         val release = CountDownLatch(1)
         open("""{"send":true}""", safeFolder = true)
         ShadowVeloCore.rexReply =
-            { _, request -> if (request.contains("\"action\":\"send\"")) {
-            release.await(); null
-        } else """{"code":"ServerRefused"}""" }
+            { _, request ->
+                if (request.contains("\"action\":\"send\"")) {
+                    release.await(); null
+                } else """{"code":"ServerRefused"}"""
+            }
         openPanel("Send to Remote…")
         pickFile("notes".byteInputStream())
         compose.onNode(hasSetTextAction()).performTextInput("/tmp")
@@ -1164,8 +1199,14 @@ class RexFilesTest {
         // A refused folder is named in place of the label, and the field is on and focused.
         compose.onNodeWithTag("send-folder-caption:Omit the trailing slash.", useUnmergedTree = true).assertExists()
         field.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Omit the trailing slash."))
-        assertTrue("typed in the field's own ink: ${inkOf("send-folder", "/tmp/")}", drawnIn("send-folder", "/tmp/", onGlass))
-        assertFalse("nothing grey while the field is on: ${inkOf("send-folder", "/tmp/")}", drawnIn("send-folder", "/tmp/", disabled))
+        assertTrue(
+            "typed in the field's own ink: ${inkOf("send-folder", "/tmp/")}",
+            drawnIn("send-folder", "/tmp/", onGlass)
+        )
+        assertFalse(
+            "nothing grey while the field is on: ${inkOf("send-folder", "/tmp/")}",
+            drawnIn("send-folder", "/tmp/", disabled)
+        )
         // Leaving and coming back alone takes the focus from nothing.
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
@@ -1183,14 +1224,20 @@ class RexFilesTest {
         // A switched-off field takes no text action: its input is found by its tag and the text it holds.
         val back = compose.onNode(
             SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("/tmp/")) and
-                hasAnyAncestor(hasTestTag("send-folder-field")),
+                    hasAnyAncestor(hasTestTag("send-folder-field")),
             useUnmergedTree = true,
         )
         back.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("/tmp/")))
         back.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
         back.assert(SemanticsMatcher("no longer focused") { it.config.getOrNull(SemanticsProperties.Focused) != true })
-        assertTrue("what was typed is grey: ${inkOf("send-folder", "/tmp/")}, disabled is $disabled", drawnIn("send-folder", "/tmp/", disabled))
-        assertFalse("nothing in the field's own ink: ${inkOf("send-folder", "/tmp/")}, onGlass is $onGlass", drawnIn("send-folder", "/tmp/", onGlass))
+        assertTrue(
+            "what was typed is grey: ${inkOf("send-folder", "/tmp/")}, disabled is $disabled",
+            drawnIn("send-folder", "/tmp/", disabled)
+        )
+        assertFalse(
+            "nothing in the field's own ink: ${inkOf("send-folder", "/tmp/")}, onGlass is $onGlass",
+            drawnIn("send-folder", "/tmp/", onGlass)
+        )
         compose.onNodeWithText("Send").assertIsNotEnabled()
         assertSaidFirst(rexFailure("TargetChanged"), "Back")
     }

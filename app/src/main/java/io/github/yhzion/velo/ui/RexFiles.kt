@@ -33,6 +33,7 @@ import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.VeloTextField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -307,15 +308,20 @@ internal fun saveArchive(resolver: ContentResolver, uri: Uri, file: File, interr
 
 /**
  * Takes back a document that a save's picker made for a save that cannot happen, while it is empty. A
- * document that holds bytes, or whose size its provider does not say, is left as it is.
+ * document that holds bytes, or whose size its provider does not say, is left as it is. A provider can be
+ * slow to answer, so this waits off the main thread, and it ends although the page that asked goes meanwhile.
  */
-internal fun retractEmptyDocument(resolver: ContentResolver, uri: Uri) {
-    val empty = runCatching {
-        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-            cursor.moveToFirst() && !cursor.isNull(0) && cursor.getLong(0) == 0L
-        }
-    }.getOrNull() == true
-    if (empty) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+internal suspend fun retractEmptyDocument(resolver: ContentResolver, uri: Uri) {
+    withContext(NonCancellable + Dispatchers.IO) {
+        val empty = runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                // By its name: a provider may answer with its own columns, in its own order.
+                val size = cursor.getColumnIndex(OpenableColumns.SIZE)
+                size >= 0 && cursor.moveToFirst() && !cursor.isNull(size) && cursor.getLong(size) == 0L
+            }
+        }.getOrNull() == true
+        if (empty) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+    }
 }
 
 /** Save the archive as data, never extract a server-supplied entry on Android. The
@@ -354,9 +360,10 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
             scopeGone()
         }
         if (document == null || file == null || gone || !panel.usable()) {
-            // No save comes of this answer. The picker made a document for it: while that is still empty
-            // it is taken back, so no empty archive is left where the person chose to save.
-            document?.let { retractEmptyDocument(context.contentResolver, it) }
+            // No save comes of this answer. The picker made a document for it: while that is still empty it
+            // is taken back, so no empty archive is left where the person chose to save. Its provider can be
+            // slow to answer, so that runs off the main thread, as the save does.
+            document?.let { scope.launch { retractEmptyDocument(context.contentResolver, it) } }
             return@rememberLauncherForActivityResult
         }
         saving = true
