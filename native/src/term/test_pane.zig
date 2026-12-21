@@ -53,6 +53,11 @@ test "snapshot restore from captured Rex stream" {
     const used = try p.restoreSnapshot(stream);
     try std.testing.expect(used > 0 and used <= stream.len);
     try std.testing.expect(p.generation() > g0);
+    // The restored terminal carries Velo's picture storage limit, not the library default: it is the
+    // terminal the pane writes to from then on.
+    var limit: u64 = 0;
+    try std.testing.expectEqual(c.GHOSTTY_SUCCESS, c.ghostty_terminal_get(p.term, c.GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_STORAGE_LIMIT, &limit));
+    try std.testing.expectEqual(P.image_storage_limit, limit);
 
     var buf: [4096]u8 = undefined;
     p.write(stripRex(&buf, stream[used..]));
@@ -4001,6 +4006,9 @@ test "find options: a refusal on the alternate screen does not restore the prima
 
 test {
     _ = @import("test_links.zig");
+    // The pane's images: the list, a tap's hit and the pixels (#1274).
+    _ = P.Images;
+    _ = @import("test_images.zig");
     // The renderer's own tests (its GL-free part).
     _ = Renderer;
     _ = @import("Trace.zig");

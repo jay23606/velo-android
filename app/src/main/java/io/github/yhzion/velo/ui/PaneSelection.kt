@@ -35,6 +35,8 @@ internal class PaneSelection(private val view: PaneSurfaceView, private val conn
     private var bounds: IntArray? = null
     /** The link under the long press: the tools offer to open it ([linkTap]) and to copy its target. */
     private var link: TerminalLink? = null
+    /** The image the program drew under the long press or the secondary click: the tools offer to view it (#1274). */
+    private var image: TerminalImage? = null
     private var pointX = 0
     private var pointY = 0
     private var grabbed: SelectionEnd? = null
@@ -60,6 +62,7 @@ internal class PaneSelection(private val view: PaneSurfaceView, private val conn
 
     fun open(x: Float, y: Float): Boolean {
         close()
+        image = null
         val block = view.block
         if (block.isEmpty() || view.preview || !view.isAttachedToWindow) return false
         view.onTextFocus()
@@ -123,6 +126,7 @@ internal class PaneSelection(private val view: PaneSurfaceView, private val conn
         if (!own(block)) return
         dropTools()
         link = null
+        image = null
         all = false
         pointer = true
         view.removeCallbacks(checkRange)
@@ -148,6 +152,7 @@ internal class PaneSelection(private val view: PaneSurfaceView, private val conn
         pointY = y.roundToInt()
         atPointer = true
         link = conn.linkAt(block, x, y)
+        image = conn.imageAt(block, x, y)
         mode = view.startActionMode(actions, ActionMode.TYPE_FLOATING)
         if (mode == null) {
             close()
@@ -243,6 +248,7 @@ internal class PaneSelection(private val view: PaneSurfaceView, private val conn
         val block = owner ?: return
         owner = null
         link = null
+        image = null
         all = false
         pointer = false
         atPointer = false
@@ -262,6 +268,8 @@ internal class PaneSelection(private val view: PaneSurfaceView, private val conn
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
             val target = link
             val open = target?.let(::linkTap)
+            // First, as the image is what the press was on.
+            if (image != null) menu.add(Menu.NONE, R.id.view_terminal_image, 0, "View image").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             if (open != null) menu.add(Menu.NONE, R.id.open_terminal_link, 0, if (open.file != null) "Open file" else "Open link")
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             menu.add(Menu.NONE, android.R.id.copy, 0, android.R.string.copy).apply {
@@ -310,6 +318,7 @@ internal class PaneSelection(private val view: PaneSurfaceView, private val conn
                     view.onLink(tap) { tap.file?.let { if (conn.error == null) conn.error = "The remote has no file at ${it.target}." } }
                 }
                 R.id.copy_terminal_link -> link?.let { clipboard?.setPrimaryClip(ClipData.newPlainText("Velo", it.target)) }
+                R.id.view_terminal_image -> image?.let(view::showImage)
                 else -> return false
             }
             close()

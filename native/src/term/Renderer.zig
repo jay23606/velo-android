@@ -1797,8 +1797,20 @@ fn glyphSlot(r: *R, utf8: []const u8, flags: c.GhosttyStyleFlags, columns: u32) 
 }
 
 /// An image the render state reports: what `images` knows its texture by, the quad it is
-/// drawn as before the viewport's rectangle cuts it, and whether above the text.
-const ReportedImage = struct { id: u32, gen: u64, inst: Inst, above: bool };
+/// drawn as before the viewport's rectangle cuts it, whether above the text, and the cells of the
+/// viewport it covers (its row is negative when its top scrolled above), for a tap to hit it.
+const ReportedImage = struct {
+    id: u32,
+    gen: u64,
+    inst: Inst,
+    above: bool,
+    placement: u32,
+    kind: c.GhosttyRenderStateKittyPlacementKind,
+    col: i32,
+    row: i32,
+    gcols: u32,
+    grows: u32,
+};
 
 /// The image the image iterator is on, drawn at the local cell size.
 fn reportedImage(r: *R) ReportedImage {
@@ -1817,6 +1829,8 @@ fn reportedImage(r: *R) ReportedImage {
     var sy: u32 = 0;
     var sw: u32 = 0;
     var sh: u32 = 0;
+    var placement: u32 = 0;
+    var kind: c.GhosttyRenderStateKittyPlacementKind = 0;
     const get = c.ghostty_render_state_image_get;
     const ii = r.images_it;
     _ = get(ii, c.GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_ID, &id);
@@ -1832,6 +1846,8 @@ fn reportedImage(r: *R) ReportedImage {
     _ = get(ii, c.GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_Y, &sy);
     _ = get(ii, c.GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_WIDTH, &sw);
     _ = get(ii, c.GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_HEIGHT, &sh);
+    _ = get(ii, c.GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_PLACEMENT_ID, &placement);
+    _ = get(ii, c.GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_KIND, &kind);
 
     // Offsets are in server pixels; rescale to local cells.
     const scx: f32 = if (r.pane.server_cell_w > 0) cw / @as(f32, @floatFromInt(r.pane.server_cell_w)) else 1;
@@ -1853,6 +1869,12 @@ fn reportedImage(r: *R) ReportedImage {
             .color = .{ 255, 255, 255, 255 },
         },
         .above = layer == c.GHOSTTY_IMAGE_LAYER_ABOVE_TEXT,
+        .placement = placement,
+        .kind = kind,
+        .col = col,
+        .row = row,
+        .gcols = gcols,
+        .grows = grows,
     };
 }
 
@@ -1869,6 +1891,9 @@ fn cachedTexture(r: *R, id: u32, gen: u64) ?gl.GLuint {
 /// to the placed instance only), and the part of it on the viewport's rectangle is placed.
 /// `textures` makes the texture of an image that has none yet.
 fn placeImages(r: *R, textures: anytype) !void {
+    // This frame's images replace the last frame's: what a tap hits is what the screen shows.
+    r.pane.image_hits.clearRetainingCapacity();
+    r.pane.settleImageAnchorsLocked();
     r.img_below.clearRetainingCapacity();
     r.img_above.clearRetainingCapacity();
     r.img_tex_below.clearRetainingCapacity();
@@ -1887,6 +1912,9 @@ fn placeImages(r: *R, textures: anytype) !void {
             break :blk made;
         };
         const inst = cut(image.inst, r.viewport[0], r.viewport[1]) orelse continue;
+        // The cells it shows on are where a tap opens it. A placement at a cell of the screen has its
+        // place from the storage; one that is a run of placeholder cells, or relative to another, has none.
+        try r.pane.noteImageLocked(.{ .id = image.id, .generation = image.gen }, image.placement, image.col, image.row, image.gcols, image.grows, image.above, image.kind != c.GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_FIXED);
         if (image.above) {
             try r.img_above.append(r.gpa, inst);
             try r.img_tex_above.append(r.gpa, tex);
@@ -1908,6 +1936,7 @@ const UploadedTextures = struct {
 };
 
 fn buildImages(r: *R) !void {
+    r.pane.image_hits.clearRetainingCapacity();
     var kg: c.GhosttyKittyGraphics = null;
     if (c.ghostty_terminal_get(r.pane.term, c.GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, @ptrCast(&kg)) != c.GHOSTTY_SUCCESS) return;
     try placeImages(r, UploadedTextures{ .kg = kg });
@@ -2679,13 +2708,13 @@ fn runHere(p: *Pane, draw: anytype) void {
 
 /// The GL-free part of a render thread: what `buildFrame` makes of the pane's cell size and
 /// its rows, without a surface to draw to.
-const TestRenderer = struct {
+pub const TestRenderer = struct {
     r: R,
     /// `deinit` destroys the link: no render thread has it.
     own_link: bool = false,
 
     /// With a link of its own, which no pane gives up unless the test does.
-    fn init(p: *Pane) !TestRenderer {
+    pub fn init(p: *Pane) !TestRenderer {
         const link = try PaneMod.RenderLink.create(std.testing.allocator, &test_window, p.glyphs);
         errdefer link.destroy();
         var t = try initOn(p, link);
@@ -2706,7 +2735,7 @@ const TestRenderer = struct {
         return t;
     }
 
-    fn deinit(t: *TestRenderer) void {
+    pub fn deinit(t: *TestRenderer) void {
         const gpa = t.r.gpa;
         if (t.r.cells != null) c.ghostty_render_state_row_cells_free(t.r.cells);
         if (t.r.rows_it != null) c.ghostty_render_state_row_iterator_free(t.r.rows_it);
@@ -2740,7 +2769,7 @@ const TestRenderer = struct {
     }
 
     /// The build alone, as `buildFrame` makes it with the pane lock held: missing glyphs wait.
-    fn buildOnly(t: *TestRenderer) !void {
+    pub fn buildOnly(t: *TestRenderer) !void {
         t.r.build_ns = t.r.clockNow();
         // As `buildFrame` takes the frame the thread asked for before it builds (#906).
         takeFrameDue(&t.r, t.r.build_ns);
@@ -2757,7 +2786,7 @@ const TestRenderer = struct {
 
     /// The images the last update reports, placed as `buildImages` draws them: into the
     /// frame's image lists, with `textures` standing in for their GL textures.
-    fn placeImagesWith(t: *TestRenderer, textures: anytype) !void {
+    pub fn placeImagesWith(t: *TestRenderer, textures: anytype) !void {
         try placeImages(&t.r, textures);
     }
 
@@ -4211,8 +4240,8 @@ fn drawnAt(t: *TestRenderer, y: f32, height: f32) usize {
 }
 
 /// A texture source for checks that only look at placement: every image gets the same one.
-const PlainTextures = struct {
-    fn load(_: @This(), _: *R, _: u32, _: u64) !?gl.GLuint {
+pub const PlainTextures = struct {
+    pub fn load(_: @This(), _: *R, _: u32, _: u64) !?gl.GLuint {
         return 7;
     }
 };
