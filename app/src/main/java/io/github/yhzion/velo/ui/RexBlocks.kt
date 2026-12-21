@@ -456,7 +456,7 @@ internal val guidePages = listOf(
     GuidePage(
         "audio",
         "Connect audio",
-        "Choose Rex Audio, then start the microphone or speaker. Select the Rex device in the remote program."
+        "Rex Microphone and Rex Speaker are connected for the shown session while Velo is on screen. Choose Rex Audio to stop them or send the microphone by hand."
     ),
 )
 
