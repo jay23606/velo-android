@@ -13,6 +13,8 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,22 +26,139 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.ui.theme.ButtonKind
 import io.github.yhzion.velo.ui.theme.VeloButton
 import io.github.yhzion.velo.ui.theme.VeloDialog
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 private const val permission = Manifest.permission.RECORD_AUDIO
 private fun Context.canRecord() = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
+/**
+ * The Rex audio streams of one connection: one microphone and one speaker. A speaker someone starts
+ * from the Rex Audio page keeps playing after they leave the page, look at another session or open
+ * another dialog, until they stop it, the link ends or Velo leaves the screen. The microphone stops
+ * with its page. The workspace holds this beside its connection, so that no dialog owns a stream.
+ */
+internal class RexAudioRuns(private val conn: HostConnection, context: Context) {
+    val microphone = RexAudioRun(conn, context, capture = true)
+    val speaker = RexAudioRun(conn, context, capture = false)
+
+    /** Ends both streams on the person's word: each says "Stopped." unless the remote names another reason. */
+    fun stopAll() {
+        microphone.stop()
+        speaker.stop()
+    }
+}
+
+/** Velo leaving the screen ends the Rex audio streams. A dialog over the page does not: that is how the microphone's permission is asked. */
+internal fun rexAudioLifetime(stop: () -> Unit) =
+    LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) stop() }
+
+/** The command palette's row for a speaker that plays outside its page, and none while none does. */
+internal fun rexAudioCommands(runs: RexAudioRuns, enabled: Boolean): List<PaletteCommand> =
+    listOfNotNull(runs.speaker.takeIf { it.running }?.let { PaletteCommand("Stop Rex Speaker", enabled) { it.stop() } })
+
+/**
+ * One audio stream of [RexAudioRuns]: its token, what the remote last said of it, and the phone's
+ * audio device while the remote says it is ready. It follows its run to the end, wherever the person
+ * goes meanwhile, so its lifetime is not the page's that started it.
+ */
+internal class RexAudioRun internal constructor(
+    private val conn: HostConnection, private val context: Context, val capture: Boolean,
+) {
+    var token by mutableStateOf(0L)
+        private set
+    val running get() = token != 0L
+    var status by mutableStateOf(RexStatus())
+        private set
+    var message by mutableStateOf<String?>(null)
+        internal set
+    private var stopping = false
+
+    /** Another app's sound has the audio focus: the stream goes on, and nothing is played until it returns. */
+    var held by mutableStateOf(false)
+        private set
+    private val main = Handler(Looper.getMainLooper())
+    private var device: RexAudioDevice? = null
+    private val tick = Runnable { follow() }
+
+    /** Starts the stream on the session [panel] was opened on; only a live scope of that session's dialog may start one. */
+    fun start(panel: RexPanel) {
+        if (running) return
+        message = null
+        status = RexStatus()
+        stopping = false
+        held = false
+        val kind = if (capture) "microphone" else "speaker"
+        token = panel.start(buildJsonObject { put("action", kind) }.toString(), null, -1, ::ended)
+        if (token == 0L) {
+            status = RexStatus()
+            message = if (panel.usable()) rexFailure(null) else rexFailure("TargetChanged")
+        } else main.postDelayed(tick, 60)
+    }
+
+    fun stop(reason: String = "Stopped.") {
+        if (!running || stopping) return
+        stopping = true
+        status = RexStatus()
+        message = reason
+        conn.stopRexBlock(token)
+        device?.close()
+        device = null
+    }
+
+    private fun follow() {
+        val id = token
+        if (id == 0L || stopping) return
+        conn.rexStatus(id)?.let { text ->
+            val next = runCatching { blockJson.decodeFromString<RexStatus>(text) }.getOrNull()
+            if (next == null) {
+                stop(rexFailure("BadAnswer")); return
+            }
+            status = next
+        }
+        if (status.ready && device == null && token == id) {
+            val next = RexAudioDevice(
+                context,
+                capture,
+                { bytes -> conn.rexPcm(id, bytes, capture) },
+                { reason -> if (token == id) stop(reason) },
+                held = { now -> if (token == id) held = now },
+            )
+            device = next
+            next.start()
+        }
+        if (token == id) main.postDelayed(tick, if (status.ready) 200 else 60)
+    }
+
+    private fun ended(answer: String?) {
+        token = 0L
+        status = RexStatus()
+        held = false
+        device?.close()
+        device = null
+        main.removeCallbacks(tick)
+        val reply = answer?.let { runCatching { blockJson.decodeFromString<RexResult>(it) }.getOrNull() }
+        when {
+            // Our own stop stays as said, unless the remote's reason is worth more than the phone's word.
+            stopping && reply != null && reply.code in remoteReasons -> message = rexFailure(reply.code)
+            !stopping && (reply == null || reply.code != null || reply.status !in listOf("ok", "saved")) -> message =
+                rexFailure(reply?.code)
+        }
+    }
+}
+
 @Composable
-internal fun AudioPanel(panel: RexPanel, options: RexCatalog, back: () -> Unit) {
-    val mic = rememberRexAction(panel)
+internal fun AudioPanel(panel: RexPanel, options: RexCatalog, audio: RexAudioRuns, back: () -> Unit) {
+    val mic = audio.microphone
+    val speaker = audio.speaker
     val context = LocalContext.current
     var asking by remember { mutableStateOf(false) }
-    // Read the flag at pause time: the permission dialog can preempt recomposition.
-    val speaker = rememberRexAction(panel) { asking }
     val replaced = scopeReplaced(panel)
     // Permission only enables the button. Returning from a system dialog never starts capture.
     val grant = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -50,11 +169,11 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, back: () -> Unit) 
             if (granted) "Permission granted. Tap Start microphone to send audio." else "Microphone access denied. Nothing was sent."
     }
 
-    fun leave() {
-        mic.stop(); speaker.stop(); back()
-    }
+    // The microphone sends this phone's sound only while this page is open. The speaker belongs to the
+    // connection and goes on after the page and the dialog are left.
+    DisposableEffect(mic) { onDispose { mic.stop() } }
     VeloDialog(
-        "Rex Audio", ::leave, "Stop all", { mic.stop(); speaker.stop() }, cancelText = "Back", text = panel.target,
+        "Rex Audio", back, "Stop all", { audio.stopAll() }, cancelText = "Back", text = panel.target,
         confirmEnabled = mic.running || speaker.running, focusCancel = true
     ) {
         if (replaced) BlockNote(rexFailure("TargetChanged"))
@@ -62,40 +181,30 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, back: () -> Unit) 
         // nothing, and a server that offers no microphone takes none: there the note says only when
         // audio plays.
         if (!replaced) BlockNote(
-            if (options.microphone) "Audio runs only while this dialog is open. Anyone recording from Rex Microphone on the remote can hear what you send."
-            else "Audio plays only while this dialog is open."
+            if (options.microphone) "The speaker keeps playing after you leave this page; the microphone stops. Stop the speaker here or from the command palette. Anyone recording from Rex Microphone on the remote can hear what you send."
+            else "The speaker keeps playing after you leave this page. Stop it here or from the command palette."
         )
-        if (options.microphone) AudioControl(panel, mic, true, replaced, !asking) {
+        if (options.microphone) AudioControl(mic, true, replaced, !asking) {
             if (!context.canRecord()) {
                 asking = true
                 grant.launch(permission)
-            } else mic.start("microphone")
+            } else mic.start(panel)
         }
-        if (options.speaker) AudioControl(panel, speaker, false, replaced, true) { speaker.start("speaker") }
+        if (options.speaker) AudioControl(speaker, false, replaced, true) { speaker.start(panel) }
     }
 }
 
 @Composable
 private fun AudioControl(
-    panel: RexPanel, action: RexAction, capture: Boolean, replaced: Boolean, canStart: Boolean, start: () -> Unit,
+    action: RexAudioRun, capture: Boolean, replaced: Boolean, canStart: Boolean, start: () -> Unit,
 ) {
-    val app = LocalContext.current.applicationContext
-    val id = action.token
     val name = if (capture) "microphone" else "speaker"
     val state = action.status
-    if (state.ready) DisposableEffect(action, id) {
-        val device = RexAudioDevice(
-            app, capture, { bytes -> panel.conn.rexPcm(id, bytes, capture) },
-            { reason -> if (action.token == id) action.stop(reason) },
-        )
-        action.device(device::close)
-        if (panel.usable()) device.start() else action.stop()
-        onDispose { device.close(); action.device(null) }
-    }
     // A stream whose scope was replaced has nothing more to say: the dialog's first note says it.
     val note = action.message?.takeIf { !replaced } ?: when {
         !action.running -> if (capture) "Phone microphone → Rex Microphone" else "Rex Speaker → phone audio output"
         !state.ready -> "Connecting to Rex $name…"
+        action.held -> "Paused while another app plays sound"
         capture -> if (state.active) "Sending · A remote program is listening" else "Sending · Waiting for a remote program"
         else -> if (state.active) "Playing remote audio" else "Listening · Waiting for remote audio"
     }
@@ -115,7 +224,8 @@ private fun AudioControl(
  * keeps a stopped or denied stream from delivering PCM or resuming on its own. No
  * android.media object is touched here, so the production rules run deterministically in
  * tests; RexAudioDevice only supplies events and I/O. */
-internal class RexAudioRules(private val stopped: (String) -> Unit) {
+internal class RexAudioRules(private val stopped: (String) -> Unit, private val holding: (Boolean) -> Unit = {}) {
+    private val heldFlag = AtomicBoolean()
     private val closed = AtomicBoolean()
     private val opened = AtomicBoolean()
     private val route = AtomicInteger(noRoute)
@@ -168,12 +278,30 @@ internal class RexAudioRules(private val stopped: (String) -> Unit) {
         return false
     }
 
-    /** Audio focus ruling: any loss ends playback for good, and a later gain never revives
-     * a stopped stream. */
+    /** True while another app's sound has the audio focus: the stream goes on, and what arrives is not played. */
+    val held get() = heldFlag.get()
+
+    /** Audio focus ruling, answering whether the stream was ended. A permanent loss ends playback for good,
+     * and a later gain never revives it. A transient one, or one that would have this duck, holds playback
+     * until the focus comes back: the stream goes on and what arrives meanwhile is dropped, so a short sound
+     * from another app does not end a stream the person started. */
     fun focus(change: Int): Boolean {
-        if (change >= 0 || !running) return false
-        fail("Another app needs audio. Playback stopped.")
-        return true
+        if (!running) return false
+        return when (change) {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                fail("Another app needs audio. Playback stopped.")
+                true
+            }
+
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> hold(true)
+            AudioManager.AUDIOFOCUS_GAIN -> hold(false)
+            else -> false
+        }
+    }
+
+    private fun hold(now: Boolean): Boolean {
+        if (heldFlag.getAndSet(now) != now) holding(now)
+        return false
     }
 }
 
@@ -188,11 +316,11 @@ private val audioThread = RexAudioSpawn { work -> Thread(work, "rex-audio").star
  * including when no remote program is playing and the audio route is disappearing. */
 internal class RexAudioDevice(
     private val context: Context, private val capture: Boolean, private val pcm: (ByteArray) -> Int,
-    private val stopped: (String) -> Unit,
+    private val stopped: (String) -> Unit, private val held: (Boolean) -> Unit = {},
     private val spawn: RexAudioSpawn = audioThread,
 ) {
     private val main = Handler(Looper.getMainLooper())
-    private val rules = RexAudioRules { message -> main.post { stopped(message) } }
+    private val rules = RexAudioRules({ message -> main.post { stopped(message) } }, { now -> main.post { held(now) } })
     private val routing = AudioRouting.OnRoutingChangedListener { changed ->
         // The latch is checked before the device is read: after Stop the device may be released.
         if (rules.running) rules.rerouted(changed.routedDevice?.id)
@@ -286,6 +414,8 @@ internal class RexAudioDevice(
                     if (count == 0) {
                         Thread.sleep(5); continue
                     }
+                    // Another app's sound has the focus: what arrives meanwhile is dropped, so playback returns to live.
+                    if (rules.held) continue
                     var offset = 0
                     while (offset < count && rules.running) {
                         val n = output.write(packet, offset, count - offset, AudioTrack.WRITE_NON_BLOCKING)

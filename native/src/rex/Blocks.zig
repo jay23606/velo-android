@@ -220,6 +220,16 @@ pub const Book = struct {
         self.cancel();
     }
 
+    /// Another session is shown: every dialog's scope is replaced and capture with its page. A speaker
+    /// someone started is no dialog answer and keeps playing until it is stopped or the link ends.
+    pub fn reselect(self: *Book) void {
+        self.scope += 1;
+        for (&self.slots) |*slot| {
+            if (slot.run) |run| if (run.action == .speaker) continue;
+            self.stop(slot.token);
+        }
+    }
+
     pub fn status(self: *Book, gpa: Allocator, token: u64) !?[]u8 {
         const slot = self.find(token) orelse return null;
         if (slot.stop) return null;
@@ -1978,6 +1988,39 @@ test "Rex Blocks: a permission pause keeps speaker audio but never capture or ne
     try testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4 }, playback[0..4]);
     book.stop(speaker);
     try testing.expectEqual(-1, book.pcm(speaker, &playback, false));
+}
+
+test "Rex Blocks: a new shown session ends the dialogs' runs and capture, and keeps the speaker" {
+    var book = Book{};
+    const speaker = book.begin();
+    const mic = book.begin();
+    const call = book.begin();
+    const pending = book.begin();
+    var output = Run{ .core = undefined, .session = "s", .link = book.link, .slot = book.find(speaker).?, .action = .speaker, .ready = true };
+    var input = Run{ .core = undefined, .session = "s", .link = book.link, .slot = book.find(mic).?, .action = .microphone, .ready = true };
+    var browser = Run{ .core = undefined, .session = "s", .link = book.link, .slot = book.find(call).?, .action = .browser, .ready = true };
+    output.slot.run = &output;
+    input.slot.run = &input;
+    browser.slot.run = &browser;
+    const scope = book.scope;
+    book.reselect();
+    try testing.expectEqual(scope + 1, book.scope);
+    try testing.expect(book.find(pending) == null);
+    try testing.expect(book.find(call).?.stop);
+    try testing.expect(!book.find(speaker).?.stop);
+    try testing.expect(book.find(mic).?.stop);
+    // Another server, a disconnect or the core's end (the model cleared) ends the speaker, as the link's end does.
+    book.invalidate(false);
+    try testing.expect(book.find(speaker).?.stop);
+    // The link's end still ends it, and so does Stop all.
+    book.invalidate(true);
+    try testing.expect(book.find(mic).?.stop);
+    var second = Book{};
+    const again = second.begin();
+    var speaker2 = Run{ .core = undefined, .session = "s", .link = second.link, .slot = second.find(again).?, .action = .speaker, .ready = true };
+    speaker2.slot.run = &speaker2;
+    second.cancel();
+    try testing.expect(second.find(again).?.stop);
 }
 
 test "Rex Blocks: a received archive is whole only where an archive stops, however it is cut up on its way" {

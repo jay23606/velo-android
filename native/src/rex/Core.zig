@@ -10345,7 +10345,7 @@ pub const Core = struct {
     /// Change the selected session: its view and panes go away, but for the panes of
     /// blocks the app demands (`demanded`), which go on streaming.
     fn setSelected(self: *Core, session: ?[]const u8) void {
-        self.services.invalidate(false);
+        self.services.reselect();
         self.lock.signal();
         self.invalidateComposerLocked();
         if (self.selected) |old_sel| if (session == null or !std.mem.eql(u8, old_sel, session.?)) self.leaveFocusTold(true);

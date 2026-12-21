@@ -130,14 +130,18 @@ class ShadowVeloCore {
         /**
          * What `blockScope` answers as the session's scope (`expected` 0); another answer replaces the scope at the same session.
          * A new value ends the runs held, as the core ends them when its scope is invalidated, unless [rexScopeEndsHeld]
-         * is off: then they stay held, as the run of a worker slow to return does.
+         * is off: then they stay held, as the run of a worker slow to return does. A running speaker is no dialog's
+         * answer and the core keeps it on a scope change: its hold is left alone.
          */
         @Volatile
         var rexScopeEndsHeld = true
         @Volatile
         var rexScope: Long = 10L
             set(value) {
-                if (field != value && rexScopeEndsHeld) rexHolds.values.forEach { it.countDown() }
+                if (field != value && rexScopeEndsHeld) {
+                    val speaking = rexRuns.filter { it.third.contains("\"action\":\"speaker\"") }.map { it.first }.toSet()
+                    rexHolds.forEach { (token, hold) -> if (token !in speaking) hold.countDown() }
+                }
                 field = value
             }
 
@@ -167,6 +171,12 @@ class ShadowVeloCore {
         private val rexStopped = CopyOnWriteArrayList<Long>()
         /** Each token reserved for a worker that has not entered `runBlock` yet, since a test last cleared them. */
         private val rexReserved = CopyOnWriteArrayList<Long>()
+
+        /** Ends every held run with [answer], as a run that failed or that the remote ended answers by itself. */
+        fun endRexHolds(answer: String? = null) {
+            rexHeldReply = answer
+            rexHolds.values.forEach { it.countDown() }
+        }
 
         @JvmStatic
         @Implementation

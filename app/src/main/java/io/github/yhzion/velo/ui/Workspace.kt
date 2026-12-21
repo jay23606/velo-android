@@ -17,6 +17,7 @@ import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Text
@@ -314,6 +315,19 @@ internal fun Workspace(
     // opened on, and end when any of those goes. A port chosen there goes on to the forward question, as a tapped link does.
     var forwardPort by remember(conn) { mutableStateOf<ForwardTarget?>(null) }
     var blocks by remember(conn, state.session, conn.linkGeneration) { mutableStateOf<RexPanel?>(null) }
+    // The Rex audio streams outlive the Rex Blocks dialog that starts them: they belong to this remote's
+    // workspace, so switching session or closing the dialog keeps a speaker playing while Velo stays on screen.
+    val rexAudioContext = LocalContext.current.applicationContext
+    val rexAudio = remember(conn, rexAudioContext) { RexAudioRuns(conn, rexAudioContext) }
+    val rexAudioOwner = LocalLifecycleOwner.current
+    DisposableEffect(rexAudio, rexAudioOwner) {
+        val observer = rexAudioLifetime(rexAudio::stopAll)
+        rexAudioOwner.lifecycle.addObserver(observer)
+        onDispose {
+            rexAudioOwner.lifecycle.removeObserver(observer)
+            rexAudio.stopAll()
+        }
+    }
     var workspaceLive by remember(conn) { mutableStateOf(true) }
     DisposableEffect(conn) { onDispose { workspaceLive = false } }
     // A forward is made through a shell's programs (#1220): a pane of another creator ends the picker and its question.
@@ -2029,7 +2043,8 @@ internal fun Workspace(
         } + state.windows.filter { it.id != state.window }.map { w ->
             PaletteCommand("Go to Tab: ${tabTitle(live, w)}", connected) { notification?.leave?.invoke(); conn.op("selectWindow", "window" to w.id) }
         } + acrossItems.map { item -> PaletteCommand(item.label, item.enabled, item.note) { run(item.action) } } +
-            closeForwardRows.map { item -> PaletteCommand(item.label, item.enabled, item.note) { run(item.action) } }
+            closeForwardRows.map { item -> PaletteCommand(item.label, item.enabled, item.note) { run(item.action) } } +
+            rexAudioCommands(rexAudio, connected)
         CommandPalette(
             query = paletteQuery,
             onQueryChange = { paletteQuery = it },
@@ -2045,7 +2060,7 @@ internal fun Workspace(
     }
     blocks?.let { panel ->
         if (!connected || settingsOpen || !panel.current()) LaunchedEffect(panel) { if (blocks === panel) blocks = null }
-        else RexBlocks(panel, onClose = { if (blocks === panel) blocks = null }, onForward = ::forwardPortFor)
+        else RexBlocks(panel, rexAudio, onClose = { if (blocks === panel) blocks = null }, onForward = ::forwardPortFor)
     }
     // A question a Rex action asks the person (#657), over the command palette when that is open.
     ScriptPromptHost(app)

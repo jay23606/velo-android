@@ -4,6 +4,14 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- Rex Speaker keeps playing after you leave its page or switch to another session, while Velo stays on screen. Stop it from the command palette or on that page. The microphone still stops with the page.
+
+### Fixed
+
+- Rex Speaker keeps playing when another app briefly takes the sound, as a dictation app does. It waits and resumes instead of stopping.
+
 ## 2.53.0 - 2026-12-21
 
 ### Added
