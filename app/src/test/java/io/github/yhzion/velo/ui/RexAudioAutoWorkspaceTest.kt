@@ -351,6 +351,9 @@ class RexAudioAutoWorkspaceTest {
             app.resumedActivities = 0
             lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            // Away or not, the block is not taken back in this session, and the person was told who holds it.
+            assertEquals(1, speakerStarts())
+            assertEquals("Another device took over Rex Speaker on one. Velo serves it again when you come back or switch session.", conn.error)
             app.resumedActivities = 1
             lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
             compose.waitUntil(10_000) {
