@@ -4509,6 +4509,51 @@ pub const Core = struct {
         return entry.pane.selectionBounds();
     }
 
+    /// The images the pane's terminal holds, in the viewer's order, as the app reads it (#1274):
+    /// `{"generation":n,"images":[{"id":…,"generation":…,"w":…,"h":…,"row":…}, …]}`. The generation
+    /// is the Kitty storage's: it changes whenever the storage does. Null when there is no such
+    /// pane. Caller frees.
+    pub fn paneImageList(self: *Core, gpa: Allocator, block: []const u8) !?[]u8 {
+        self.lock.lock();
+        defer self.lock.unlock();
+        const entry = self.entries.get(block) orelse return null;
+        const list = try entry.pane.imageList(gpa);
+        defer list.deinit(gpa);
+        return try json.Stringify.valueAlloc(gpa, .{ .generation = list.generation, .images = list.entries }, .{});
+    }
+
+    /// The image a tap at (x, y) of a pane opens, as `{"id":…,"generation":…}`: the one the pane's
+    /// last frame drew over that cell. Null when none did there or there is no such pane. Caller frees.
+    pub fn paneImageAt(self: *Core, gpa: Allocator, block: []const u8, x: f32, y: f32) !?[]u8 {
+        self.lock.lock();
+        defer self.lock.unlock();
+        const entry = self.entries.get(block) orelse return null;
+        const image = entry.pane.imageAt(x, y) orelse return null;
+        return try json.Stringify.valueAlloc(gpa, .{ .id = image.id, .generation = image.generation }, .{});
+    }
+
+    /// The pixels of one image of a pane for the viewer (`Images.rgba` of `Pane.imageRaw`): its width
+    /// and height as two u32, then straight RGBA, at most `max_side` px on either side (0: any).
+    /// Null when the storage holds no image of that id and generation, or no such pane. The pixels
+    /// are copied under the lock and made after it: a large image takes a while, and the core goes
+    /// on meanwhile. Caller frees.
+    pub fn paneImagePixels(self: *Core, gpa: Allocator, block: []const u8, id: u32, generation: u64, max_side: u32) !?[]u8 {
+        const raw = held: {
+            self.lock.lock();
+            defer self.lock.unlock();
+            const entry = self.entries.get(block) orelse return null;
+            break :held try entry.pane.imageRaw(gpa, .{ .id = id, .generation = generation });
+        } orelse return null;
+        defer gpa.free(raw.src);
+        const pixels = try pane.Images.rgba(gpa, raw.src, raw.w, raw.h, raw.format, max_side);
+        defer gpa.free(pixels.rgba);
+        const out = try gpa.alloc(u8, 8 + pixels.rgba.len);
+        @memcpy(out[0..4], &std.mem.toBytes(pixels.w));
+        @memcpy(out[4..8], &std.mem.toBytes(pixels.h));
+        @memcpy(out[8..], pixels.rgba);
+        return out;
+    }
+
     pub fn paneSelectedText(self: *Core, gpa: Allocator, block: []const u8) ![]u8 {
         self.lock.lock();
         defer self.lock.unlock();

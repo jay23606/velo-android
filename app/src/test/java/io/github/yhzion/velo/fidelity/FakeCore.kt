@@ -267,6 +267,25 @@ class ShadowVeloCore {
         /** A pane's text, as a drag's ghost reads its first lines ([HostConnection.viewportText]): none for a pane no test gave one. */
         @JvmStatic @Implementation fun paneCopy(core: Long, block: String, viewport: Boolean): String = paneText[block] ?: ""
 
+        /**
+         * What `paneImageList` answers, as the core's JSON does (#1274); null, the default, is a pane that holds no list.
+         * [imageAt] says what image lies under a point, by a test's own rule, and [imagePixels] what `paneImagePixels` answers by
+         * image id (null: the terminal no longer holds it). A test that sets one clears it.
+         */
+        @Volatile var imageList: String? = null
+        @Volatile var imageAt: ((String, Float, Float) -> String?)? = null
+        @Volatile var imagePixels: ((Int) -> ByteArray?)? = null
+
+        /** The side asked of each `paneImagePixels`, in px, since a test last cleared it. */
+        val imageSides = CopyOnWriteArrayList<Int>()
+
+        @JvmStatic @Implementation fun paneImageList(core: Long, block: String): String? = imageList
+        @JvmStatic @Implementation fun paneImageAt(core: Long, block: String, x: Float, y: Float): String? = imageAt?.invoke(block, x, y)
+        @JvmStatic @Implementation fun paneImagePixels(core: Long, block: String, id: Int, generation: Long, maxSide: Int): ByteArray? {
+            imageSides += maxSide
+            return imagePixels?.invoke(id)
+        }
+
         /** UI tests stop at JNI; test_pane exercises the same key codes on a real Ghostty history. */
         @JvmStatic @Implementation fun paneCopyModeKey(core: Long, block: String, key: Int, extend: Boolean): Boolean {
             events += "copy-mode $block $key $extend"

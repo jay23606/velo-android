@@ -618,6 +618,10 @@ private fun PaneCard(
     if (reading && !preview) {
         TerminalReader(conn, block, label) { reading = false }
     }
+    // The image the viewer shows over this pane (#1274); null while none does. It is a dialog of its own: the pane's
+    // terminal, its scroll and its keys stay as they were.
+    var viewer by remember(conn, block) { mutableStateOf<TerminalImage?>(null) }
+    viewer?.let { image -> TerminalImageViewer(conn, block, image) { viewer = null } }
     // The Pane board names a tab's panes pane-1, pane-2, … in layout order; a preview in the overview is no pane of the screen.
     val number = tabBlocks(window).indexOf(block) + 1
     // A preview of the overview is a still while the row moves ([PaneStill]); a pane of the workspace never is.
@@ -672,6 +676,9 @@ private fun PaneCard(
                     if (unavailable == null) input.focusAfterPaneTap(focused, tapOpensKeyboard)
                 }
                 v.onShortTap = fullScreenTap.takeUnless { preview || unavailable != null }
+                // An image the program drew, tapped or chosen from the text tools (#1274). A preview or a pane the server says
+                // takes no input now opens none.
+                v.onImage = if (preview || unavailable != null) null else { image -> viewer = image }
                 v.onSelectionChanged = if (preview || unavailable != null) null else selectionChanged?.let { changed -> { active -> changed(block, active) } }
                 // The app's run of tap gestures: it counts only on the pane that takes keys.
                 v.taps = input.taps

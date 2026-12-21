@@ -1049,6 +1049,63 @@ export fn Java_io_github_yhzion_velo_core_VeloCore_paneUnmarkLink(
     self.core.paneUnmarkLink(id.bytes);
 }
 
+/// paneImageList(core: Long, block: String): String?
+/// The images the pane's terminal holds, in the viewer's order, as JSON (`Core.paneImageList`); null with no such pane.
+export fn Java_io_github_yhzion_velo_core_VeloCore_paneImageList(
+    env: Env,
+    _: c.jclass,
+    core: c.jlong,
+    block: c.jstring,
+) callconv(.c) c.jstring {
+    const self = handleFrom(core) orelse return null;
+    const id = Text.init(env, block) orelse return null;
+    defer id.deinit();
+    const text = (self.core.paneImageList(gpa, id.bytes) catch null) orelse return null;
+    defer gpa.free(text);
+    return jni.newString(gpa, env, text);
+}
+
+/// paneImageAt(core: Long, block: String, x: Float, y: Float): String?
+/// The image the pane's last frame drew over the surface point (x, y), as JSON (`Core.paneImageAt`); null when none did.
+export fn Java_io_github_yhzion_velo_core_VeloCore_paneImageAt(
+    env: Env,
+    _: c.jclass,
+    core: c.jlong,
+    block: c.jstring,
+    x: c.jfloat,
+    y: c.jfloat,
+) callconv(.c) c.jstring {
+    const self = handleFrom(core) orelse return null;
+    const id = Text.init(env, block) orelse return null;
+    defer id.deinit();
+    const text = (self.core.paneImageAt(gpa, id.bytes, x, y) catch null) orelse return null;
+    defer gpa.free(text);
+    return jni.newString(gpa, env, text);
+}
+
+/// paneImagePixels(core: Long, block: String, id: Int, generation: Long, maxSide: Int): ByteArray?
+/// One image of the pane for the viewer (`Core.paneImagePixels`): its width and height as two u32,
+/// then straight RGBA. Null when the storage holds no such image.
+export fn Java_io_github_yhzion_velo_core_VeloCore_paneImagePixels(
+    env: Env,
+    _: c.jclass,
+    core: c.jlong,
+    block: c.jstring,
+    id: c.jint,
+    generation: c.jlong,
+    max_side: c.jint,
+) callconv(.c) c.jbyteArray {
+    const self = handleFrom(core) orelse return null;
+    const id_text = Text.init(env, block) orelse return null;
+    defer id_text.deinit();
+    if (id < 0 or generation < 0 or max_side < 0) return null;
+    const bytes = (self.core.paneImagePixels(gpa, id_text.bytes, @intCast(id), @intCast(generation), @intCast(max_side)) catch null) orelse return null;
+    defer gpa.free(bytes);
+    const out = env.*.*.NewByteArray.?(env, @intCast(bytes.len)) orelse return null;
+    env.*.*.SetByteArrayRegion.?(env, out, 0, @intCast(bytes.len), @ptrCast(bytes.ptr));
+    return out;
+}
+
 /// paneClick(core: Long, block: String, x: Float, y: Float): Boolean
 /// A tap that the pane's program takes as a left click at the tapped cell; false, with nothing
 /// sent, when the program does not take the mouse.

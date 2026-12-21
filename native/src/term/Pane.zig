@@ -21,6 +21,8 @@ pub const GlyphCache = @import("GlyphCache.zig");
 /// Trace sections and thread names, for the core outside this module too.
 pub const Trace = @import("Trace.zig");
 pub const SearchOptions = @import("SearchOptions.zig");
+/// The pane's Kitty graphics images as the app shows them: the list, the tap's hit and the pixels.
+pub const Images = @import("Images.zig");
 pub const search_opt_case: u32 = SearchOptions.opt_case;
 pub const search_opt_regex: u32 = SearchOptions.opt_regex;
 pub const search_opt_word: u32 = SearchOptions.opt_word;
@@ -883,6 +885,16 @@ pub const Pane = struct {
     preedit_clipped: bool = false,
     /// Permission applies only to the buffer revision that was checked by the core.
     preedit_visible: bool = false,
+    /// The images the last frame drew, in the order it drew them (`Renderer.placeImages`): what a
+    /// tap hits (`imageAt`). Under `lock`.
+    image_hits: std.ArrayListUnmanaged(Images.Hit) = .empty,
+    /// Where a placement the storage gives no place of its own last showed, by image and placement,
+    /// so the pane's list can place it (`Images.list`). Under `lock`.
+    image_anchors: std.AutoHashMapUnmanaged(Images.AnchorKey, Images.Anchor) = .empty,
+    /// The order such placements first showed in; counts up only.
+    image_anchor_seq: u64 = 0,
+    /// Counts the frames whose images were placed (`settleImageAnchorsLocked`).
+    image_frame: u64 = 0,
 
     pub fn create(gpa: std.mem.Allocator, glyphs: GlyphSource) !*Pane {
         const self = try gpa.create(Pane);
@@ -897,6 +909,8 @@ pub const Pane = struct {
     }
 
     fn freeHandles(self: *Pane) void {
+        self.image_hits.deinit(self.gpa);
+        self.image_anchors.deinit(self.gpa);
         c.ghostty_search_free(self.search);
         self.opt_search.deinit(self.gpa);
         self.search_hits.deinit(self.gpa);
@@ -989,6 +1003,9 @@ pub const Pane = struct {
         self.pointer_selected = false;
         self.pointer_extends = false;
         c.ghostty_terminal_free(self.term);
+        // The images and their places were the old terminal's.
+        self.image_hits.clearRetainingCapacity();
+        self.image_anchors.clearRetainingCapacity();
         self.term = term;
         self.applyCursorStyleLocked();
         // FINISH neither cancels an unseen READY nor re-arms a reveal after a pan.
@@ -3078,6 +3095,140 @@ pub const Pane = struct {
         const rows: f32 = @floatFromInt(self.termU16(c.GHOSTTY_TERMINAL_DATA_ROWS));
         if (col < 0 or col >= cols or row < 0 or row >= rows) return null;
         return .{ .x = @intFromFloat(col), .y = @intFromFloat(row) };
+    }
+
+    /// Called by the renderer with the lock held, for an image the frame draws over the cells at
+    /// ([col], [row]) of the viewport, [cols] × [rows] of them: a tap on those cells opens it
+    /// (`imageAt`). A placement the storage gives no place of its own ([anchored]: a run of
+    /// placeholder cells, or one relative to another) is remembered by the row of the document it
+    /// shows on, as its place in the pane's list, each time it shows whole (`Images.Anchor`).
+    pub fn noteImageLocked(self: *Pane, key: Images.Key, placement: u32, col: i32, row: i32, cols: u32, rows: u32, above: bool, anchored: bool) !void {
+        try self.image_hits.append(self.gpa, .{ .key = key, .col = col, .row = row, .cols = cols, .rows = rows, .above = above });
+        if (!anchored or row < 0) return;
+        const sc = Images.scroll(self.term);
+        var now: Images.Anchor = .{
+            .generation = key.generation,
+            .row = Images.documentRow(sc, row),
+            .total = @intCast(@max(sc.total, 0)),
+            .screen_top = sc.total - sc.len,
+            .seq = self.image_anchor_seq,
+            .frame = self.image_frame,
+        };
+        const k: Images.AnchorKey = .{ .id = key.id, .placement = placement };
+        if (self.image_anchors.getPtr(k)) |kept| {
+            // Where it shows is now, and the order of its first sight stays. Its runs come one by
+            // one in a frame and scroll together: the topmost of them is its place.
+            now.seq = kept.seq;
+            if (kept.frame == self.image_frame) now.row = @min(kept.row, now.row);
+            kept.* = now;
+            return;
+        }
+        if (self.image_anchors.count() >= Images.anchors_max) {
+            // The oldest first sight goes.
+            var oldest_seq: u64 = std.math.maxInt(u64);
+            var oldest: ?Images.AnchorKey = null;
+            var it = self.image_anchors.iterator();
+            while (it.next()) |e| if (e.value_ptr.seq < oldest_seq) {
+                oldest_seq = e.value_ptr.seq;
+                oldest = e.key_ptr.*;
+            };
+            if (oldest) |o| _ = self.image_anchors.remove(o);
+        }
+        try self.image_anchors.put(self.gpa, k, now);
+        self.image_anchor_seq += 1;
+    }
+
+    /// Called by the renderer with the lock held, as a frame's images are placed: the document may
+    /// have lost rows since the frame before (a scrollback erase). What an anchor stood on in the
+    /// history is gone then; what stood on the live screen keeps its cells, numbered from the
+    /// screen's top now. Each anchor learns the document as it is, for the next such loss.
+    pub fn settleImageAnchorsLocked(self: *Pane) void {
+        self.image_frame += 1;
+        if (self.image_anchors.count() == 0) return;
+        const sc = Images.scroll(self.term);
+        var gone: [16]Images.AnchorKey = undefined;
+        while (true) {
+            var n: usize = 0;
+            var it = self.image_anchors.iterator();
+            while (it.next()) |e| {
+                const a = e.value_ptr;
+                if (sc.total < a.total) {
+                    const lost = a.total - sc.total;
+                    if (a.row < a.screen_top or lost > a.row) {
+                        gone[n] = e.key_ptr.*;
+                        n += 1;
+                        if (n == gone.len) break;
+                        continue;
+                    }
+                    a.row -= lost;
+                }
+                a.total = sc.total;
+                a.screen_top = sc.total - sc.len;
+            }
+            if (n == 0) return;
+            for (gone[0..n]) |k| _ = self.image_anchors.remove(k);
+        }
+    }
+
+    /// The image the last frame drew over the surface point (x, y), for the viewer to open. Where
+    /// two cover a cell, the one the frame drew last: the images above the text after all the ones
+    /// below, and in each group the one the terminal reports later. Null in a margin, on no image,
+    /// and before a frame drew.
+    pub fn imageAt(self: *Pane, x: f32, y: f32) ?Images.Key {
+        self.lock.lock();
+        defer self.lock.unlock();
+        if (!std.math.isFinite(x) or !std.math.isFinite(y) or self.image_hits.items.len == 0) return null;
+        const o = self.originLocked();
+        const cs = self.cellSizeLocked();
+        const col = @floor((x - o.x) / @as(f32, @floatFromInt(cs.w)));
+        const row = @floor((y - o.y) / @as(f32, @floatFromInt(cs.h)));
+        if (!(col >= 0 and col < 1e9) or !(row >= 0 and row < 1e9)) return null;
+        const c0: i64 = @intFromFloat(col);
+        const r0: i64 = @intFromFloat(row);
+        var best: ?Images.Hit = null;
+        for (self.image_hits.items) |h| {
+            const left: i64 = h.col;
+            const top: i64 = h.row;
+            if (!(c0 >= left and c0 < left + h.cols and r0 >= top and r0 < top + h.rows)) continue;
+            const kept = best orelse {
+                best = h;
+                continue;
+            };
+            // Above the text beats below it; otherwise the later of the frame's list.
+            if (h.above or !kept.above) best = h;
+        }
+        return if (best) |b| b.key else null;
+    }
+
+    /// The pane's images in the viewer's order (`Images.list`). The caller frees the list.
+    pub fn imageList(self: *Pane, gpa: std.mem.Allocator) !Images.List {
+        self.lock.lock();
+        defer self.lock.unlock();
+        return Images.list(gpa, self.term, &self.image_anchors);
+    }
+
+    /// The pixels of the image [key] as the storage keeps them, copied out under the lock: the
+    /// storage may let them go at the next write. What `Images.rgba` makes the app's pixels from,
+    /// off the lock. Null when the storage no longer holds that image and generation. The caller
+    /// frees `src`.
+    pub fn imageRaw(self: *Pane, gpa: std.mem.Allocator, key: Images.Key) !?Images.Raw {
+        self.lock.lock();
+        defer self.lock.unlock();
+        var kg: c.GhosttyKittyGraphics = null;
+        if (c.ghostty_terminal_get(self.term, c.GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, @ptrCast(&kg)) != c.GHOSTTY_SUCCESS) return null;
+        const image = c.ghostty_kitty_graphics_image(kg, key.id) orelse return null;
+        var held: u64 = 0;
+        _ = c.ghostty_kitty_graphics_image_get(image, c.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_GENERATION, &held);
+        if (held != key.generation) return null;
+        var px: c.GhosttyString = .{};
+        if (c.ghostty_kitty_graphics_image_get(image, c.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &px) != c.GHOSTTY_SUCCESS) return null;
+        var raw: Images.Raw = .{ .src = &.{}, .w = 0, .h = 0, .format = 0 };
+        _ = c.ghostty_kitty_graphics_image_get(image, c.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH, &raw.w);
+        _ = c.ghostty_kitty_graphics_image_get(image, c.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT, &raw.h);
+        _ = c.ghostty_kitty_graphics_image_get(image, c.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_FORMAT, &raw.format);
+        if (raw.w == 0 or raw.h == 0 or px.ptr == null) return null;
+        raw.src = try gpa.dupe(u8, px.ptr[0..px.len]);
+        return raw;
     }
 
     /// Encode an Android key event with libghostty-vt's key encoder using the

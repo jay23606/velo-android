@@ -4001,6 +4001,9 @@ test "find options: a refusal on the alternate screen does not restore the prima
 
 test {
     _ = @import("test_links.zig");
+    // The pane's images: the list, a tap's hit and the pixels (#1274).
+    _ = P.Images;
+    _ = @import("test_images.zig");
     // The renderer's own tests (its GL-free part).
     _ = Renderer;
     _ = @import("Trace.zig");
