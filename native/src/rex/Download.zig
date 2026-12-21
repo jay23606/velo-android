@@ -20,10 +20,14 @@ pub const Guard = struct {
     active: *const fn (*anyopaque) bool,
 };
 
-/// Where the file's bytes go, in order. Called on the download's own thread.
+/// Where the file's bytes go, in order. Called on the download's own thread. `end`, when given,
+/// is asked once the server ended the file with the empty frame and a normal close: an error
+/// from it ends the download with that error, so a sink that reads the file as a format of its
+/// own refuses what it was given.
 pub const Sink = struct {
     ctx: *anyopaque,
     write: *const fn (*anyopaque, []const u8) anyerror!void,
+    end: ?*const fn (*anyopaque) anyerror!void = null,
 };
 
 /// Blocking, single use: opens the stream of `ticket`, writes the file to `sink` and returns how
@@ -175,6 +179,8 @@ const Run = struct {
             self.received += message.data.len;
         }
         if (!ended or ws.close_code != 1000) return error.Incomplete;
+        // The file is whole as a stream. What holds it may not be whole as what it is.
+        if (self.sink.end) |end| try end(self.sink.ctx);
         return self.received;
     }
 };
@@ -196,6 +202,8 @@ const Fixtures = struct {
         bytes: std.ArrayList(u8) = .empty,
         /// Turn the guard off once this many bytes have arrived.
         stop_after: ?usize = null,
+        /// What the sink says at the end of a whole stream: an error it refuses the file with.
+        refuse: ?anyerror = null,
 
         fn write(ctx: *anyopaque, data: []const u8) anyerror!void {
             const self: *Received = @ptrCast(@alignCast(ctx));
@@ -206,6 +214,11 @@ const Fixtures = struct {
             const self: *Received = @ptrCast(@alignCast(ctx));
             const limit = self.stop_after orelse return true;
             return self.bytes.items.len < limit;
+        }
+
+        fn end(ctx: *anyopaque) anyerror!void {
+            const self: *Received = @ptrCast(@alignCast(ctx));
+            if (self.refuse) |err| return err;
         }
     };
 
@@ -222,6 +235,16 @@ const Fixtures = struct {
         var run = Run.init(testing.io, .{ .ctx = received, .active = Received.active }, .{ .ctx = received, .write = Received.write });
         run.announced = announced;
         run.ceiling = ceiling;
+        return run.transfer(ws, hello.*);
+    }
+
+    /// `exchange` with a sink that is asked at the end whether what it was given is the file.
+    fn exchangeJudged(input: []const u8, writer: *std.Io.Writer, received: *Received) !u64 {
+        var reader: std.Io.Reader = .fixed(input);
+        const ws = try WebSocket.initStreams(testing.allocator, testing.io, &reader, writer);
+        defer ws.deinit();
+        var run = Run.init(testing.io, .{ .ctx = received, .active = Received.active }, .{ .ctx = received, .write = Received.write, .end = Received.end });
+        run.ceiling = max_file_bytes;
         return run.transfer(ws, hello.*);
     }
 
@@ -251,6 +274,35 @@ test "download writes each chunk in order, then ends at the empty frame and a no
     // The close is answered: the server's stream ends instead of waiting for a resume.
     try testing.expectEqualSlices(u8, "\x03\xe8", try Fixtures.frame(&bytes, 8));
     try testing.expectEqual(0, bytes.len);
+}
+
+test "a sink is asked at the end of a whole stream, and its refusal ends the download with that error" {
+    const whole = Fixtures.welcome ++ "\x82\x06hello " ++ "\x82\x05world" ++ Fixtures.eof ++ Fixtures.close_ok;
+    // Every byte was given before the sink was asked, and its word ends the download.
+    {
+        var received: Fixtures.Received = .{ .refuse = error.NotAnArchive };
+        defer received.bytes.deinit(testing.allocator);
+        var sent: [64]u8 = undefined;
+        var writer: std.Io.Writer = .fixed(&sent);
+        try testing.expectError(error.NotAnArchive, Fixtures.exchangeJudged(whole, &writer, &received));
+        try testing.expectEqualStrings("hello world", received.bytes.items);
+    }
+    // A sink that accepts the file: the count of its bytes, as without the question.
+    {
+        var received: Fixtures.Received = .{};
+        defer received.bytes.deinit(testing.allocator);
+        var sent: [64]u8 = undefined;
+        var writer: std.Io.Writer = .fixed(&sent);
+        try testing.expectEqual(@as(u64, 11), try Fixtures.exchangeJudged(whole, &writer, &received));
+    }
+    // A stream that is not whole is never asked: its own end is the download's error.
+    {
+        var received: Fixtures.Received = .{ .refuse = error.NotAnArchive };
+        defer received.bytes.deinit(testing.allocator);
+        var sent: [64]u8 = undefined;
+        var writer: std.Io.Writer = .fixed(&sent);
+        try testing.expectError(error.Incomplete, Fixtures.exchangeJudged(Fixtures.welcome ++ "\x82\x06hello " ++ Fixtures.close_ok, &writer, &received));
+    }
 }
 
 test "an empty file is a stream of only the empty frame" {

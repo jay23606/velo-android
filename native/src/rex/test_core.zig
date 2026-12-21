@@ -1552,8 +1552,8 @@ test "Core: an ssh failure retrying cannot fix is reported after a first connect
 
 test "Core: the ssh failures retrying cannot fix" {
     for ([_][]const u8{
-        "declined",       "host_key_changed", "password_refused", "key_refused",         "not_installed",
-        "malformed",      "no_user",          "ssh_unavailable",  "no_common_algorithm", "login_refused",
+        "declined",  "host_key_changed", "password_refused", "key_refused",         "not_installed",
+        "malformed", "no_user",          "ssh_unavailable",  "no_common_algorithm", "login_refused",
         "answer_stalled",
     }) |code| try testing.expect(core_mod.permanentFailure(code));
     for ([_][]const u8{ "unreachable", "not_ssh", "closed_before_login", "ssh_not_ready", "internal", "" }) |code| {
@@ -6848,7 +6848,7 @@ fn expectRequest(core: *Core, comptime method: []const u8, comptime payload: []c
 fn isCreate(method: []const u8) bool {
     for ([_][]const u8{
         protocol.methods.createSession, protocol.methods.newWindow, protocol.methods.newSplit,
-        protocol.methods.newLayer,      protocol.methods.newBlock,
+        protocol.methods.newLayer,                     protocol.methods.newBlock,
     }) |m| if (std.mem.eql(u8, method, m)) return true;
     return false;
 }
@@ -16489,6 +16489,68 @@ test "Core: after a lost link a forward takes its block again before it asks for
     try testing.expectEqual(takes, queued(core, protocol.methods.ownBlock));
 }
 
+test "Core: a notice that lets a forward's block go while its claim is asked for wins over the claim's answer" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const port = try freePort();
+    try openForward(core, port);
+    try reconnect(core, me);
+
+    // The claim waits for its answer. Meanwhile the server's word that another client took the
+    // block is read, as it is when it comes between that answer and the thread that asked.
+    const browser = try connectLoopback(port);
+    defer browser.close(testing.io);
+    const claim = try waitAsk(core, protocol.methods.ownBlock);
+    try sessionEvent(core, "session:a", "block_owner_changed", "{\"block_id\":\"block:fwd\",\"owner\":\"client:other\"}");
+    try answer(core, claim, "{\"blocks\":[{\"block_id\":\"block:fwd\",\"owner\":\"client:me\"}]}");
+    try answerError(core, try waitAsk(core, protocol.methods.dataConnect), "internal");
+    try waitConnections(&recorder, 0);
+    core.lock.lock();
+    const claimed = core.forwards.items[0].claimed;
+    core.lock.unlock();
+    try testing.expect(!claimed);
+
+    // So the next stream takes the block again before it asks for a stream.
+    const takes = queued(core, protocol.methods.ownBlock);
+    const again = try connectLoopback(port);
+    defer again.close(testing.io);
+    try answerAsk(core, protocol.methods.ownBlock, "\"mode\":\"take\"", "{\"blocks\":[{\"block_id\":\"block:fwd\",\"owner\":\"client:me\"}]}");
+    try answerError(core, try waitAsk(core, protocol.methods.dataConnect), "internal");
+    try waitConnections(&recorder, 0);
+    try testing.expectEqual(takes + 1, queued(core, protocol.methods.ownBlock));
+}
+
+test "Core: a notice that lets a forward's block go while the forward is being made is read once the forward exists" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const port = try freePort();
+    var worker: ForwardWorker = .{ .port = port };
+    defer worker.deinit();
+    {
+        const t = try std.Thread.spawn(.{}, ForwardWorker.open, .{ &worker, core });
+        defer t.join();
+        const made = try waitAsk(core, "session.new_block");
+        try sessionEvent(core, "session:a", "block_owner_changed", "{\"block_id\":\"block:fwd\",\"owner\":\"client:other\"}");
+        try answer(core, made, "{\"block_id\":\"block:fwd\",\"revision\":1}");
+    }
+    if (worker.err) |err| return err;
+    core.lock.lock();
+    const claimed = core.forwards.items[0].claimed;
+    core.lock.unlock();
+    try testing.expect(!claimed);
+
+    // The first stream takes the block again before it asks for a stream.
+    const browser = try connectLoopback(port);
+    defer browser.close(testing.io);
+    try answerAsk(core, protocol.methods.ownBlock, "\"mode\":\"take\"", "{\"blocks\":[{\"block_id\":\"block:fwd\",\"owner\":\"client:me\"}]}");
+    try answerError(core, try waitAsk(core, protocol.methods.dataConnect), "internal");
+    try waitConnections(&recorder, 0);
+}
+
 test "Core: a forward of a session that is shown no more keeps its block" {
     var recorder: Recorder = .{};
     defer recorder.deinit();
@@ -19019,7 +19081,8 @@ test "OAuth callback consent expires when Rex reports that its caller stopped wa
     try testing.expect(core.callbackReady("callback-request"));
     try performEnded(core, "client:me", "client:cli", "timeout");
     try testing.expect(!core.callbackReady("callback-request"));
-    try testing.expectError(error.Canceled, core.callbackForward(testing.allocator, "callback-request", term_block, .{ .host = "127.0.0.1", .port = 4567, .address = "127.0.0.1", .pid = 77 }));
+    try testing.expectError(error.Canceled, core.callbackForward(testing.allocator, "callback-request", term_block,
+        .{ .host = "127.0.0.1", .port = 4567, .address = "127.0.0.1", .pid = 77 }));
     try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.newBlock));
 }
 
@@ -22331,10 +22394,10 @@ fn deedAsked(core: *Core, call: []const u8, name: []const u8, args: []const u8) 
 }
 
 const deed_names = [_][]const u8{
-    client_actions.select_session,   client_actions.show_keyboard, client_actions.hide_keyboard,
-    client_actions.tab_unread,       client_actions.tab_mute,      client_actions.navigate_back,
-    client_actions.navigate_forward, client_actions.scroll_top,    client_actions.scroll_bottom,
-    client_actions.shells_list,      client_actions.tab_new_shell, client_actions.host_disconnect,
+    client_actions.select_session,  client_actions.show_keyboard, client_actions.hide_keyboard,
+    client_actions.tab_unread,      client_actions.tab_mute,      client_actions.navigate_back,
+    client_actions.navigate_forward, client_actions.scroll_top,   client_actions.scroll_bottom,
+    client_actions.shells_list,     client_actions.tab_new_shell, client_actions.host_disconnect,
 };
 
 /// Args each action's own rule accepts, as the tests ask them: a session for
@@ -23357,7 +23420,8 @@ test "composer: from revision 35, Send and submit goes as one terminal.input and
         const t = try std.Thread.spawn(.{}, ComposerWorker.send, .{ &worker, core, core.composerTarget("session:a", term_block, false) });
         {
             defer t.join();
-            const input = try composerAsks(core, 0, protocol.methods.terminalInput, "\"parts\":[{\"text\":\"\\u001b[200~line\\ntwo\\u001b[201~\"},{\"key\":\"enter\"}]");
+            const input = try composerAsks(core, 0, protocol.methods.terminalInput,
+                "\"parts\":[{\"text\":\"\\u001b[200~line\\ntwo\\u001b[201~\"},{\"key\":\"enter\"}]");
             // 6 + 8 + 6 bytes of text, and Return's one.
             try answer(core, input, "{\"bytes_written\":21}");
         }
@@ -23815,7 +23879,8 @@ test "Core: autoBalanceSplits on: a split that came with a ratio of its own is t
     // follows moves the same border again, still at its own ratio.
     try answerChangedView(core, 3, "window:w", own_ratio_kept_layout);
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:new\"],\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
+        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:new\"],\"revision\":4}");
     try answerChangedView(core, 4, "window:w", split_again_layout);
     try testing.expectEqual(@as(usize, 2), queued(core, protocol.methods.resizePane));
     try testing.expectEqual(@as(i64, 1), try balanceNotices(&recorder, a));
@@ -23831,13 +23896,15 @@ test "Core: autoBalanceSplits on: a split this phone made itself is not told of 
     defer core.destroy();
     core.command(auto_balance_on);
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
+        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
     // Halves: nothing to move.
     try answerChangedView(core, 2, "window:w", made_halves_layout);
     try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.resizePane));
 
     core.command("{\"op\":\"split\",\"block\":\"block:n\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""), "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""),
+        "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
     // The balance gives the three panes a third each: the split this phone made moves off its half.
     try answerChangedView(core, 3, "window:w", made_thirds_layout);
     const sent_now = try sentResizes(core, a);
@@ -23958,9 +24025,11 @@ fn splitTwiceAndFloatM(recorder: *Recorder) !*Core {
     errdefer core.destroy();
     core.command(auto_balance_on);
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
+        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
     core.command("{\"op\":\"split\",\"block\":\"block:n\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""), "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""),
+        "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
     try answerChangedView(core, 3, "window:w", made_thirds_layout);
     core.command("{\"op\":\"float\",\"block\":\"block:m\"}");
     try answer(core, try requestId(core, protocol.methods.floatBlock, "\"block:m\""), "{\"layer_id\":\"layer:f\",\"revision\":4}");
@@ -23982,7 +24051,8 @@ test "Core: autoBalanceSplits on: a split this phone made is not told of after a
 
     // A is split again: the balance moves the first split off the third. It is this phone's own, remembered over the switch, and nothing is told.
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:k\"],\"split_ids\":[\"split:k\"],\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
+        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:k\"],\"split_ids\":[\"split:k\"],\"revision\":5}");
     try answerChangedViewLayers(core, 5, "window:w", made_split_again_layout, floated_m);
     try expectBalanceResize(core, a, 2, "block:k", "block:n", 2.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24009,7 +24079,8 @@ test "Core: autoBalanceSplits on: a split this phone made is not told of after t
 
     // A is split again: the balance moves the first split off the third. It is this phone's own, remembered over the lost link, and nothing is told.
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:k\"],\"split_ids\":[\"split:k\"],\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
+        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:k\"],\"split_ids\":[\"split:k\"],\"revision\":5}");
     try answerChangedViewLayers(core, 5, "window:w", made_split_again_layout, floated_m);
     try expectBalanceResize(core, a, 1, "block:k", "block:n", 2.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24050,7 +24121,8 @@ test "Core: autoBalanceSplits on: a split that Undo puts back at its old ratio i
 
     // B is split on this phone: the balance moves the border off the old ratio, and tells nothing.
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
+        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":4}");
     try answerChangedView(core, 4, "window:w", undo_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24090,7 +24162,8 @@ test "Core: autoBalanceSplits on: a split another device made with a ratio of it
         // it again, and the split is told of no more.
         try awayAndBack(core, try tabView(a, 2, own_ratio_kept_layout, ""));
         core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-        try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:new\"],\"revision\":3}");
+        try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
+            "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:new\"],\"revision\":3}");
         try answerChangedView(core, 3, "window:w", split_again_layout);
         try expectBalanceResize(core, a, 2, "block:a", "block:b", 1.0 / 3.0);
         try testing.expectEqual(@as(i64, 1), try balanceNotices(&recorder, a));
@@ -24138,7 +24211,8 @@ fn relinkWithView(core: *Core, a: std.mem.Allocator, revision: i64, layout: []co
 /// balance moves A's border off its ratio, to a third. `count` resizes went out in all.
 fn splitTheAskedPane(core: *Core, a: std.mem.Allocator, count: usize) !void {
     core.command("{\"op\":\"split\",\"block\":\"block:n\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""), "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""),
+        "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":3}");
     try answerChangedView(core, 3, "window:w", asked_split_again_layout);
     try expectBalanceResize(core, a, count, "block:a", "block:n", 1.0 / 3.0);
 }
@@ -24207,7 +24281,8 @@ test "Core: autoBalanceSplits on: a split Undo puts back at its old ratio is thi
 
     // B is split on this phone: the balance moves the border off the old ratio, and tells nothing.
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
+        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":4}");
     try answerChangedView(core, 4, "window:w", undo_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24221,7 +24296,8 @@ test "Core: a split this phone made that a view of its session no longer has is 
 
     // A is split on this phone, and the answer names the split. No view shows it yet.
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
+        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
 
     // Another device closed N before any view here showed it: the next view has A alone, and the
@@ -24244,7 +24320,8 @@ test "Core: a view older than a split's answer leaves what the answer named for 
     try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":2}");
     const asked_view = (try pendingId(core, .view)).?;
     core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
+        "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":3}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
 
     // That view comes now, older than the split: A alone. It was asked before the split was
@@ -24303,7 +24380,8 @@ test "Core: a view of another session leaves the splits this phone made and aske
         defer core.destroy();
         core.command(auto_balance_on);
         core.command("{\"op\":\"split\",\"block\":\"block:a\",\"dir\":\"right\"}");
-        try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""), "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+        try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:a\""),
+            "{\"anchor_id\":\"block:a\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
 
         // Another session is shown meanwhile, at a revision past the answer's: its view says
         // nothing of `session:a`'s splits.
@@ -24459,7 +24537,8 @@ test "Core: a split asked through its pane's directory is this phone's own too, 
     // The pane is asked first, and `session.new_split` follows its answer: both of this session.
     core.command("{\"op\":\"split\",\"block\":" ++ term ++ ",\"dir\":\"right\"}");
     try answer(core, try requestId(core, pwd_method, term), "{}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, term), "{\"anchor_id\":" ++ term ++ ",\"block_ids\":[\"block:new\"],\"split_ids\":[\"split:pwd\"],\"revision\":3}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, term),
+        "{\"anchor_id\":" ++ term ++ ",\"block_ids\":[\"block:new\"],\"split_ids\":[\"split:pwd\"],\"revision\":3}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
     try testing.expectEqualStrings("session:a", core.made_splits.items[0].session);
     try testing.expectEqualStrings("split:pwd", core.made_splits.items[0].id);
@@ -24478,7 +24557,8 @@ test "Core: a pane docked beside an anchor makes a split this phone's own, by th
     try expectRequest(core, "session.move_block",
         \\{"session_id":"session:a","block_id":"block:f","anchor_block_id":"block:c","direction":"horizontal","side":"after"}
     );
-    try answer(core, try requestId(core, protocol.methods.moveBlock, "\"block:f\""), "{\"created_split_id\":\"split:docked\",\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.moveBlock, "\"block:f\""),
+        "{\"created_split_id\":\"split:docked\",\"revision\":5}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
     try testing.expectEqualStrings("session:a", core.made_splits.items[0].session);
     try testing.expectEqualStrings("split:docked", core.made_splits.items[0].id);
@@ -24584,7 +24664,8 @@ test "Core: a split with a made entry takes no ask, and the one Undo put back ta
     // Tab one's C is split on this phone, and the answer names the split: a made entry, which
     // no view has shown yet. Tab two holds `A | B`.
     core.command("{\"op\":\"split\",\"block\":\"block:c\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:c\""), "{\"anchor_id\":\"block:c\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:x\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:c\""),
+        "{\"anchor_id\":\"block:c\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:x\"],\"revision\":2}");
     try testing.expectEqual(@as(usize, 1), core.made_splits.items.len);
 
     // Tab two's A is dragged to the right of B, and Undo asks it back to the left at 0.3; the
@@ -24611,7 +24692,8 @@ test "Core: a split with a made entry takes no ask, and the one Undo put back ta
     // B is split on this phone in tab two: the balance moves the Undo's border to a third,
     // and tells nothing — the split it moves is this phone's own.
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
+        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":5}");
     try answerTwoTabView(core, a, 5, made_split_x_layout, undo_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24665,7 +24747,8 @@ test "Core: a view the connection before read that shows only another device's s
     // N is split on this phone: the balance moves the border, and tells nothing — the split
     // it moves is this phone's own.
     core.command("{\"op\":\"split\",\"block\":\"block:n\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""), "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":4}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:n\""),
+        "{\"anchor_id\":\"block:n\",\"block_ids\":[\"block:m\"],\"split_ids\":[\"split:m\"],\"revision\":4}");
     try sessionEvent(core, "session:a", "session_view_changed", "{\"revision\":4}");
     try answer(core, (try pendingId(core, .view)) orelse return error.NoViewRequest, try tabView(a, 4, asked_split_again_layout, ""));
     try expectBalanceResize(core, a, 1, "block:a", "block:n", 1.0 / 3.0);
@@ -24728,7 +24811,8 @@ test "Core: while an ask stands every split a first view shows is this phone's o
     // and tells nothing — the split it moves is taken as this phone's own, not one the ask
     // named.
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":5}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
+        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":5}");
     try answerTwoTabView(core, a, 5, other_split_o_layout, undo_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24737,7 +24821,8 @@ test "Core: while an ask stands every split a first view shows is this phone's o
     // for, and tells nothing either — `split:o` is this phone's own in this window, which is
     // the price of the rule: a notice for it is never told.
     core.command("{\"op\":\"split\",\"block\":\"block:c\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:c\""), "{\"anchor_id\":\"block:c\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:cn\"],\"revision\":6}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:c\""),
+        "{\"anchor_id\":\"block:c\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:cn\"],\"revision\":6}");
     try answerTwoTabView(core, a, 6, split_o_again_layout, undo_split_again_layout);
     try expectBalanceResize(core, a, 2, "block:n", "block:o", 2.0 / 3.0);
     try testing.expectEqual(@as(i64, 0), try balanceNotices(&recorder, a));
@@ -24790,7 +24875,8 @@ test "Core: a split request on its way is dropped with the server it was sent to
     , .{second});
     try answer(core, try shownAttachId(core), "{\"view\":" ++ comptime moveView("1", listedTab(other_ratio_layout, panes_ab)) ++ "}}");
     core.command("{\"op\":\"split\",\"block\":\"block:b\",\"dir\":\"right\"}");
-    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""), "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
+    try answer(core, try requestId(core, protocol.methods.newSplit, "\"block:b\""),
+        "{\"anchor_id\":\"block:b\",\"block_ids\":[\"block:n\"],\"split_ids\":[\"split:n\"],\"revision\":2}");
     try answerChangedView(core, 2, "window:w", other_split_again_layout);
     try expectBalanceResize(core, a, 1, "block:a", "block:b", 1.0 / 3.0);
     try testing.expectEqual(@as(i64, 1), try balanceNotices(&recorder, a));
@@ -25247,6 +25333,7 @@ test "Core: a new tab with a saved shell is made at once where no pane is known"
     try testing.expectEqual(@as(usize, 0), recorder.errors.items.len);
 }
 
+
 // ------------------------------------------------------- reset terminal (#647)
 
 const reset_method = protocol.methods.terminalReset;
@@ -25475,9 +25562,14 @@ test "terminalHasMethod (#647): reads the terminal creator's methods, and nothin
     try std.testing.expect(!protocol.terminalHasMethod(without, "reset"));
     // Another creator's `reset` is not the terminal's; a method that is not an object is none.
     const elsewhere = try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":[{\"name\":\"com.superlogical.fs\",\"api\":{\"methods\":{\"reset\":{}}}},{\"name\":\"com.superlogical.terminal\",\"api\":{\"methods\":{\"reset\":null}}}]}", .{});
-    // A creator the server says is unavailable offers nothing, whatever its API lists.
+    // A creator the server says is unavailable still lists its methods, and the commands above are
+    // read from those alone. Whether the creator can be used is read apart, for the shell helper.
     const unavailable = try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":[{\"name\":\"com.superlogical.terminal\",\"availability\":{\"state\":\"unavailable\"},\"api\":{\"methods\":{\"reset\":{}}}}]}", .{});
-    try std.testing.expect(!protocol.terminalHasMethod(unavailable, "reset"));
+    try std.testing.expect(protocol.terminalHasMethod(unavailable, "reset"));
+    try std.testing.expect(!protocol.creatorUsable(unavailable, protocol.terminal_creator));
+    try std.testing.expect(protocol.creatorUsable(with, protocol.terminal_creator));
+    try std.testing.expect(!protocol.creatorUsable(with, "com.superlogical.none"));
+    try std.testing.expect(!protocol.creatorUsable(.null, protocol.terminal_creator));
     try std.testing.expect(!protocol.terminalHasMethod(elsewhere, "reset"));
     try std.testing.expect(!protocol.terminalHasMethod(.null, "reset"));
     try std.testing.expect(!protocol.terminalHasMethod(try std.json.parseFromSliceLeaky(std.json.Value, a, "{\"creators\":\"none\"}", .{}), "reset"));
@@ -25636,7 +25728,8 @@ fn liveClearTerminal(core: *Core, desk: *Live, made: Live.Created, shell: i64) !
     const gpa = testing.allocator;
     const current = "VELO-CURRENT";
     // read holds the shell on a known current line instead of an environment-dependent prompt.
-    _ = try desk.callOn(made.session, protocol.methods.terminalWrite, protocol.terminalWrite(gpa, made.session, made.block, "printf 'VELO-SENTINEL\\n'; seq 1 100; printf '\\033[?1000h" ++ current ++ "'; read reply; echo ANSWER-$reply-$$\r"));
+    _ = try desk.callOn(made.session, protocol.methods.terminalWrite, protocol.terminalWrite(gpa, made.session, made.block,
+        "printf 'VELO-SENTINEL\\n'; seq 1 100; printf '\\033[?1000h" ++ current ++ "'; read reply; echo ANSWER-$reply-$$\r"));
     const before = try waitQuiet(core, made.block);
     defer gpa.free(before);
     try testing.expect(std.mem.indexOf(u8, before, "VELO-SENTINEL\n1\n2\n") != null);
@@ -26984,6 +27077,26 @@ fn shellStart(worker: *ShellWorker, core: *Core, archive: []const u8) !struct { 
     return .{ .thread = try std.Thread.spawn(.{}, ShellWorker.run, .{ worker, core }), .token = worker.token };
 }
 
+test "shell upload: a terminal creator the server calls unavailable offers no helper, and still offers the commands its methods name" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const core = try withTerminal(&recorder, me);
+    defer core.destroy();
+    const unavailable = "{\"creators\":[{\"name\":\"com.superlogical.fs\",\"flavors\":[{\"flavor\":\"com.superlogical.fs.fs\"}],\"api\":{\"methods\":{\"upload_begin\":{}}}},{\"name\":\"com.superlogical.terminal\",\"availability\":{\"state\":\"unavailable\"},\"flavors\":[{\"flavor\":\"com.superlogical.terminal.shell\"}],\"api\":{\"methods\":{\"format\":{},\"reset\":{},\"clear\":{}}}}]}";
+    try answer(core, try requestId(core, protocol.methods.serverVersion, ""), "{\"rex_version\":\"1.0.1\",\"platform\":\"linux_amd64\",\"commit\":\"c\",\"api_revision\":31}");
+    try answer(core, try requestId(core, protocol.methods.listCreators, ""), unavailable);
+    try testing.expectEqual(false, (try recorder.lastValue(a, "canUploadToShellFolder")).bool);
+    // The commands of a terminal's blocks go by the methods it lists, whoever may use its creator: only
+    // the helper is read by whether the creator can be used.
+    core.lock.lock();
+    try testing.expect(core.can_reset_terminal and core.can_clear_terminal);
+    try testing.expect(core.fs_upload_offered and !core.shell_helper_offered);
+    core.lock.unlock();
+}
+
 test "shell upload: offered by a Linux server whose creators name the fs upload, in either order, and by nothing else" {
     var recorder: Recorder = .{};
     defer recorder.deinit();
@@ -27818,9 +27931,9 @@ test "shell upload: cancel after archive EOF stops the confirmation wait and tid
 
 /// An upload canceled while its fs block is being made. Answers what is asked before the
 /// create, cancels, and answers the clean helper: the create's own answer is left for the test.
-/// `unnamed`, when given, is a notice that a report was dropped, sent for the session while the
+/// `unnamed`, when given, is a notice that a report was dropped, sent for `session` while the
 /// create is still waited for.
-fn lateFsCreate(core: *Core, archive: []const u8, worker: *ShellWorker, unnamed: ?[]const u8) !u64 {
+fn lateFsCreate(core: *Core, archive: []const u8, worker: *ShellWorker, unnamed: ?[]const u8, session: []const u8) !u64 {
     var late_id: u64 = undefined;
     {
         const started = try shellStart(worker, core, archive);
@@ -27830,7 +27943,7 @@ fn lateFsCreate(core: *Core, archive: []const u8, worker: *ShellWorker, unnamed:
         try shellAnswerTarget(core, shell_process);
         try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
         late_id = try waitAskFor(core, protocol.methods.newBlock, "com.superlogical.fs.fs");
-        if (unnamed) |payload| try sessionEvent(core, "session:a", "event_dropped", payload);
+        if (unnamed) |payload| try sessionEvent(core, session, "event_dropped", payload);
         core.shellUploadCancel(started.token);
         try shellAnswerHelper(core, "block:h3", "\"clean\"", line);
     }
@@ -27841,7 +27954,7 @@ test "shell upload: a late fs create is closed after cancellation while still th
     const gpa = testing.allocator;
     const archive = try shellTar(gpa, shell_name, shell_bytes);
     defer gpa.free(archive);
-    for ([_]struct { owner: []const u8, closes: usize, refused: bool = false, notice: ?[]const u8 = null, when: enum { listed, gone, waiting } = .listed }{
+    for ([_]struct { owner: []const u8, closes: usize, refused: bool = false, notice: ?[]const u8 = null, when: enum { listed, gone, waiting } = .listed, session: []const u8 = "session:a" }{
         .{ .owner = "", .closes = 1 },
         .{ .owner = ",\"owner\":\"client:other\"", .closes = 0 },
         // An empty owner says nothing: still this phone's to close. One that cannot be read is no proof.
@@ -27860,6 +27973,9 @@ test "shell upload: a late fs create is closed after cancellation while still th
         .{ .owner = "", .closes = 0, .notice = "{\"event_type\":\"block_owner_changed\"}" },
         .{ .owner = "", .closes = 0, .notice = "{\"event_type\":\"block_owner_changed\"}", .when = .gone },
         .{ .owner = "", .closes = 0, .notice = "{\"event_type\":\"block_owner_changed\"}", .when = .waiting },
+        // The same notice for another session says nothing of this session's block, whenever it comes.
+        .{ .owner = "", .closes = 1, .notice = "{\"event_type\":\"block_owner_changed\"}", .when = .waiting, .session = "session:b" },
+        .{ .owner = "", .closes = 1, .notice = "{\"event_type\":\"block_owner_changed\"}", .when = .gone, .session = "session:b" },
         // A takeover of another block says nothing of this one.
         .{ .owner = "", .closes = 1, .notice = "{\"block_id\":\"block:other\",\"owner\":\"client:other\"}" },
     }) |case| {
@@ -27871,16 +27987,16 @@ test "shell upload: a late fs create is closed after cancellation while still th
         defer core.destroy();
         defer fake.release();
         var worker: ShellWorker = undefined;
-        const late_id = try lateFsCreate(core, archive, &worker, if (case.when == .waiting) case.notice else null);
+        const late_id = try lateFsCreate(core, archive, &worker, if (case.when == .waiting) case.notice else null, case.session);
         const result = worker.answer orelse return error.NoAnswer;
         defer gpa.free(result);
         try testing.expectEqualStrings("{\"status\":\"error\",\"code\":\"Canceled\"}", result);
-        if (case.when == .gone) try sessionEvent(core, "session:a", "event_dropped", case.notice.?);
+        if (case.when == .gone) try sessionEvent(core, case.session, "event_dropped", case.notice.?);
         try answer(core, late_id, "{\"block_id\":\"block:late-fs\"}");
         // The listing is asked for first: a block another client holds by then is left to it.
         const listing = try requestId(core, protocol.methods.listBlocks, "session:a");
         if (case.when == .listed) if (case.notice) |payload|
-            try sessionEvent(core, "session:a", if (std.mem.indexOf(u8, payload, "event_type") != null) "event_dropped" else "block_owner_changed", payload);
+            try sessionEvent(core, case.session, if (std.mem.indexOf(u8, payload, "event_type") != null) "event_dropped" else "block_owner_changed", payload);
         if (case.refused) {
             try answerError(core, listing, "internal");
         } else {
@@ -27891,6 +28007,53 @@ test "shell upload: a late fs create is closed after cancellation while still th
         try testing.expectEqual(case.closes, shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:late-fs\""));
         try testing.expectEqual(@as(usize, 0), queued(core, protocol.methods.fsUploadBegin));
         try testing.expectEqual(@as(usize, 0), fake.uploadCount());
+        try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
+    }
+}
+
+test "shell upload: an fs block made after a notice that named no block is left to whoever holds it" {
+    const gpa = testing.allocator;
+    const archive = try shellTar(gpa, shell_name, shell_bytes);
+    defer gpa.free(archive);
+    for ([_]struct { session: []const u8, closes: usize }{
+        // The notice came while the block was being made: it may have told of that one.
+        .{ .session = "session:a", .closes = 0 },
+        // Another session's notice says nothing of this upload's block.
+        .{ .session = "session:b", .closes = 1 },
+    }) |case| {
+        var fake: ShellFake = .{};
+        defer fake.deinit();
+        var recorder: Recorder = .{};
+        defer recorder.deinit();
+        const core = try shellCore(&recorder, &fake);
+        defer core.destroy();
+        defer fake.release();
+        var worker: ShellWorker = undefined;
+        const started = try shellStart(&worker, core, archive);
+        {
+            defer started.thread.join();
+            const line = try shellLine(gpa, "{\"status\": \"ok\"}");
+            defer gpa.free(line);
+            try shellAnswerTarget(core, shell_process);
+            try shellAnswerHelper(core, "block:h1", "\"mkdir\"", line);
+            const asked = try waitAskFor(core, protocol.methods.newBlock, "\"com.superlogical.fs.fs\"");
+            try sessionEvent(core, case.session, "event_dropped", "{\"event_type\":\"block_owner_changed\"}");
+            try answer(core, asked, "{\"block_id\":\"block:f1\",\"revision\":1}");
+            try shellAnswerTicket(core, null);
+            try shellAnswerTarget(core, shell_process);
+            const published = try shellPublished();
+            defer gpa.free(published);
+            try shellAnswerHelper(core, "block:h2", "\"publish\"", published);
+            try shellAnswerTarget(core, shell_process);
+            try shellStep(core, protocol.methods.terminalWrite, "\"block_id\":\"" ++ term_block ++ "\",\"args\":{\"data\":\"'" ++ shell_path ++ "' \"}", "{\"bytes_written\":26}");
+            if (case.closes != 0) try shellStep(core, protocol.methods.closeBlock, "\"block_id\":\"block:f1\"", "{}");
+        }
+        const answer_text = worker.answer orelse return error.NoAnswer;
+        defer gpa.free(answer_text);
+        try testing.expectEqualStrings("{\"status\":\"ok\",\"path\":\"" ++ shell_path ++ "\"}", answer_text);
+        try testing.expectEqual(@as(usize, 1), fake.uploadCount());
+        try testing.expectEqual(case.closes, shellQueued(core, protocol.methods.closeBlock, "\"block_id\":\"block:f1\""));
+        try testing.expectEqual(@as(usize, 0), recorder.errorCount());
         try testing.expectEqual(@as(?u64, null), try pendingId(core, .ask));
     }
 }
@@ -28281,11 +28444,11 @@ fn foreignBlockEvent(core: *Core, block: []const u8, name: []const u8) !void {
 
 /// Every `com.superlogical.terminal` method the core can ask of a pane on its own or for the app.
 const terminal_methods = [_][]const u8{
-    protocol.methods.terminalWrite,   protocol.methods.terminalInput,         protocol.methods.terminalTitle,
-    protocol.methods.terminalProcess, protocol.methods.terminalProgramStatus, protocol.methods.terminalResumeRecords,
-    protocol.methods.terminalResize,  protocol.methods.terminalSetTheme,      protocol.methods.terminalInputMode,
-    protocol.methods.terminalPwd,     protocol.methods.terminalPorts,         protocol.methods.terminalFormat,
-    protocol.methods.clipboardRead,   protocol.methods.terminalClear,         protocol.methods.terminalReset,
+    protocol.methods.terminalWrite,     protocol.methods.terminalInput,         protocol.methods.terminalTitle,
+    protocol.methods.terminalProcess,   protocol.methods.terminalProgramStatus, protocol.methods.terminalResumeRecords,
+    protocol.methods.terminalResize,    protocol.methods.terminalSetTheme,      protocol.methods.terminalInputMode,
+    protocol.methods.terminalPwd,       protocol.methods.terminalPorts,         protocol.methods.terminalFormat,
+    protocol.methods.clipboardRead,     protocol.methods.terminalClear,         protocol.methods.terminalReset,
     protocol.methods.downloadBegin,
 };
 

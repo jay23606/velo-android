@@ -894,16 +894,25 @@ pub fn undoCloseAnswer(payload: json.Value) ?UndoClose {
 
 /// Whether a `block_creator.list` answer says the terminal creator gives its blocks `method`
 /// (`creators[].api.methods`), as `reset` for Reset Terminal (#647). False for an answer that
-/// does not: a server without the method, or one that says the creator is unavailable, whatever
-/// its API lists.
+/// does not: a server without the method.
 pub fn terminalHasMethod(payload: json.Value, method: []const u8) bool {
     for (model.items(model.get(payload, "creators"))) |creator| {
         const name = model.str(model.get(creator, "name")) orelse continue;
         if (!std.mem.eql(u8, name, terminal_creator)) continue;
-        if ((model.get(creator, "availability") orelse .null) != .null) return false;
         const given = model.get(model.get(creator, "api") orelse .null, "methods") orelse return false;
         const named = model.get(given, method) orelse return false;
         return named == .object;
+    }
+    return false;
+}
+
+/// Whether a `block_creator.list` answer lists `creator_name` with no `availability`, which is how
+/// the server says a creator cannot be used now, whatever its API lists.
+pub fn creatorUsable(payload: json.Value, creator_name: []const u8) bool {
+    for (model.items(model.get(payload, "creators"))) |creator| {
+        const name = model.str(model.get(creator, "name")) orelse continue;
+        if (!std.mem.eql(u8, name, creator_name)) continue;
+        return (model.get(creator, "availability") orelse .null) == .null;
     }
     return false;
 }

@@ -284,10 +284,10 @@ pub const Book = struct {
             if (event_session == null or run.block.len == 0 or !eq(str(get(value, "block_id")), run.block)) continue;
             if (eq(kind, "block_owner_changed")) {
                 const owner = str(get(value, "owner")) orelse "";
-                if (owner.len == 0) {
-                    run.created = false;
-                    run.fail(error.NotOwner);
-                } else if (!eq(owner, core.client_id)) {
+                // An owner named by no one is still a change: from then on the block is not this run's to
+                // close. A guide, which anyone may hold, goes on, as it does when another client takes it.
+                // A stream or a listener that no longer knows whose block it uses ends.
+                if (owner.len == 0 or !eq(owner, core.client_id)) {
                     run.created = false;
                     if (run.sensitive()) run.fail(error.NotOwner);
                 }
@@ -761,9 +761,9 @@ pub const Run = struct {
             defer core.lock.lock();
             var file = File{ .fd = fd };
             // The stream is read as an archive as it is written. One that stops before the archive's two end
-            // blocks, or has anything but zeros after them, is no whole archive, and is not offered to be saved.
-            _ = try download.fetch(core.gpa, core.io, address, core.net, issued, .{ .ctx = &file, .write = File.write }, .{ .ctx = self, .active = active }, null);
-            try file.settled();
+            // blocks, or has anything but zeros after them, is no whole archive: the download ends with
+            // `Incomplete`, and nothing is offered to be saved.
+            _ = try download.fetch(core.gpa, core.io, address, core.net, issued, File.sink(&file), .{ .ctx = self, .active = active }, null);
         }
         try self.check();
     }
@@ -787,6 +787,11 @@ pub const Run = struct {
         fill: usize = 0,
         /// Content, padded to a block, that the header last read still owes.
         owed: usize = 0,
+        /// The map blocks of an old GNU sparse file are being read. They come before its content,
+        /// and its size does not count them: each says in its last word whether one more follows.
+        maps: bool = false,
+        /// What a sparse header owes for its content, once its map blocks are read.
+        held: usize = 0,
         /// Empty blocks read in a row where a header could stand. Two end the archive.
         empty: usize = 0,
         ended: bool = false,
@@ -829,6 +834,11 @@ pub const Run = struct {
                 rest = rest[n..];
                 if (file.fill != file.block.len) continue;
                 file.fill = 0;
+                if (file.maps) {
+                    file.maps = file.block[504] != 0;
+                    if (!file.maps) file.owed = file.held;
+                    continue;
+                }
                 if (std.mem.allEqual(u8, &file.block, 0)) {
                     file.empty += 1;
                     if (file.empty == 2) file.ended = true;
@@ -839,8 +849,22 @@ pub const Run = struct {
                     file.broken = true;
                     return;
                 };
-                file.owed = std.mem.alignForward(usize, size, file.block.len);
+                if (file.block[156] == 'S' and file.block[482] != 0) {
+                    file.maps = true;
+                    file.held = std.mem.alignForward(usize, size, file.block.len);
+                } else file.owed = if (carries(&file.block)) std.mem.alignForward(usize, size, file.block.len) else 0;
             }
+        }
+
+        /// Whether an entry of this type carries content of the length its size says. A link, a directory
+        /// or a device names one in its link name and holds no content, whatever a writer left in the
+        /// size field. Every other entry does, a GNU sparse file among them: its size counts what it
+        /// stores and not its map blocks (GNU tar 1.35).
+        fn carries(header: *const [512]u8) bool {
+            return switch (header[156]) {
+                '1'...'6' => false,
+                else => true,
+            };
         }
 
         /// How much content the entry of this header holds: its size at byte 124, octal, or base 256
@@ -851,9 +875,16 @@ pub const Run = struct {
             if (field[0] & 0x80 != 0) {
                 for (field[1..]) |b| n = n *| 256 +| b;
             } else {
+                var digit = false;
                 for (field) |b| {
-                    if (b == 0 or b == ' ') break;
+                    // A space before the number is padding. One after it, or a zero byte, ends the number.
+                    if (b == 0) break;
+                    if (b == ' ') {
+                        if (digit) break;
+                        continue;
+                    }
                     if (b < '0' or b > '7') return null;
+                    digit = true;
                     n = n *| 8 +| (b - '0');
                 }
             }
@@ -869,6 +900,18 @@ pub const Run = struct {
         /// What a received stream leaves is offered to be saved only where an archive stops.
         fn settled(file: *const File) error{Incomplete}!void {
             if (!file.whole()) return error.Incomplete;
+        }
+
+        /// The stream asks at its end whether what it wrote is an archive that stopped where one stops.
+        fn end(ctx: *anyopaque) anyerror!void {
+            const file: *File = @ptrCast(@alignCast(ctx));
+            try file.settled();
+        }
+
+        /// How the stream writes the archive and asks about it: the one a receive gives the download,
+        /// and the one a test gives what it reads.
+        fn sink(file: *File) download.Sink {
+            return .{ .ctx = file, .write = File.write, .end = File.end };
         }
     };
 
@@ -1028,12 +1071,26 @@ pub const Run = struct {
         return true;
     }
 
+    /// Of a block of this stream's flavor in the listing before the stream asks for one: its id when
+    /// no run of this phone holds it and the server does not name another client as its owner, which
+    /// makes it a block an earlier stream of this phone left behind. Null for any other.
+    fn leftBehind(self: *Run, b: Value) ?[]const u8 {
+        const id = str(get(b, "block_id")) orelse return null;
+        if (id.len == 0 or self.core.services.holds(id)) return null;
+        return if (ownerOf(b, "owner", self.core.client_id) == .other) null else id;
+    }
+
     fn stream(self: *Run, a: Allocator) !void {
         const core = self.core;
         const mic = self.action == .microphone;
         const flavor: []const u8 = if (mic) prefix ++ "audio.microphone" else prefix ++ "audio.speaker";
         for (try self.blocks(a)) |b| {
-            if (eq(str(get(b, "flavor")), flavor)) return error.Busy;
+            if (!eq(str(get(b, "flavor")), flavor)) continue;
+            // Another client holds the service, or may since its owner cannot be read: busy. A block
+            // that is still this client's and that no run of this phone holds was left behind by an
+            // earlier stream, which ended without a word to close it on: the listing is that word.
+            const left = self.leftBehind(b) orelse return error.Busy;
+            core.endServiceBlock(self.session, left);
         }
         try self.create(a, flavor, struct {}{});
         try self.verifyOwner(a);
@@ -1250,6 +1307,49 @@ test "Rex Blocks: old revisions, unknown UI and missing capabilities disable ser
     try testing.expect(!unavailable_catalog.listen and !unavailable_catalog.send and !unavailable_catalog.receive);
 }
 
+test "Rex Blocks: an audio block an earlier stream of this phone left behind is closed on the listing, and another client's keeps the service busy" {
+    var core: Core = undefined;
+    core.lock = .{};
+    core.services = .{};
+    var client = "client:a".*;
+    core.client_id = &client;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const flavor = prefix ++ "audio.microphone";
+    var book = Book{};
+    const id = book.begin();
+    const slot = book.find(id).?;
+    var run = Run{ .core = &core, .slot = slot, .session = "s", .action = .microphone, .ready = true, .link = book.link };
+    slot.run = &run;
+    // Still this client's, with no run of this phone holding it: left behind, and this run's to close.
+    for ([_][]const u8{
+        "{\"block_id\":\"block:old\",\"flavor\":\"" ++ flavor ++ "\",\"owner\":\"client:a\"}",
+        "{\"block_id\":\"block:old\",\"flavor\":\"" ++ flavor ++ "\"}",
+    }) |text| {
+        const left = run.leftBehind(try std.json.parseFromSliceLeaky(Value, a, text, .{}));
+        try testing.expect(left != null);
+        try testing.expectEqualStrings("block:old", left.?);
+    }
+    // Another client's, an owner that cannot be read, or a block with no name: the service is busy.
+    for ([_][]const u8{
+        "{\"block_id\":\"block:old\",\"flavor\":\"" ++ flavor ++ "\",\"owner\":\"client:b\"}",
+        "{\"block_id\":\"block:old\",\"flavor\":\"" ++ flavor ++ "\",\"owner\":7}",
+        "{\"flavor\":\"" ++ flavor ++ "\",\"owner\":\"client:a\"}",
+        "{\"block_id\":\"\",\"flavor\":\"" ++ flavor ++ "\"}",
+    }) |text| try testing.expect(run.leftBehind(try std.json.parseFromSliceLeaky(Value, a, text, .{})) == null);
+    // A block a run of this phone holds is that run's to end, whoever the listing names as its owner.
+    // So is one that a run is still waiting to be named: it may be that one.
+    const held = try std.json.parseFromSliceLeaky(Value, a, "{\"block_id\":\"block:old\",\"flavor\":\"" ++ flavor ++ "\",\"owner\":\"client:a\"}", .{});
+    const t = core.services.begin();
+    const s = core.services.find(t).?;
+    var other = Run{ .core = &core, .slot = s, .session = "s", .block = "block:old", .action = .guide, .ready = true, .link = core.services.link };
+    s.run = &other;
+    try testing.expect(run.leftBehind(held) == null);
+    other.block = "";
+    try testing.expect(run.leftBehind(held) == null);
+}
+
 test "Rex Blocks: guide serializes requests and handles events monotonically" {
     var core: Core = undefined;
     core.lock = .{};
@@ -1301,6 +1401,25 @@ test "Rex Blocks: guide serializes requests and handles events monotonically" {
     , .{});
     book.event(&core, "s", "block_event", wrong);
     try testing.expectEqual(@as(i64, 2), run.guide.generation);
+    // A guide is anyone's to hold. An owner change that names another client, or no one, leaves the
+    // block with them and the guide goes on. A stream ends on the same word, since it cannot be used
+    // without knowing whose block it is.
+    for ([_][]const u8{
+        "{\"block_id\":\"b\",\"owner\":\"client:b\"}",
+        "{\"block_id\":\"b\"}",
+    }) |text| {
+        run.created = true;
+        slot.stop = false;
+        book.event(&core, "s", "block_owner_changed", try std.json.parseFromSliceLeaky(Value, a, text, .{}));
+        try testing.expect(!slot.stop and !run.created);
+        var other = Book{};
+        const t = other.begin();
+        const s = other.find(t).?;
+        var mic = Run{ .core = &core, .slot = s, .session = "s", .block = "b", .action = .microphone, .ready = true, .link = other.link, .created = true };
+        s.run = &mic;
+        other.event(&core, "s", "block_owner_changed", try std.json.parseFromSliceLeaky(Value, a, text, .{}));
+        try testing.expect(s.stop and !mic.created);
+    }
 }
 
 test "Rex Blocks: receive accepts one safe path and rejects roots, dot components and patterns" {
@@ -1875,14 +1994,22 @@ test "Rex Blocks: a received archive is whole only where an archive stops, howev
         fn go(pieces: []const []const u8) bool {
             var file = Run.File{ .fd = -1 };
             for (pieces) |piece| file.read(piece);
-            file.settled() catch return false;
-            return true;
+            return asked(&file);
         }
+
         /// The same pieces, a byte at a time.
         fn crumb(pieces: []const []const u8) bool {
             var file = Run.File{ .fd = -1 };
             for (pieces) |piece| for (piece) |b| file.read(&.{b});
-            file.settled() catch return false;
+            return asked(&file);
+        }
+
+        /// What the stream asks the file at its end, through the sink a receive gives the download:
+        /// true where what it holds may be offered to be saved.
+        fn asked(file: *Run.File) bool {
+            const sink = Run.File.sink(file);
+            if (sink.end == null) return false;
+            sink.end.?(sink.ctx) catch return false;
             return true;
         }
 
@@ -1923,14 +2050,61 @@ test "Rex Blocks: a received archive is whole only where an archive stops, howev
     wide[124] = 0x80;
     wide[125] = 0xff;
     try testing.expect(!Stream.go(&.{ &wide, &text, &empty, &empty }));
+    // A hard link, a symbolic link and a directory hold no content, whatever a writer left in the
+    // size field. A size written after spaces reads the same.
+    const kind = struct {
+        fn of(comptime flag: u8, comptime size: usize) [512]u8 {
+            var h = header.of(size);
+            h[156] = flag;
+            return h;
+        }
+    };
+    const links = [_][]const u8{ &header.of(13), &text, &kind.of('1', 13), &kind.of('2', 4096), &kind.of('5', 7), &empty, &empty };
+    try testing.expect(Stream.go(&links));
+    try testing.expect(Stream.crumb(&links));
+    var spaced = header.of(0);
+    @memcpy(spaced[124..136], "     15     ");
+    var odd_text = text;
+    @memcpy(odd_text[124..130], "twelve");
+    try testing.expect(Stream.go(&.{ &spaced, &odd_text, &empty, &empty }));
+    try testing.expect(!Stream.go(&.{ &spaced, &empty, &empty }));
+    // An old GNU sparse file keeps its map in blocks of its own, which its size does not count. The
+    // header says whether any follow, and each says whether one more does: the content is owed after them.
+    const sparse = struct {
+        fn head(comptime size: usize, comptime more: bool) [512]u8 {
+            var h = kind.of('S', size);
+            h[482] = if (more) 1 else 0;
+            return h;
+        }
 
-    // What tar writers make: ustar, PAX with a long name, and GNU with a long name, each padded to a
-    // full record with zeros. Each is whole in one piece, in pieces of a thousand bytes and in pieces of
-    // seven. Without its end blocks, with one of them, or one byte short of both, none is whole.
+        fn map(comptime more: bool) [512]u8 {
+            var m: [512]u8 = @splat(0);
+            @memcpy(m[0..12], "000000013000");
+            @memcpy(m[12..24], "000000000150");
+            m[504] = if (more) 1 else 0;
+            return m;
+        }
+    };
+    const one_map = [_][]const u8{ &sparse.head(13, true), &sparse.map(false), &text, &empty, &empty };
+    const two_maps = [_][]const u8{ &sparse.head(13, true), &sparse.map(true), &sparse.map(false), &text, &empty, &empty };
+    try testing.expect(Stream.go(&one_map));
+    try testing.expect(Stream.go(&two_maps));
+    try testing.expect(Stream.crumb(&two_maps));
+    // Without its last map block the content is read where a header stands: no whole archive.
+    try testing.expect(!Stream.go(&.{ &sparse.head(13, true), &sparse.map(true), &text, &empty, &empty }));
+    // Cut with the content still owed.
+    try testing.expect(!Stream.go(two_maps[0 .. two_maps.len - 1]));
+
+    // What tar writers make: ustar, PAX with a long name, GNU with a long name, and GNU sparse files
+    // made by GNU tar 1.35, one whose map fits in its header and one with a map block of its own. Each
+    // is whole in one piece, in pieces of a thousand bytes and in pieces of seven. Without its end
+    // blocks, with one of them, or one byte short of both, none is whole.
     const archives = [_][]const u8{
         @embedFile("testdata/archive-ustar.tar"),
         @embedFile("testdata/archive-pax.tar"),
         @embedFile("testdata/archive-gnu.tar"),
+        @embedFile("testdata/archive-gnu-sparse.tar"),
+        @embedFile("testdata/archive-gnu-sparse-map.tar"),
     };
     for (archives) |archive| for ([_]usize{ 0, 1000, 7 }) |piece| {
         var file = Run.File{ .fd = -1 };
@@ -1940,12 +2114,14 @@ test "Rex Blocks: a received archive is whole only where an archive stops, howev
             file.read(rest[0..n]);
             rest = rest[n..];
         }
-        try file.settled();
+        const sink = Run.File.sink(&file);
+        try testing.expect(sink.end != null);
+        try sink.end.?(sink.ctx);
         const last = Stream.content(archive);
         for ([_]usize{ last, last + 512, last + 1024 - 1 }) |cut| {
             var cut_file = Run.File{ .fd = -1 };
             cut_file.read(archive[0..cut]);
-            try testing.expectError(error.Incomplete, cut_file.settled());
+            try testing.expectError(error.Incomplete, Run.File.sink(&cut_file).end.?(@ptrCast(&cut_file)));
         }
     };
 }

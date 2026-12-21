@@ -1793,6 +1793,9 @@ const Forward = struct {
     connections: u32 = 0,
     /// This link is attached to `session` and owns `block`: a new block is the caller's.
     claimed: bool = true,
+    /// How many notices have let the block go since the forward began. A claim asked for while one
+    /// came is not made: the notice names a later owner than the claim's answer does.
+    let_go: usize = 0,
     closing: bool = false,
     /// The remote has no such block or session any more: the next tap makes the forward again.
     gone: bool = false,
@@ -2152,8 +2155,13 @@ pub const Core = struct {
     /// The token of the upload the app started last (`shellUploadStart`); 0 before the first.
     shell_upload_token: u64 = 0,
     /// Notices, on this link, that a report was dropped which named no block: each may have told
-    /// of any block, one a create is still waiting for the name of. Under `lock`.
-    unnamed: usize = 0,
+    /// of any block, one a create is still waiting for the name of. Those for the whole link are
+    /// counted in `unnamed_link`, those for one session in `unnamed_sessions`, by its id. Under `lock`.
+    unnamed_link: usize = 0,
+    unnamed_sessions: std.StringHashMapUnmanaged(usize) = .empty,
+    /// Notices on this link that let a forward's block go, read while no forward held it yet as
+    /// well: a forward made while one came does not hold its block for sure. Under `lock`.
+    forward_notices: usize = 0,
     /// Whether that token was canceled (`shellUploadCancel`): its upload types no path.
     shell_upload_canceled: bool = false,
     /// Bytes of the current upload's archive the socket took so far (`shellUploadSent`).
@@ -2441,6 +2449,9 @@ pub const Core = struct {
         var made = self.made.keyIterator();
         while (made.next()) |id| gpa.free(id.*);
         self.made.deinit(gpa);
+        var unnamed = self.unnamed_sessions.keyIterator();
+        while (unnamed.next()) |id| gpa.free(id.*);
+        self.unnamed_sessions.deinit(gpa);
         self.blocks.deinit(gpa);
         gpa.free(self.account);
         gpa.free(self.home);
@@ -4912,9 +4923,12 @@ pub const Core = struct {
         if (!self.sendRequest(method, payload, .{ .ask = a })) return error.NotConnected;
         const epoch = self.epoch;
         // A notice that named no block between now and the end of the wait may have told of the
-        // block this request is waiting for.
-        const unnamed = self.unnamed;
-        defer self.finishAsk(a.id, if (self.ready and self.epoch == epoch and !self.quit) &close_owned else null, self.unnamed != unnamed);
+        // block this request is waiting for: one for the whole link, or for the request's own session.
+        const unnamed = self.unnamedNow(if (close_owned) |session| session else null);
+        defer {
+            const session: ?[]const u8 = if (close_owned) |owned| owned else null;
+            self.finishAsk(a.id, if (self.ready and self.epoch == epoch and !self.quit) &close_owned else null, !std.meta.eql(self.unnamedNow(session), unnamed));
+        }
         const deadline = ds.nowMs(self.io) + wait_ms;
         while (!a.done) {
             if (self.quit) return error.Canceled;
@@ -4959,6 +4973,35 @@ pub const Core = struct {
         return notice == null or std.mem.eql(u8, notice.?, own);
     }
 
+    /// What a create asked now is compared with at its end: the notices, since, that named no
+    /// block, for the whole link and for the create's own session.
+    const Unnamed = struct { link: usize, own: usize };
+
+    fn unnamedNow(self: *Core, session: ?[]const u8) Unnamed {
+        return .{ .link = self.unnamed_link, .own = if (session) |s| self.unnamed_sessions.get(s) orelse 0 else 0 };
+    }
+
+    /// A report was dropped that named no block, for the whole link or for one session. A count
+    /// that cannot be kept for its session counts for the whole link, which says no less than it.
+    fn unnamedNotice(self: *Core, session: ?[]const u8) void {
+        const s = session orelse {
+            self.unnamed_link += 1;
+            return;
+        };
+        if (self.unnamed_sessions.getPtr(s)) |count| {
+            count.* += 1;
+            return;
+        }
+        const own = self.gpa.dupe(u8, s) catch {
+            self.unnamed_link += 1;
+            return;
+        };
+        self.unnamed_sessions.put(self.gpa, own, 1) catch {
+            self.gpa.free(own);
+            self.unnamed_link += 1;
+        };
+    }
+
     /// The server named another client as the owner of `block`, said one that cannot be read, or
     /// said a report that could have been was dropped: the upload of that session lets the block go.
     fn uploadLetsGo(self: *Core, session: ?[]const u8, block: []const u8) void {
@@ -4995,15 +5038,21 @@ pub const Core = struct {
     /// The same word ends a forward's claim to its block: the forward no longer holds it for sure.
     /// Its next stream takes the block back, and ending it asks the server who holds it first.
     fn forwardLetsGo(self: *Core, session: ?[]const u8, block: []const u8) void {
+        self.forward_notices +%= 1;
         for (self.forwards.items) |fwd| {
-            if (std.mem.eql(u8, fwd.block, block) and noticeNames(session, fwd.session)) fwd.claimed = false;
+            if (std.mem.eql(u8, fwd.block, block) and noticeNames(session, fwd.session)) {
+                fwd.claimed = false;
+                fwd.let_go +%= 1;
+            }
         }
     }
 
     /// The same for every forward of that session, or of any session.
     fn forwardLetsGoAll(self: *Core, session: ?[]const u8) void {
+        self.forward_notices +%= 1;
         for (self.forwards.items) |fwd| if (noticeNames(session, fwd.session)) {
             fwd.claimed = false;
+            fwd.let_go +%= 1;
         };
     }
 
@@ -5283,6 +5332,7 @@ pub const Core = struct {
         var made: Ask = .{};
         defer made.deinit(self.gpa);
         const tunnel_request = try protocol.newTunnel(self.gpa, session, remote_host, port, local_port, &self.createKey());
+        const notices = self.forward_notices;
         try self.askBlock(&made, session, tunnel_request, null, if (callback != null) 3000 else ticket_wait_ms);
         var arena: std.heap.ArenaAllocator = .init(self.gpa);
         defer arena.deinit();
@@ -5338,6 +5388,10 @@ pub const Core = struct {
             .other_listener = other,
             .callback = watch,
             .callback_until = if (callback != null) self.callback_deadline else 0,
+            // The block is this client's by its making, unless a notice that came meanwhile says
+            // another client holds it: that notice could not be read by a forward not made yet.
+            .let_go = self.forward_notices - notices,
+            .claimed = self.forward_notices == notices,
         };
         // Field ownership moves only after the accept tasks are in place. They lock the core
         // before using the block, so a losing setup can take them away before releasing it.
@@ -5810,11 +5864,14 @@ pub const Core = struct {
                 if (!self.ready) return error.NotConnected;
                 if (self.exists(fwd.session)) self.noteAttachment(fwd.session, .attached);
             }
+            const asked = fwd.let_go;
             try self.ask(&a, protocol.methods.ownBlock, try protocol.ownBlock(gpa, fwd.session, fwd.block), &fwd.closing, ticket_wait_ms);
             if (a.payload == null) return self.refusedStream(fwd, &a);
             // An answer of the link that just ended: the next link has taken nothing.
             if (!self.ready) return error.NotConnected;
-            fwd.claimed = true;
+            // A notice that lets the block go while the claim was asked for came the later of the
+            // two words: the block is not this link's for sure, whatever the answer said of before.
+            fwd.claimed = fwd.let_go == asked;
         }
         var random: [8]u8 = undefined;
         self.io.random(&random);
@@ -6337,22 +6394,33 @@ pub const Core = struct {
         // The fs block, and its ticket for exactly the stage. A folder send's run is told of the
         // block and closes it with the run; an upload with no run remembers its own.
         try op.checkTarget();
+        const unnamed = op.unnamed;
         try self.askBlockUpload(&asked, session, try protocol.newFsBlock(self.gpa, session, first.cwd), op, ticket_wait_ms);
         const fs_block = (try shellMadeBlock(&asked, a)) orelse return error.Unsupported;
+        // A notice that named no block came while this block was being made: it may have told of this one.
+        // A run that took the block closes it on the server's word, whatever came. One that left it here,
+        // and an upload with no run, close it only while it is not another client's.
+        const maybe_foreign = op.unnamed != unnamed;
         if (op.owner) |owner| {
             owner.made(owner.ctx, owner.a, fs_block) catch |err| {
                 // The run says why, as its own failure. From the moment the run took the block it is the
                 // run's to close, after the server is asked who holds it, and one the run found another
                 // client holding is nobody's to close here. Only a run that could not take the block, for
                 // want of memory, leaves it to this upload.
-                if (err == error.OutOfMemory) self.shellClose(&asked, op, session, fs_block) catch {};
+                if (err == error.OutOfMemory) {
+                    if (maybe_foreign) op.letGo(self.gpa, fs_block);
+                    self.shellClose(&asked, op, session, fs_block) catch {};
+                }
                 return if (err == error.OutOfMemory) error.OutOfMemory else error.Canceled;
             };
             op.bound = true;
-        } else op.remember(self.gpa, fs_block) catch |err| {
-            self.shellClose(&asked, op, session, fs_block) catch {};
-            return err;
-        };
+        } else {
+            if (maybe_foreign) op.letGo(self.gpa, fs_block);
+            op.remember(self.gpa, fs_block) catch |err| {
+                self.shellClose(&asked, op, session, fs_block) catch {};
+                return err;
+            };
+        }
         try op.checkTarget();
         var random: [16]u8 = undefined;
         self.io.random(&random);
@@ -8449,7 +8517,10 @@ pub const Core = struct {
                 const offered = err == null and protocol.terminalHasMethod(payload orelse .null, "program_resume_records");
                 const theme = err == null and protocol.terminalHasMethod(payload orelse .null, "set_theme");
                 self.fs_upload_offered = err == null and protocol.fsUploadOffered(payload orelse .null);
-                self.shell_helper_offered = err == null and protocol.terminalHasMethod(payload orelse .null, "format");
+                // The helper goes by whether the creator can be used. The commands above go by the
+                // terminal's methods alone, as they did before the helper was read (#647, #800).
+                self.shell_helper_offered = err == null and protocol.creatorUsable(payload orelse .null, protocol.terminal_creator) and
+                    protocol.terminalHasMethod(payload orelse .null, "format");
                 self.refreshShellUploadLocked();
                 if (self.can_clear_terminal == clear and self.can_reset_terminal == reset and self.resume_records_offered == offered and self.theme_offered == theme) return;
                 const drawn = self.can_clear_terminal != clear or self.can_reset_terminal != reset;
@@ -8972,7 +9043,7 @@ pub const Core = struct {
                 } else {
                     // For the session, or for the whole link: every block each of them took note of
                     // so far, and each one a create is still waiting for the name of.
-                    self.unnamed += 1;
+                    self.unnamedNotice(session);
                     if (self.shell_upload) |op| {
                         if (noticeNames(session, op.session)) op.letGoAll(self.gpa);
                     }
