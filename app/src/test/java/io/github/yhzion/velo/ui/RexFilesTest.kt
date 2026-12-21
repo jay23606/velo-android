@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -298,13 +299,15 @@ class RexFilesTest {
         ShadowVeloCore.rexReply = { _, request -> if (request.contains("catalog")) catalog else reply }
         compose.setContent {
             val conn = rememberFakeConnection(state)
+            val audioContext = LocalContext.current.applicationContext
             VeloTheme {
                 onGlass = VeloTheme.colors.overlay.onGlass
                 disabled = VeloTheme.colors.overlay.disabled
                 insetPx = with(LocalDensity.current) { VeloTheme.space.s18.roundToPx() }
                 if (conn.connected && shown.value) {
                     val panel = remember(conn) { RexPanel(conn, "s", "Laptop") { active } }
-                    RexBlocks(panel, {}, {})
+                    val audio = remember(conn) { RexAudioRuns(conn, audioContext) }
+                    RexBlocks(panel, audio, {}, {})
                 }
             }
         }

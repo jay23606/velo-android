@@ -12,14 +12,16 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 - A pane keeps a program's larger pictures in memory (64 MiB per pane, up from 10 MB), so each new picture no longer evicts the earlier ones.
 
+## 2.54.0 - 2026-12-21
+
+### Changed
+
+- Rex Speaker keeps playing after you leave its page or switch to another session, while Velo stays on screen. Stop it from the command palette or on that page. The microphone still stops with the page.
+
 ### Fixed
 
 - With Tint with theme on in Light, minimized windows' capsules and other glass controls take the active look's tint instead of staying white.
-
-## 2.54.0 - 2026-12-21
-
-### Fixed
-
+- Rex Speaker keeps playing when another app briefly takes the sound, as a dictation app does. It waits and resumes instead of stopping.
 - A keyboard trackpad's two-finger swipe scrolls a pane again, instead of selecting its text.
 
 ## 2.53.0 - 2026-12-21

@@ -16573,6 +16573,38 @@ test "Core: a forward of a session that is shown no more keeps its block" {
     try testing.expectEqual(@as(usize, 0), queued(core, "session.detach"));
 }
 
+test "Core: selecting another session keeps a running speaker and ends the microphone and a page's run" {
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try bootstrapped(&recorder);
+    defer core.destroy();
+    // Three runs of this phone's book, as the app's starts leave them: a speaker, a microphone and a page's run.
+    const Blocks = @import("Blocks.zig");
+    const speaker = core.services.begin();
+    const mic = core.services.begin();
+    const page = core.services.begin();
+    try testing.expect(speaker != 0 and mic != 0 and page != 0);
+    var voice = Blocks.Run{
+        .core = core, .slot = &core.services.slots[0], .session = "session:a", .action = .speaker, .ready = true,
+        .link = core.services.link,
+    };
+    var input = Blocks.Run{
+        .core = core, .slot = &core.services.slots[1], .session = "session:a", .action = .microphone, .ready = true,
+        .link = core.services.link,
+    };
+    var browser = Blocks.Run{
+        .core = core, .slot = &core.services.slots[2], .session = "session:a", .action = .browser, .ready = true,
+        .link = core.services.link,
+    };
+    voice.slot.run = &voice;
+    input.slot.run = &input;
+    browser.slot.run = &browser;
+    core.selectSession("session:b");
+    try testing.expect(!core.services.slots[0].stop);
+    try testing.expect(core.services.slots[1].stop);
+    try testing.expect(core.services.slots[2].stop);
+}
+
 test "Core: the sweep closes the tunnel blocks this client left behind, and only those" {
     const Sweeper = struct {
         err: ?anyerror = null,

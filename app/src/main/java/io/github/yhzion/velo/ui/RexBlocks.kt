@@ -122,7 +122,7 @@ internal data class RexStatus(
     val connections: Int = 0, val refused: Int = 0,
 )
 
-private val blockJson = Json { ignoreUnknownKeys = true }
+internal val blockJson = Json { ignoreUnknownKeys = true }
 
 internal fun rexFailure(code: String?) = when (code) {
     "TargetChanged", "NotConnected" -> "The connection changed. Open Rex Blocks again."
@@ -141,10 +141,10 @@ internal fun rexFailure(code: String?) = when (code) {
 }
 
 /** The reasons a stream's worker gives that say more than the phone's own "stream ended": each names the remote. */
-private val remoteReasons = setOf("NotOwner", "Busy", "NoDevice", "NoSource", "Starting")
+internal val remoteReasons = setOf("NotOwner", "Busy", "NoDevice", "NoSource", "Starting")
 
 @Serializable
-private data class RexResult(val status: String? = null, val code: String? = null)
+internal data class RexResult(val status: String? = null, val code: String? = null)
 
 /** One running action. The UI observes changes, not audio samples or tickets. */
 internal class RexAction(private val panel: RexPanel) {
@@ -239,19 +239,20 @@ internal class RexAction(private val panel: RexPanel) {
     }
 }
 
-internal fun rexActionLifetime(keepOnPause: () -> Boolean, stop: () -> Unit) =
+internal fun rexActionLifetime(stop: () -> Unit) =
     LifecycleEventObserver { _, event ->
-        if (event == Lifecycle.Event.ON_STOP || (event == Lifecycle.Event.ON_PAUSE && !keepOnPause())) stop()
+        if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_PAUSE) stop()
     }
 
+// The actions of a dialog page end with the page and when Velo leaves the screen. A Rex speaker is no
+// page action: it lives in the connection's [RexAudioRuns] and outlasts the dialog that started it.
 @Composable
-internal fun rememberRexAction(panel: RexPanel, keepOnPause: () -> Boolean = { false }): RexAction {
+internal fun rememberRexAction(panel: RexPanel): RexAction {
     val action = remember(panel) { RexAction(panel) }
     DisposableEffect(action) { onDispose(action::dispose) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val keep = androidx.compose.runtime.rememberUpdatedState(keepOnPause)
     DisposableEffect(lifecycle, action) {
-        val observer = rexActionLifetime({ keep.value() }) { action.stop() }
+        val observer = rexActionLifetime { action.stop() }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -266,7 +267,7 @@ internal fun BlockNote(text: String) =
 private enum class Page { Blocks, Browser, Send, Receive, Guide, Listen, Audio }
 
 @Composable
-internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String) -> Unit) = key(panel) {
+internal fun RexBlocks(panel: RexPanel, audio: RexAudioRuns, onClose: () -> Unit, onForward: (String) -> Unit) = key(panel) {
     var page by remember { mutableStateOf(Page.Blocks) }
     var catalog by remember { mutableStateOf<RexCatalog?>(null) }
     val load = rememberRexAction(panel)
@@ -380,7 +381,7 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
             Page.Receive -> ReceivePanel(panel, back)
             Page.Guide -> GuidePanel(panel, back)
             Page.Listen -> ReversePanel(panel, back)
-            Page.Audio -> AudioPanel(panel, requireNotNull(options), back)
+            Page.Audio -> AudioPanel(panel, requireNotNull(options), audio, back)
         }
     }
 }

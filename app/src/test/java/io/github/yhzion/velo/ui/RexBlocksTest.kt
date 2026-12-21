@@ -92,7 +92,8 @@ class RexBlocksTest {
             VeloTheme {
                 if (conn.connected) {
                     val panel = remember(conn) { RexPanel(conn, "s", "Laptop") { active } }
-                    RexBlocks(panel, { closed++ }, { forwarded += it })
+                    val audio = remember(conn) { RexAudioRuns(conn, activity.applicationContext) }
+                    RexBlocks(panel, audio, { closed++ }, { forwarded += it })
                 }
             }
         }
@@ -126,14 +127,15 @@ class RexBlocksTest {
         compose.onNodeWithText("Start speaker").performScrollTo().performClick()
         // A server that offers no microphone takes nothing from this phone, so nobody is warned of what it may hear.
         compose.onAllNodesWithText("Anyone recording", substring = true).assertCountEquals(0)
-        compose.onNodeWithText("Audio plays only while this dialog is open.").assertExists()
+        compose.onNodeWithText("The speaker keeps playing after you leave this page. Stop it here or from the command palette.")
+            .assertExists()
         waitFor("server refused")
         assertEquals("s:{\"action\":\"speaker\"}", asks.last())
         assertEquals(emptyList<String>(), ShadowVeloCore.rexPcm)
     }
 
     @Test
-    fun aSpeakerStoppedWhileItConnectsReleasesItsWorkerAndReturningToAudioStartsNothing() {
+    fun aSpeakerStoppedWhileItConnectsReleasesItsWorkerAndLeavingThePageKeepsItRunning() {
         open("""{"speaker":true}""", hold = { _, request -> "\"action\":\"speaker\"" in request })
         // Speaker only and never ready: no device opens, so no PCM moves and nothing asks for the microphone.
         ShadowVeloCore.rexStatus = { _ -> """{"ready":false}""" }
@@ -171,17 +173,51 @@ class RexBlocksTest {
         quiet()
         assertEquals(2, ShadowVeloCore.rexRuns.size)
         startSpeaker(3)
+        // Leaving the page leaves the stream running: it belongs to the connection, not to the dialog.
         compose.onNodeWithText("Back").performClick()
-        waitFor("Rex Audio…")
-        released(3)
+        waitFor("Rex Blocks")
+        compose.waitForIdle()
+        assertEquals(1, ShadowVeloCore.rexRunning.size)
         compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        waitFor("Stop speaker")
+        compose.onNodeWithText("Stop all").assertIsEnabled()
+        compose.onNodeWithText("Stop speaker").performScrollTo().performClick()
+        released(3)
         waitFor("Start speaker")
-        compose.onNodeWithText("Rex Speaker → phone audio output").assertExists()
+        compose.onNodeWithText("Stopped.").assertExists()
         quiet()
         assertEquals(3, ShadowVeloCore.rexRuns.size)
         assertEquals(listOf("s:{\"action\":\"speaker\"}", "s:{\"action\":\"speaker\"}"), asks.drop(1))
         assertEquals(3, asks.size)
         assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun leavingThePageStopsTheMicrophoneAndKeepsTheSpeaker() {
+        open(
+            """{"microphone":true,"speaker":true}""",
+            hold = { _, request -> "\"action\":\"microphone\"" in request || "\"action\":\"speaker\"" in request },
+        )
+        // Never ready: no device opens, so nothing is recorded or played.
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":false}""" }
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        waitFor("Rex Audio…")
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        compose.onNodeWithText("Start microphone").performScrollTo().performClick()
+        waitFor("Connecting to Rex microphone…")
+        compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        waitFor("Connecting to Rex speaker…")
+        compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRunning.size == 2 }
+        // The page goes: the microphone stops with it, the speaker goes on.
+        compose.onNodeWithText("Back").performClick()
+        waitFor("Rex Blocks")
+        compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRunning.size == 1 }
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        waitFor("Stop speaker")
+        compose.onNodeWithText("Start microphone").assertIsEnabled()
+        compose.onNodeWithText("Stop speaker").performScrollTo().performClick()
+        compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRunning.isEmpty() }
+        assertEquals(3, ShadowVeloCore.rexRuns.size)
     }
 
     @Test
@@ -753,7 +789,8 @@ class RexBlocksTest {
         compose.onNodeWithText("Start microphone").assertIsNotEnabled()
         compose.onAllNodesWithText("Permission granted", substring = true).assertCountEquals(0)
         // Nothing is sent from this page, so the warning about what is sent is not made here.
-        compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("The speaker keeps playing after you leave this page", substring = true)
+            .assertCountEquals(0)
         assertSaidFirst(
             rexFailure("TargetChanged"), "Start microphone"
         )
@@ -761,7 +798,7 @@ class RexBlocksTest {
     }
 
     @Test
-    fun aSpeakerCutByAReplacedScopeCannotBeStartedAgainFromThisDialog() {
+    fun aSpeakerKeepsPlayingOnAScopeThatWentAndItsPageStopsItOnTheWord() {
         open("""{"speaker":true}""", hold = { _, request -> "\"action\":\"speaker\"" in request })
         // Speaker only and never ready: no device opens.
         ShadowVeloCore.rexStatus = { _ -> """{"ready":false}""" }
@@ -769,22 +806,28 @@ class RexBlocksTest {
         compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
         compose.onNodeWithText("Start speaker").performScrollTo().performClick()
         waitFor("Connecting to Rex speaker…")
-        // The speaker's run stays held over the scope going, as one whose worker is slow to return is: the
-        // action's own watch is the first to find the scope gone.
-        ShadowVeloCore.rexScopeEndsHeld = false
+        compose.waitUntil(5000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowVeloCore.rexRuns.size == 2
+        }
+        // Another session is shown: the dialog's scope is replaced, and the core keeps a running audio stream.
         ShadowVeloCore.rexScope = 20L
-        waitFor("connection changed")
-        compose.onNodeWithText("Start speaker").assertIsNotEnabled()
-        compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true).assertCountEquals(0)
-        assertSaidFirst(
-            rexFailure("TargetChanged"), "Start speaker"
-        )
-        compose.onNodeWithText("Back").performClick()
-        waitFor("Rex Blocks")
+        compose.waitForIdle()
+        compose.onNodeWithText("Stop speaker").assertIsEnabled()
+        assertEquals(1, ShadowVeloCore.rexRunning.size)
+        compose.onNodeWithText("Stop speaker").performScrollTo().performClick()
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
             ShadowVeloCore.rexRunning.isEmpty()
         }
+        waitFor("Start speaker")
+        // The replaced scope starts nothing more from this dialog, and says why first.
+        compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        waitFor("connection changed")
+        compose.onNodeWithText("Start speaker").assertIsNotEnabled()
+        compose.onAllNodesWithText("The speaker keeps playing after you leave this page", substring = true)
+            .assertCountEquals(0)
+        assertSaidFirst(rexFailure("TargetChanged"), "Start speaker")
         assertEquals(listOf("s:{\"action\":\"speaker\"}"), asks.drop(1))
     }
 
@@ -914,7 +957,7 @@ class RexBlocksTest {
     }
 
     @Test
-    fun aSpeakerTheCoreEndedOnAScopeThatWentMakesItsPageSaySo() {
+    fun aSpeakerTheRemoteTookOverSaysSoAndItsPageCanStartAgain() {
         open("""{"speaker":true}""", hold = { _, request -> "\"action\":\"speaker\"" in request })
         // Never ready: no device opens.
         ShadowVeloCore.rexStatus = { _ -> """{"ready":false}""" }
@@ -922,25 +965,16 @@ class RexBlocksTest {
         compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
         compose.onNodeWithText("Start speaker").performScrollTo().performClick()
         waitFor("Connecting to Rex speaker…")
-        // The core ends a run on its scope going, with no tap made. The speaker's watch looks every 60 ms of
-        // frames, so it may have found the scope gone itself by the time the page is drawn: what the page
-        // shows is the same.
-        compose.mainClock.autoAdvance = false
-        try {
-            ShadowVeloCore.rexScope = 20L
-            compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRunning.isEmpty() }
-            drawEnded(30) {
-                compose.onAllNodesWithText("Stop speaker").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
-            }
-            compose.onNodeWithText("Start speaker").assertIsNotEnabled()
-            compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true)
-                .assertCountEquals(0)
-            assertSaidFirst(rexFailure("TargetChanged"), "Stop all")
-        } finally {
-            compose.mainClock.autoAdvance = true
-        }
-        compose.onNodeWithText("Back").performClick()
-        waitFor("Rex Blocks")
+        compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRuns.size == 2 }
+        // The worker answers NotOwner by itself: another client took the block.
+        ShadowVeloCore.endRexHolds("""{"code":"NotOwner"}""")
+        waitFor("took control")
+        compose.waitForIdle()
+        compose.onNodeWithText("Stop speaker").assertDoesNotExist()
+        compose.onNodeWithText("Start speaker").assertIsEnabled()
+        compose.onAllNodesWithText("The speaker keeps playing after you leave this page", substring = true)
+            .assertCountEquals(1)
+        assertEquals(listOf("s:{\"action\":\"speaker\"}"), asks.drop(1))
     }
 
     /** The compose rule's host, where Android's answer to a permission question is delivered. */

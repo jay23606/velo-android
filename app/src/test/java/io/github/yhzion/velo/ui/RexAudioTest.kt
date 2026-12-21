@@ -19,29 +19,21 @@ class RexAudioTest {
     private fun rules() = RexAudioRules(stops::add)
 
     @Test
-    fun askingForMicAccessDoesNotCutOffPlaybackButLeavingStopsItEvenDuringThePrompt() {
+    fun aDialogActionsLifetimeEndsOnPauseAndStaysEnded() {
         val owner = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry.createUnsafe(this)
         }
-        var asking = false
-        val mic = rules()
-        val speaker = rules()
-        owner.lifecycle.addObserver(rexActionLifetime({ false }, mic::close))
-        owner.lifecycle.addObserver(rexActionLifetime({ asking }, speaker::close))
+        val first = rules()
+        val second = rules()
+        owner.lifecycle.addObserver(rexActionLifetime(first::close))
+        owner.lifecycle.addObserver(rexActionLifetime(second::close))
         owner.lifecycle.currentState = Lifecycle.State.RESUMED
-        asking = true
+        // A dialog over the page ends the page's actions on its pause, and coming back does not reopen them.
         owner.lifecycle.currentState = Lifecycle.State.STARTED
-        assertFalse(mic.running)
-        assertTrue(speaker.running)
-        owner.lifecycle.currentState = Lifecycle.State.CREATED
-        assertFalse(speaker.running)
-        asking = false
+        assertFalse(first.running)
+        assertFalse(second.running)
         owner.lifecycle.currentState = Lifecycle.State.RESUMED
-        assertFalse(mic.running || speaker.running)
-        val next = rules()
-        owner.lifecycle.addObserver(rexActionLifetime({ asking }, next::close))
-        owner.lifecycle.currentState = Lifecycle.State.STARTED
-        assertFalse(next.running)
+        assertFalse(first.running || second.running)
     }
 
     // --- consent: denial, revocation, late consent ---
@@ -151,28 +143,68 @@ class RexAudioTest {
         assertFalse(d.running)
     }
 
-    // --- audio focus: loss stops, gain never revives ---
+    // --- audio focus: a permanent loss stops, a transient one holds ---
 
     @Test
-    fun everyFocusLossEndsPlaybackAndAGainNeverRevivesIt() {
-        for (loss in listOf(-1, -2, -3)) { // LOSS, LOSS_TRANSIENT, LOSS_TRANSIENT_CAN_DUCK
-            val d = rules()
-            d.started(2)
-            assertTrue(d.focus(loss))
-            assertFalse(d.focus(1)) // AUDIOFOCUS_GAIN: a stopped stream never revives
-            assertFalse(d.running)
+    fun aPermanentFocusLossEndsPlaybackAndAGainNeverRevivesIt() {
+        val d = rules()
+        d.started(2)
+        assertTrue(d.focus(-1)) // AUDIOFOCUS_LOSS
+        assertFalse(d.focus(1)) // AUDIOFOCUS_GAIN: a stopped stream never revives
+        assertFalse(d.running)
+        assertEquals(listOf("Another app needs audio. Playback stopped."), stops)
+    }
+
+    @Test
+    fun aTransientFocusLossHoldsPlaybackUntilTheFocusReturns() {
+        val holds = CopyOnWriteArrayList<Boolean>()
+        val d = RexAudioRules(stops::add, holds::add)
+        d.started(2)
+        for (loss in listOf(-2, -3)) { // LOSS_TRANSIENT, LOSS_TRANSIENT_CAN_DUCK
+            assertFalse(d.focus(loss))
+            assertTrue(d.running and d.held)
+            assertFalse(d.focus(1))
+            assertFalse(d.held)
         }
-        assertEquals(3, stops.size)
-        assertTrue(stops.all { it == "Another app needs audio. Playback stopped." })
+        assertTrue(stops.isEmpty())
+        assertEquals(listOf(true, false, true, false), holds)
+        // A permanent loss while held ends the stream, as at any other time, and nothing more is said after it.
+        d.focus(-2)
+        assertTrue(d.focus(-1))
+        assertFalse(d.running)
+        assertFalse(d.focus(-2))
+        assertEquals(listOf(true, false, true, false, true), holds)
     }
 
     @Test
     fun aFocusGainWhileRunningChangesNothing() {
-        val d = rules()
+        val holds = CopyOnWriteArrayList<Boolean>()
+        val d = RexAudioRules(stops::add, holds::add)
         d.started(2)
         assertFalse(d.focus(1))
         assertTrue(d.running)
         assertTrue(stops.isEmpty())
+        assertTrue(holds.isEmpty())
+    }
+
+    // --- the screen: leaving it ends the streams, a dialog over the page does not ---
+
+    @Test
+    fun rexAudioEndsWhenVeloLeavesTheScreenAndNotWhenADialogComesOverThePage() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        var ended = 0
+        owner.lifecycle.addObserver(rexAudioLifetime { ended++ })
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        // A system dialog over the page pauses it: the streams go on, as they must while the microphone's permission is asked.
+        owner.lifecycle.currentState = Lifecycle.State.STARTED
+        assertEquals(0, ended)
+        // Velo leaves the screen: both streams end, and coming back starts none.
+        owner.lifecycle.currentState = Lifecycle.State.CREATED
+        assertEquals(1, ended)
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        assertEquals(1, ended)
     }
 
     // --- thread safety: the baseline is one-shot across the worker and main threads ---
