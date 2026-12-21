@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- A keyboard trackpad's two-finger swipe scrolls a pane again, instead of selecting its text.
+
 ## 2.53.0 - 2026-12-21
 
 ### Added
