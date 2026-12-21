@@ -175,6 +175,16 @@ pub const Book = struct {
         return false;
     }
 
+    /// The same with [own] left out of the waiting runs. A stream asks this before it has a block of
+    /// its own, and it is not keeping the listing's block by waiting for a name.
+    pub fn holdsApartFrom(self: *Book, own: *const Run, block: []const u8) bool {
+        for (&self.slots) |*s| if (s.run) |run| {
+            const waiting = run != own and run.block.len == 0;
+            if (waiting or eq(run.block, block)) return true;
+        };
+        return false;
+    }
+
     pub fn begin(self: *Book) u64 {
         for (&self.slots) |*s| if (s.token == 0) {
             self.serial += 1;
@@ -1072,11 +1082,11 @@ pub const Run = struct {
     }
 
     /// Of a block of this stream's flavor in the listing before the stream asks for one: its id when
-    /// no run of this phone holds it and the server does not name another client as its owner, which
-    /// makes it a block an earlier stream of this phone left behind. Null for any other.
+    /// no other run of this phone holds it and the server does not name another client as its owner,
+    /// which makes it a block an earlier stream of this phone left behind. Null for any other.
     fn leftBehind(self: *Run, b: Value) ?[]const u8 {
         const id = str(get(b, "block_id")) orelse return null;
-        if (id.len == 0 or self.core.services.holds(id)) return null;
+        if (id.len == 0 or self.core.services.holdsApartFrom(self, id)) return null;
         return if (ownerOf(b, "owner", self.core.client_id) == .other) null else id;
     }
 
@@ -1087,8 +1097,8 @@ pub const Run = struct {
         for (try self.blocks(a)) |b| {
             if (!eq(str(get(b, "flavor")), flavor)) continue;
             // Another client holds the service, or may since its owner cannot be read: busy. A block
-            // that is still this client's and that no run of this phone holds was left behind by an
-            // earlier stream, which ended without a word to close it on: the listing is that word.
+            // that is still this client's and that no other run of this phone holds was left behind by
+            // an earlier stream, which ended without a word to close it on: the listing is that word.
             const left = self.leftBehind(b) orelse return error.Busy;
             core.endServiceBlock(self.session, left);
         }
@@ -1317,12 +1327,13 @@ test "Rex Blocks: an audio block an earlier stream of this phone left behind is 
     defer arena.deinit();
     const a = arena.allocator();
     const flavor = prefix ++ "audio.microphone";
-    var book = Book{};
-    const id = book.begin();
-    const slot = book.find(id).?;
-    var run = Run{ .core = &core, .slot = slot, .session = "s", .action = .microphone, .ready = true, .link = book.link };
-    slot.run = &run;
-    // Still this client's, with no run of this phone holding it: left behind, and this run's to close.
+    // The stream that asks is a run of this phone's book, as it is when it asks, and has no block of
+    // its own yet: that alone does not keep the listing's block from being left behind.
+    const t = core.services.begin();
+    const s = core.services.find(t).?;
+    var run = Run{ .core = &core, .slot = s, .session = "s", .action = .microphone, .ready = true, .link = core.services.link };
+    s.run = &run;
+    // Still this client's, with no other run of this phone holding it: left behind, and this run's to close.
     for ([_][]const u8{
         "{\"block_id\":\"block:old\",\"flavor\":\"" ++ flavor ++ "\",\"owner\":\"client:a\"}",
         "{\"block_id\":\"block:old\",\"flavor\":\"" ++ flavor ++ "\"}",
@@ -1338,13 +1349,13 @@ test "Rex Blocks: an audio block an earlier stream of this phone left behind is 
         "{\"flavor\":\"" ++ flavor ++ "\",\"owner\":\"client:a\"}",
         "{\"block_id\":\"\",\"flavor\":\"" ++ flavor ++ "\"}",
     }) |text| try testing.expect(run.leftBehind(try std.json.parseFromSliceLeaky(Value, a, text, .{})) == null);
-    // A block a run of this phone holds is that run's to end, whoever the listing names as its owner.
-    // So is one that a run is still waiting to be named: it may be that one.
+    // A block another run of this phone holds is that run's to end, whoever the listing names as its
+    // owner. So is one that a run is still waiting to be named: it may be that one.
     const held = try std.json.parseFromSliceLeaky(Value, a, "{\"block_id\":\"block:old\",\"flavor\":\"" ++ flavor ++ "\",\"owner\":\"client:a\"}", .{});
-    const t = core.services.begin();
-    const s = core.services.find(t).?;
-    var other = Run{ .core = &core, .slot = s, .session = "s", .block = "block:old", .action = .guide, .ready = true, .link = core.services.link };
-    s.run = &other;
+    const u = core.services.begin();
+    const o = core.services.find(u).?;
+    var other = Run{ .core = &core, .slot = o, .session = "s", .block = "block:old", .action = .guide, .ready = true, .link = core.services.link };
+    o.run = &other;
     try testing.expect(run.leftBehind(held) == null);
     other.block = "";
     try testing.expect(run.leftBehind(held) == null);
@@ -2051,7 +2062,8 @@ test "Rex Blocks: a received archive is whole only where an archive stops, howev
     wide[125] = 0xff;
     try testing.expect(!Stream.go(&.{ &wide, &text, &empty, &empty }));
     // A hard link, a symbolic link and a directory hold no content, whatever a writer left in the
-    // size field. A size written after spaces reads the same.
+    // size field. Read as content, it would take the next entry with it, or the end of the archive.
+    // A size written after spaces reads the same.
     const kind = struct {
         fn of(comptime flag: u8, comptime size: usize) [512]u8 {
             var h = header.of(size);
@@ -2062,6 +2074,11 @@ test "Rex Blocks: a received archive is whole only where an archive stops, howev
     const links = [_][]const u8{ &header.of(13), &text, &kind.of('1', 13), &kind.of('2', 4096), &kind.of('5', 7), &empty, &empty };
     try testing.expect(Stream.go(&links));
     try testing.expect(Stream.crumb(&links));
+    inline for (.{ '1', '2', '3', '4', '5', '6' }) |flag| {
+        const ending_links = [_][]const u8{ &kind.of(flag, 4096), &empty, &empty };
+        try testing.expect(Stream.go(&ending_links));
+        try testing.expect(Stream.crumb(&ending_links));
+    }
     var spaced = header.of(0);
     @memcpy(spaced[124..136], "     15     ");
     var odd_text = text;
