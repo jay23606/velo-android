@@ -153,6 +153,27 @@ class HostStoreTest {
     }
 
     @Test
+    fun theMicrophoneAnswerIsKeptWithItsRemoteAndGoesWithIt() {
+        val prefs = FakePrefs()
+        val store = HostStore(prefs)
+        val w = store.saveRemote("workstation", workstation)!!
+        assertFalse(store.rexAudioMic(w.id))
+
+        store.saveRexAudioMic(w.id, true)
+
+        assertTrue(store.rexAudioMic(w.id))
+        // It is what a restarted app reads.
+        assertTrue(HostStore(prefs).rexAudioMic(w.id))
+        // An unknown remote changes nothing.
+        store.saveRexAudioMic("remote:gone", true)
+        assertFalse(store.rexAudioMic("remote:gone"))
+
+        store.removeRemote(w.id)
+
+        assertFalse(prefs.contains("rexAudioMic:" + w.id))
+    }
+
+    @Test
     fun saveRefusesAUrlAlreadySavedHoweverItIsSpelled() {
         val store = HostStore(FakePrefs())
         val first = store.saveRemote("workstation", workstation)

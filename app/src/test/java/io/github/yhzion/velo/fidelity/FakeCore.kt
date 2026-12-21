@@ -178,6 +178,24 @@ class ShadowVeloCore {
             rexHolds.values.forEach { it.countDown() }
         }
 
+        /** Whether the run of [token] is held open, as it is once its worker has entered `runBlock`: a test ends it only then. */
+        fun holds(token: Long): Boolean = rexHolds.containsKey(token)
+
+        /** Whether no rex worker is reserved or running: a test lets them finish before it resets the stand-ins. */
+        fun settled(): Boolean = rexReserved.isEmpty() && rexRunning.isEmpty()
+
+        /** Makes the next rex block token [token]: a new core after a reconnect counts its tokens from the start again. */
+        fun nextToken(): Long = rexNextToken.get()
+
+        /**
+         * Makes the stand-in count tokens again from [token], as a new core after a reconnect does. A token it hands
+         * out again was never stopped in that core, so the old stop is forgotten with it.
+         */
+        fun reuseToken(token: Long) {
+            rexNextToken.set(token)
+            rexStopped.removeAll { it >= token }
+        }
+
         @JvmStatic
         @Implementation
         fun blockScope(core: Long, session: String, expected: Long): Long = when {

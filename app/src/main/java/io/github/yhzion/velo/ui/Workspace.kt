@@ -10,6 +10,7 @@ import io.github.yhzion.velo.notYetRows
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import android.Manifest
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,10 +19,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Text
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -344,6 +349,7 @@ internal fun Workspace(
     // of the remote or a mail link asks first too (#791). The file dialogs are questions as well: a request that comes
     // while the question before an app package or a download's dialog waits is answered `busy` (#791).
     val callbackScreen by rememberUpdatedState(!settingsOpen && !palette && confirm == null && composer == null && shellUpload == null && !overview.isOpen)
+    val blocksOpen by rememberUpdatedState(blocks != null)
     val urlOpens = remember(conn) {
         UrlOpens(question = { linkQuestionOnScreen(linkQuestion, forwardPort) }, ask = { linkQuestion = it },
             files = RexFileOpener { block, path, why, done -> files.open(conn, block, path, why = why, done = done) },
@@ -375,6 +381,62 @@ internal fun Workspace(
     // The remote went away under a request's question: the server answered for it, and nothing can be forwarded.
     val urlLinked = conn.connected
     LaunchedEffect(urlLinked) { if (!urlLinked) urlOpens.linkLost(conn.urlOpenLink) }
+    // Rex audio without Rex Blocks (#1276): while this workspace is on screen, the remote's Rex Microphone and
+    // Rex Speaker are served by this phone. The speaker plays when a program plays; the microphone asks once per
+    // remote before it sends, through the link question above and only while no dialog covers the workspace.
+    val rexAudioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        rexAudio.auto.onRecordPermission(granted)
+    }
+    val rexAudioHandler = remember(rexAudio) { Handler(Looper.getMainLooper()) }
+    val rexAudioTick = remember(rexAudio, rexAudioHandler) {
+        object : Runnable {
+            override fun run() {
+                rexAudio.auto.sync(
+                    makePanel = {
+                        val id = conn.steady.session
+                        if (id == null || !conn.connected) null
+                        else RexPanel(conn, id, app.activeRemote?.label?.ifEmpty { null } ?: "Remote") {
+                            workspaceLive && app.active === conn && app.removed == null
+                        }.takeIf { it.usable() }
+                    },
+                    session = conn.steady.session,
+                    shown = workspaceLive && app.active === conn && app.removed == null,
+                    active = workspaceLive && app.active === conn && app.removed == null && app.resumedActivities > 0 &&
+                        (conn.steady.controlApiRevision ?: 0L) >= AUDIO_API_REVISION,
+                    canAsk = callbackScreen && !blocksOpen && forwardPort == null && files.question == null && files.download?.shown != true,
+                    question = linkQuestion,
+                    ask = { linkQuestion = it },
+                    remote = app.activeRemote?.label?.ifEmpty { null } ?: "the remote",
+                    canRecord = rexAudioContext.canRecord(),
+                    requestRecord = { rexAudioPermission.launch(android.Manifest.permission.RECORD_AUDIO) },
+                    notice = { conn.error = it },
+                )
+                // Off screen the service rests. Velo leaving the screen ended the streams, and its return starts this again.
+                if (app.resumedActivities > 0) rexAudioHandler.postDelayed(this, 150)
+            }
+        }
+    }
+    // The service rests while Velo is off screen and starts again whenever the activity resumes: its streams ended
+    // with ON_STOP, so without that start the remote's devices would stay unserved until the workspace was left.
+    fun startRexAudioTick() {
+        rexAudioHandler.removeCallbacks(rexAudioTick)
+        rexAudioHandler.post(rexAudioTick)
+    }
+    DisposableEffect(rexAudioTick, rexAudioOwner, state.session) {
+        val resume = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                // A device another client held is asked for again, now that the person is back.
+                rexAudio.auto.resumed()
+                startRexAudioTick()
+            }
+        }
+        rexAudioOwner.lifecycle.addObserver(resume)
+        startRexAudioTick()
+        onDispose {
+            rexAudioOwner.lifecycle.removeObserver(resume)
+            rexAudioHandler.removeCallbacks(rexAudioTick)
+        }
+    }
     // Whether the home screen app pins shortcuts (#545). The default home screen app changes only while Velo is in the
     // background, so it is asked again each time Velo comes back: the menus never offer what the new one refuses.
     var homeScreen by remember(fileContext) { mutableStateOf(HomeShortcuts.supported(fileContext)) }

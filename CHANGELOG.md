@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Added
+
+- Programs on the remote can use this phone as Rex Microphone and Rex Speaker without opening Rex Blocks. The speaker plays from its first sound. The microphone asks once, until you stop it by hand.
+
 ## 2.55.0 - 2026-12-22
 
 ### Added
