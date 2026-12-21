@@ -59,6 +59,7 @@ class RexAudioAutoPageTest {
     private lateinit var runs: RexAudioRuns
     private lateinit var panel: RexPanel
     private var question: LinkQuestion? = null
+    private lateinit var permission: AndroidPermission
 
     /** The phone's audio devices: they only count what was asked of them. */
     private class Phone : RexAudioOutputFactory {
@@ -82,11 +83,15 @@ class RexAudioAutoPageTest {
     private class AndroidPermission(private val granted: () -> Boolean) : ActivityResultRegistryOwner {
         private val main = Handler(Looper.getMainLooper())
 
+        /** How many times the page asked Android for the permission. */
+        var asked = 0
+
         override val activityResultRegistry: ActivityResultRegistry = object : ActivityResultRegistry() {
             override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
                 check(contract is ActivityResultContracts.RequestPermission && input == Manifest.permission.RECORD_AUDIO) {
                     "The page asked for $input through $contract"
                 }
+                asked++
                 // Android answers a moment after it was asked, never inside the request itself.
                 main.post {
                     val answer = Intent().putExtra(
@@ -154,7 +159,8 @@ class RexAudioAutoPageTest {
     /** The workspace's clock moves [millis] forward, running what falls due as it goes. */
     private fun pass(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
-    private fun showPage(android: ActivityResultRegistryOwner) {
+    private fun showPage(android: AndroidPermission) {
+        permission = android
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides android) {
                 VeloTheme { AudioPanel(panel, RexCatalog(microphone = true, speaker = true), runs) {} }
@@ -233,6 +239,7 @@ class RexAudioAutoPageTest {
         compose.onNodeWithText("Send microphone").performClick()
         compose.waitForIdle()
 
+        assertEquals(1, permission.asked)
         assertTrue(runs.microphone.autoForce && runs.microphone.autoAllowed)
         pass(150)
         assertEquals(1, phone.microphones)
@@ -262,6 +269,27 @@ class RexAudioAutoPageTest {
     }
 
     @Test
+    fun sendMicrophoneOnThePageSendsAtOnceWhenAndroidAlreadySaidYes() {
+        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
+        val phone = Phone()
+        runs = RexAudioRuns(conn, context, phone)
+        shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        sync()
+        pass(150)
+        // This test's phone has the microphone permission already, so Android is not asked.
+        showPage(AndroidPermission { true })
+
+        compose.onNodeWithText("Send microphone").performClick()
+        compose.waitForIdle()
+
+        assertEquals(0, permission.asked)
+        assertTrue(runs.microphone.autoForce && runs.microphone.autoAllowed)
+        pass(150)
+        assertEquals(1, phone.microphones)
+        assertFalse(conn.rexAudioMicAllowed())
+    }
+
+    @Test
     fun startingTheMicrophoneByHandOnThePageStartsAStreamThatIsNotAutomatic() {
         runs = RexAudioRuns(conn, context, Phone())
         sync()
@@ -274,6 +302,8 @@ class RexAudioAutoPageTest {
         // nothing starts until the person taps again, and then a stream of their own starts.
         compose.onNodeWithText("Start microphone").performClick()
         compose.waitForIdle()
+        // The tap asked Android once and opened nothing.
+        assertEquals(1, permission.asked)
         assertFalse(runs.microphone.running)
 
         // Android has granted the permission by now, as the stand-in said it would.
@@ -281,6 +311,7 @@ class RexAudioAutoPageTest {
         compose.onNodeWithText("Start microphone").performClick()
         compose.waitForIdle()
 
+        assertEquals(1, permission.asked)
         assertTrue(runs.microphone.running && !runs.microphone.automatic)
     }
 

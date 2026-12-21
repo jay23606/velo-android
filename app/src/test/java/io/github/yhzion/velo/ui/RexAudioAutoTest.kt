@@ -871,6 +871,7 @@ class RexAudioAutoTest {
         // A microphone started by hand says nothing about the answer when it is stopped.
         runs.microphone.start(panel)
         runs.manualStarted(capture = true)
+        await("the microphone started by hand to open") { runs.microphone.running }
         runs.stopMicrophoneByUser()
         awaitStopped(runs.microphone)
         assertTrue(conn.rexAudioMicAllowed())
@@ -1002,6 +1003,28 @@ class RexAudioAutoTest {
         // that Velo serves the speaker again on return.
         sync()
         assertEquals(listOf(notices.first(), notices.first()), notices)
+    }
+
+    @Test
+    fun aMicrophoneAnotherClientTookIsToldOfOnce() {
+        ShadowVeloCore.rexHold = { _, request -> request.contains("\"action\":\"speaker\"") }
+        ShadowVeloCore.rexReply = { _, request ->
+            if (request.contains("\"action\":\"microphone\"")) """{"code":"NotOwner"}""" else null
+        }
+
+        sync()
+        awaitStopped(runs.microphone)
+        sync()
+        assertFalse(runs.microphone.running)
+        assertEquals(
+            listOf("Another device took over Rex Microphone on Laptop. Velo serves it again when you come back or switch session."),
+            notices,
+        )
+        // However long passes in this session, the block is neither taken back nor told of again.
+        pass(30_000)
+        sync()
+        assertFalse(runs.microphone.running)
+        assertEquals(1, notices.size)
     }
 
     @Test
