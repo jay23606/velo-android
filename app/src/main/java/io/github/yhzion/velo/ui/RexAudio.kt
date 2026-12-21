@@ -336,9 +336,6 @@ internal class RexAudioAuto(
     private var micEnds = 0
     private var lastMicDevice: String? = null
 
-    /** Whether the person was already told that another client holds each device, since a stream last reached this phone. */
-    private var speakerTold = false
-    private var micTold = false
     private var session: String? = null
     private var notify: ((String) -> Unit)? = null
 
@@ -363,11 +360,9 @@ internal class RexAudioAuto(
         if (capture) {
             micDenied = false
             micRetry.release()
-            micTold = false
             pendingRecord = false
         } else {
             speakerRetry.release()
-            speakerTold = false
         }
     }
 
@@ -436,8 +431,6 @@ internal class RexAudioAuto(
     fun resumed() {
         speakerRetry.resumed()
         micRetry.resumed()
-        speakerTold = false
-        micTold = false
         speakerEnds = runs.speaker.ends
         micEnds = runs.microphone.ends
     }
@@ -478,15 +471,9 @@ internal class RexAudioAuto(
 
         val speaker = runs.speaker
         if (speaker.running && speaker.automatic && speaker.autoSession != session) speaker.stopInternal()
-        if (speaker.running && speaker.status.ready) {
-            speakerRetry.reached()
-            speakerTold = false
-        }
+        if (speaker.running && speaker.status.ready) speakerRetry.reached()
         speakerEnds = readEnd(speaker, speakerEnds) { code ->
-            if (speakerRetry.ended(code, time) && !speakerTold) {
-                speakerTold = true
-                notice(heldByAnother("Rex Speaker", remote, code))
-            }
+            if (speakerRetry.ended(code, time)) notice(heldByAnother("Rex Speaker", remote, code))
         }
         if (!speaker.running && speakerRetry.mayOpen(time)) speaker.startAuto(panel, allowed = false)
 
@@ -494,15 +481,9 @@ internal class RexAudioAuto(
         if (mic.running && mic.automatic && mic.autoSession != session) mic.stopInternal()
         // The stream the page spoke for ended: its word ended with it, whatever token the next one carries.
         if (!mic.running) pageFor = 0L
-        if (mic.running && mic.status.ready) {
-            micRetry.reached()
-            micTold = false
-        }
+        if (mic.running && mic.status.ready) micRetry.reached()
         micEnds = readEnd(mic, micEnds) { code ->
-            if (micRetry.ended(code, time) && !micTold) {
-                micTold = true
-                notice(heldByAnother("Rex Microphone", remote, code))
-            }
+            if (micRetry.ended(code, time)) notice(heldByAnother("Rex Microphone", remote, code))
         }
         if (mic.running && mic.automatic) {
             val allowed = micAnswered || mic.token == pageFor
@@ -581,8 +562,6 @@ internal class RexAudioAuto(
         speakerRetry.sessionChanged()
         micRetry.sessionChanged()
         lastMicDevice = null
-        speakerTold = false
-        micTold = false
         pendingRecord = false
         runs.microphone.stopIfAuto()
         runs.speaker.stopIfAuto()
