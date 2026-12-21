@@ -640,7 +640,7 @@ class RexBlocksTest {
             compose.onNodeWithText(rexFailure("TargetChanged")).getBoundsInRoot().bottom <=
                     compose.onNodeWithTag("browser-path-input", useUnmergedTree = true).getBoundsInRoot().top
         )
-        compose.onAllNodesWithText("Use the arrow keys and Enter to browse. Rex sets the grid size.")
+        compose.onAllNodesWithText("Browse with the arrow keys and Enter. Enter is on the keyboard, which the Keyboard button opens.")
             .assertCountEquals(0)
         assertEquals(1, asks.size)
     }

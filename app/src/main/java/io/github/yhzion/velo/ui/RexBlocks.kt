@@ -395,7 +395,7 @@ private fun BrowserPanel(panel: RexPanel, back: () -> Unit, close: () -> Unit) {
             tagPrefix = "browser-path"
         )
         // The help says what to do. A page whose scope was replaced has nothing left to do on it.
-        if (!replaced) BlockNote(action.message ?: "Use the arrow keys and Enter to browse. Rex sets the grid size.")
+        if (!replaced) BlockNote(action.message ?: "Browse with the arrow keys and Enter. Enter is on the keyboard, which the Keyboard button opens.")
     }
 }
 
