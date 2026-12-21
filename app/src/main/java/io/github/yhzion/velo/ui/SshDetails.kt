@@ -714,7 +714,7 @@ private fun SshDetails(app: AppController, remote: Remote, attempt: SshDetailsRe
 
     /** What the phone keeps now, read off the main thread; null when it cannot be read (the rows stay as they were). The host key is [host]'s; the rest the remote's own. */
     val keptOf = LocalSshKeptReader.current ?: app::sshKept
-    suspend fun readKept(host: String): KeptRead? = withContext(Dispatchers.IO) {
+    suspend fun readKept(host: String): KeptRead? = offMain(Dispatchers.IO) {
         try {
             val own = keptOf(remote.url)
             val key = if (host == remote.url) own else keptOf(host)
