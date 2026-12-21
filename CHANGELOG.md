@@ -8,6 +8,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 - Tap an image a program drew (omp, Codex, Claude Code) to open a viewer: pinch or double-tap to zoom, drag to pan, swipe between the pane's images. A long press or right-click offers View image.
 
+### Changed
+
+- A pane keeps a program's larger pictures in memory (64 MiB per pane, up from 10 MB), so each new picture no longer evicts the earlier ones.
+
 ### Fixed
 
 - With Tint with theme on in Light, minimized windows' capsules and other glass controls take the active look's tint instead of staying white.

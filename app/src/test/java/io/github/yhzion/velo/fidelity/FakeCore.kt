@@ -274,14 +274,14 @@ class ShadowVeloCore {
          */
         @Volatile var imageList: String? = null
         @Volatile var imageAt: ((String, Float, Float) -> String?)? = null
-        @Volatile var imagePixels: ((Int) -> ByteArray?)? = null
+        @Volatile var imagePixels: ((Long) -> ByteArray?)? = null
 
         /** The side asked of each `paneImagePixels`, in px, since a test last cleared it. */
         val imageSides = CopyOnWriteArrayList<Int>()
 
         @JvmStatic @Implementation fun paneImageList(core: Long, block: String): String? = imageList
         @JvmStatic @Implementation fun paneImageAt(core: Long, block: String, x: Float, y: Float): String? = imageAt?.invoke(block, x, y)
-        @JvmStatic @Implementation fun paneImagePixels(core: Long, block: String, id: Int, generation: Long, maxSide: Int): ByteArray? {
+        @JvmStatic @Implementation fun paneImagePixels(core: Long, block: String, id: Long, generation: Long, maxSide: Int): ByteArray? {
             imageSides += maxSide
             return imagePixels?.invoke(id)
         }

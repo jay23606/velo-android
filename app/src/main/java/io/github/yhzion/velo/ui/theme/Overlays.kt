@@ -124,6 +124,9 @@ internal fun OverlayHost(
     dims: Boolean = true,
     /** Paint behind Android 11's transient buttons when this window can put bright content at the screen edge. */
     shadeHiddenButtonBar: Boolean = false,
+    /** An opaque color the whole window takes under [content] in place of the scrim: for an overlay that stands in for
+     * the page, as the image viewer does. */
+    backdrop: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     // Counted among the overlays open over what provides a count, while it is open: the settings defer a link then (#918).
@@ -133,7 +136,7 @@ internal fun OverlayHost(
             onDispose { count.open-- }
         }
     }
-    val scrim = if (dims) VeloTheme.colors.scrim else Color.Transparent
+    val scrim = backdrop ?: if (dims) VeloTheme.colors.scrim else Color.Transparent
     val layer = LocalOverlayLayer.current
     if (layer != null) {
         val body by rememberUpdatedState<@Composable () -> Unit> { OverlayScrim(onDismissRequest, closesOnTapOutside, scrimTag, scrim, content) }

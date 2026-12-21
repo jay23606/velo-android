@@ -17,8 +17,11 @@ class TerminalImagesTest {
 
     @Test
     fun theImageUnderATapIsReadFromTheCoresJson() {
-        assertEquals(TerminalImage(7, 2), TerminalImage.parse("""{"id":7,"generation":2}"""))
-        assertEquals(TerminalImage(2147483647, 18), TerminalImage.parse("""{"id":2147483647,"generation":18}"""))
+        assertEquals(TerminalImage(7L, 2), TerminalImage.parse("""{"id":7,"generation":2}"""))
+        assertEquals(TerminalImage(2147483647L, 18), TerminalImage.parse("""{"id":2147483647,"generation":18}"""))
+        // The terminal numbers an image the program gave no id of its own (chafa, timg) from 2147483647 up: past an Int.
+        assertEquals(TerminalImage(2147483650L, 9), TerminalImage.parse("""{"id":2147483650,"generation":9}"""))
+        assertEquals(TerminalImage(4294967295L, 1), TerminalImage.parse("""{"id":4294967295,"generation":1}"""))
         assertNull(TerminalImage.parse(null))
         assertNull(TerminalImage.parse(""))
         assertNull(TerminalImage.parse("not json"))
@@ -30,17 +33,17 @@ class TerminalImagesTest {
             """{"generation":9,"images":[
             {"id":7,"generation":1,"w":64,"h":32,"row":2,"later":true},
             {"id":11,"generation":5,"w":64,"h":40,"row":6},
-            {"id":9,"generation":3,"w":100,"h":40,"row":7}]}"""
+            {"id":2147483650,"generation":3,"w":100,"h":40,"row":7}]}"""
         )
         assertEquals(9L, list.generation)
-        assertEquals(listOf(7, 11, 9), list.images.map { it.id })
+        assertEquals(listOf(7L, 11L, 2147483650L), list.images.map { it.id })
         assertEquals(64 to 32, list.images[0].w to list.images[0].h)
         assertEquals(2L, list.images[0].row)
-        assertEquals(TerminalImage(11, 5), list.images[1].image)
-        assertEquals(2, list.indexOf(TerminalImage(9, 3)))
-        // Another generation is another image.
-        assertEquals(-1, list.indexOf(TerminalImage(9, 4)))
-        assertEquals(-1, list.indexOf(TerminalImage(10, 3)))
+        assertEquals(TerminalImage(11L, 5), list.images[1].image)
+        assertEquals(2, list.indexOf(TerminalImage(2147483650L, 3)))
+        // Another generation is another image, and so is another id.
+        assertEquals(-1, list.indexOf(TerminalImage(2147483650L, 4)))
+        assertEquals(-1, list.indexOf(TerminalImage(2147483651L, 3)))
     }
 
     @Test
@@ -48,10 +51,20 @@ class TerminalImagesTest {
         assertSame(TerminalImageList.Empty, TerminalImageList.parse(null))
         assertSame(TerminalImageList.Empty, TerminalImageList.parse(""))
         assertSame(TerminalImageList.Empty, TerminalImageList.parse("{"))
-        assertSame(TerminalImageList.Empty, TerminalImageList.parse("""{"images":"none"}"""))
-        assertEquals(-1, TerminalImageList.Empty.indexOf(TerminalImage(1, 1)))
+        assertSame(
+            TerminalImageList.Empty, TerminalImageList.parse(
+                """
+    { "images":"none" }"""
+            )
+        )
+        assertEquals(-1, TerminalImageList.Empty.indexOf(TerminalImage(1L, 1)))
         // A list that says no more than its images.
-        assertEquals(0L, TerminalImageList.parse("""{"images":[]}""").generation)
+        assertEquals(
+            0L, TerminalImageList.parse(
+                """
+    { "images":[] }"""
+            ).generation
+        )
     }
 
     @Test

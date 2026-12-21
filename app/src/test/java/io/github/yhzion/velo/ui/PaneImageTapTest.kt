@@ -293,7 +293,7 @@ class ShadowImageCore {
         @JvmStatic @Implementation fun paneImageAt(core: Long, block: String, x: Float, y: Float): String? = if (over(x, y)) IMAGE else null
         @JvmStatic @Implementation fun paneImageList(core: Long, block: String): String = LIST
         /** A 4 × 3 image for any image asked for: the width and the height, then 48 bytes. */
-        @JvmStatic @Implementation fun paneImagePixels(core: Long, block: String, id: Int, generation: Long, maxSide: Int): ByteArray =
+        @JvmStatic @Implementation fun paneImagePixels(core: Long, block: String, id: Long, generation: Long, maxSide: Int): ByteArray =
             ByteBuffer.allocate(8 + 48).order(ByteOrder.LITTLE_ENDIAN).putInt(4).putInt(3).put((id % 251).toByte()).array()
     }
 }

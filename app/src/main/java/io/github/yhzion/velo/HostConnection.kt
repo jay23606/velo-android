@@ -943,7 +943,7 @@ open class HostConnection(
      * One image of the pane [block] as the core makes it for the viewer ([VeloCore.paneImagePixels]), or null when the terminal's
      * storage no longer holds it. Blocking, and a large copy: ask off the main thread.
      */
-    fun imagePixels(block: String, id: Int, generation: Long, maxSide: Int): ByteArray? =
+    fun imagePixels(block: String, id: Long, generation: Long, maxSide: Int): ByteArray? =
         if (destroyed) null else VeloCore.paneImagePixels(core, block, id, generation, maxSide)
 
     /**

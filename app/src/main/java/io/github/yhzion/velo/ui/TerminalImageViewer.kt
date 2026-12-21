@@ -70,12 +70,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.ui.theme.VeloSurface
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import io.github.yhzion.velo.ui.theme.SurfaceColors
+import io.github.yhzion.velo.ui.theme.OverlayHost
 import io.github.yhzion.velo.ui.theme.glass
 import io.github.yhzion.velo.ui.theme.rounded
 import kotlinx.coroutines.CoroutineDispatcher
@@ -97,15 +96,22 @@ internal class TerminalImageViewerState(
 ) {
     var entries by mutableStateOf<List<TerminalImageEntry>>(emptyList())
         private set
+
     /** The entry shown; -1 before the list was read. */
     var index by mutableStateOf(-1)
         private set
+
     /** True once the list was read and holds the image the viewer opened on. */
     var opened by mutableStateOf(false)
         private set
+
     /** The image shown, whole; null until its pixels come and while another loads. */
     var bitmap by mutableStateOf<Bitmap?>(null)
         private set
+
+    /** The image [bitmap] holds, if any. */
+    private var shown: TerminalImage? = null
+
     /** The filmstrip's thumbnails, by image. */
     val thumbs = mutableStateMapOf<TerminalImage, Bitmap>()
 
@@ -113,27 +119,37 @@ internal class TerminalImageViewerState(
     val hasPrevious: Boolean get() = index > 0
     val hasNext: Boolean get() = index < entries.lastIndex
 
-    /** Reads the list and stands on [image]; false when the pane's images no longer hold it, so there is nothing to show. */
+    /**
+     * Reads the list and stands on [image], with its pixels: false when the pane's images no longer hold it or its
+     * pixels are gone, so there is nothing to show.
+     */
     suspend fun open(image: TerminalImage): Boolean {
         val read = withContext(io) { list() } ?: return false
         val at = read.indexOf(image)
         if (at < 0) return false
+        val first = withContext(io) { TerminalImagePixels.parse(pixels(image, ImageViewerMath.MAX_SIDE_PX))?.bitmap() }
+            ?: return false
         entries = read.images
         index = at
+        bitmap = first
+        shown = image
         opened = true
         return true
     }
 
     /**
-     * Shows the current entry's pixels. An image the terminal no longer holds leaves the list and its neighbour shows;
-     * false when nothing is left to show.
+     * Shows the current entry's pixels, unless they are the ones shown. An image the terminal no longer holds leaves
+     * the list and its neighbour shows; false when nothing is left to show.
      */
     suspend fun show(): Boolean {
         val entry = current ?: return false
+        if (bitmap != null && shown == entry.image) return true
         bitmap = null
-        val made = withContext(io) { TerminalImagePixels.parse(pixels(entry.image, ImageViewerMath.MAX_SIDE_PX))?.bitmap() }
+        val made =
+            withContext(io) { TerminalImagePixels.parse(pixels(entry.image, ImageViewerMath.MAX_SIDE_PX))?.bitmap() }
         if (made != null) {
             bitmap = made
+            shown = entry.image
             return true
         }
         entries = entries.filterIndexed { at, _ -> at != index }
@@ -146,7 +162,9 @@ internal class TerminalImageViewerState(
     suspend fun thumbnails() {
         for (entry in entries) {
             if (entry.image in thumbs) continue
-            val thumb = withContext(io) { TerminalImagePixels.parse(pixels(entry.image, ImageViewerMath.THUMB_SIDE_PX))?.bitmap() } ?: continue
+            val thumb = withContext(io) {
+                TerminalImagePixels.parse(pixels(entry.image, ImageViewerMath.THUMB_SIDE_PX))?.bitmap()
+            } ?: continue
             thumbs[entry.image] = thumb
         }
     }
@@ -154,6 +172,7 @@ internal class TerminalImageViewerState(
     fun moveTo(at: Int): Boolean {
         if (at !in entries.indices) return false
         index = at
+        bitmap = null
         return true
     }
 
@@ -164,16 +183,18 @@ internal class TerminalImageViewerState(
     fun clear() {
         thumbs.clear()
         bitmap = null
+        shown = null
     }
 }
 
 /**
  * The viewer over a pane, for the [image] a tap opened ([PaneSurfaceView.onImage]): the image fitted to the screen, with
  * the pane's other images as a filmstrip under it (#1274, docs/superpowers/specs/2026-12-21-terminal-image-viewer-design.md).
- * A pinch zooms to where one pixel of the image is one of the screen, a double tap toggles between that and the fit
- * size, and a finger pans a zoomed image. At the fit size a sideways swipe shows the previous or the next image and a
- * swipe down closes, as do Back and the close button. The pane's terminal is left as it was. Closes at once when the
- * terminal no longer holds [image].
+ * A pinch, a double tap or the keyboard's + and - zoom to where one pixel of the image is one of the screen, and a
+ * finger pans a zoomed image. At the fit size a sideways swipe shows the previous or the next image and a swipe down
+ * closes, as do Back, Escape and the close button. The pane's terminal is left as it was. It is one of the app's
+ * overlay windows ([OverlayHost]), black from edge to edge. Closes at once when the terminal no longer holds [image]
+ * or its pixels.
  */
 @Composable
 internal fun TerminalImageViewer(conn: HostConnection, block: String, image: TerminalImage, onClose: () -> Unit) {
@@ -187,7 +208,7 @@ internal fun TerminalImageViewer(conn: HostConnection, block: String, image: Ter
     LaunchedEffect(state) { if (!state.open(image)) onClose() }
     LaunchedEffect(state.opened, state.index) { if (state.opened && !state.show()) onClose() }
     LaunchedEffect(state.opened, state.entries) { if (state.opened) state.thumbnails() }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    OverlayHost(onDismissRequest = onClose, closesOnTapOutside = false, backdrop = Color.Black) {
         VeloSurface(VeloTheme.colors.overlay) { ImageViewerScreen(state, onClose) }
     }
 }
@@ -203,23 +224,19 @@ private fun ImageViewerScreen(state: TerminalImageViewerState, onClose: () -> Un
     var pan by remember(entry) { mutableStateOf(Offset.Zero) }
     // How far a finger dragged a fitted image, which springs back or changes the image.
     var pull by remember(entry) { mutableStateOf(Offset.Zero) }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).focusRequester(focus).focusable()
-        .onKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown || entry == null) false else when (event.key) {
-                Key.DirectionLeft -> state.moveToPrevious()
-                Key.DirectionRight -> state.moveToNext()
-                else -> false
-            }
-        }.testTag("image-viewer")) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthDp = constraints.maxWidth / density
         val heightDp = constraints.maxHeight / density
         val viewportDp = heightDp - ImageViewerMath.TOP_BAR_DP - ImageViewerMath.FILMSTRIP_DP
         val fit = ImageViewerMath.fitScale(widthDp, viewportDp, entry?.w ?: 0, entry?.h ?: 0)
         val most = ImageViewerMath.maxZoom(fit, density)
-        // Zoom and pan in px of the surface; at the fit size the image is centred and still.
+
+        // Zoom and pan in px of the surface; at the fit size the image is centred and still. A zoom that comes back
+        // within a hair of the fit size is the fit size: steps of a quarter do not land on it exactly.
         fun place(at: Float, x: Float, y: Float) {
             zoom = at.coerceIn(1f, most)
-            if (zoom <= 1f || entry == null) {
+            if (zoom < ImageViewerMath.AT_FIT || entry == null) {
+                zoom = 1f
                 pan = Offset.Zero
                 return
             }
@@ -229,105 +246,215 @@ private fun ImageViewerScreen(state: TerminalImageViewerState, onClose: () -> Un
             pan = Offset(cx, cy)
         }
 
-        // The top bar: where in the list the image is, how far it is zoomed, and the way out.
-        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().height(ImageViewerMath.TOP_BAR_DP.dp).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            val count = state.entries.size
-            Text("${state.index + 1} / $count", Modifier.padding(start = 12.dp).testTag("image-position")
-                .semantics { contentDescription = "Image ${state.index + 1} of $count" }, color = overlay.text, style = VeloTheme.type.bodyStrong)
-            ImageViewerMath.zoomLabel(zoom, most)?.let { label ->
-                Box(Modifier.padding(start = 12.dp).height(26.dp).glass(overlay, CircleShape, VeloTheme.sizes.edge).padding(horizontal = 11.dp, vertical = 3.dp)
-                    .testTag("image-zoom"), contentAlignment = Alignment.Center) {
-                    Text(label, color = overlay.text, style = VeloTheme.type.caption)
+        // A key zooms by a step about the middle of the viewport.
+        fun zoomByKeys(closer: Boolean) {
+            val step = if (closer) ImageViewerMath.KEY_ZOOM_STEP else 1f / ImageViewerMath.KEY_ZOOM_STEP
+            place(zoom * step, pan.x * step, pan.y * step)
+        }
+        Box(
+            Modifier.fillMaxSize().background(Color.Black).focusRequester(focus).focusable()
+                .onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown || entry == null) false else when (event.key) {
+                        Key.DirectionLeft -> state.moveToPrevious()
+                        Key.DirectionRight -> state.moveToNext()
+                        Key.Escape -> {
+                            onClose(); true
+                        }
+
+                        Key.Plus, Key.Equals -> {
+                            zoomByKeys(closer = true); true
+                        }
+
+                        Key.Minus -> {
+                            zoomByKeys(closer = false); true
+                        }
+
+                        else -> false
+                    }
+                }.testTag("image-viewer")
+        ) {
+
+            // The top bar: where in the list the image is, how far it is zoomed, and the way out.
+            Row(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().height(ImageViewerMath.TOP_BAR_DP.dp)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val count = state.entries.size
+                Text(
+                    "${state.index + 1} / $count",
+                    Modifier.padding(start = 12.dp).testTag("image-position")
+                        .semantics { contentDescription = "Image ${state.index + 1} of $count" },
+                    color = overlay.text,
+                    style = VeloTheme.type.bodyStrong
+                )
+                ImageViewerMath.zoomLabel(zoom, most)?.let { label ->
+                    Box(
+                        Modifier.padding(start = 12.dp).height(26.dp).glass(overlay, CircleShape, VeloTheme.sizes.edge)
+                            .padding(horizontal = 11.dp, vertical = 3.dp)
+                            .testTag("image-zoom"), contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = overlay.text, style = VeloTheme.type.caption)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                ViewerButton(overlay, "Close image viewer", "image-close", onClose) {
+                    Icon(Icons.Default.Close, null, Modifier.size(VeloTheme.sizes.iconSmall), tint = overlay.text)
                 }
             }
-            Spacer(Modifier.weight(1f))
-            ViewerButton(overlay, "Close image viewer", "image-close", onClose) {
-                Icon(Icons.Default.Close, null, Modifier.size(VeloTheme.sizes.iconSmall), tint = overlay.text)
-            }
-        }
 
-        // The image, between the top bar and the filmstrip; nothing of a zoomed image draws outside.
-        Box(Modifier.align(Alignment.TopStart).fillMaxWidth().offset { IntOffset(0, (ImageViewerMath.TOP_BAR_DP * density).roundToInt()) }
-            .height(viewportDp.dp).clipToBounds()
-            .pointerInput(entry, fit, most) {
-                viewerGestures(
-                    maxZoom = { most },
-                    shown = { zoom to pan },
-                    place = { at, x, y -> place(at, x, y) },
-                    pull = { pull = it },
-                    doubleTap = { fromCentre ->
-                        if (zoom > 1f) place(1f, 0f, 0f)
-                        else if (most > ImageViewerMath.AT_FIT) {
-                            val (x, y) = ImageViewerMath.zoomPan(fromCentre.x to fromCentre.y, most)
-                            place(most, x, y)
-                        }
-                    },
-                    swipe = { dx, dy ->
-                        when (ImageViewerMath.swipe(dx, dy)) {
-                            ImageViewerMath.Swipe.None -> Unit
-                            ImageViewerMath.Swipe.Previous -> state.moveToPrevious()
-                            ImageViewerMath.Swipe.Next -> state.moveToNext()
-                            ImageViewerMath.Swipe.Close -> onClose()
-                        }
-                    },
-                )
-            }.testTag("image-viewport")) {
-            val bitmap = state.bitmap
-            if (bitmap != null && entry != null && fit > 0f) {
-                Image(bitmap.asImageBitmap(), null, Modifier.align(Alignment.Center).size((entry.w * fit).dp, (entry.h * fit).dp).clip(rounded(10.dp))
-                    .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x + pull.x; translationY = pan.y + pull.y }.testTag("image-shown"),
-                    contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
-            } else if (entry != null) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp).testTag("image-loading"), color = overlay.accent, strokeWidth = 3.dp)
+            // The image, between the top bar and the filmstrip; nothing of a zoomed image draws outside.
+            Box(
+                Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .offset { IntOffset(0, (ImageViewerMath.TOP_BAR_DP * density).roundToInt()) }
+                    .height(viewportDp.dp).clipToBounds()
+                    .pointerInput(entry, fit, most) {
+                        viewerGestures(
+                            maxZoom = { most },
+                            shown = { zoom to pan },
+                            place = { at, x, y -> place(at, x, y) },
+                            pull = { pull = it },
+                            doubleTap = { fromCentre ->
+                                if (zoom > 1f) place(1f, 0f, 0f)
+                                else if (most > ImageViewerMath.AT_FIT) {
+                                    val (x, y) = ImageViewerMath.zoomPan(fromCentre.x to fromCentre.y, most)
+                                    place(most, x, y)
+                                }
+                            },
+                            swipe = { dx, dy ->
+                                when (ImageViewerMath.swipe(dx, dy)) {
+                                    ImageViewerMath.Swipe.None -> Unit
+                                    ImageViewerMath.Swipe.Previous -> state.moveToPrevious()
+                                    ImageViewerMath.Swipe.Next -> state.moveToNext()
+                                    ImageViewerMath.Swipe.Close -> onClose()
+                                }
+                            },
+                        )
+                    }.testTag("image-viewport")
+            ) {
+                val bitmap = state.bitmap
+                if (bitmap != null && entry != null && fit > 0f) {
+                    Image(
+                        bitmap.asImageBitmap(),
+                        null,
+                        Modifier.align(Alignment.Center).size((entry.w * fit).dp, (entry.h * fit).dp)
+                            .clip(rounded(10.dp))
+                            .graphicsLayer {
+                                scaleX = zoom; scaleY = zoom; translationX = pan.x + pull.x; translationY =
+                                pan.y + pull.y
+                            }.testTag("image-shown"),
+                        contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
+                    )
+                } else if (entry != null) {
+                    CircularProgressIndicator(
+                        Modifier.align(Alignment.Center).size(32.dp).testTag("image-loading"),
+                        color = overlay.accent,
+                        strokeWidth = 3.dp
+                    )
+                }
+                ViewerButton(
+                    overlay,
+                    "Previous image",
+                    "image-previous",
+                    { state.moveToPrevious() },
+                    Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
+                    enabled = state.hasPrevious
+                ) {
+                    Icon(Icons.Default.ChevronLeft, null, Modifier.size(VeloTheme.sizes.iconSmall), tint = overlay.text)
+                }
+                ViewerButton(
+                    overlay,
+                    "Next image",
+                    "image-next",
+                    { state.moveToNext() },
+                    Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
+                    enabled = state.hasNext
+                ) {
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        null,
+                        Modifier.size(VeloTheme.sizes.iconSmall),
+                        tint = overlay.text
+                    )
+                }
             }
-            ViewerButton(overlay, "Previous image", "image-previous", { state.moveToPrevious() }, Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
-                enabled = state.hasPrevious) {
-                Icon(Icons.Default.ChevronLeft, null, Modifier.size(VeloTheme.sizes.iconSmall), tint = overlay.text)
-            }
-            ViewerButton(overlay, "Next image", "image-next", { state.moveToNext() }, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
-                enabled = state.hasNext) {
-                Icon(Icons.Default.ChevronRight, null, Modifier.size(VeloTheme.sizes.iconSmall), tint = overlay.text)
-            }
-        }
 
-        // The filmstrip: every image of the list, the shown one ringed; it scrolls to keep that one in view.
-        val strip = rememberLazyListState()
-        LaunchedEffect(state.index, state.entries) { if (state.index >= 0) strip.animateScrollToItem(state.index) }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ImageViewerMath.FILMSTRIP_DP.dp)
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))), contentAlignment = Alignment.Center) {
-            LazyRow(state = strip, modifier = Modifier.fillMaxWidth().height(ImageViewerMath.FILMSTRIP_DP.dp).testTag("image-filmstrip"),
-                contentPadding = PaddingValues(horizontal = ((widthDp - ImageViewerMath.THUMB_DP) / 2f).coerceAtLeast(0f).dp),
-                horizontalArrangement = Arrangement.spacedBy(ImageViewerMath.THUMB_GAP_DP.dp)) {
-                itemsIndexed(state.entries, key = { _, e -> "${e.id}:${e.generation}" }) { at, e ->
-                    val shown = at == state.index
-                    Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(ImageViewerMath.THUMB_DP.dp).clip(rounded(9.dp))
-                            .then(if (shown) Modifier.border(2.6.dp, overlay.accent, rounded(9.dp)) else Modifier)
-                            .background(overlay.glass)
-                            .clickable(role = Role.Button) { state.moveTo(at) }.testTag("image-thumb-$at")
-                            .semantics { contentDescription = "Image ${at + 1}" + if (shown) ", shown" else "" }) {
-                            state.thumbs[e.image]?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), alpha = if (shown) 1f else 0.5f) }
+            // The filmstrip: every image of the list, the shown one ringed; it scrolls to keep that one in view.
+            val strip = rememberLazyListState()
+            LaunchedEffect(state.index, state.entries) { if (state.index >= 0) strip.animateScrollToItem(state.index) }
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(ImageViewerMath.FILMSTRIP_DP.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))),
+                contentAlignment = Alignment.Center
+            ) {
+                LazyRow(
+                    state = strip,
+                    modifier = Modifier.fillMaxWidth().height(ImageViewerMath.FILMSTRIP_DP.dp)
+                        .testTag("image-filmstrip"),
+                    contentPadding = PaddingValues(
+                        horizontal = ((widthDp - ImageViewerMath.THUMB_DP) / 2f).coerceAtLeast(
+                            0f
+                        ).dp
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(ImageViewerMath.THUMB_GAP_DP.dp)
+                ) {
+                    itemsIndexed(state.entries, key = { _, e -> "${e.id}:${e.generation}" }) { at, e ->
+                        val shown = at == state.index
+                        Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.size(ImageViewerMath.THUMB_DP.dp).clip(rounded(9.dp))
+                                    .then(
+                                        if (shown) Modifier.border(
+                                            2.6.dp,
+                                            overlay.accent,
+                                            rounded(9.dp)
+                                        ) else Modifier
+                                    )
+                                    .background(overlay.glass)
+                                    .clickable(role = Role.Button) { state.moveTo(at) }.testTag("image-thumb-$at")
+                                    .semantics {
+                                        contentDescription = "Image ${at + 1}" + if (shown) ", shown" else ""
+                                    }) {
+                                state.thumbs[e.image]?.let {
+                                    Image(
+                                        it.asImageBitmap(),
+                                        null,
+                                        Modifier.fillMaxSize(),
+                                        alpha = if (shown) 1f else 0.5f
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
-    // The arrow keys are the viewer's while it stands.
+    // The keys are the viewer's while it stands.
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 /** A round glass control of the viewer: [sizeDp] to look at, in a 48 dp square to touch. One that does nothing now is dimmed. */
 @Composable
 private fun ViewerButton(
-    colors: SurfaceColors, description: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    sizeDp: Dp = 40.dp, content: @Composable () -> Unit,
+    colors: SurfaceColors,
+    description: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    sizeDp: Dp = 40.dp,
+    content: @Composable () -> Unit,
 ) {
-    Box(modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag)
-        .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(sizeDp).alpha(if (enabled) 1f else 0.32f).glass(colors, CircleShape, VeloTheme.sizes.edge),
-            contentAlignment = Alignment.Center) { content() }
+    Box(
+        modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .testTag(tag)
+            .semantics { contentDescription = description }, contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.size(sizeDp).alpha(if (enabled) 1f else 0.32f).glass(colors, CircleShape, VeloTheme.sizes.edge),
+            contentAlignment = Alignment.Center
+        ) { content() }
     }
 }
 
@@ -343,7 +470,8 @@ private fun centroidOf(pointers: List<androidx.compose.ui.input.pointer.PointerI
 
 private fun spanOf(pointers: List<androidx.compose.ui.input.pointer.PointerInputChange>): Float {
     var span = 0f
-    for (i in pointers.indices) for (j in i + 1 until pointers.size) span = maxOf(span, (pointers[i].position - pointers[j].position).getDistance())
+    for (i in pointers.indices) for (j in i + 1 until pointers.size) span =
+        maxOf(span, (pointers[i].position - pointers[j].position).getDistance())
     return span
 }
 
@@ -417,7 +545,8 @@ private suspend fun PointerInputScope.viewerGestures(
         pull(Offset.Zero)
         if (pinched) return@awaitEachGesture
         if (!pastSlop) {
-            val twice = upAt - lastTapAt <= viewConfiguration.doubleTapTimeoutMillis && (up - lastTap).getDistance() <= doubleTapSlop
+            val twice =
+                upAt - lastTapAt <= viewConfiguration.doubleTapTimeoutMillis && (up - lastTap).getDistance() <= doubleTapSlop
             if (twice) {
                 lastTapAt = 0L
                 doubleTap(up - Offset(size.width / 2f, size.height / 2f))

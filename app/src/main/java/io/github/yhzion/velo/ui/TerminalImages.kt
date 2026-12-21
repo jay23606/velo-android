@@ -10,10 +10,11 @@ import kotlin.math.max
 /**
  * One image a terminal program drew in a pane with the Kitty graphics protocol (#1274), as the core names it
  * ([HostConnection.imageAt], [HostConnection.imageList]): the id the program gave it or the terminal chose, and the
- * generation of its pixels. A deleted and re-sent id has another generation, so it is another image.
+ * generation of its pixels. A deleted and re-sent id has another generation, so it is another image. An id is a Long:
+ * the terminal numbers the images a program gave no id (chafa, timg) from 2147483647 up, past what an Int holds.
  */
 @Serializable
-internal data class TerminalImage(val id: Int, val generation: Long) {
+internal data class TerminalImage(val id: Long, val generation: Long) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -24,7 +25,7 @@ internal data class TerminalImage(val id: Int, val generation: Long) {
 
 /** One image of a pane's list: the image, the size of its pixels in px, and the row of the document it sits on. */
 @Serializable
-internal data class TerminalImageEntry(val id: Int, val generation: Long, val w: Int, val h: Int, val row: Long = 0) {
+internal data class TerminalImageEntry(val id: Long, val generation: Long, val w: Int, val h: Int, val row: Long = 0) {
     val image: TerminalImage get() = TerminalImage(id, generation)
 }
 
@@ -129,6 +130,9 @@ internal object ImageViewerMath {
 
     /** Up to this far over the fit size an image is taken to be at it. */
     const val AT_FIT = 1.03f
+
+    /** How much one press of the keyboard's zoom keys changes an image's size by. */
+    const val KEY_ZOOM_STEP = 1.25f
 
     /** What a drag at the fit size does: nothing, the previous image, the next one, or closing the viewer. */
     enum class Swipe { None, Previous, Next, Close }

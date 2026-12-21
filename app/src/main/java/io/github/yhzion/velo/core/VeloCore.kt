@@ -189,7 +189,7 @@ object VeloCore {
      * all, the ratio kept. Null when the terminal's storage holds no image of that [id] and [generation]. Blocking, and a large copy: ask
      * off the main thread.
      */
-    @JvmStatic external fun paneImagePixels(core: Long, block: String, id: Int, generation: Long, maxSide: Int): ByteArray?
+    @JvmStatic external fun paneImagePixels(core: Long, block: String, id: Long, generation: Long, maxSide: Int): ByteArray?
     @JvmStatic external fun paneSelectWord(core: Long, block: String, x: Float, y: Float)
     /** Blocking: moves one end of the selection to pane-local pixel (x, y); answers the range it left. */
     @JvmStatic external fun paneMoveSelectionHandle(core: Long, block: String, start: Boolean, x: Float, y: Float): IntArray?

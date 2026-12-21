@@ -1083,7 +1083,7 @@ export fn Java_io_github_yhzion_velo_core_VeloCore_paneImageAt(
     return jni.newString(gpa, env, text);
 }
 
-/// paneImagePixels(core: Long, block: String, id: Int, generation: Long, maxSide: Int): ByteArray?
+/// paneImagePixels(core: Long, block: String, id: Long, generation: Long, maxSide: Int): ByteArray?
 /// One image of the pane for the viewer (`Core.paneImagePixels`): its width and height as two u32,
 /// then straight RGBA. Null when the storage holds no such image.
 export fn Java_io_github_yhzion_velo_core_VeloCore_paneImagePixels(
@@ -1091,14 +1091,16 @@ export fn Java_io_github_yhzion_velo_core_VeloCore_paneImagePixels(
     _: c.jclass,
     core: c.jlong,
     block: c.jstring,
-    id: c.jint,
+    id: c.jlong,
     generation: c.jlong,
     max_side: c.jint,
 ) callconv(.c) c.jbyteArray {
     const self = handleFrom(core) orelse return null;
     const id_text = Text.init(env, block) orelse return null;
     defer id_text.deinit();
-    if (id < 0 or generation < 0 or max_side < 0) return null;
+    // An id is a u32 the app carries as a Long: the terminal numbers the images a program gave no id from
+    // 2147483647 up.
+    if (id < 0 or id > std.math.maxInt(u32) or generation < 0 or max_side < 0) return null;
     const bytes = (self.core.paneImagePixels(gpa, id_text.bytes, @intCast(id), @intCast(generation), @intCast(max_side)) catch null) orelse return null;
     defer gpa.free(bytes);
     const out = env.*.*.NewByteArray.?(env, @intCast(bytes.len)) orelse return null;

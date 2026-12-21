@@ -11,7 +11,9 @@ const c = @import("c");
 pub const Key = struct { id: u32, generation: u64 };
 
 /// A placement the storage gives no place of its own: a run of Unicode placeholder cells, or one
-/// placed relative to another. Known by its image and its placement id.
+/// placed relative to another. Known by its image and the number its cells asked for, or by 0 for
+/// the one they asked none for (omp asks none): the storage numbers that one itself, while the
+/// frame reports 0 for its cells, so the two meet under the image alone.
 pub const AnchorKey = struct { id: u32, placement: u32 };
 
 /// Where such a placement last showed on the viewport, as a row of the document counted from the
@@ -135,6 +137,16 @@ fn before(_: void, a: Entry, b: Entry) bool {
     return a.id < b.id;
 }
 
+/// Where a virtual placement of image [id], which the storage numbers [placement], last showed: by
+/// the number its cells asked for, else by the image alone ([AnchorKey]).
+fn anchorOf(anchors: *const std.AutoHashMapUnmanaged(AnchorKey, Anchor), id: u32, placement: u32) ?struct { key: AnchorKey, at: Anchor } {
+    const asked: AnchorKey = .{ .id = id, .placement = placement };
+    if (anchors.getPtr(asked)) |a| return .{ .key = asked, .at = a.* };
+    const unnamed: AnchorKey = .{ .id = id, .placement = 0 };
+    const a = anchors.getPtr(unnamed) orelse return null;
+    return .{ .key = unnamed, .at = a.* };
+}
+
 /// The pane's images in the viewer's order. A placement the storage places is listed at its cell,
 /// also once it scrolled into the history. One it gives no place is listed where it last showed on
 /// the viewport (`anchors`), and not at all before it showed or after what it showed is gone.
@@ -178,7 +190,9 @@ pub fn list(gpa: std.mem.Allocator, term: c.GhosttyTerminal, anchors: *std.AutoH
                 order = a.seq;
             } else continue;
         } else {
-            const a = anchors.get(anchor_key) orelse continue;
+            const found = anchorOf(anchors, id, placement) orelse continue;
+            try held.put(gpa, found.key, {});
+            const a = found.at;
             if (a.generation != generation) continue;
             row = anchoredRow(a, sc) orelse continue;
             order = a.seq;

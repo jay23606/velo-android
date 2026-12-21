@@ -23,6 +23,11 @@ pub const Trace = @import("Trace.zig");
 pub const SearchOptions = @import("SearchOptions.zig");
 /// The pane's Kitty graphics images as the app shows them: the list, the tap's hit and the pixels.
 pub const Images = @import("Images.zig");
+
+/// How many bytes of decoded pictures the library keeps per pane (`GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT`).
+/// The library's own default of 10 MB (10,000,000 bytes) held one picture from omp: it sends pictures up to
+/// 1568 px on a side (6.6 MB decoded at 3:2) and keeps eight of them, so each new one evicted an old one.
+pub const image_storage_limit: u64 = 64 * 1024 * 1024;
 pub const search_opt_case: u32 = SearchOptions.opt_case;
 pub const search_opt_regex: u32 = SearchOptions.opt_regex;
 pub const search_opt_word: u32 = SearchOptions.opt_word;
@@ -901,6 +906,9 @@ pub const Pane = struct {
         errdefer gpa.destroy(self);
         var term: c.GhosttyTerminal = null;
         if (c.ghostty_terminal_new(null, &term, 80, 24) != c.GHOSTTY_SUCCESS) return error.OutOfMemory;
+        // The storage limit is set before anything is written, and on the restored terminal too
+        // below: a snapshot carries pictures, and the decoder applies its own limit.
+        _ = c.ghostty_terminal_set(term, c.GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &image_storage_limit);
         self.* = .{ .gpa = gpa, .glyphs = glyphs, .term = term };
         errdefer self.freeHandles();
         if (c.ghostty_key_encoder_new(null, &self.encoder) != c.GHOSTTY_SUCCESS) return error.OutOfMemory;
@@ -971,6 +979,7 @@ pub const Pane = struct {
             var dec: c.GhosttySnapshotDecoder = null;
             if (c.ghostty_snapshot_decoder_new_buf(null, &dec, bytes.ptr, bytes.len) != c.GHOSTTY_SUCCESS)
                 return error.OutOfMemory;
+            _ = c.ghostty_snapshot_decoder_set(dec, c.GHOSTTY_SNAPSHOT_DECODER_OPT_KITTY_IMAGE_STORAGE_LIMIT, &image_storage_limit);
             // A READY terminal must outlive its decoder. End that borrow before
             // publishing the terminal to the pane.
             defer c.ghostty_snapshot_decoder_free(dec);

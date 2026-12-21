@@ -300,6 +300,79 @@ test "images: a tap hits the image on its cells, the one drawn last where two co
     try std.testing.expectEqual(@as(u32, 9), hit(p, 0, 4).?.id);
 }
 
+/// One picture as omp places the ones in its answers: transmitted whole, then placed on [rows] runs of
+/// 10 placeholder cells that ask for no placement number of their own, with a blank row after.
+fn ompPicture(gpa: std.mem.Allocator, p: *Pane, id: u32, h: u32, rows: usize) !void {
+    try transmit(gpa, p, id, 100, h);
+    var keys: [96]u8 = undefined;
+    p.write(try std.fmt.bufPrint(&keys, "\x1b_Ga=p,U=1,i={d},q=2;\x1b\\\x1b[38;2;0;0;{d}m", .{ id, id }));
+    var buf: [4]u8 = undefined;
+    for (0..rows) |r| {
+        for (0..10) |col| for ([_]u21{ 0x10EEEE, diacritics[r], diacritics[col] }) |cp| {
+            p.write(buf[0..try std.unicode.utf8Encode(cp, &buf)]);
+        };
+        p.write("\r\n");
+    }
+    p.write("\x1b[39;59m\r\n");
+}
+
+test "images: pictures placed on cells that name no placement are listed in order, and each one opens" {
+    const gpa = std.testing.allocator;
+    const p = try pane();
+    defer p.destroy();
+    try ompPicture(gpa, p, 21, 40, 2);
+    try ompPicture(gpa, p, 22, 60, 2);
+    try ompPicture(gpa, p, 23, 80, 2);
+    try frame(p);
+
+    const l = try p.imageList(gpa);
+    defer l.deinit(gpa);
+    try expectIds(l, &.{ 21, 22, 23 });
+    try std.testing.expectEqual(@as(i64, 0), l.entries[0].row);
+    try std.testing.expectEqual(@as(i64, 3), l.entries[1].row);
+    try std.testing.expectEqual(@as(i64, 6), l.entries[2].row);
+
+    // A tap on each finds its own picture, with its pixels whole.
+    for ([_]struct { row: i32, id: u32, h: u32 }{ .{ .row = 0, .id = 21, .h = 40 }, .{ .row = 3, .id = 22, .h = 60 }, .{ .row = 6, .id = 23, .h = 80 } }) |want| {
+        const key = hit(p, 5, want.row).?;
+        try std.testing.expectEqual(want.id, key.id);
+        const whole = (try pixelsFor(p, gpa, key, 0)).?;
+        defer gpa.free(whole.rgba);
+        try std.testing.expectEqual(@as(u32, 100), whole.w);
+        try std.testing.expectEqual(want.h, whole.h);
+    }
+    // Asked again, the list is the same: its places outlived the first answer.
+    const again = try p.imageList(gpa);
+    defer again.deinit(gpa);
+    try expectIds(again, &.{ 21, 22, 23 });
+}
+
+test "images: a pane keeps 64 MiB of pictures, so two pictures over the library's 10 MB default both stay" {
+    const gpa = std.testing.allocator;
+    const p = try pane();
+    defer p.destroy();
+    var limit: u64 = 0;
+    try std.testing.expectEqual(c.GHOSTTY_SUCCESS, c.ghostty_terminal_get(p.term, c.GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_STORAGE_LIMIT, &limit));
+    try std.testing.expectEqual(P.image_storage_limit, limit);
+
+    // 1536 x 1024 is 6.3 MB of pixels: two of them pass the library's default 10 MB, which evicted the first.
+    try transmit(gpa, p, 7, 1536, 1024);
+    p.write("\x1b[1;1H");
+    apc(p, "a=p,i=7,c=7,r=2,C=1;");
+    try transmit(gpa, p, 11, 1536, 1024);
+    p.write("\x1b[4;1H");
+    apc(p, "a=p,i=11,c=7,r=2,C=1;");
+
+    const l = try p.imageList(gpa);
+    defer l.deinit(gpa);
+    try expectIds(l, &.{ 7, 11 });
+    // The first picture's pixels are whole: the second did not evict it.
+    const raw = (try p.imageRaw(gpa, .{ .id = 7, .generation = l.entries[0].generation })).?;
+    defer gpa.free(raw.src);
+    try std.testing.expectEqual(@as(u32, 1536), raw.w);
+    try std.testing.expectEqual(@as(u32, 1024), raw.h);
+}
+
 /// The image [key] of the pane as the app gets it (`Core.paneImagePixels`): its pixels copied out
 /// under the pane's lock, then made for the app.
 fn pixelsFor(p: *Pane, gpa: std.mem.Allocator, key: Images.Key, max_side: u32) !?Images.Pixels {

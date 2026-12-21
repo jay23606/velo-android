@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -15,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -48,6 +51,7 @@ import java.nio.ByteOrder
 @Config(shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage], qualifiers = "w393dp-h894dp-420dpi")
 class TerminalImageViewerTest {
     private val compose = createComposeRule()
+
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
 
@@ -220,12 +224,52 @@ class TerminalImageViewerTest {
     }
 
     @Test
-    fun anImageTheTerminalNoLongerHoldsLeavesTheListAndItsNeighbourShows() {
-        ShadowVeloCore.imagePixels = { id -> if (id == 13) null else pixels(id) }
+    fun anImageTheTerminalLetGoOfBeforeTheViewerOpenedOpensNothing() {
+        ShadowVeloCore.imagePixels = { id -> if (id == 13L) null else pixels(id) }
+        show()
+        compose.waitUntil(10_000) { closed > 0 }
+        compose.waitForIdle()
+        compose.onNodeWithTag("image-viewer").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSwipeToAnImageTheTerminalNoLongerHoldsSkipsItAndShowsTheNextOne() {
+        ShadowVeloCore.imagePixels = { id -> if (id == 13L) null else pixels(id) }
+        show(start = image(1))
+        awaitShown()
+        assertEquals("2 / 8", position())
+        swipeViewport(-420f, 0f)
+        // The image after it stands where the third one did, so it is the third of the seven left.
+        compose.waitUntil(10_000) {
+            position() == "3 / 7" && compose.onAllNodesWithTag("image-shown").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun theKeyboardZoomsInStepsAndEscapeCloses() {
         show()
         awaitShown()
-        // The image after it stands where the third one did, so it is the third of the seven left.
-        assertEquals("3 / 7", position())
+        compose.onNodeWithTag("image-zoom").assertDoesNotExist()
+        // + and - change the size by a quarter, and - takes back what + gave.
+        compose.onNodeWithTag("image-viewer").performKeyInput { pressKey(Key.Equals) }
+        compose.waitForIdle()
+        compose.onNodeWithText("1.3×").assertExists()
+        compose.onNodeWithTag("image-viewer").performKeyInput { pressKey(Key.Minus) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("image-zoom").assertDoesNotExist()
+        compose.onNodeWithTag("image-viewer").performKeyInput { pressKey(Key.Plus) }
+        compose.waitForIdle()
+        compose.onNodeWithText("1.3×").assertExists()
+        compose.onNodeWithTag("image-viewer").performKeyInput { pressKey(Key.Plus) }
+        compose.waitForIdle()
+        // Two steps.
+        compose.onNodeWithText("1.6×").assertExists()
+        compose.onNodeWithTag("image-viewer").performKeyInput { pressKey(Key.Minus) }
+        compose.waitForIdle()
+        compose.onNodeWithText("1.3×").assertExists()
+        compose.onNodeWithTag("image-viewer").performKeyInput { pressKey(Key.Escape) }
+        compose.waitForIdle()
+        assertEquals(1, closed)
     }
 
     @Test
@@ -240,7 +284,7 @@ class TerminalImageViewerTest {
     @Test
     fun anImageTheListDoesNotHoldOpensNoViewer() {
         ShadowVeloCore.imageList = LIST
-        show(start = TerminalImage(99, 1))
+        show(start = TerminalImage(99L, 1))
         compose.waitUntil(10_000) { closed > 0 }
         compose.waitForIdle()
         compose.onNodeWithTag("image-viewer").assertDoesNotExist()
@@ -272,10 +316,10 @@ class TerminalImageViewerTest {
         private val LIST =
             """{"generation":4,"images":[${(11..18).joinToString(",") { """{"id":$it,"generation":$GENERATION,"w":3200,"h":1800,"row":${it - 11}}""" }}]}"""
 
-        private fun image(index: Int) = TerminalImage(11 + index, GENERATION)
+        private fun image(index: Int) = TerminalImage(11L + index, GENERATION)
 
         /** A 4 × 3 image: the width and the height, then 48 bytes. */
-        private fun pixels(id: Int): ByteArray =
+        private fun pixels(id: Long): ByteArray =
             ByteBuffer.allocate(8 + 48).order(ByteOrder.LITTLE_ENDIAN).putInt(4).putInt(3).put((id % 251).toByte())
                 .array()
     }
