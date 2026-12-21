@@ -89,3 +89,7 @@
 -keepclasseswithmembernames,includedescriptorclasses class io.github.yhzion.velo.PaneMoveNative {
     native <methods>;
 }
+# The live caption's working dots (#1253): DotsNative entry points are looked up by name.
+-keepclasseswithmembernames,includedescriptorclasses class io.github.yhzion.velo.DotsNative {
+    native <methods>;
+}

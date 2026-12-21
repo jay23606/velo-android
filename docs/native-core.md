@@ -5,7 +5,7 @@ file-disjoint. Every file imports only what its row lists.
 
 | Unit | Files | Imports |
 |---|---|---|
-| Build + JNI | `native/build.zig`, `native/src/jni.zig`, `native/src/jni_rail.zig`, `native/src/tests.zig`, `native/src/sys/jni.zig`, `native/src/sys/glyphs.zig`, `native/src/sys/shake.zig` | `rex/Core.zig`, `input/RailSide.zig`, `input/DoubleTap.zig`, `input/RailShake.zig`, `input/KeyLayout.zig`, `input/KeyStroke.zig`, `input/KeyFeel.zig`, `input/KeySound.zig`, `input/TypingFeel.zig`, `sidebar/RemoteTap.zig`, `sidebar/RemoteIcon.zig`, `sidebar/Reorder.zig`, `sidebar/Folds.zig`, `sidebar/TabSwipe.zig`, `audio/KeyStream.zig`, `audio/KeyGate.zig`, `audio/KeySynth.zig`, `audio/KeyMixer.zig` (relative), `pane`, `c`, `jni_c`, std |
+| Build + JNI | `native/build.zig`, `native/src/jni.zig`, `native/src/jni_rail.zig`, `native/src/tests.zig`, `native/src/sys/jni.zig`, `native/src/sys/glyphs.zig`, `native/src/sys/shake.zig`, `native/src/sys/Dots.zig` | `rex/Core.zig`, `input/RailSide.zig`, `input/DoubleTap.zig`, `input/RailShake.zig`, `input/KeyLayout.zig`, `input/KeyStroke.zig`, `input/KeyFeel.zig`, `input/KeySound.zig`, `input/TypingFeel.zig`, `sidebar/RemoteTap.zig`, `sidebar/RemoteIcon.zig`, `sidebar/Reorder.zig`, `sidebar/Folds.zig`, `sidebar/TabSwipe.zig`, `audio/KeyStream.zig`, `audio/KeyGate.zig`, `audio/KeySynth.zig`, `audio/KeyMixer.zig` (relative), `pane`, `c`, `jni_c`, std |
 | Net | `native/src/net/Conn.zig`, `net/WebSocket.zig`, `net/Endpoint.zig`, `net/Ports.zig`, `net/Reach.zig`, `net/Lookup.zig`, `net/test_net.zig`, `net/test_reach.zig` | std only |
 | Model | `native/src/rex/model.zig`, `rex/protocol.zig`, `rex/StreamFilter.zig`, `rex/Tokens.zig`, `rex/test_model.zig`, `rex/testdata/*` | std only |
 | Core | `native/src/rex/Core.zig`, `rex/DataStream.zig`, `rex/PaneMove.zig`, `rex/PaneReply.zig`, `rex/test_core.zig`, `rex/test_size_rules.zig`, `native/src/probe.zig` | `net/*`, `rex/model.zig`, `rex/protocol.zig`, `rex/StreamFilter.zig`, `pane` (named module), std |
@@ -23,7 +23,7 @@ every root that needs Core sits in `src/` and imports `rex/Core.zig` relatively:
 root importing the tests of net/ (`test_net.zig`, `test_reach.zig`, `test_endpoint.zig`, `test_tls.zig`,
 `TlsClient.zig`), rex/ (`test_model.zig`, `Tokens.zig`, `test_core.zig`, `test_size_rules.zig`, `Download.zig`, `TabMetadata.zig`,
 `Balance.zig`, `FloatMove.zig`, `FloatResize.zig`, `PaneMove.zig`, `PaneReply.zig`, `Tunnel.zig`), the pure parts of `sys/ssh.zig`, `sys/tailnet.zig` and
-`sys/shake.zig`, input/ (`RailSide.zig`, `DoubleTap.zig`, `RailShake.zig`, `KeyLayout.zig`, `KeyStroke.zig`, `KeyFeel.zig`, `KeySound.zig`, `TypingFeel.zig`), `jni_rail.zig`,
+`sys/shake.zig`, `sys/Dots.zig`, input/ (`RailSide.zig`, `DoubleTap.zig`, `RailShake.zig`, `KeyLayout.zig`, `KeyStroke.zig`, `KeyFeel.zig`, `KeySound.zig`, `TypingFeel.zig`), `jni_rail.zig`,
 sidebar/ (`RemoteTap.zig`, `RemoteIcon.zig`, `Reorder.zig`, `Folds.zig`, `TabSwipe.zig`), and audio/ (`KeySynth.zig`, `KeyMixer.zig`, `KeyQueue.zig`,
 `KeyPlayer.zig`, `KeyGate.zig`, the pure part of `KeyStream.zig`)). The term
 tests keep their own root `src/term/test_pane.zig`.
@@ -3691,6 +3691,31 @@ thread, and `ui.NativeRailShake.askSensor` calls it on a thread of its own at st
 `shakeStart(listener: ui.RailShakeListener, rotation: Int): Boolean`, `shakeRotate(rotation: Int)`,
 `shakeStop()`. The app reaches them through `ui.RailShakeSource` (`ui.NativeRailShake`, which
 posts each shake to the main thread and drops one posted before a stop); a JVM test passes its own.
+
+## `sys/Dots.zig` (the live caption's working dots)
+
+The three working dots at the end of the live caption, drawn by the core (#1253) on a surface
+Kotlin hands over, so hwui, the app's main thread and RenderThread are not woken while a program
+works. Kotlin keeps the dots of the sidebar's rows and the overview's cards, which draw into the
+window (`ui/TabMarks.kt`).
+
+- A `Drawer` is one surface: a thread (`velo-dots`) with its own EGL context (`Gl`), a frame at
+  once and one every `step_ms` by the monotonic clock, until `stop` signals it or the window takes
+  no frame (a surface that is gone returns from the swap at once). The thread gives the window's
+  reference up last; `stop` joins it, so nothing is drawn on the surface after it returns.
+- The frame: the surface's own size (`eglQuerySurface`), each dot as high as the surface and as
+  far from its neighbours as the others, a pixel covered by its distance from the centre over one
+  pixel (as Skia's antialiasing covers it), the accent over the backdrop at `frame`'s alphas, mixed
+  as the values are stored (as the canvas mixed them before).
+- Pure parts, host-tested in the file (`tests.zig`): `phase`, `alpha` (`workingDotAlpha`),
+  `place`, `frame` (the alphas rounded to 8 bits, as `Paint.setAlpha` takes them) and
+  `packColours`. The EGL and GLES declarations are `term/gl.zig`, taken through `pane`.
+
+JNI (`DotsNative`): `start(surface: Surface, stepMs: Int, intervalMs: Int, accentArgb: Int,
+backdropArgb: Int): Long`, `colours(handle: Long, accentArgb: Int, backdropArgb: Int)`,
+`stop(handle: Long)`. Kotlin gives the two times (`DotStepMs`, `DotIntervalMs`), and the surface's
+reference crosses to the core at `start`. `DotsNativeInstrumentation` reads on a device what the
+core draws on a surface it can read back (an `ImageReader`'s).
 
 ## `sys/ssh.zig` (the app's SSH pool)
 

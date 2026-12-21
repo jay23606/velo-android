@@ -1751,6 +1751,58 @@ export fn Java_io_github_yhzion_velo_RailNative_shakeStop(env: Env, _: c.jclass)
     shake_sensor.stop(env);
 }
 
+// ---- io.github.yhzion.velo.DotsNative: the live caption's working dots (sys/Dots.zig) ----
+//
+// The core draws the three dots of the live caption on a surface Kotlin hands over, on a thread
+// of its own with its own EGL context (#1253): hwui, the app's main thread and RenderThread take
+// no part while a program works. Kotlin gives the two times and the two colours; the surface's
+// reference crosses to the core, which gives it up when the drawing ends.
+
+const dots = @import("sys/Dots.zig");
+
+fn drawerFrom(handle: c.jlong) ?*dots.Drawer {
+    return @ptrFromInt(@as(usize, @intCast(@as(u64, @bitCast(handle)))));
+}
+
+/// start(surface: Surface, stepMs: Int, intervalMs: Int, accentArgb: Int, backdropArgb: Int): Long
+/// Starts the dots on `surface`: a frame at once and one every `stepMs`, the wave in cycles of three
+/// `intervalMs`, in `accentArgb` on `backdropArgb`. A handle for `colours` and `stop`; 0 when the
+/// core could not start on it, which leaves the surface alone.
+export fn Java_io_github_yhzion_velo_DotsNative_start(
+    env: Env,
+    _: c.jclass,
+    surface: c.jobject,
+    step_ms: c.jint,
+    interval_ms: c.jint,
+    accent_argb: c.jint,
+    backdrop_argb: c.jint,
+) callconv(.c) c.jlong {
+    const window: ?*anyopaque = if (surface == null) null else ANativeWindow_fromSurface(env, surface);
+    const d = dots.start(window orelse return 0, step_ms, interval_ms, @bitCast(accent_argb), @bitCast(backdrop_argb)) orelse return 0;
+    return @intCast(@intFromPtr(d));
+}
+
+/// colours(handle: Long, accentArgb: Int, backdropArgb: Int)  The dots in `accentArgb` on
+/// `backdropArgb` from the next frame on; nothing on a handle of 0.
+export fn Java_io_github_yhzion_velo_DotsNative_colours(
+    _: Env,
+    _: c.jclass,
+    handle: c.jlong,
+    accent_argb: c.jint,
+    backdrop_argb: c.jint,
+) callconv(.c) void {
+    const d = drawerFrom(handle) orelse return;
+    dots.setColours(d, @bitCast(accent_argb), @bitCast(backdrop_argb));
+}
+
+/// stop(handle: Long)  Ends the drawing, which gives the surface up before it returns, and frees
+/// the handle; nothing on 0. No frame is drawn on the surface after it.
+export fn Java_io_github_yhzion_velo_DotsNative_stop(_: Env, _: c.jclass, handle: c.jlong) callconv(.c) void {
+    const d = drawerFrom(handle) orelse return;
+    dots.stop(d);
+}
+
+
 // ---- io.github.yhzion.velo.SidebarNative: the sidebar's remote row rules (sidebar/RemoteTap.zig) ----
 //
 // Pure decisions with no state: the app keeps the fold state and the filter's text. The answers

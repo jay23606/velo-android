@@ -417,7 +417,7 @@ class RuleWrapperOrderTest {
         val CALL = Regex("""(?<![\w.])(?:io\.github\.yhzion\.velo\.(?:core\.)?)?(\w+)\.(\w+)\(""")
 
         /** A new native object must be included in the call-form check. */
-        const val OBJECTS = 22
+        const val OBJECTS = 23
 
         /**
          * Where a wrapper hands on a value under another name than the parameter's: what the argument is, as written (a

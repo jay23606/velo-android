@@ -34,4 +34,8 @@
     <instrumentation
         android:name="io.github.yhzion.velo.HomeShortcutInstrumentation"
         android:targetPackage="io.github.yhzion.velo" />
+    <!-- adb shell am instrument -w io.github.yhzion.velo.test/io.github.yhzion.velo.DotsNativeInstrumentation -->
+    <instrumentation
+        android:name="io.github.yhzion.velo.DotsNativeInstrumentation"
+        android:targetPackage="io.github.yhzion.velo" />
 </manifest>

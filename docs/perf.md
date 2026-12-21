@@ -422,6 +422,46 @@ its process-wide total alone cannot tell which surface was redrawn. In screensho
 moved through all three positions. All five visible layers used `DEVICE` composition. A software
 canvas kept the window still too, but the dots layer used `CLIENT` composition on this phone.
 
+### 2026-12-21: the working dots are drawn by the core
+
+The dots had a surface of their own, but each update was still a frame of hwui, recorded on the
+main thread and drawn on RenderThread (`Surface.lockHardwareCanvas()`), for a `drawColor` and three
+`drawCircle`. The core draws them now (`native/src/sys/Dots.zig`, behind `DotsNative`): a thread of
+its own with its own EGL context on the surface Kotlin hands over, a frame every 66 ms. The main
+thread and RenderThread are not woken for them.
+
+The scene is that of the two sections above, on the LG Velvet on AC. Three release builds, each
+under another application id and signed with the debug key: of main `1b63b27`, of the change, and
+of the change with the thread locking the window's buffer instead of drawing. Windows of 20 s were
+taken in turn, main and the change, then the third. CPU is the change in each process's
+`utime + stime` over the window. `gfxinfo` counts hwui's frames only, so it says nothing of the
+change's.
+
+| Build | Windows | Velo | SurfaceFlinger | Both |
+|---|---:|---:|---:|---:|
+| main `1b63b27` | 6 | 12.4–13.5% | 12.1–13.0% | 24.5–26.5% |
+| The core draws the dots | 3 | 6.2–6.3% | 11.0–11.4% | 17.2–17.7% |
+| The core writes a buffer it locks, not drawn in the app | 2 | 4.2–4.3% | 19.1–19.5% | 23.3–23.8% |
+
+- Velo uses half of what it did, and the two processes together about a third less.
+- What is left is the cost of showing a new buffer 15 times a second, whoever makes it.
+  SurfaceFlinger composes the display again for each one, and the buffer queue's transaction costs
+  the app a binder thread 1.1 to 1.3 ms an update, both before and after. Of main's update,
+  RenderThread had 4.7 to 4.9 ms and the main thread 1.9 to 2.1 ms; of the change's, the
+  `velo-dots` thread has 2.9 to 3.0 ms, for three circles: that is EGL's swap on this phone.
+- The third row is the same thread locking the window's buffer and writing the pixels itself
+  (`ANativeWindow_lock`, as `Surface.lockCanvas` does), which draws in 1.5 ms. It makes
+  SurfaceFlinger compose the layer itself (`CLIENT` in its table of layers), as 2026-12-02 found,
+  and costs more on the whole. The core's buffers are composed by the hardware (`DEVICE`).
+- The dots are the same. In three screenshots of each build, every pixel of the three dots is
+  within 1 of 255 of one coverage model in both: circles 11 px high with their centres 19.5 px
+  apart, a pixel covered by its distance from the centre, the accent at the alphas of the wave over
+  black. A dot at 45% reads (45, 73, 111) both ways.
+- `DotsNativeInstrumentation` reads what the core draws on a surface of an `ImageReader` on the
+  phone: the backdrop between the dots, each dot lit and at rest over a cycle, the colours changed
+  under the drawing, and no frame after `DotsNative.stop`. Put to background and back three
+  times, the app had one `velo-dots` thread in front and none behind.
+
 
 ## Key press feel
 
