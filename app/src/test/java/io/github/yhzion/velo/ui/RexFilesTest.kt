@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -46,6 +49,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -80,10 +84,14 @@ class RexFilesTest {
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(HostActivityRule()).around(compose)
 
-    /** A documents provider: it names the one document a picker returns, records what is deleted
-     * of it, and offers no output stream of its own (a save's stream is registered on the resolver). */
+    /** A documents provider: it names the one document a picker returns, says how many bytes a document
+     * holds where a test gave its size, records what is deleted of it, and offers no output stream of
+     * its own (a save's stream is registered on the resolver). */
     private class Docs(private val name: String) : ContentProvider() {
         val deleted = mutableListOf<Uri>()
+
+        /** The size each document reports, where a test gave one. One it did not is not said. */
+        val sizes = mutableMapOf<Uri, Long>()
         override fun onCreate() = true
         override fun getType(uri: Uri) = "application/octet-stream"
         override fun query(
@@ -94,7 +102,15 @@ class RexFilesTest {
             sortOrder: String?
         ): Cursor =
             MatrixCursor(projection!!).apply {
-                addRow(projection.map { if (it == OpenableColumns.DISPLAY_NAME) name else null }.toTypedArray())
+                addRow(
+                    projection.map<String, Any?> {
+                        when (it) {
+                            OpenableColumns.DISPLAY_NAME -> name
+                            OpenableColumns.SIZE -> sizes[uri]
+                            else -> null
+                        }
+                    }.toTypedArray()
+                )
             }
 
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
@@ -161,6 +177,12 @@ class RexFilesTest {
     /** Whether the panels are composed: a test stops showing them as the workspace does. */
     private val shown = mutableStateOf(true)
     private lateinit var docs: Docs
+
+    /** The colours the pages draw a field's text in: those of the overlay surface a dialog gives its content, read where the panels are composed. */
+    private var onGlass = Color.Unspecified
+    private var disabled = Color.Unspecified
+    /** Where the text begins inside the field's pill, in px. */
+    private var insetPx = 0
 
     @Before
     fun register() {
@@ -262,6 +284,9 @@ class RexFilesTest {
         compose.setContent {
             val conn = rememberFakeConnection(state)
             VeloTheme {
+                onGlass = VeloTheme.colors.overlay.onGlass
+                disabled = VeloTheme.colors.overlay.disabled
+                insetPx = with(LocalDensity.current) { VeloTheme.space.s18.roundToPx() }
                 if (conn.connected && shown.value) {
                     val panel = remember(conn) { RexPanel(conn, "s", "Laptop") { active } }
                     RexBlocks(panel, {}, {})
@@ -280,6 +305,58 @@ class RexFilesTest {
         hasAnyAncestor(hasTestTag("$tag-field")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled),
         useUnmergedTree = true,
     )
+
+    /** The words that are drawn, in the order a reader meets them from the top. */
+    private fun words() =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+            .map { it.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString() }
+
+    /** That [note] is drawn before each of [later]: a page whose scope was replaced says so before anything else. */
+    private fun assertSaidFirst(note: String, vararg later: String) {
+        val order = words()
+        fun place(text: String) = order.indexOfFirst { it.startsWith(text) }
+        for (text in later) assertTrue(
+            "'$note' before '$text', in $order",
+            place(note) in 0 until place(text)
+        )
+    }
+
+    /**
+     * The colour of the strokes of the text typed in the field [tag], and of the box it is drawn on: of the
+     * pixels over the text's own box, the stroke is the one farthest from the box's background. The rim of
+     * the pill and the caret lie outside that box.
+     */
+    private fun inkOf(tag: String, typed: String): Pair<Color, Color> {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(typed, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val image = compose.onNodeWithTag("$tag-input", useUnmergedTree = true).captureToImage()
+        val px = image.toPixelMap()
+        val end = insetPx + layouts.single().size.width
+        val counts = HashMap<Color, Int>()
+        for (y in 0 until image.height) for (x in insetPx until end) counts.merge(px[x, y], 1, Int::plus)
+        val background = counts.maxBy { it.value }.key
+        var ink = background
+        var farthest = -1f
+        for (y in 0 until image.height) for (x in insetPx until end) {
+            val c = px[x, y]
+            val d = abs(c.red - background.red) + abs(c.green - background.green) + abs(c.blue - background.blue)
+            if (d > farthest) {
+                farthest = d
+                ink = c
+            }
+        }
+        return ink to background
+    }
+
+    /** Whether the strokes of the text typed in the field [tag] are [colour] as it stands over the pill's own background. */
+    private fun drawnIn(tag: String, typed: String, colour: Color): Boolean {
+        val (ink, background) = inkOf(tag, typed)
+        return near(colour.compositeOver(background), ink)
+    }
+
+    /** Whether two colours are within a few hundredths of a channel of each other. */
+    private fun near(a: Color, b: Color) =
+        abs(a.red - b.red) < 0.04f && abs(a.green - b.green) < 0.04f && abs(a.blue - b.blue) < 0.04f
 
     private fun waitFor(text: String) {
         compose.waitUntil(10_000) {
@@ -573,6 +650,7 @@ class RexFilesTest {
             said[0].getBoundsInRoot().bottom <=
                     compose.onNodeWithTag("send-folder-field", useUnmergedTree = true).getBoundsInRoot().top
         )
+        assertSaidFirst(rexFailure("TargetChanged"), "Back")
         assertEquals(
             0,
             compose.onAllNodesWithText("notes.txt", substring = true)
@@ -650,7 +728,8 @@ class RexFilesTest {
             "/dir/../a" to "Remove the . or .. steps from the path.",
             "/reports/" to "Omit the trailing slash.",
             "/dir/*/file.txt" to "Remove * ? [ or \\ from the path.",
-            "relative/file" to "Enter one path starting with / or ~."
+            "relative/file" to "Start with / or ~/.",
+            "~user/notes" to "Start with / or ~/."
         )
         for ((path, reason) in cases) {
             field.performTextReplacement(path)
@@ -703,6 +782,7 @@ class RexFilesTest {
         compose.onNodeWithText("Save as…").assertIsNotEnabled()
         compose.onNodeWithText("Back").assertIsEnabled()
         assertEquals("the archive goes only when the panel does", 1, archives())
+        assertSaidFirst(rexFailure("TargetChanged"), "Rex sends a .tar archive", "Save as…")
     }
 
     @Test
@@ -725,6 +805,7 @@ class RexFilesTest {
             said[0].getBoundsInRoot().bottom <=
                     compose.onNodeWithTag("receive-path-field", useUnmergedTree = true).getBoundsInRoot().top
         )
+        assertSaidFirst(rexFailure("TargetChanged"), "Rex sends a .tar archive", "Receive")
     }
 
     @Test
@@ -931,6 +1012,7 @@ class RexFilesTest {
         compose.onNodeWithText("Receive").assertIsNotEnabled()
         assertTrue(ShadowVeloCore.rexRuns.none { "receive" in it.third })
         assertEquals(0, archives())
+        assertSaidFirst(rexFailure("TargetChanged"), "Rex sends a .tar archive", "Receive")
     }
 
     @Test
@@ -942,11 +1024,14 @@ class RexFilesTest {
         waitFor("Choose where to save")
         val out = ProviderOutput()
         shadowOf(resolver).registerOutputStream(saved, out)
+        // The picker made an empty document for this save.
+        docs.sizes[saved] = 0L
         answerSave { ShadowVeloCore.rexScope = 20L }
         waitFor("connection changed")
         compose.runOnIdle { }
         assertEquals(0, out.taken.size())
         assertEquals("the archive goes only when the panel does", 1, archives())
+        assertEquals("the picker's empty document is taken back", listOf(saved), docs.deleted)
     }
 
     @Test
@@ -965,5 +1050,181 @@ class RexFilesTest {
         assertEquals(0, archives())
         assertArrayEquals(bytes, out.taken.toByteArray())
         assertTrue(docs.deleted.isEmpty())
+    }
+    @Test
+    fun anUnusedSaveChoiceTakesBackOnlyADocumentThatIsStillEmpty() {
+        // A provider that does not say the size leaves it unknown: the document is left as it is.
+        retractEmptyDocument(resolver, saved)
+        assertTrue(docs.deleted.isEmpty())
+        docs.sizes[saved] = 70L
+        retractEmptyDocument(resolver, saved)
+        assertTrue("a document that holds bytes is left", docs.deleted.isEmpty())
+        docs.sizes[saved] = 0L
+        retractEmptyDocument(resolver, saved)
+        assertEquals(listOf(saved), docs.deleted)
+    }
+
+    @Test
+    fun aListWhoseCatalogWasRefusedSaysAReplacedScopeFirstOnReturn() {
+        open("not a catalog")
+        waitFor("Velo couldn't finish")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ShadowVeloCore.rexScope = 20L
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        // Back on the list, with no tap: the replaced scope is said, and the refusal is no longer drawn.
+        waitFor("connection changed")
+        compose.onAllNodesWithText("Velo couldn't finish", substring = true).assertCountEquals(0)
+        assertSaidFirst(rexFailure("TargetChanged"), "Refresh")
+        compose.onNodeWithText("Refresh").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aScopeReplacedWhileTheAppIsAwayEndsTheReceiveOnReturnWithoutATap() {
+        open("""{"receive":true}""")
+        openPanel("Save to This Device…")
+        compose.onNode(hasSetTextAction()).performTextInput("~/notes.txt/")
+        // A refused path is named in place of the label while the page can still act.
+        compose.onNodeWithTag("receive-path-caption:Omit the trailing slash.", useUnmergedTree = true).assertExists()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ShadowVeloCore.rexScope = 20L
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        // Back on the page, with no tap: it says so first, the path is still there to read, its field takes
+        // nothing more and, able to fix nothing, keeps its name instead of the reason.
+        waitFor("connection changed")
+        compose.onNodeWithText("Receive").assertIsNotEnabled()
+        compose.onNodeWithTag("receive-path-caption:Remote file or folder", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Omit the trailing slash.").assertCountEquals(0)
+        compose.onNodeWithTag("receive-path-input", useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        fieldOff("receive-path").assertExists()
+        assertSaidFirst(rexFailure("TargetChanged"), "Rex sends a .tar archive", "Back")
+    }
+
+    @Test
+    fun aReceiveStillEndingOnAReplacedPageKeepsItsStopOn() {
+        val release = CountDownLatch(1)
+        open("""{"receive":true}""")
+        ShadowVeloCore.rexReply =
+            { _, request -> if (request.contains("receive")) {
+            release.await(); null
+        } else """{"code":"ServerRefused"}""" }
+        openPanel("Save to This Device…")
+        compose.onNode(hasSetTextAction()).performTextInput("~/notes.txt")
+        compose.onNodeWithText("Receive").performClick()
+        try {
+            waitFor("Stop")
+            // The remote replaced its blocks under the receive: the watch stops it, and its worker is still ending.
+            ShadowVeloCore.rexScope = 20L
+            waitFor("connection changed")
+            compose.onNodeWithText("Stop").assertIsEnabled()
+            compose.onNodeWithText("Receive").assertDoesNotExist()
+        } finally {
+            release.countDown()
+        }
+        waitFor("Receive")
+        compose.onNodeWithText("Receive").assertIsNotEnabled()
+        assertEquals(0, archives())
+    }
+
+    @Test
+    fun aSendStillEndingOnAReplacedPageSaysNothingOfTheItemItNoLongerHas() {
+        val release = CountDownLatch(1)
+        open("""{"send":true}""", safeFolder = true)
+        ShadowVeloCore.rexReply =
+            { _, request -> if (request.contains("\"action\":\"send\"")) {
+            release.await(); null
+        } else """{"code":"ServerRefused"}""" }
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        compose.onNode(hasSetTextAction()).performTextInput("/tmp")
+        waitFor("Destination: /tmp/notes.txt")
+        compose.onNodeWithText("Send").performClick()
+        waitFor("Sending notes.txt to /tmp")
+        try {
+            // The remote replaced its blocks under the send: the watch stops it, and its worker is still ending.
+            ShadowVeloCore.rexScope = 20L
+            waitFor("connection changed")
+            compose.waitForIdle()
+            // The page says so first, and names no item: the one it had went with its scope.
+            compose.onAllNodesWithText("Sending ", substring = true).assertCountEquals(0)
+            compose.onAllNodesWithText("notes.txt", substring = true).assertCountEquals(0)
+            compose.onAllNodesWithText(rexFailure("TargetChanged")).assertCountEquals(1)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun aFieldOnAReplacedScopeKeepsItsNameLosesItsFocusAndGreysWhatWasTyped() {
+        open("""{"send":true}""", safeFolder = true)
+        openPanel("Send to Remote…")
+        pickFile("notes".byteInputStream())
+        val field = compose.onAllNodes(hasSetTextAction())[0]
+        field.performTextInput("/tmp/")
+        // A refused folder is named in place of the label, and the field is on and focused.
+        compose.onNodeWithTag("send-folder-caption:Omit the trailing slash.", useUnmergedTree = true).assertExists()
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Omit the trailing slash."))
+        assertTrue("typed in the field's own ink: ${inkOf("send-folder", "/tmp/")}", drawnIn("send-folder", "/tmp/", onGlass))
+        assertFalse("nothing grey while the field is on: ${inkOf("send-folder", "/tmp/")}", drawnIn("send-folder", "/tmp/", disabled))
+        // Leaving and coming back alone takes the focus from nothing.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onAllNodes(hasSetTextAction())[0].assertIsFocused()
+        // The remote replaced its blocks while the app was away, and the person comes back to the page.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ShadowVeloCore.rexScope = 20L
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitFor("connection changed")
+        // The page says so first. Its field takes no fix it could not send: it keeps its name, holds no
+        // reason and no focus, and what was typed is grey.
+        compose.onNodeWithTag("send-folder-caption:Remote folder", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Omit the trailing slash.").assertCountEquals(0)
+        // The page came back with the app: the field is asked for again, so that nothing is asserted of a node that went.
+        // A switched-off field takes no text action: its input is found by its tag and the text it holds.
+        val back = compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("/tmp/")) and
+                hasAnyAncestor(hasTestTag("send-folder-field")),
+            useUnmergedTree = true,
+        )
+        back.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("/tmp/")))
+        back.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        back.assert(SemanticsMatcher("no longer focused") { it.config.getOrNull(SemanticsProperties.Focused) != true })
+        assertTrue("what was typed is grey: ${inkOf("send-folder", "/tmp/")}, disabled is $disabled", drawnIn("send-folder", "/tmp/", disabled))
+        assertFalse("nothing in the field's own ink: ${inkOf("send-folder", "/tmp/")}, onGlass is $onGlass", drawnIn("send-folder", "/tmp/", onGlass))
+        compose.onNodeWithText("Send").assertIsNotEnabled()
+        assertSaidFirst(rexFailure("TargetChanged"), "Back")
+    }
+
+    /** A page that can act still names a refused value in place of the field's label. On return from the background to a replaced scope it keeps the field's name: it can fix nothing. */
+    private fun reasonGoesWithTheScope(menu: String, tag: String, label: String, typed: String, reason: String) {
+        open("""{"browser":true,"listen":true}""")
+        openPanel(menu)
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput(typed)
+        compose.onNodeWithTag("$tag-caption:$reason", useUnmergedTree = true).assertExists()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ShadowVeloCore.rexScope = 20L
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        // Back on the page, with no tap: it says so first, the value is still there to read, and its field
+        // takes nothing more and, able to fix nothing, keeps its name instead of the reason.
+        waitFor("connection changed")
+        compose.onNodeWithTag("$tag-caption:$label", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText(reason).assertCountEquals(0)
+        compose.onNodeWithTag("$tag-input", useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        assertSaidFirst(rexFailure("TargetChanged"), "Back")
+    }
+
+    @Test
+    fun aRefusedStartingFolderIsNoLongerNamedOnAReplacedScope() {
+        reasonGoesWithTheScope(
+            "File Browser…", "browser-path", "Starting folder", "/tmp/", "Omit the trailing slash."
+        )
+    }
+
+    @Test
+    fun aRefusedPortIsNoLongerNamedOnAReplacedScope() {
+        reasonGoesWithTheScope(
+            "Reverse Forward…", "reverse-remote", "Remote port", "99999", "Enter a port from 1 to 65535."
+        )
     }
 }

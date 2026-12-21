@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.os.ParcelFileDescriptor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -201,7 +202,9 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                     } else scopeGone()
                 },
                 label = "Remote folder",
-                error = folderProblem,
+                // A folder that is refused is named by the field, in place of its label. A page whose scope was
+                // replaced takes no fix: there the field keeps its name.
+                error = if (replaced) null else folderProblem,
                 errorAsLabel = true,
                 // What is typed on a replaced page could not be sent: the field takes none.
                 enabled = !replaced,
@@ -219,7 +222,7 @@ internal fun SendPanel(panel: RexPanel, back: () -> Unit) {
                 )
             }
             BlockNote(limits)
-        } else BlockNote("Sending ${item?.name} to $folder…")
+        } else if (!replaced) BlockNote("Sending ${item?.name} to $folder…")
         action.message?.takeIf { !replaced }?.let { BlockNote(it) }
     }
 }
@@ -252,7 +255,7 @@ internal fun SendChoices(
 /** Why a receive path is refused, as its field says it in place of its label; null when it may be used (an empty path is not yet an error). */
 internal fun receiveProblem(path: String): String? {
     if (path.isEmpty()) return null
-    if (!(path.startsWith('/') || path == "~" || path.startsWith("~/"))) return "Enter one path starting with / or ~."
+    if (!(path.startsWith('/') || path == "~" || path.startsWith("~/"))) return "Start with / or ~/."
     if (path.any { it.isISOControl() }) return "Remove control characters from the path."
     if (path.toByteArray().size > 4096) return "The path is too long."
     if (path == "/") return "Add the name of a file or folder after the slash."
@@ -302,6 +305,19 @@ internal fun saveArchive(resolver: ContentResolver, uri: Uri, file: File, interr
     }
 }
 
+/**
+ * Takes back a document that a save's picker made for a save that cannot happen, while it is empty. A
+ * document that holds bytes, or whose size its provider does not say, is left as it is.
+ */
+internal fun retractEmptyDocument(resolver: ContentResolver, uri: Uri) {
+    val empty = runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            cursor.moveToFirst() && !cursor.isNull(0) && cursor.getLong(0) == 0L
+        }
+    }.getOrNull() == true
+    if (empty) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+}
+
 /** Save the archive as data, never extract a server-supplied entry on Android. The
  * provider sees no bytes until the stream ended normally and the user chose Save. */
 @Composable
@@ -330,28 +346,35 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-tar")) { uri ->
         val file = pending
-        if (uri?.scheme == ContentResolver.SCHEME_CONTENT && file != null && !disposed.get() && !panel.usable()) {
+        val document = uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }
+        val gone = disposed.get()
+        if (document != null && !gone && !panel.usable()) {
             // The answer belongs to the scope its picker was opened on: another one, or a session that
             // went away meanwhile, is told so and saves nothing; the archive stays until the panel does.
             scopeGone()
-        } else if (uri?.scheme == ContentResolver.SCHEME_CONTENT && file != null && !disposed.get()) {
-            saving = true
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) { saveArchive(context.contentResolver, uri, file) { ensureActive() } }
-                    action.message = "Saved the archive."
-                    pending = null
-                    file.delete()
-                } catch (e: Exception) {
-                    // Cancellation is the panel going away, not a failure to name.
-                    if (e is CancellationException) throw e
-                    action.message = when (e) {
-                        is SecurityException -> "Velo can't write to this destination."
-                        else -> "Save failed. The destination may be incomplete."
-                    }
-                } finally {
-                    saving = false
+        }
+        if (document == null || file == null || gone || !panel.usable()) {
+            // No save comes of this answer. The picker made a document for it: while that is still empty
+            // it is taken back, so no empty archive is left where the person chose to save.
+            document?.let { retractEmptyDocument(context.contentResolver, it) }
+            return@rememberLauncherForActivityResult
+        }
+        saving = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { saveArchive(context.contentResolver, document, file) { ensureActive() } }
+                action.message = "Saved the archive."
+                pending = null
+                file.delete()
+            } catch (e: Exception) {
+                // Cancellation is the panel going away, not a failure to name.
+                if (e is CancellationException) throw e
+                action.message = when (e) {
+                    is SecurityException -> "Velo can't write to this destination."
+                    else -> "Save failed. The destination may be incomplete."
                 }
+            } finally {
+                saving = false
             }
         }
     }
@@ -406,7 +429,10 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
             }
         },
         text = panel.target,
-        confirmEnabled = !saving && !replaced && valid,
+        // Stop stays on while a receive ends on a page whose scope was replaced, as the other pages' Stop
+        // does. A receive needs the scope, so one never starts from such a page.
+        confirmEnabled = action.running || (!saving && !replaced && valid),
+        destructive = action.running,
         cancelText = "Back",
         cancelEnabled = !saving,
         closesOnBack = !saving,
@@ -425,7 +451,9 @@ internal fun ReceivePanel(panel: RexPanel, back: () -> Unit) {
                     if (panel.usable() && !replaced) action.message = null else scopeGone()
                 },
                 label = "Remote file or folder",
-                error = pathProblem,
+                // A refused path is named by the field, in place of its label. A page whose scope was replaced
+                // takes no fix: there the field keeps its name.
+                error = if (replaced) null else pathProblem,
                 errorAsLabel = true,
                 enabled = !replaced,
                 tagPrefix = "receive-path"

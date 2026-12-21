@@ -140,6 +140,9 @@ internal fun rexFailure(code: String?) = when (code) {
     else -> "Velo couldn't finish. Check the remote before trying again."
 }
 
+/** The reasons a stream's worker gives that say more than the phone's own "stream ended": each names the remote. */
+private val remoteReasons = setOf("NotOwner", "Busy", "NoDevice", "NoSource", "Starting")
+
 @Serializable
 private data class RexResult(val status: String? = null, val code: String? = null)
 
@@ -179,15 +182,22 @@ internal class RexAction(private val panel: RexPanel) {
             if (!disposed) {
                 val reply = answer?.let { runCatching { blockJson.decodeFromString<RexResult>(it) }.getOrNull() }
                 when {
-                    stale -> message = rexFailure("TargetChanged")
+                    // The page says so first from here on, whoever found the scope gone: a watch that
+                    // stopped the run latches it there, and a run the core ended on its scope going is told here.
+                    stale -> {
+                        panel.foundGone()
+                        message = rexFailure("TargetChanged")
+                    }
                     !stopping && (reply == null || reply.code != null || (action != "catalog" && reply.status !in listOf(
                         "ok",
                         "saved"
                     ))
-                ) -> message = rexFailure(reply?.code)
-                    // An audio stream that ended on this phone says so first. When another client holds its
-                    // block, the worker that ended the stream says so, and that is the reason shown.
-                    stopping && reply != null && (reply.code == "NotOwner" || reply.code == "Busy") -> message = rexFailure(reply.code)
+                    ) -> message = rexFailure(reply?.code)
+                    // An audio stream that ended on this phone says so first. The worker that ended the
+                    // stream names the remote's reason when it has one, and that is the reason shown:
+                    // another client holding its block, or the remote's device that is not there. Any other
+                    // answer leaves what was said, and a person's own Stop its own.
+                    stopping && reply != null && reply.code in remoteReasons -> message = rexFailure(reply.code)
                 }
             }
             // The caller also owns resources (e.g. a download descriptor) after disposal.
@@ -282,10 +292,13 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
                 "Rex Blocks", ::close, "Refresh", ::refresh, cancelText = "Close", focusCancel = true,
                 text = panel.target, confirmEnabled = !load.running && !replaced, modifier = Modifier.testTag("rex-blocks")
             ) {
-                if (options == null) BlockNote(load.message ?: "Checking this server…") else if (replaced) {
-                    // The scope this dialog was opened on is gone although its session and link are not:
-                    // no item can act on it, and the person is told to open Rex Blocks again.
+                // The scope this dialog was opened on is gone although its session and link are not: no
+                // item can act on it, and the person is told to open Rex Blocks again, before any word of
+                // a catalog that was refused.
+                if (replaced) {
                     BlockNote(rexFailure("TargetChanged"))
+                } else if (options == null) {
+                    BlockNote(load.message ?: "Checking this server…")
                 } else {
                     val pane =
                         conn.steady.focused?.takeIf { conn.steady.shellBlock(it) && conn.steady.blocks[it]?.unavailableReason == null }
@@ -372,30 +385,47 @@ internal fun RexBlocks(panel: RexPanel, onClose: () -> Unit, onForward: (String)
     }
 }
 
-internal fun remotePath(path: String) = (path.startsWith('/') || path == "~" || path.startsWith("~/")) &&
-        path.none { it.isISOControl() } && path.toByteArray().size <= 4096 && (path == "/" || path == "~/" || !path.endsWith(
-    '/'
-))
+/** Why a starting folder is refused, as its field says it in place of its label; null when it may be used (an empty one is the home folder). */
+internal fun browserProblem(folder: String): String? {
+    if (folder.isEmpty()) return null
+    if (!(folder.startsWith('/') || folder == "~" || folder.startsWith("~/"))) return "Start with / or ~/."
+    if (folder.any { it.isISOControl() }) return "Remove control characters from the folder path."
+    if (folder.toByteArray().size > 4096) return "The folder path is too long."
+    if (folder != "/" && folder != "~/" && folder.endsWith('/')) return "Omit the trailing slash."
+    return null
+}
 
 @Composable
 private fun BrowserPanel(panel: RexPanel, back: () -> Unit, close: () -> Unit) {
     var folder by remember { mutableStateOf("") }
     val action = rememberRexAction(panel)
-    val valid = folder.isEmpty() || remotePath(folder)
+    val valid = folder.isEmpty() || browserProblem(folder) == null
     val replaced = scopeReplaced(panel)
     VeloDialog("File Browser", back, "Open", {
         action.start("browser", args = { put("path", folder) }) { if (it != null) close() }
     }, text = panel.target, confirmEnabled = !replaced && valid && !action.running, cancelText = "Back") {
         if (replaced) BlockNote(rexFailure("TargetChanged"))
         VeloTextField(
-            folder, { if (!action.running && !replaced) folder = it }, label = "Starting folder", placeholder = "Home folder",
-            error = if (valid) null else "Start with / or ~/ and omit the trailing slash.",
+            folder, {
+                // A refusal named the folder before a change: another folder is another request, which it doesn't name.
+                if (!action.running && !replaced) {
+                    folder = it
+                    action.message = null
+                }
+            }, label = "Starting folder", placeholder = "Home folder",
+            // A refused folder is named by the field, in place of its label. A page whose scope was
+            // replaced takes no fix: there the field keeps its name.
+            error = if (replaced) null else browserProblem(folder),
+            errorAsLabel = true,
             // What is typed on a replaced page could not run: the field takes none.
             enabled = !replaced,
             tagPrefix = "browser-path"
         )
         // The help says what to do. A page whose scope was replaced has nothing left to do on it.
-        if (!replaced) BlockNote(action.message ?: "Browse with the arrow keys and Enter. Enter is on the keyboard, which the Keyboard button opens.")
+        if (!replaced) BlockNote(
+            action.message
+                ?: "Browse with the arrow keys and Enter. Enter is on the on-screen keyboard. Open it with the keyboard icon at the bottom of the right rail."
+        )
     }
 }
 
@@ -458,10 +488,10 @@ private fun GuidePanel(panel: RexPanel, back: () -> Unit) {
         back,
         if (last) "Done" else if (page == null) "Start over" else "Next",
         { if (last) back() else move(index + 1) },
-        // Done only leaves the guide; every step needs the scope it moves in. On a page whose scope was
-        // replaced, leaving is the way back to the list, as it is on the other pages.
+        // Done only leaves the guide; every step needs the scope it moves in. Leaving is the way back to the
+        // list on every page, and the guide's block stays the server's.
         confirmEnabled = state.ready && (last || !replaced),
-        cancelText = if (replaced) "Back" else "Close",
+        cancelText = "Back",
         text = panel.target
     ) {
         if (replaced) BlockNote(rexFailure("TargetChanged"))
@@ -521,7 +551,10 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
                 Modifier.fillMaxWidth(),
                 label = "Remote port",
                 keyboardOptions = keyboard,
-                error = if (remote.isNotEmpty() && from == null) PortRangeText else null,
+                // A refused port is named by the field, in place of its label. A page whose scope was
+                // replaced takes no fix: there the field keeps its name.
+                error = if (replaced || remote.isEmpty() || from != null) null else PortRangeText,
+                errorAsLabel = true,
                 enabled = !replaced,
                 tagPrefix = "reverse-remote"
             )
@@ -531,7 +564,8 @@ private fun ReversePanel(panel: RexPanel, back: () -> Unit) {
                 Modifier.fillMaxWidth(),
                 label = "Port on this phone",
                 keyboardOptions = keyboard,
-                error = if (phone.isNotEmpty() && to == null) PortRangeText else null,
+                error = if (replaced || phone.isEmpty() || to != null) null else PortRangeText,
+                errorAsLabel = true,
                 enabled = !replaced,
                 tagPrefix = "reverse-phone"
             )

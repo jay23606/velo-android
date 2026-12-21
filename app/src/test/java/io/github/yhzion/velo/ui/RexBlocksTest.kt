@@ -124,6 +124,9 @@ class RexBlocksTest {
         compose.onNodeWithText("Start speaker").assertIsEnabled()
         assertEquals(1, asks.size)
         compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        // A server that offers no microphone takes nothing from this phone, so nobody is warned of what it may hear.
+        compose.onAllNodesWithText("Anyone recording", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Audio plays only while this dialog is open.").assertExists()
         waitFor("server refused")
         assertEquals("s:{\"action\":\"speaker\"}", asks.last())
         assertEquals(emptyList<String>(), ShadowVeloCore.rexPcm)
@@ -187,6 +190,10 @@ class RexBlocksTest {
         waitFor("File Browser…")
         compose.onNodeWithText("File Browser…").performScrollTo().performClick()
         compose.onNodeWithText("Open").assertIsEnabled()
+        // A live page says how to browse, and where Enter is.
+        compose.onNodeWithText(
+            "Browse with the arrow keys and Enter. Enter is on the on-screen keyboard. Open it with the keyboard icon at the bottom of the right rail."
+        ).assertExists()
         active = false
         compose.onNodeWithText("Open").performClick()
         waitFor("connection changed")
@@ -489,7 +496,7 @@ class RexBlocksTest {
         compose.onNodeWithText("Start over").performClick()
         compose.waitForIdle()
         assertEquals(listOf(Triple(token, 7L, "")), ShadowVeloCore.rexSteps)
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Back").performClick()
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
             ShadowVeloCore.rexRuns.size == 2 && ShadowVeloCore.rexRunning.isEmpty()
@@ -513,6 +520,7 @@ class RexBlocksTest {
         compose.waitForIdle()
         assertTrue(ShadowVeloCore.rexSteps.isEmpty())
         // Leaving is the way back to the list, as on the other pages, and no step can be changed from here.
+        assertSaidFirst(rexFailure("TargetChanged"), "Back")
         compose.onNodeWithText("Close").assertDoesNotExist()
         compose.onAllNodesWithText("Changing steps updates this guide for everyone viewing it.").assertCountEquals(0)
         compose.onNodeWithText("Back").performClick()
@@ -606,7 +614,9 @@ class RexBlocksTest {
         ports[1].performTextInput("9090")
         compose.onNodeWithText("Start").performClick()
         waitFor("Forwarding · 0 active · 0 failed")
-        // The remote replaced its blocks under the running forward: the action's own watch stops it.
+        // The forward's run stays held over the scope going, as one whose worker is slow to return is: the
+        // action's own watch is the first to find the scope gone.
+        ShadowVeloCore.rexScopeEndsHeld = false
         ShadowVeloCore.rexScope = 20L
         waitFor("connection changed")
         compose.onNodeWithText("Start").assertIsNotEnabled()
@@ -640,8 +650,12 @@ class RexBlocksTest {
             compose.onNodeWithText(rexFailure("TargetChanged")).getBoundsInRoot().bottom <=
                     compose.onNodeWithTag("browser-path-input", useUnmergedTree = true).getBoundsInRoot().top
         )
-        compose.onAllNodesWithText("Browse with the arrow keys and Enter. Enter is on the keyboard, which the Keyboard button opens.")
-            .assertCountEquals(0)
+        assertSaidFirst(rexFailure("TargetChanged"), "Open")
+        // The field keeps its name: a page that can open nothing is told to fix nothing.
+        compose.onNodeWithTag("browser-path-caption:Starting folder", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText(
+            "Browse with the arrow keys and Enter. Enter is on the on-screen keyboard. Open it with the keyboard icon at the bottom of the right rail."
+        ).assertCountEquals(0)
         assertEquals(1, asks.size)
     }
 
@@ -662,6 +676,10 @@ class RexBlocksTest {
         compose.onNodeWithText("Back").assertIsEnabled()
         fieldOff("reverse-remote").assertCountEquals(1)
         fieldOff("reverse-phone").assertCountEquals(1)
+        // The page says so first, and its fields keep their names.
+        assertSaidFirst(rexFailure("TargetChanged"), "Start")
+        compose.onNodeWithTag("reverse-remote-caption:Remote port", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("reverse-phone-caption:Port on this phone", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -670,14 +688,17 @@ class RexBlocksTest {
         open("""{"guide":true}""", hold = { _, request -> "\"action\":\"guide\"" in request })
         waitFor("Setup Guide")
         ShadowVeloCore.rexStatus = { _ -> looks++; """{"ready":true,"generation":4,"step":"tabs"}""" }
+        // The guide's run stays held over the scope going, as one whose worker is slow to return is: nothing
+        // has told the page yet, and a tap is the first to find the scope gone.
+        ShadowVeloCore.rexScopeEndsHeld = false
         compose.onNodeWithText("Setup Guide…").performScrollTo().performClick()
         waitFor("2 of 5 · Use your existing session")
         compose.waitUntil(5000) {
             shadowOf(Looper.getMainLooper()).idle()
             ShadowVeloCore.rexRuns.size == 2
         }
-        // A running action's watch looks every 200 ms of frames. The clock is held from just after a look, so
-        // the scope can go and a tap find it gone before the next.
+        // A running action's watch looks every 200 ms. The clock is held from just after a look, so the scope
+        // can go and a tap find it gone before the next.
         compose.mainClock.autoAdvance = false
         try {
             val looked = looks
@@ -739,7 +760,9 @@ class RexBlocksTest {
         compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
         compose.onNodeWithText("Start speaker").performScrollTo().performClick()
         waitFor("Connecting to Rex speaker…")
-        // The remote replaced its blocks under the connecting speaker: the action's own watch stops it.
+        // The speaker's run stays held over the scope going, as one whose worker is slow to return is: the
+        // action's own watch is the first to find the scope gone.
+        ShadowVeloCore.rexScopeEndsHeld = false
         ShadowVeloCore.rexScope = 20L
         waitFor("connection changed")
         compose.onNodeWithText("Start speaker").assertIsNotEnabled()
@@ -753,6 +776,157 @@ class RexBlocksTest {
             ShadowVeloCore.rexRunning.isEmpty()
         }
         assertEquals(listOf("s:{\"action\":\"speaker\"}"), asks.drop(1))
+    }
+
+    @Test
+    fun aStartingFolderIsRefusedForItsOwnReason() {
+        // What may be opened: from the root or from home, with no trailing slash but the home folder's own.
+        for (allowed in listOf("", "~", "~/", "/", "~/project", "/var/log")) assertNull(
+            allowed,
+            browserProblem(allowed)
+        )
+        for ((folder, reason) in listOf(
+            "project" to "Start with / or ~/.",
+            "./project" to "Start with / or ~/.",
+            "~user/project" to "Start with / or ~/.",
+            "/project/" to "Omit the trailing slash.",
+            "/var/\u0001log" to "Remove control characters from the folder path.",
+            "/" + "a".repeat(4096) to "The folder path is too long."
+        )) assertEquals(folder, reason, browserProblem(folder))
+    }
+
+    @Test
+    fun aRefusedFolderIsNamedOnceInPlaceOfItsLabelAndAGivenRefusalGoesWhenTheFolderIsChanged() {
+        open("""{"browser":true}""")
+        waitFor("File Browser…")
+        compose.onNodeWithText("File Browser…").performScrollTo().performClick()
+        val field = compose.onAllNodes(hasSetTextAction())[0]
+        field.performTextInput("/tmp/")
+        // The reason stands where the label stood, in the field's own red, and nowhere else.
+        compose.onNodeWithTag("browser-path-caption:Omit the trailing slash.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("browser-path-caption:Starting folder", useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodesWithText("Omit the trailing slash.").assertCountEquals(0)
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Omit the trailing slash."))
+        compose.onNodeWithText("Open").assertIsNotEnabled()
+        field.performTextReplacement("/tmp")
+        compose.onNodeWithTag("browser-path-caption:Starting folder", useUnmergedTree = true).assertExists()
+        // A folder the server refuses is said once. Another folder is another request, which that refusal
+        // does not name: the help stands again.
+        compose.onNodeWithText("Open").performClick()
+        waitFor("server refused")
+        compose.onAllNodesWithText("The server refused the request. Check the path, port or permissions.")[0].assertExists()
+        field.performTextReplacement("/var")
+        compose.onAllNodesWithText("The server refused the request", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aRefusedPortIsNamedOnceInPlaceOfItsLabel() {
+        open("""{"listen":true}""")
+        waitFor("Reverse Forward…")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        val remote = compose.onAllNodes(hasSetTextAction())[0]
+        remote.performTextInput("99999")
+        compose.onNodeWithTag("reverse-remote-caption:Enter a port from 1 to 65535.", useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithTag("reverse-remote-caption:Remote port", useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodesWithText(PortRangeText).assertCountEquals(0)
+        remote.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, PortRangeText))
+        compose.onNodeWithText("Start").assertIsNotEnabled()
+        // Another port is another request: the field keeps its name again.
+        remote.performTextReplacement("8080")
+        compose.onNodeWithTag("reverse-remote-caption:Remote port", useUnmergedTree = true).assertExists()
+        remote.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+    }
+
+    /**
+     * Holds the clock from just after the running action's watch looked. The watch waits in frames, 200 ms
+     * of them for a ready stream, so the clock is moved a frame at a time until it looked: its next look
+     * is a dozen frames away.
+     */
+    private fun holdAfterALook(looks: () -> Int) {
+        compose.mainClock.autoAdvance = false
+        val seen = looks()
+        repeat(60) { if (looks() == seen) compose.mainClock.advanceTimeByFrame() }
+        assertTrue("the watch looked again", looks() > seen)
+    }
+
+    /**
+     * Gives the main thread its turn and a frame, until the page shows that the run the core ended has
+     * ended: at most [frames] frames, fewer than the watch's wait from the look the test holds after. The
+     * worker posts its answer to the main thread once it has returned.
+     */
+    private fun drawEnded(frames: Int, ended: () -> Boolean) {
+        repeat(frames) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.mainClock.advanceTimeByFrame()
+            if (ended()) return
+        }
+        fail("the ended run's answer did not reach the page")
+    }
+
+    @Test
+    fun aReverseForwardTheCoreEndedOnAReplacedScopeMakesItsPageSaySoWithoutATapOrAWatch() {
+        var looks = 0
+        open("""{"listen":true}""", hold = { _, request -> "\"action\":\"listen\"" in request })
+        ShadowVeloCore.rexStatus = { _ -> looks++; """{"ready":true}""" }
+        waitFor("Reverse Forward…")
+        compose.onNodeWithText("Reverse Forward…").performScrollTo().performClick()
+        val ports = compose.onAllNodes(hasSetTextAction())
+        ports[0].performTextInput("8080")
+        ports[1].performTextInput("9090")
+        compose.onNodeWithText("Start").performClick()
+        waitFor("Forwarding · 0 active · 0 failed")
+        // The core ends a run on its scope going. Its answer is what reaches the page: no tap is made, and
+        // the watch has not looked again.
+        holdAfterALook { looks }
+        val seen = looks
+        try {
+            ShadowVeloCore.rexScope = 20L
+            compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRunning.isEmpty() }
+            drawEnded(8) { compose.onAllNodesWithText("Stop").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+            // The watch never looked between the scope going and the page saying so.
+            assertEquals(seen, looks)
+            compose.onNodeWithText("Start").assertIsNotEnabled()
+            compose.onAllNodesWithText("Remote 127.0.0.1:8080 → phone 127.0.0.1:9090").assertCountEquals(0)
+            assertSaidFirst(
+                rexFailure("TargetChanged"),
+                "Any program on the remote can reach this phone port until you stop or leave this dialog. Only forward a service you trust."
+            )
+            fieldOff("reverse-remote").assertCountEquals(1)
+            fieldOff("reverse-phone").assertCountEquals(1)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.onNodeWithText("Back").performClick()
+        waitFor("Rex Blocks")
+    }
+
+    @Test
+    fun aSpeakerTheCoreEndedOnAScopeThatWentMakesItsPageSaySo() {
+        open("""{"speaker":true}""", hold = { _, request -> "\"action\":\"speaker\"" in request })
+        // Never ready: no device opens.
+        ShadowVeloCore.rexStatus = { _ -> """{"ready":false}""" }
+        waitFor("Rex Audio…")
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        waitFor("Connecting to Rex speaker…")
+        // The core ends a run on its scope going, with no tap made. The speaker's watch looks every 60 ms of
+        // frames, so it may have found the scope gone itself by the time the page is drawn: what the page
+        // shows is the same.
+        compose.mainClock.autoAdvance = false
+        try {
+            ShadowVeloCore.rexScope = 20L
+            compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRunning.isEmpty() }
+            drawEnded(30) { compose.onAllNodesWithText("Stop speaker").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+            compose.onNodeWithText("Start speaker").assertIsNotEnabled()
+            compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true)
+                .assertCountEquals(0)
+            assertSaidFirst(rexFailure("TargetChanged"), "Stop all")
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.onNodeWithText("Back").performClick()
+        waitFor("Rex Blocks")
     }
 
     /** The compose rule's host, where Android's answer to a permission question is delivered. */
@@ -774,9 +948,10 @@ class RexBlocksTest {
     /** That [note] is drawn before each of [later]: a page whose scope was replaced says so before anything else. */
     private fun assertSaidFirst(note: String, vararg later: String) {
         val order = words()
+        fun place(text: String) = order.indexOfFirst { it.startsWith(text) }
         for (text in later) assertTrue(
             "'$note' before '$text', in $order",
-            order.indexOf(note) in 0 until order.indexOf(text)
+            place(note) in 0 until place(text)
         )
     }
 }

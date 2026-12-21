@@ -118,8 +118,8 @@ class RexWorkerTest {
     /**
      * An audio stream that ended on this phone says so first, as the device that ended it does. The
      * worker that ended the stream answers after it: when it names another client as holding the
-     * block, that is the reason shown. Any other answer leaves what was said, and a person's own
-     * Stop its own.
+     * block, or the remote's device that is not there, that is the reason shown. Any other answer
+     * leaves what was said, and a person's own Stop its own.
      */
     @Test
     fun anotherClientHoldingTheBlockIsNamedAfterTheStreamEndedHere() {
@@ -127,6 +127,8 @@ class RexWorkerTest {
         ShadowVeloCore.rexHold = { _, request -> "\"action\":\"speaker\"" in request }
         for ((code, reason, shown) in listOf(
             Triple("NotOwner", "Speaker stream ended.", rexFailure("NotOwner")),
+            Triple("Busy", "Speaker stream ended.", rexFailure("Busy")),
+            Triple("NoDevice", "Speaker stream ended.", rexFailure("NoDevice")),
             Triple("EventsLost", "Speaker stream ended.", "Speaker stream ended."),
             Triple(null, "Speaker stream ended.", "Speaker stream ended."),
             Triple("Canceled", "Stopped.", "Stopped.")

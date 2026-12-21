@@ -127,9 +127,19 @@ class ShadowVeloCore {
         @Volatile
         var rexReply: ((String, String) -> String?)? = null
 
-        /** What `blockScope` answers as the session's scope (`expected` 0); another answer replaces the scope at the same session. */
+        /**
+         * What `blockScope` answers as the session's scope (`expected` 0); another answer replaces the scope at the same session.
+         * A new value ends the runs held, as the core ends them when its scope is invalidated, unless [rexScopeEndsHeld]
+         * is off: then they stay held, as the run of a worker slow to return does.
+         */
+        @Volatile
+        var rexScopeEndsHeld = true
         @Volatile
         var rexScope: Long = 10L
+            set(value) {
+                if (field != value && rexScopeEndsHeld) rexHolds.values.forEach { it.countDown() }
+                field = value
+            }
 
         /** The next rex block token: unique per run, so a late stop never reaches another run or test. */
         private val rexNextToken = AtomicLong(11L)
@@ -239,6 +249,7 @@ class ShadowVeloCore {
             rexHold = null
             rexHeldReply = null
             rexStatus = null
+            rexScopeEndsHeld = true
             rexScope = 10L
             rexStepAnswer = { _, _, _ -> true }
             rexPcmAnswer = { _, _ -> 0 }
