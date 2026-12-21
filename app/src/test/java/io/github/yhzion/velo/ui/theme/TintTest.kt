@@ -168,32 +168,84 @@ class TintTest {
             val tinted = base(look).withTint(look)
             for (name in groups) for (fill in fills) {
                 val from = group(base(look), name).role(fill).toArgb().toOklch()
+                // A white glass cannot keep its lightness and take a tint at once: aWhiteGlassTakesTheLooksTintAboveItsSurface covers it.
+                if (fill == "glass" && from.lightness >= WhiteGlassLightness && ground.chroma >= WhiteGlassMinChroma) continue
                 val to = group(tinted, name).role(fill).toArgb().toOklch()
                 val what = "${look.name} $name.$fill"
-                // A white glass has no room for chroma at its lightness. It gives up only the lightness it must to
-                // take the look's hue and chroma, and stays above the surface it lies on; every other fill keeps its own.
-                val whiteGlass = fill == "glass" && from.lightness >= 0.999 && ground.chroma >= 0.001
-                if (whiteGlass) {
-                    assertTrue("$what takes the look's tint", to.lightness < from.lightness)
-                    val surface = group(base(look), name).surface.toArgb().toOklch()
-                    assertTrue("$what stays above its surface", to.lightness > surface.lightness)
-                } else {
-                    assertEquals("$what keeps its lightness", from.lightness, to.lightness, 0.004)
-                }
+                assertEquals("$what keeps its lightness", from.lightness, to.lightness, 0.004)
                 // A dark fill holds its chroma coarsely: one byte moves it by a few thousandths.
                 val chroma = maxOf(0.003, 0.1 * ground.chroma)
                 assertTrue("$what takes no more chroma than the look: ${to.chroma}", to.chroma <= ground.chroma + chroma)
                 // A white, black or very light fill may have no room for chroma: it takes what sRGB holds, and nothing else is asked of it.
-                if (ground.chroma > 0.01 && (from.lightness in 0.02..0.99 || whiteGlass)) {
+                if (ground.chroma > 0.01 && from.lightness in 0.02..0.99) {
                     assertEquals("$what hue", 0.0, hueGap(ground.hue, to.hue), maxOf(0.03, 0.005 / ground.chroma))
-                    if (whiteGlass) {
-                        assertTrue("$what carries the look's chroma: ${to.chroma}", to.chroma > 0.002)
-                    } else if (from.lightness <= 0.9 || ground.chroma < 0.05) {
+                    if (from.lightness <= 0.9 || ground.chroma < 0.05) {
                         assertEquals("$what keeps the look's chroma", ground.chroma, to.chroma, chroma)
                     } else assertTrue("$what keeps most of the look's chroma: ${to.chroma}", to.chroma > ground.chroma / 2)
                 }
             }
         }
+    }
+
+    /**
+     * A white glass has no room for chroma at its own lightness. Under a coloured look it lowers only as far as it must to
+     * take the look's hue and as much of the chroma as sRGB holds there, staying a visible step above its surface; an
+     * achromatic look leaves it white.
+     */
+    @Test fun aWhiteGlassTakesTheLooksTintAboveItsSurface() {
+        val teal = TerminalPalette("Teal", roles(foreground = 0x10302A, background = 0x7FD1C0, cursor = 0x0C5A4C))
+        for (look in lightLooks + listOf(teal, savedLooks.single { it.name == "Peach" })) {
+            val ground = look[TerminalRole.Background].toOklch()
+            val tinted = base(look).withTint(look)
+            for (name in groups) {
+                val plain = group(base(look), name)
+                val from = plain.glass.toArgb().toOklch()
+                if (from.lightness < WhiteGlassLightness) continue
+                val what = "${look.name} $name.glass"
+                if (ground.chroma < WhiteGlassMinChroma) {
+                    assertEquals("$what stays white for an achromatic look", Color.White, group(tinted, name).glass)
+                    continue
+                }
+                val to = group(tinted, name).glass.toArgb().toOklch()
+                val surface = plain.surface.toArgb().toOklch()
+                assertTrue("$what takes the look's tint", to.lightness < from.lightness)
+                // The lift is WhiteGlassLift (0.010 in Tint.kt); byte rounding takes up to about 0.002 back.
+                assertTrue("$what stays above its surface: gap ${to.lightness - surface.lightness}", to.lightness - surface.lightness >= 0.008)
+                assertEquals("$what hue", 0.0, hueGap(ground.hue, to.hue), maxOf(0.03, 0.005 / ground.chroma))
+                val fits = minOf(ground.chroma, mostChromaAt(to.lightness, ground.hue))
+                assertEquals("$what carries the chroma that fits", fits, to.chroma, maxOf(0.004, 0.1 * ground.chroma))
+            }
+        }
+    }
+
+    /** The most chroma sRGB holds at [lightness] and [hue]. */
+    private fun mostChromaAt(lightness: Double, hue: Double): Double {
+        var low = 0.0
+        var high = 0.4
+        repeat(30) {
+            val mid = (low + high) / 2
+            if (Oklch(lightness, mid, hue).fits(mid)) low = mid else high = mid
+        }
+        return low
+    }
+
+    /** A look more saturated than a non-white glass can hold at its lightness leaves that glass where it is, with the chroma that fits. */
+    @Test fun aSaturatedLookLeavesANonWhiteGlassAtItsLightness() {
+        val scarlet = TerminalPalette("Scarlet", roles(foreground = 0xFFF1F1, background = 0xB00000, cursor = 0xFFD6D6))
+        val chroma = scarlet[TerminalRole.Background].toOklch().chroma
+        val plain = VeloPalettes.dark
+        // The premise: Dark's chrome glass has no room for the look's chroma at its own lightness.
+        assertFalse(plain.chrome.glass.toArgb().toOklch().fits(chroma))
+        val tinted = plain.withTint(scarlet)
+        for (name in groups) {
+            val from = group(plain, name).glass.toArgb().toOklch()
+            val to = group(tinted, name).glass.toArgb().toOklch()
+            assertEquals("$name glass keeps its lightness", from.lightness, to.lightness, 0.004)
+            assertTrue("$name glass takes no more chroma than the look", to.chroma <= chroma + 0.003)
+        }
+        // It still takes what sRGB holds there, so the glass is red, not grey.
+        val taken = tinted.chrome.glass.toArgb().toOklch().chroma
+        assertTrue("chrome glass takes the chroma that fits: $taken", taken > 0.09)
     }
 
     @Test fun theStepsBetweenTheSurfacesStay() {
@@ -374,6 +426,7 @@ class TintTest {
         assertEquals(0xFF7DF4DA.toInt(), harbor.chrome.accent.toArgb())
         assertEquals(0xFFECECEC.toInt(), VeloPalettes.light.withTint(look("paper")).sidebar.surface.toArgb())
         assertEquals(0xFFFFF2F6.toInt(), VeloPalettes.light.withTint(look("petal")).chrome.glass.toArgb())
+        assertEquals(0xFFFFFFFF.toInt(), VeloPalettes.light.withTint(look("paper")).chrome.glass.toArgb())
     }
     @Test fun serverColorsLeavesThePaletteAsItIs() {
         assertSame(VeloPalettes.light, VeloPalettes.light.withTint(TerminalPalette.Remote))

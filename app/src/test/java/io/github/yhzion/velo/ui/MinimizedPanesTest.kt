@@ -478,14 +478,23 @@ class MinimizedPanesTest {
             }
         }
         compose.waitForIdle()
-        val bounds = compose.onNodeWithTag("minimized-capsule-${capsule.block}").getBoundsInRoot()
+        val tag = "minimized-capsule-${capsule.block}"
+        val capsuleBounds = compose.onNodeWithTag(tag).getBoundsInRoot()
+        val tile = compose.onNodeWithTag("$tag-tile", useUnmergedTree = true).getBoundsInRoot()
+        val title = compose.onNodeWithTag("$tag-title", useUnmergedTree = true).getBoundsInRoot()
+        // Sample the band between the capsule's top and the tile or label: it shows the glass fill alone, clear of the tile's
+        // ring (drawn in the same glass colour), the label and the rim.
+        val childTop = minOf(tile.top.value, title.top.value)
+        val band = childTop - capsuleBounds.top.value
+        assertTrue("the capsule leaves a band above its tile and label: $band dp", band >= 2f)
         val image = compose.onRoot().captureToImage().asAndroidBitmap()
         val density = image.width / compose.onRoot().getBoundsInRoot().right.value
-        // A point in the capsule's top padding, above its tile and label, shows only the glass fill.
-        val x = ((bounds.left.value + bounds.right.value) / 2f * density).toInt()
-        val y = ((bounds.top.value + 8f) * density).toInt()
+        val x = ((capsuleBounds.left.value + capsuleBounds.right.value) / 2f * density).toInt()
+        val y = ((capsuleBounds.top.value + childTop) / 2f * density).toInt()
         val painted = image.getPixel(x, y)
+        // This fences the capsule's paint against the palette's glass; TintTest pins the value that glass has.
         assertEquals("the capsule takes Linen's glass tint", colors.chrome.glass.toArgb(), painted)
+        // This fences the tint itself: the capsule must not still be the untinted white glass.
         assertTrue("the capsule is not the untinted white glass", painted != Color.White.toArgb())
     }
 }

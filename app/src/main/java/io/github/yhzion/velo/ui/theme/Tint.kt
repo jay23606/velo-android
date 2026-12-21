@@ -80,8 +80,12 @@ internal fun Int.toOklch(): Oklch {
 private const val Opaque = 0xFF000000.toInt()
 /** How finely lightness is searched: two thousandths at a time, a step no eye tells apart. */
 private const val LightnessStep = 0.002
+/** A glass at or above this OKLCH lightness is white: sRGB holds no chroma for it at that lightness. */
+internal const val WhiteGlassLightness = 0.999
 /** A look whose Background has less chroma than this gives no hue to a white glass, which stays white. */
-private const val WhiteGlassMinChroma = 0.001
+internal const val WhiteGlassMinChroma = 0.001
+/** How far, in OKLCH lightness, a tinted white glass stays above the surface it lies on at the least. */
+private const val WhiteGlassLift = 0.010
 private const val GamutSteps = 16
 /** What text must reach on what it is drawn on, and what a mark that carries meaning must reach, as WCAG 2.x counts contrast. */
 internal const val TintTextFloor = 4.5
@@ -174,13 +178,14 @@ private class Tint(look: TerminalPalette) {
 
     /**
      * A white glass has no room in sRGB for any chroma at its own lightness, so its lightness is lowered only as far
-     * as it needs to hold the look's chroma and still sit above the surface it lies on.
+     * as it needs to hold the look's chroma, and never closer than [WhiteGlassLift] above the surface it lies on. Where
+     * the surface's step comes first, the glass keeps the chroma that sRGB holds there.
      */
     private fun glassFill(glass: Color, surface: Color): Int {
         val base = glass.toArgb().toOklch()
-        if (base.lightness < 0.999 || ground.chroma < WhiteGlassMinChroma) return fill(glass)
+        if (base.lightness < WhiteGlassLightness || ground.chroma < WhiteGlassMinChroma) return fill(glass)
         val surfaceLightness = surface.toArgb().toOklch().lightness
-        val floor = min(1.0, surfaceLightness + 2 * LightnessStep)
+        val floor = min(1.0, surfaceLightness + WhiteGlassLift)
         var at = base.lightness
         while (at > floor && !ground.copy(lightness = at).fits(ground.chroma)) at = maxOf(floor, at - LightnessStep)
         return ground.copy(lightness = at).argb()
