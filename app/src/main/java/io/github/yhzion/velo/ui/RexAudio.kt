@@ -203,10 +203,11 @@ internal class RexAudioRetry {
     private var retryAt = 0L
 
     /**
-     * A stream ended with the remote's [code], at [now]. Returns whether another client holds the remote's device
-     * from now on.
+     * A stream ended with the remote's [code], at [now]. Returns whether this end gave the remote's device to
+     * another client, who holds it from now on. A start that fails while another client holds it is no takeover.
      */
     fun ended(code: String, now: Long): Boolean {
+        val wasYielded = yielded
         when (code) {
             "Unsupported", "NoHelper" -> unsupported = true
             "NotOwner" -> yielded = true
@@ -227,7 +228,7 @@ internal class RexAudioRetry {
             }
             else -> failed(now)
         }
-        return yielded
+        return yielded && !wasYielded
     }
 
     /** The number of an occasion at [now]: one when the last one is longer ago than [BusyWindow], else one more. */
