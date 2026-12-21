@@ -1,0 +1,55 @@
+---
+name: velo-android-jni-pr-prepush-traps
+description: "Run before committing or pushing a velo-android change that touches the JNI boundary, adds a *Native object, or calls an external fun with same-typed parameters, or before running instrumentation on a measurement copy of the LG Velvet: full local unit suite, RuleWrapperOrderTest rules, formatter restyles, debug-copy provider and targetPackage traps, gh token fallback"
+x-omp-provenance:
+  generator: learn
+  created: 2026-12-21T01:06:50.214Z
+  updated: 2026-12-21T01:06:50.214Z
+  sessions:
+    - 01a29422-c181-7370-804b-6ed426bf980d
+  projects:
+    - /home/feel_so_good/yhzion/velo-android
+---
+
+# velo-android pre-PR trap checklist
+
+Check this before committing or pushing a velo-android change that touches the JNI boundary or adds a `*Native` object. These are the things that made the first CI `unit-test` fail in PR #1254 on 2026-12-21.
+
+## 1. Run the full unit test suite locally
+
+Running only the target class misses things. There are several checks that read the entire source, such as `RuleWrapperOrderTest`.
+
+```bash
+ANDROID_HOME=$HOME/Android/Sdk JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
+  gradle --offline --console=plain :app:testDebugUnitTest -x zigCore -x tailscale > /tmp/unit.log 2>&1
+```
+
+With a single fork it takes about 15 minutes. Run it in the background and wait with `wait`. For the results, sum `tests·failures·errors` in `app/build/test-results/testDebugUnitTest/*.xml`.
+
+## 2. `RuleWrapperOrderTest` rules
+
+- Adding a `*Native` object increases the `OBJECTS` constant by 1 ("one was added or removed, so change OBJECTS to the new number").
+- An `external fun` call with two or more parameters of the same type must have argument expressions that contain the parameter name (`DotStepMs` is not allowed for `stepMs`; create a local variable with the same name or register it in `RENAMED`). Even with named arguments, the expression itself is checked.
+- Calls are written on one line. The only places where the object name appears should be calls, imports without aliases, and declarations.
+- Version script prefixes and keep rules are caught by `NativeSignaturesTest`.
+
+## 3. The editor's save-time formatting changes other people's lines
+
+After `edit`/`write`, `.zig`/`.kt` files are formatted. In `jni.zig`, `@intFromEnum` became `@backingInt`, and the long call in `TabMarks.kt` became multiple lines. Before committing, check with `git diff` whether there are lines unrelated to the change, and if so, reapply them from `git show HEAD:<path>`.
+
+## 4. Running instrumentation tests on a measurement copy (LG Velvet)
+
+- The debug build hard-codes the provider permission `io.github.yhzion.velo.debug.layoutprobe`, which collides with an installed `.dev`. Only for the duration of the build, add a suffix after that permission.
+- `targetPackage` in `app/src/androidTest/AndroidManifest.xml` does not follow applicationIdSuffix. If left as is, it targets the real production app (rejected due to signature mismatch). Temporarily make only that instrumentation entry point to the copy package and revert it immediately.
+- The instrumentation APK must match the debug copy with the same key. It is rejected against a release copy because the signature differs.
+- `ImageReader` (RGBA_8888) byte order is R, G, B, A.
+
+## 5. GitHub authentication
+
+The shell environment's `GH_TOKEN` and `gh auth git-credential` sometimes return 401. The 4-space-indented `oauth_token` in `~/.config/gh/hosts.yml` was valid.
+
+```bash
+export GH_TOKEN="$(awk '/^    oauth_token:/{print $2}' ~/.config/gh/hosts.yml)"
+```
+
+The shell environment persists between calls, so once you export it, both `gh` and `git push` work.
