@@ -706,10 +706,18 @@ class RexBlocksTest {
             assertTrue("the guide's watch looked again", looks > looked)
             ShadowVeloCore.rexScope = 20L
             compose.onNodeWithText("Next").performSemanticsAction(SemanticsActions.OnClick)
-            // The tap's word and the scope's end are drawn as the next frames come.
-            compose.mainClock.advanceTimeByFrame()
-            shadowOf(Looper.getMainLooper()).idle()
-            compose.mainClock.advanceTimeByFrame()
+            // The tap's word and the scope's end are drawn as the next frames come: in one, or in the one after,
+            // when the look's own answer is still on its way to the main thread. Ten frames stay short of the
+            // watch's next look, which is checked below.
+            val lookedAtTap = looks
+            for (frame in 0 until 10) {
+                compose.mainClock.advanceTimeByFrame()
+                shadowOf(Looper.getMainLooper()).idle()
+                if (compose.onNodeWithText("Next")
+                        .fetchSemanticsNode().config.contains(SemanticsProperties.Disabled)
+                ) break
+            }
+            assertTrue("the watch looked again before the tap's word was drawn", looks == lookedAtTap)
             compose.onNodeWithText("Next").assertIsNotEnabled()
             compose.onNodeWithText("Previous step").assertIsNotEnabled()
             assertSaidFirst(rexFailure("TargetChanged"), "2 of 5 · Use your existing session")
@@ -747,7 +755,8 @@ class RexBlocksTest {
         // Nothing is sent from this page, so the warning about what is sent is not made here.
         compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true).assertCountEquals(0)
         assertSaidFirst(
-            rexFailure("TargetChanged"), "Start microphone")
+            rexFailure("TargetChanged"), "Start microphone"
+        )
         assertEquals(1, asks.size)
     }
 
@@ -768,7 +777,8 @@ class RexBlocksTest {
         compose.onNodeWithText("Start speaker").assertIsNotEnabled()
         compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true).assertCountEquals(0)
         assertSaidFirst(
-            rexFailure("TargetChanged"), "Start speaker")
+            rexFailure("TargetChanged"), "Start speaker"
+        )
         compose.onNodeWithText("Back").performClick()
         waitFor("Rex Blocks")
         compose.waitUntil(5000) {
@@ -883,7 +893,9 @@ class RexBlocksTest {
         try {
             ShadowVeloCore.rexScope = 20L
             compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRunning.isEmpty() }
-            drawEnded(8) { compose.onAllNodesWithText("Stop").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+            drawEnded(8) {
+                compose.onAllNodesWithText("Stop").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
+            }
             // The watch never looked between the scope going and the page saying so.
             assertEquals(seen, looks)
             compose.onNodeWithText("Start").assertIsNotEnabled()
@@ -917,7 +929,9 @@ class RexBlocksTest {
         try {
             ShadowVeloCore.rexScope = 20L
             compose.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); ShadowVeloCore.rexRunning.isEmpty() }
-            drawEnded(30) { compose.onAllNodesWithText("Stop speaker").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+            drawEnded(30) {
+                compose.onAllNodesWithText("Stop speaker").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
+            }
             compose.onNodeWithText("Start speaker").assertIsNotEnabled()
             compose.onAllNodesWithText("Audio runs only while this dialog is open", substring = true)
                 .assertCountEquals(0)
