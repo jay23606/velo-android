@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Text
@@ -409,13 +411,25 @@ internal fun Workspace(
                     requestRecord = { rexAudioPermission.launch(android.Manifest.permission.RECORD_AUDIO) },
                     notice = { conn.error = it },
                 )
-                rexAudioHandler.postDelayed(this, 150)
+                // Off screen the service rests. Velo leaving the screen ended the streams, and its return starts this again.
+                if (app.resumedActivities > 0) rexAudioHandler.postDelayed(this, 150)
             }
         }
     }
-    DisposableEffect(rexAudioTick, state.session) {
+    // The service rests while Velo is off screen and starts again whenever the activity resumes: its streams ended
+    // with ON_STOP, so without that start the remote's devices would stay unserved until the workspace was left.
+    fun startRexAudioTick() {
+        rexAudioHandler.removeCallbacks(rexAudioTick)
         rexAudioHandler.post(rexAudioTick)
-        onDispose { rexAudioHandler.removeCallbacks(rexAudioTick) }
+    }
+    DisposableEffect(rexAudioTick, rexAudioOwner, state.session) {
+        val resume = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) startRexAudioTick() }
+        rexAudioOwner.lifecycle.addObserver(resume)
+        startRexAudioTick()
+        onDispose {
+            rexAudioOwner.lifecycle.removeObserver(resume)
+            rexAudioHandler.removeCallbacks(rexAudioTick)
+        }
     }
     // Whether the home screen app pins shortcuts (#545). The default home screen app changes only while Velo is in the
     // background, so it is asked again each time Velo comes back: the menus never offer what the new one refuses.

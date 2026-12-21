@@ -588,6 +588,14 @@ open class HostConnection(
     internal val openLinks: Boolean
         get() = env.store.openLinks(env.store.findRemote(url)?.id.orEmpty())
 
+    /** Whether this remote may use this phone as Rex Microphone without being asked each time (#1276): the answer kept with the saved remote. */
+    internal fun rexAudioMicAllowed(): Boolean = env.store.rexAudioMic(env.store.findRemote(url)?.id.orEmpty())
+
+    /** Keep the person's answer about this phone's microphone for this remote (#1276): nothing is kept for one the store has no saved row for. */
+    internal fun saveRexAudioMicAllowed(on: Boolean) {
+        env.store.findRemote(url)?.let { env.store.saveRexAudioMic(it.id, on) }
+    }
+
     /** Apply the global terminal metrics to this core. */
     fun pushSettings() {
         pushDisplay()

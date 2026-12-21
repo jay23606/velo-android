@@ -65,6 +65,18 @@ class HostStore(private val prefs: SharedPreferences) {
         prefs.edit().putBoolean(OPEN_LINKS + id, on).apply()
     }
 
+    /** Whether the person let saved remote [id] use this phone as Rex Microphone without being asked each time (#1276): off until they answer. */
+    fun rexAudioMic(id: String): Boolean = prefs.getBoolean(REX_AUDIO_MIC + id, false)
+
+    /**
+     * Keep whether the person let saved remote [id] use this phone as Rex Microphone ([rexAudioMic], #1276). An unknown
+     * [id] changes nothing; no server is told.
+     */
+    fun saveRexAudioMic(id: String, on: Boolean) {
+        if (remotes().none { it.id == id }) return
+        prefs.edit().putBoolean(REX_AUDIO_MIC + id, on).apply()
+    }
+
     /**
      * Save a remote at [url] (kept in its usable spelling, [hostKey]) under [label], or under the
      * machine name when [label] is blank. Null when a saved remote already has the URL.
@@ -151,6 +163,7 @@ class HostStore(private val prefs: SharedPreferences) {
             .remove(MANUAL_UNREAD + key(gone.url))
             .remove(MUTED_TABS + key(gone.url))
             .remove(OPEN_LINKS + gone.id)
+            .remove(REX_AUDIO_MIC + gone.id)
             .remove(TAB_STARTS + gone.id)
         // Its login's record goes with it, as the host key trusted for that login does (#795): the person was told it is removed from this phone.
         sshRouteKey(gone.url)?.let { edit.remove(SSH_ROUTE + it) }
@@ -339,6 +352,7 @@ class HostStore(private val prefs: SharedPreferences) {
         /** The one switch of #546, read only until it became one for each remote (#557). */
         const val REMOTE_CONTROL = "remoteControl"
         const val OPEN_LINKS = "openLinks:"
+        const val REX_AUDIO_MIC = "rexAudioMic:"
         const val ACTIVE = "active"
         const val HOME = "home"
         const val OLD_URL = "url"
