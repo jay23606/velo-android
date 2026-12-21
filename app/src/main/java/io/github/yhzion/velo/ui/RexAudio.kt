@@ -131,6 +131,8 @@ internal class RexAudioAuto(
     private var speakerRetryAt = 0L
     private var speakerBusy = 0
     private var micBusy = 0
+    private var speakerError = 0
+    private var micError = 0
     private var lastMicFailure: String? = null
     private var lastSpeakerFailure: String? = null
     private var lastMicDevice: String? = null
@@ -154,7 +156,7 @@ internal class RexAudioAuto(
     /** A stream started from the audio page is the person's own: its choice replaces what was remembered. */
     fun manualStarted(capture: Boolean) {
         if (capture) {
-                        micDenied = false
+            micDenied = false
             micStopped = false
             pendingRecord = false
         } else speakerStopped = false
@@ -219,36 +221,49 @@ internal class RexAudioAuto(
 
         val speaker = runs.speaker
         if (speaker.running && speaker.automatic && speaker.autoSession != session) speaker.stopInternal()
+        if (speaker.running && speaker.status.ready) {
+            speakerBusy = 0
+            speakerError = 0
+        }
         lastSpeakerFailure = watch(speaker, lastSpeakerFailure) { code ->
             when (code) {
-                "Unsupported", "NoHelper", "NoDevice", "NoSource", "Starting" -> speakerUnsupported = true
+                "Unsupported", "NoHelper" -> speakerUnsupported = true
                 "NotOwner" -> speakerStopped = true
                 "TargetChanged", "NotConnected" -> speakerRetryAt = time + RaceRetry
                 "Busy" -> {
                     speakerBusy++
                     if (speakerBusy >= 3) speakerStopped = true else speakerRetryAt = time + BusyRetry
                 }
-                else -> speakerRetryAt = time + ErrorRetry
+                else -> {
+                    speakerError++
+                    speakerRetryAt = time + minOf(ErrorRetry shl minOf(speakerError - 1, 4), 60_000L)
+                }
             }
         }
         if (!speaker.running && !speakerStopped && !speakerUnsupported && time >= speakerRetryAt) {
-            speakerBusy = 0
             lastSpeakerFailure = null
             speaker.startAuto(panel, allowed = false)
         }
 
         val mic = runs.microphone
         if (mic.running && mic.automatic && mic.autoSession != session) mic.stopInternal()
+        if (mic.running && mic.status.ready) {
+            micBusy = 0
+            micError = 0
+        }
         lastMicFailure = watch(mic, lastMicFailure) { code ->
             when (code) {
-                "Unsupported", "NoHelper", "NoDevice", "NoSource", "Starting" -> micUnsupported = true
+                "Unsupported", "NoHelper" -> micUnsupported = true
                 "NotOwner" -> micStopped = true
                 "TargetChanged", "NotConnected" -> micRetryAt = time + RaceRetry
                 "Busy" -> {
                     micBusy++
                     if (micBusy >= 3) micStopped = true else micRetryAt = time + BusyRetry
                 }
-                else -> micRetryAt = time + ErrorRetry
+                else -> {
+                    micError++
+                    micRetryAt = time + minOf(ErrorRetry shl minOf(micError - 1, 4), 60_000L)
+                }
             }
         }
         if (mic.running && mic.automatic) {
@@ -300,7 +315,6 @@ internal class RexAudioAuto(
             withdraw(question, ask)
         }
         if (!mic.running && !micStopped && !micDenied && !micUnsupported && time >= micRetryAt) {
-            micBusy = 0
             lastMicFailure = null
             mic.startAuto(panel, allowed = micAllowed)
         }
@@ -308,7 +322,7 @@ internal class RexAudioAuto(
 
     /** What a stream that ended says, once per code; the caller sets its next try from it. */
     private fun watch(run: RexAudioRun, last: String?, onNew: (String) -> Unit): String? {
-        if (run.running || !run.automatic) return null
+        if (run.running) return null
         val code = run.failureCode ?: return null
         if (code != last) onNew(code)
         return code
@@ -323,6 +337,8 @@ internal class RexAudioAuto(
         speakerRetryAt = 0
         speakerBusy = 0
         micBusy = 0
+        speakerError = 0
+        micError = 0
         lastMicFailure = null
         lastSpeakerFailure = null
         lastMicDevice = null

@@ -63,9 +63,9 @@ class RexAudioAutoTest {
         ShadowVeloCore.resetRex()
     }
 
-    private fun sync(active: Boolean = true, canAsk: Boolean = true, canRecord: Boolean = true) {
+    private fun sync(shown: Boolean = true, active: Boolean = true, canAsk: Boolean = true, canRecord: Boolean = true) {
         runs.auto.sync(
-            makePanel = { panel }, session = "s", shown = true, active = active, canAsk = canAsk,
+            makePanel = { panel }, session = "s", shown = shown, active = active, canAsk = canAsk,
             question = question, ask = { question = it; it?.let(asked::add) }, remote = "Laptop",
             canRecord = canRecord, requestRecord = { recordRequests++ }, notice = { notices += it },
         )
@@ -165,13 +165,19 @@ class RexAudioAutoTest {
 
     @Test
     fun noMicrophoneAudioMovesBeforeThePersonAnswers() {
+        ShadowVeloCore.rexStatus = { token ->
+            if (token == runs.microphone.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
+        }
         sync()
-        runs.microphone.status = RexStatus(ready = true, active = true)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
         assertFalse(runs.microphone.sending)
         assertTrue(ShadowVeloCore.rexPcm.isEmpty())
         sync()
         assertEquals(1, asked.size)
+        // The question is on screen while the program is listening: no capture may start yet.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        assertFalse(runs.microphone.sending)
+        assertTrue(ShadowVeloCore.rexPcm.isEmpty())
     }
 
     @Test
@@ -212,5 +218,56 @@ class RexAudioAutoTest {
         assertFalse(runs.speaker.running)
         sync()
         assertFalse(runs.speaker.running)
+    }
+
+    @Test
+    fun aHiddenWorkspaceStopsAutomaticStreamsAndWithdrawsTheQuestion() {
+        sync()
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        sync()
+        assertEquals(1, asked.size)
+        sync(shown = false)
+        assertNull(question)
+        assertNull(runs.auto.asked)
+        awaitStopped(runs.speaker)
+        awaitStopped(runs.microphone)
+        assertFalse(runs.speaker.running)
+        assertFalse(runs.microphone.running)
+    }
+
+    @Test
+    fun anotherClientsBlockIsNotTakenBack() {
+        ShadowVeloCore.rexHold = { _, request -> request.contains("\"action\":\"microphone\"") }
+        ShadowVeloCore.rexReply = { _, request ->
+            if (request.contains("\"action\":\"speaker\"")) """{"code":"NotOwner"}""" else null
+        }
+        sync()
+        awaitStopped(runs.speaker)
+        assertFalse(runs.speaker.running)
+        val before = ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"speaker\"") }
+        sync()
+        assertEquals(before, ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"speaker\"") })
+    }
+
+    @Test
+    fun anUnsupportedServerIsNotRetried() {
+        ShadowVeloCore.rexHold = { _, request -> request.contains("\"action\":\"microphone\"") }
+        ShadowVeloCore.rexReply = { _, request ->
+            if (request.contains("\"action\":\"speaker\"")) """{"code":"Unsupported"}""" else null
+        }
+        sync()
+        awaitStopped(runs.speaker)
+        val before = ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"speaker\"") }
+        sync()
+        assertEquals(before, ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"speaker\"") })
+    }
+
+    @Test
+    fun aManualMicrophoneStartDoesNotAllowAutomaticSending() {
+        runs.manualStarted(capture = true)
+        sync()
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        sync()
+        assertEquals(1, asked.size)
     }
 }
