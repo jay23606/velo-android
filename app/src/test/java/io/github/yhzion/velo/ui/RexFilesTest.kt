@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
@@ -180,15 +181,18 @@ class RexFilesTest {
         outputStream().use { it.write(ByteArray(size) { (it % 251).toByte() }) }
     }
 
-    /** Whether the label row above a field's input is drawn in the red: the row between the field's top and its input. */
+    /** The caption drawn above a field's input: its label, or the reason in the label's place. It is drawn text
+     *  only, so tests find it by its tag. */
+    private fun caption(tag: String) = compose.onNode(
+        SemanticsMatcher("the caption of $tag") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("$tag-caption:") == true },
+        useUnmergedTree = true,
+    )
+
+    /** Whether the caption above a field's input is drawn in the red, read from the caption's own box. */
     private fun redAboveInput(tag: String): Boolean {
-        val field = compose.onNodeWithTag("$tag-field", useUnmergedTree = true)
-        val whole = field.getBoundsInRoot()
-        val input = compose.onNodeWithTag("$tag-input", useUnmergedTree = true).getBoundsInRoot()
-        val image = field.captureToImage()
+        val image = caption(tag).captureToImage()
         val px = image.toPixelMap()
-        val rows = ((input.top - whole.top).value * image.width / (whole.right - whole.left).value).toInt()
-        for (y in 0 until rows) for (x in 0 until image.width) {
+        for (y in 0 until image.height) for (x in 0 until image.width) {
             val c = px[x, y]
             if (c.red - c.green > 0.15f) return true
         }
@@ -437,6 +441,8 @@ class RexFilesTest {
         // The field's own label says why, in the red, and nothing else on the page does. A screen reader gets the
         // same reason from the field.
         field.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "Omit the trailing slash."))
+        compose.onNodeWithTag("send-folder-caption:Omit the trailing slash.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("send-folder-caption:Remote folder", useUnmergedTree = true).assertDoesNotExist()
         assertTrue("the label is drawn in the red", redAboveInput("send-folder"))
         compose.onAllNodesWithText("Omit the trailing slash.").assertCountEquals(0)
         compose.onNodeWithText("Send").assertIsNotEnabled()
@@ -650,6 +656,7 @@ class RexFilesTest {
             field.performTextReplacement(path)
             compose.waitForIdle()
             field.assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, reason))
+            compose.onNodeWithTag("receive-path-caption:$reason", useUnmergedTree = true).assertExists()
             assertTrue(path, redAboveInput("receive-path"))
             compose.onAllNodesWithText(reason).assertCountEquals(0)
             compose.onNodeWithText("Receive").assertIsNotEnabled()
@@ -718,6 +725,21 @@ class RexFilesTest {
             said[0].getBoundsInRoot().bottom <=
                     compose.onNodeWithTag("receive-path-field", useUnmergedTree = true).getBoundsInRoot().top
         )
+    }
+
+    @Test
+    fun aLetterTypedIntoAReceiveFieldWhoseScopeWasReplacedFindsIt() {
+        open("""{"receive":true}""")
+        openPanel("Save to This Device…")
+        compose.onNode(hasSetTextAction()).performTextInput("~/notes.txt")
+        compose.onNodeWithText("Receive").assertIsEnabled()
+        // The remote replaced its blocks, and nothing has redrawn the page. The next letter typed finds it.
+        ShadowVeloCore.rexScope = 20L
+        compose.onNode(hasSetTextAction()).performTextInput("x")
+        waitFor("connection changed")
+        compose.onNodeWithText("Receive").assertIsNotEnabled()
+        fieldOff("receive-path").assertExists()
+        assertTrue(ShadowVeloCore.rexRuns.none { "receive" in it.third })
     }
 
     @Test

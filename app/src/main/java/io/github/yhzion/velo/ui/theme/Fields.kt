@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
@@ -81,7 +82,8 @@ fun labelNamesField(label: String?): Boolean = !label.isNullOrEmpty()
  * and a screen reader gets it with the field. [enabled] false keeps what is typed, in the disabled colour, and
  * takes no input. [mono] sets the text in the monospace face, for an address or a path. [tagPrefix] names the
  * parts for tests: `<prefix>-field` (the whole), `-input` (the pill, or where the text is typed when an icon or
- * a control shares the pill, as the boards' input), `-help`, `-error`.
+ * a control shares the pill, as the boards' input), `-help`, `-error`, and `-caption:<its text>` for what is drawn
+ * above the field.
  */
 @Composable
 fun VeloTextField(
@@ -171,10 +173,16 @@ private fun FieldFrame(
     Column(modifier.part("field"), verticalArrangement = Arrangement.spacedBy(VeloTheme.space.s6)) {
         // The input says the label itself ([fieldDescription]): drawn text only, so it is not read twice.
         // A reason said as the label is drawn text only as well: the input carries it for a screen reader.
-        if (label != null) Text(
-            if (errorAsLabel) error ?: label else label, Modifier.padding(start = VeloTheme.space.s4).clearAndSetSemantics {},
-            style = type.caption, color = if (errorAsLabel and (error != null)) c.dangerText else c.secondary,
-        )
+        if (label != null) {
+            val said = if (errorAsLabel) error ?: label else label
+            // It is drawn text only, so a test finds it by a tag that says what was drawn.
+            Text(
+                said, Modifier.padding(start = VeloTheme.space.s4).clearAndSetSemantics {
+                    if (tagPrefix != null) testTag = "$tagPrefix-caption:$said"
+                },
+                style = type.caption, color = if (errorAsLabel and (error != null)) c.dangerText else c.secondary,
+            )
+        }
         input(
             textStyle.copy(color = if (enabled) c.onGlass else c.disabled), SolidColor(focusColor), interaction,
             Modifier.fillMaxWidth().semantics {
