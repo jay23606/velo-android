@@ -1037,6 +1037,8 @@ class RexAudioAutoTest {
         // and the device stays that client's.
         assertFalse(retry.ended("BadAnswer", 150L))
         assertFalse(retry.ended("TargetChanged", 300L))
+        // Nor is the same reason again while that client holds it: no stream can have opened in between.
+        assertFalse(retry.ended("NotOwner", 450L))
         assertFalse(retry.mayOpen(60_000L))
     }
 

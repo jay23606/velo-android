@@ -156,6 +156,16 @@ class RexAudioAutoPageTest {
         check(!run.running) { "Gave up waiting for the stream to end." }
     }
 
+    /** Waits, as the UI's next frames would, until [done] holds. A worker enters its stream from its own thread. */
+    private fun await(what: String, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 15_000
+        while (!done() && System.currentTimeMillis() < end) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        check(done()) { "Gave up waiting for $what." }
+    }
+
     /** The workspace's clock moves [millis] forward, running what falls due as it goes. */
     private fun pass(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
@@ -315,8 +325,9 @@ class RexAudioAutoPageTest {
         assertEquals(1, permission.asked)
         assertTrue(runs.microphone.running && !runs.microphone.automatic)
 
-        // The remote ends that stream. The start by hand replaced the stop, so the service serves the microphone again
-        // once the pause that a closed stream gets has passed.
+        // The remote ends that stream without an answer. The start by hand replaced the stop, so the service serves the
+        // microphone again once the pause of five seconds that such an end gets has passed.
+        await("the remote to hold the microphone's stream") { ShadowVeloCore.holds(runs.microphone.token) }
         ShadowVeloCore.endRexHolds()
         awaitStopped(runs.microphone)
         sync()
