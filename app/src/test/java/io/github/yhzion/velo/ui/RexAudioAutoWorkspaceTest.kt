@@ -270,7 +270,7 @@ class RexAudioAutoWorkspaceTest {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
             assertEquals(streams, ShadowVeloCore.rexRuns.size)
             // The service's own timer rests as well: nothing of it is left waiting to wake the main thread.
-            assertTrue(shadowOf(Looper.getMainLooper()).isIdle())
+            assertEquals(Duration.ZERO, shadowOf(Looper.getMainLooper()).nextScheduledTaskTime)
 
             // Velo comes back: the streams open again, and the question with them.
             app.resumedActivities = 1

@@ -368,6 +368,7 @@ class RexAudioAutoTest {
         assertFalse(runs.speaker.running)
         val before = speakerStarts()
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(before, speakerStarts())
     }
 
@@ -381,6 +382,7 @@ class RexAudioAutoTest {
         awaitStopped(runs.speaker)
         val before = speakerStarts()
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(before, speakerStarts())
     }
 
@@ -713,19 +715,81 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun stopAllKeepsTheAnswerWhileTheMicrophoneOnlyWaits() {
+    fun stopAllTakesTheAnswerBackWhileTheMicrophoneWaits() {
         answeredOnce()
         assertTrue(runs.microphone.running && runs.microphone.automatic)
         assertFalse(runs.microphone.sending)
         // While the answer stands, the palette offers to stop the waiting microphone, which takes the answer back.
         assertEquals(listOf("Stop Rex Microphone"), rexAudioCommands(runs, true).map { it.title })
 
-        // The person stops the speaker with Stop all: that is no word about the microphone's answer.
+        // Stop all stops the automatic microphone, and with it the answer: left standing, it would have no way back
+        // until another session was shown.
         runs.stopAllByUser()
         awaitStopped(runs.microphone)
         awaitStopped(runs.speaker)
-        assertTrue(conn.rexAudioMicAllowed())
+        assertFalse(conn.rexAudioMicAllowed())
         assertEquals(emptyList<String>(), rexAudioCommands(runs, true).map { it.title })
+    }
+
+    @Test
+    fun refusingAndroidsPermissionFromThePageTakesBackTheAnswer() {
+        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
+        microphoneListens()
+        sync()
+        pass(150)
+        sync()
+        confirm(asked.single())
+        runs.stopAll()
+        awaitStopped(runs.microphone)
+        awaitStopped(runs.speaker)
+        runs = RexAudioRuns(conn, context, phone)
+        sync(canRecord = false)
+        pass(150)
+        sync(canRecord = false)
+
+        // The page covers the workspace, so the question waits. Its Send microphone leads to Android's request, and
+        // the page stops the stream when Android is refused: that refusal is the person's latest word.
+        runs.stopMicrophoneByUser()
+        awaitStopped(runs.microphone)
+
+        assertFalse(conn.rexAudioMicAllowed())
+        assertTrue(phone.microphones.isEmpty())
+    }
+
+    @Test
+    fun losingThePhonesPermissionTakesBackTheAnswer() {
+        answeredOnce()
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        sync()
+        pass(150)
+        assertTrue(runs.microphone.sending)
+
+        // Android takes the permission away, as it does when it was given for one time only: the microphone fails.
+        phone.microphones.single().fail("Microphone access was revoked.")
+        sync(canRecord = false)
+
+        assertFalse(conn.rexAudioMicAllowed())
+        awaitStopped(runs.microphone)
+        assertEquals(listOf(1), phone.microphones.map { it.closed })
+    }
+
+    @Test
+    fun leavingThePageAfterAPageForcedSendLetsAStandingAnswerServeAgain() {
+        answeredOnce()
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        sync()
+        runs.sendMicrophoneFromPage()
+        runs.pageLeft()
+        awaitStopped(runs.microphone)
+
+        // No session changes: the answer says the microphone may send when a program records, so it is served again.
+        repeat(5) {
+            pass(150)
+            sync()
+        }
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
+        assertTrue(runs.microphone.autoAllowed)
+        assertEquals(1, asked.size)
     }
 
     @Test
@@ -766,15 +830,18 @@ class RexAudioAutoTest {
         sync()
         awaitStopped(runs.speaker)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
         repeat(2) { tries ->
             // Its pause has not passed: this look opens nothing.
             sync()
+            assertFalse(runs.speaker.running)
             assertEquals(1 + tries, speakerStarts())
             pass(3_100)
             sync()
             awaitStopped(runs.speaker)
             sync()
+            assertFalse(runs.speaker.running)
             assertEquals(2 + tries, speakerStarts())
         }
 
@@ -782,6 +849,7 @@ class RexAudioAutoTest {
         sync()
         pass(30_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(3, speakerStarts())
         sync(session = "t")
         sync()
@@ -799,10 +867,12 @@ class RexAudioAutoTest {
         sync()
         awaitStopped(runs.speaker)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
         // However long passes, the block is not taken back in this session.
         pass(30_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
 
         // Another session is shown and this one again: the stream is opened again, and its old end counts no more.
@@ -822,6 +892,7 @@ class RexAudioAutoTest {
         sync()
         awaitStopped(runs.speaker)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
         assertEquals(
             listOf("Another device took over Rex Speaker on Laptop. Velo serves it again when you come back or switch session."),
@@ -830,6 +901,7 @@ class RexAudioAutoTest {
         // However long passes in this session, the block is not taken back.
         pass(30_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
 
         // Velo comes back to its screen: the speaker is asked for again.
@@ -838,9 +910,10 @@ class RexAudioAutoTest {
         awaitStopped(runs.speaker)
         assertEquals(2, speakerStarts())
 
-        // The other client still holds it: the person is not told twice for one spell.
+        // The other client still holds it after the person came back: they are told again, since the first notice said
+        // that Velo serves the speaker again on return.
         sync()
-        assertEquals(1, notices.size)
+        assertEquals(listOf(notices.first(), notices.first()), notices)
     }
 
     @Test
@@ -861,6 +934,31 @@ class RexAudioAutoTest {
     }
 
     @Test
+    fun theEndOfAStreamStartedByHandIsNewsWhateverEndedBeforeIt() {
+        ShadowVeloCore.rexHold = { _, request -> request.contains("\"action\":\"microphone\"") }
+        ShadowVeloCore.rexReply = { _, request ->
+            if (request.contains("\"action\":\"speaker\"")) """{"code":"NotOwner"}""" else null
+        }
+
+        sync()
+        awaitStopped(runs.speaker)
+        sync()
+        assertEquals(1, speakerStarts())
+        // The person stops the speaker by hand and comes back to Velo: the old end is no news.
+        runs.stopSpeakerByUser()
+        runs.auto.resumed()
+
+        // They start the speaker by hand, and the remote ends that stream the same way: a new takeover.
+        runs.speaker.start(panel)
+        runs.manualStarted(capture = false)
+        awaitStopped(runs.speaker)
+        sync()
+        assertEquals(2, speakerStarts())
+        assertFalse(runs.speaker.running)
+        assertEquals(2, notices.size)
+    }
+
+    @Test
     fun aHandStartServesAFlavorAnotherClientHeld() {
         ShadowVeloCore.rexHold = { _, request -> request.contains("\"action\":\"microphone\"") }
         ShadowVeloCore.rexReply = { _, request ->
@@ -870,6 +968,7 @@ class RexAudioAutoTest {
         sync()
         awaitStopped(runs.speaker)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
 
         // The person starts the speaker by hand from the page, and that stream ends: the service serves again.
@@ -894,6 +993,7 @@ class RexAudioAutoTest {
         // Three closed streams within a minute: the flavor is left alone, and the person is told.
         pass(30_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(3, speakerStarts())
         assertEquals(
             listOf("Another device on Laptop keeps closing the Rex Speaker stream. Velo serves it again when you come back or switch session."),
@@ -920,9 +1020,11 @@ class RexAudioAutoTest {
 
         // The third end within a minute leaves the flavor alone.
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(3, speakerStarts())
         pass(30_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(3, speakerStarts())
     }
 
@@ -969,9 +1071,11 @@ class RexAudioAutoTest {
         sync()
         awaitStopped(runs.speaker)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
         // Not in the same look, and before any pause for a failure would have passed.
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
         pass(300)
         sync()
@@ -1000,6 +1104,7 @@ class RexAudioAutoTest {
         // The eleventh end in a row waits five seconds, as a failure does.
         pass(300)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(11, speakerStarts())
         pass(5_100)
         sync()
@@ -1019,9 +1124,11 @@ class RexAudioAutoTest {
         assertEquals(1, speakerStarts())
 
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
         pass(2_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
         pass(3_100)
         sync()
@@ -1039,6 +1146,7 @@ class RexAudioAutoTest {
         awaitStopped(runs.speaker)
         sync()
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
 
         // The person starts the speaker by hand from the page: the server may serve it by now.
@@ -1051,6 +1159,7 @@ class RexAudioAutoTest {
         sync()
         pass(1_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(2, speakerStarts())
     }
 
@@ -1070,6 +1179,7 @@ class RexAudioAutoTest {
         sync()
         pass(2_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(1, speakerStarts())
         pass(3_100)
         sync()
@@ -1079,6 +1189,7 @@ class RexAudioAutoTest {
         endOpenSpeaker("""{"code":"Internal"}""")
         pass(2_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(2, speakerStarts())
         pass(3_100)
         sync()
@@ -1091,9 +1202,11 @@ class RexAudioAutoTest {
         sync()
         awaitStopped(runs.speaker)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(4, speakerStarts())
         pass(5_000)
         sync()
+        assertFalse(runs.speaker.running)
         assertEquals(4, speakerStarts())
         pass(5_100)
         sync()

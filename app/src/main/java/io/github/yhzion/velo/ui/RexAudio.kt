@@ -101,11 +101,12 @@ internal class RexAudioRuns(
     }
 
     /**
-     * Ends both streams on the person's word: each says "Stopped." unless the remote names another reason. The
-     * microphone's answer goes only with a microphone that was sending: a word about the speaker is none about it.
+     * Ends both streams on the person's word: each says "Stopped." unless the remote names another reason. An
+     * automatic microphone takes its answer with it, as its own Stop does; one started by hand from the page says
+     * nothing about that answer.
      */
     fun stopAllByUser() {
-        auto.stoppedByUser(capture = true, forget = microphone.automatic && (microphone.sending || microphone.autoForce))
+        auto.stoppedByUser(capture = true, forget = microphone.automatic)
         auto.stoppedByUser(capture = false)
         microphone.stopInternal()
         speaker.stopInternal()
@@ -115,8 +116,8 @@ internal class RexAudioRuns(
      * The person stopped the microphone. One the automatic service opened takes their answer with it, so the next
      * program that records is asked again. One they started by hand from the page says nothing about that answer.
      */
-    internal fun stopMicrophoneByUser(forget: Boolean = true) {
-        auto.stoppedByUser(capture = true, forget = forget && microphone.automatic)
+    internal fun stopMicrophoneByUser() {
+        auto.stoppedByUser(capture = true, forget = microphone.automatic)
         microphone.stopInternal()
     }
 
@@ -127,7 +128,7 @@ internal class RexAudioRuns(
 
     /**
      * The audio page is left. Its microphone by hand ends, and so does the sending the page asked of an automatic
-     * one; the person's answer for this remote stands.
+     * one; the person's answer for this remote stands, and with one standing the automatic microphone serves again.
      */
     internal fun pageLeft() {
         auto.pageLeft()
@@ -253,9 +254,11 @@ internal class RexAudioRetry {
         retryAt = 0L
     }
 
-    /** Velo came back to its screen: a device another client held is asked for again. */
+    /** Velo came back to its screen: a device another client held is asked for again, and what ended before is another spell. */
     fun resumed() {
         yielded = false
+        busy = 0
+        closed = 0
     }
 
     /** Another session is shown: what was stopped or fought over belonged to the last one. */
@@ -304,15 +307,16 @@ internal class RexAudioAuto(
 
     private var micAllowed = remembered()
 
-    /** The stream the Rex Audio page said "Send microphone" for: its word lasts as long as that stream. */
+    /** The token of the stream the Rex Audio page said "Send microphone" for: a later stream has another token, so it never inherits that word. */
     private var pageFor = 0L
 
     private var micDenied = false
     private var pendingRecord = false
     private val speakerRetry = RexAudioRetry()
     private val micRetry = RexAudioRetry()
-    private var lastMicFailure: String? = null
-    private var lastSpeakerFailure: String? = null
+    /** How many ends of each stream this service has read: each end is read once, whatever its reason and whatever started or ended before it. */
+    private var speakerEnds = 0
+    private var micEnds = 0
     private var lastMicDevice: String? = null
 
     /** Whether the person was already told that another client holds each device, since a stream last reached this phone. */
@@ -328,19 +332,25 @@ internal class RexAudioAuto(
     fun stoppedByUser(capture: Boolean, forget: Boolean = false) {
         if (capture) {
             micRetry.hold()
-            pageFor = 0L
             pendingRecord = false
             if (forget) takeBack()
         } else speakerRetry.hold()
     }
 
-    /** A stream started from the audio page is the person's own: its choice replaces what was remembered. */
+    /**
+     * A stream started from the audio page is the person's own: its choice replaces what was remembered, and the
+     * end of that stream is news.
+     */
     fun manualStarted(capture: Boolean) {
         if (capture) {
             micDenied = false
             micRetry.release()
+            micTold = false
             pendingRecord = false
-        } else speakerRetry.release()
+        } else {
+            speakerRetry.release()
+            speakerTold = false
+        }
     }
 
     /** The person answered the microphone's question with yes: from now on, until they stop the microphone by hand. */
@@ -389,21 +399,28 @@ internal class RexAudioAuto(
         remember(false)
     }
 
-    /** The Rex Audio page is left: its word to send ends with it, and a microphone the page sent by hand ends too. */
+    /**
+     * The Rex Audio page is left: a microphone the page sent by hand ends too. With no answer standing, the
+     * automatic microphone stays stopped for this session, as after any hand start; with one standing it serves
+     * again, since that answer says it may.
+     */
     fun pageLeft() {
-        pageFor = 0L
-        if (runs.microphone.running && (!runs.microphone.automatic || runs.microphone.autoForce)) stoppedByUser(capture = true)
+        val mic = runs.microphone
+        if (mic.running && (!mic.automatic || mic.autoForce) && !micAllowed) stoppedByUser(capture = true)
     }
 
     /**
-     * Velo came back to its screen: a device another client held is asked for again. An end that landed while Velo
-     * was away is no news now that the person is back, so the next step does not read a takeover in it.
+     * Velo came back to its screen: a device another client held is asked for again, and a device still held after
+     * that is told of again. An end that landed while Velo was away counts as read: the person is back, so the next
+     * step reads no takeover in it.
      */
     fun resumed() {
         speakerRetry.resumed()
         micRetry.resumed()
-        lastSpeakerFailure = runs.speaker.failureCode
-        lastMicFailure = runs.microphone.failureCode
+        speakerTold = false
+        micTold = false
+        speakerEnds = runs.speaker.ends
+        micEnds = runs.microphone.ends
     }
 
     /**
@@ -446,26 +463,21 @@ internal class RexAudioAuto(
             speakerRetry.reached()
             speakerTold = false
         }
-        lastSpeakerFailure = watch(speaker, lastSpeakerFailure) { code ->
+        speakerEnds = readEnd(speaker, speakerEnds) { code ->
             if (speakerRetry.ended(code, time) && !speakerTold) {
                 speakerTold = true
                 notice(heldByAnother("Rex Speaker", remote, code))
             }
         }
-        if (!speaker.running && speakerRetry.mayOpen(time)) {
-            lastSpeakerFailure = null
-            speaker.startAuto(panel, allowed = false)
-        }
+        if (!speaker.running && speakerRetry.mayOpen(time)) speaker.startAuto(panel, allowed = false)
 
         val mic = runs.microphone
         if (mic.running && mic.automatic && mic.autoSession != session) mic.stopInternal()
-        // The stream the page spoke for ended: its word ended with it.
-        if (pageFor != 0L && !mic.running) pageFor = 0L
         if (mic.running && mic.status.ready) {
             micRetry.reached()
             micTold = false
         }
-        lastMicFailure = watch(mic, lastMicFailure) { code ->
+        micEnds = readEnd(mic, micEnds) { code ->
             if (micRetry.ended(code, time) && !micTold) {
                 micTold = true
                 notice(heldByAnother("Rex Microphone", remote, code))
@@ -483,6 +495,9 @@ internal class RexAudioAuto(
                     micRetry.hold()
                     mic.stopInternal(failed)
                     notice(failed)
+                    // Android's microphone permission is gone, as when it was given for one time only or taken away:
+                    // the person's latest word about the microphone is no, so a stored yes goes with it.
+                    if (!canRecord) takeBack()
                 }
             } else if (mic.status.ready && mic.status.active) {
                 if (allowed) {
@@ -522,18 +537,14 @@ internal class RexAudioAuto(
             lastMicDevice = null
             withdraw(question, ask)
         }
-        if (!mic.running && !micDenied && micRetry.mayOpen(time)) {
-            lastMicFailure = null
-            mic.startAuto(panel, allowed = micAnswered)
-        }
+        if (!mic.running && !micDenied && micRetry.mayOpen(time)) mic.startAuto(panel, allowed = micAnswered)
     }
 
-    /** What a stream that ended says, once per code; the caller sets its next try from it. */
-    private fun watch(run: RexAudioRun, last: String?, onNew: (String) -> Unit): String? {
-        if (run.running) return null
-        val code = run.failureCode ?: return null
-        if (code != last) onNew(code)
-        return code
+    /** Reads what ended a stream, once per end: the caller sets its next try from it. Returns how many ends were read. */
+    private fun readEnd(run: RexAudioRun, read: Int, onEnd: (String) -> Unit): Int {
+        if (run.ends == read) return read
+        run.failureCode?.let(onEnd)
+        return run.ends
     }
 
     /** What the person is told when another client holds one of the remote's devices. */
@@ -602,9 +613,13 @@ internal class RexAudioRun internal constructor(
 
     /**
      * The code the last run ended with, for the automatic service to decide whether to try again. [closed] when the
-     * remote ended the stream and named no reason; nothing when the person stopped it or no run started.
+     * remote ended the stream and named no reason; nothing when the person stopped it.
      */
     var failureCode by mutableStateOf<String?>(null)
+        private set
+
+    /** How many times a stream ended here, with a reason or without: the automatic service reads each end once. */
+    var ends = 0
         private set
 
     private var stopping = false
@@ -651,6 +666,7 @@ internal class RexAudioRun internal constructor(
         token = panel.start(buildJsonObject { put("action", kind) }.toString(), null, -1, ::ended)
         if (token == 0L) {
             status = RexStatus()
+            ends++
             failureCode = if (panel.usable()) "BadAnswer" else "TargetChanged"
             message = if (panel.usable()) rexFailure(null) else rexFailure("TargetChanged")
         } else main.postDelayed(tick, QuickLook)
@@ -765,6 +781,7 @@ internal class RexAudioRun internal constructor(
 
     private fun ended(answer: String?) {
         token = 0L
+        ends++
         status = RexStatus()
         held = false
         closeDevice()
@@ -826,7 +843,7 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, audio: RexAudioRun
             sendAfterPermission = false
             if (granted) audio.sendMicrophoneFromPage()
             else {
-                audio.stopMicrophoneByUser(forget = false)
+                audio.stopMicrophoneByUser()
                 mic.message = "Microphone access denied. Nothing was sent."
             }
         } else {
