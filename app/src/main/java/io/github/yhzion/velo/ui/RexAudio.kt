@@ -111,11 +111,11 @@ internal class RexAudioRuns(
 
     /**
      * Ends both streams on the person's word: each says "Stopped." unless the remote names another reason. An
-     * automatic microphone takes its answer with it, as its own Stop does; one started by hand from the page says
-     * nothing about that answer.
+     * automatic microphone takes its answer with it, as its own Stop does, and so does a stop while no microphone
+     * stream is open; one started by hand from the page says nothing about that answer.
      */
     fun stopAllByUser() {
-        auto.stoppedByUser(capture = true, forget = microphone.automatic)
+        auto.stoppedByUser(capture = true, forget = microphone.automatic || !microphone.running)
         auto.stoppedByUser(capture = false)
         microphone.stopInternal()
         speaker.stopInternal()
@@ -969,8 +969,9 @@ private fun AudioControl(
             }
         },
         Modifier.fillMaxWidth(),
-        // Stop stays on for a stream the watch has not cut yet; Start needs the scope.
-        enabled = action.running || (canStart && !replaced),
+        // Stop stays on for a stream the watch has not cut yet, and for an answer that stands with no stream at all;
+        // Start needs the scope.
+        enabled = action.running || standing || (canStart && !replaced),
         kind = if ((action.running || standing) && !(awaiting && !answered)) ButtonKind.Destructive else ButtonKind.Secondary
     )
 }

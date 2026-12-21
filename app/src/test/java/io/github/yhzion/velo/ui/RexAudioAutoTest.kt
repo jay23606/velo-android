@@ -456,7 +456,9 @@ class RexAudioAutoTest {
         // One look reads a bounded number of packets and leaves the rest to the next look.
         pass(100)
         assertEquals(SpeakerLookReads, ShadowVeloCore.rexPcm.count { it.split(' ')[1] == "false" })
-        // Two fills of the core's ring, which holds five packets: a look never reads further than the sound just played.\n        assertTrue(SpeakerLookReads in 1..20)\n        pass(1_000)
+        // Two fills of the core's ring, which holds five packets: a look never reads further than the sound just played.
+        assertTrue(SpeakerLookReads in 1..20)
+        pass(1_000)
         assertTrue(phone.speakers.isEmpty())
         assertFalse(runs.speaker.sending)
 
@@ -841,17 +843,39 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun stoppingTheMicrophoneWithNoStreamOpenTakesAStandingAnswerBack() {
+    fun stoppingTheMicrophoneBeforeAnyStreamOpenedTakesAStandingAnswerBack() {
         answeredOnce()
         runs.stopAll()
         awaitStopped(runs.microphone)
+        awaitStopped(runs.speaker)
 
-        // No microphone stream is open and the answer stands: the palette offers to stop it, and that takes it back.
+        // The workspace is opened again over the same remote: no microphone stream was opened in it yet, and the
+        // answer stands. The palette offers to stop it, and that takes the answer back.
+        runs = RexAudioRuns(conn, context, phone)
+        assertTrue(runs.answered)
         assertEquals(listOf("Stop Rex Microphone"), rexAudioCommands(runs, true).map { it.title })
         runs.stopMicrophoneByUser()
 
         assertFalse(conn.rexAudioMicAllowed())
         assertEquals(emptyList<String>(), rexAudioCommands(runs, true).map { it.title })
+    }
+
+    @Test
+    fun stopAllTakesAStandingAnswerBackAfterAMicrophoneStartedByHand() {
+        answeredOnce()
+        runs.stopAll()
+        awaitStopped(runs.microphone)
+        awaitStopped(runs.speaker)
+        // A microphone started by hand says nothing about the answer when it is stopped.
+        runs.microphone.start(panel)
+        runs.manualStarted(capture = true)
+        runs.stopMicrophoneByUser()
+        awaitStopped(runs.microphone)
+        assertTrue(conn.rexAudioMicAllowed())
+
+        runs.stopAllByUser()
+
+        assertFalse(conn.rexAudioMicAllowed())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.yhzion.velo.ui
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -230,6 +231,50 @@ class RexAudioAutoPageTest {
         assertEquals(1, phone.microphones)
         // The word was for that one stream: nothing was kept for the remote.
         assertFalse(conn.rexAudioMicAllowed())
+    }
+
+    @Test
+    fun withAReplacedScopeAStandingAnswerCanStillBeTakenBack() {
+        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
+        runs = RexAudioRuns(conn, context, Phone())
+        sync()
+        runs.allowAutoMicrophone()
+        sync()
+        runs.stopAll()
+        awaitStopped(runs.microphone)
+        awaitStopped(runs.speaker)
+
+        // The page's scope is replaced on the remote: nothing there can run, but taking an answer back needs no scope.
+        ShadowVeloCore.rexScope = 20L
+        showPage(AndroidPermission { true })
+        compose.onNodeWithText(rexFailure("TargetChanged")).assertExists()
+
+        compose.onNodeWithText("Stop microphone").assertIsEnabled().performClick()
+        compose.waitForIdle()
+        assertFalse(conn.rexAudioMicAllowed())
+    }
+
+    @Test
+    fun startingTheMicrophoneByHandOnThePageStartsAStreamThatIsNotAutomatic() {
+        runs = RexAudioRuns(conn, context, Phone())
+        sync()
+        runs.stopAll()
+        awaitStopped(runs.microphone)
+        awaitStopped(runs.speaker)
+        showPage(AndroidPermission { true })
+
+        // Start microphone asks Android for the permission first. Android's grant only enables the button, as before:
+        // nothing starts until the person taps again, and then a stream of their own starts.
+        compose.onNodeWithText("Start microphone").performClick()
+        compose.waitForIdle()
+        assertFalse(runs.microphone.running)
+
+        // Android has granted the permission by now, as the stand-in said it would.
+        shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        compose.onNodeWithText("Start microphone").performClick()
+        compose.waitForIdle()
+
+        assertTrue(runs.microphone.running && !runs.microphone.automatic)
     }
 
     @Test
