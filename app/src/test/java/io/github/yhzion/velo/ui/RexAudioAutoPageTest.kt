@@ -191,6 +191,23 @@ class RexAudioAutoPageTest {
     }
 
     @Test
+    fun theRowFollowsTheAllowanceOfAWaitingMicrophone() {
+        runs = RexAudioRuns(conn, context, Phone())
+        sync()
+        pass(150)
+        showPage(AndroidPermission { true })
+        compose.onNodeWithText("Send microphone").assertExists()
+
+        // The service lets the waiting stream send. Nothing else about the stream changes: the row follows that.
+        runs.microphone.autoAllowed = true
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Send microphone").assertDoesNotExist()
+        compose.onNodeWithText("Stop microphone").assertExists()
+        compose.onNodeWithText("Sends when a program records · Waiting for a remote program").assertExists()
+    }
+
+    @Test
     fun aWaitingMicrophoneWithAnAnswerOffersToStopItAndSaysItSendsByItself() {
         assertNotNull(conn.store.saveRemote("Laptop", conn.url))
         runs = RexAudioRuns(conn, context, Phone())
