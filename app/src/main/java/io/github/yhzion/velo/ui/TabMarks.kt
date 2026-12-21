@@ -129,16 +129,17 @@ internal fun WorkingDots(
  */
 @Composable
 private fun CaptionDotsSurface(modifier: Modifier, accent: Color, backdrop: Color) {
-    val ink by rememberUpdatedState(accent.toArgb())
-    val background by rememberUpdatedState(backdrop.toArgb())
+    val accentArgb by rememberUpdatedState(accent.toArgb())
+    val backdropArgb by rememberUpdatedState(backdrop.toArgb())
     AndroidExternalSurface(modifier) {
         onSurface { surface, _, _ ->
-            val handle = DotsNative.start(surface, DotStepMs, DotIntervalMs, ink, background)
+            // Each value goes by its parameter's name: the two times and the two colours share a type.
+            val stepMs = DotStepMs
+            val intervalMs = DotIntervalMs
+            val handle = DotsNative.start(surface, stepMs, intervalMs, accentArgb, backdropArgb)
             if (handle == 0L) return@onSurface
             try {
-                snapshotFlow { ink to background }.drop(1).collect { (accentArgb, backdropArgb) ->
-                    DotsNative.colours(handle, accentArgb, backdropArgb)
-                }
+                snapshotFlow { accentArgb to backdropArgb }.drop(1).collect { DotsNative.colours(handle, accentArgb, backdropArgb) }
             } finally {
                 DotsNative.stop(handle)
             }
