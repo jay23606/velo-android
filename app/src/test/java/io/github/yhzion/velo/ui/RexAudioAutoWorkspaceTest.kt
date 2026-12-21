@@ -278,4 +278,82 @@ class RexAudioAutoWorkspaceTest {
             app.destroy()
         }
     }
+
+    @Test
+    fun aDeviceAnotherClientHeldIsAskedForAgainWhenVeloComesBack() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val app = AppController(
+            context,
+            FakeRailRules(),
+            FakeRailTapJudges()::make,
+            FakeRailShake(),
+            FakeKeySoundCore(),
+            FakeGlobalTabRules()
+        )
+        try {
+            app.addRemote("one", "https://one.example.ts.net")
+            val remote = app.rows.single()
+            val conn = checkNotNull(app.connectionOf(remote))
+            app.activate(remote.url)
+            conn.publish(
+                UiState(
+                    status = "connected", server = "one", session = "s", window = "w", focused = "b",
+                    sessions = listOf(SessionInfo("s", "build")),
+                    windows = listOf(WindowInfo("w", layout = LayoutNode(block = "b"))),
+                    blocks = mapOf("b" to BlockInfo(program = "zsh")), controlApiRevision = 57,
+                )
+            )
+            app.resumedActivities = 1
+            // The remote ends the speaker stream at once: another client holds that block.
+            ShadowVeloCore.rexHold = { _, request -> request.contains("\"action\":\"microphone\"") }
+            ShadowVeloCore.rexReply = { _, request ->
+                if (request.contains("\"action\":\"speaker\"")) """{"code":"NotOwner"}""" else null
+            }
+            compose.setContent {
+                val ctx = LocalContext.current
+                CompositionLocalProvider(
+                    LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
+                    LocalRemoteTapRules provides FakeRemoteTapRules(),
+                    LocalReorderRules provides FakeReorderRules(),
+                    LocalKeyLayoutRules provides UneditedKeyLayoutRules(),
+                ) {
+                    VeloTheme(UiSize.Medium) {
+                        Workspace(
+                            app,
+                            conn,
+                            remember { TerminalInputView(ctx) },
+                            FoldInfo(),
+                            null,
+                            remember { PaneNotificationLaunches() },
+                            settingsOpen = false,
+                            onSettings = {},
+                            onTailscale = {})
+                    }
+                }
+            }
+            fun speakerStarts() = ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"speaker\"") }
+            compose.waitUntil(10_000) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+                speakerStarts() == 1
+            }
+            // In the same session the block is not taken back, however long passes.
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertEquals(1, speakerStarts())
+
+            // Velo leaves the screen and comes back: the speaker is asked for again.
+            val lifecycle = compose.activity.lifecycle as LifecycleRegistry
+            app.resumedActivities = 0
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            app.resumedActivities = 1
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            compose.waitUntil(10_000) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+                speakerStarts() == 2
+            }
+            assertEquals(2, speakerStarts())
+        } finally {
+            app.destroy()
+        }
+    }
 }

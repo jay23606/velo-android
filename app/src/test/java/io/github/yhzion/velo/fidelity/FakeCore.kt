@@ -178,6 +178,9 @@ class ShadowVeloCore {
             rexHolds.values.forEach { it.countDown() }
         }
 
+        /** Whether the run of [token] is held open, as it is once its worker has entered `runBlock`: a test ends it only then. */
+        fun holds(token: Long): Boolean = rexHolds.containsKey(token)
+
         @JvmStatic
         @Implementation
         fun blockScope(core: Long, session: String, expected: Long): Long = when {

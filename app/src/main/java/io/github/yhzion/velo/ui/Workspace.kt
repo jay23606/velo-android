@@ -423,7 +423,13 @@ internal fun Workspace(
         rexAudioHandler.post(rexAudioTick)
     }
     DisposableEffect(rexAudioTick, rexAudioOwner, state.session) {
-        val resume = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) startRexAudioTick() }
+        val resume = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                // A device another client held is asked for again, now that the person is back.
+                rexAudio.auto.resumed()
+                startRexAudioTick()
+            }
+        }
         rexAudioOwner.lifecycle.addObserver(resume)
         startRexAudioTick()
         onDispose {
