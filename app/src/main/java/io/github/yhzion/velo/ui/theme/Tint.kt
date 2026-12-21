@@ -33,7 +33,7 @@ internal data class Oklch(val lightness: Double, val chroma: Double, val hue: Do
         )
     }
 
-    private fun fits(chroma: Double) = linear(chroma).all { it in 0.0..1.0 }
+    fun fits(chroma: Double) = linear(chroma).all { it in 0.0..1.0 }
 
     /**
      * The colour as the byte a screen holds it: an opaque `0xAARRGGBB`. A chroma sRGB has no room for at this lightness
@@ -80,6 +80,8 @@ internal fun Int.toOklch(): Oklch {
 private const val Opaque = 0xFF000000.toInt()
 /** How finely lightness is searched: two thousandths at a time, a step no eye tells apart. */
 private const val LightnessStep = 0.002
+/** A look whose Background has less chroma than this gives no hue to a white glass, which stays white. */
+private const val WhiteGlassMinChroma = 0.001
 private const val GamutSteps = 16
 /** What text must reach on what it is drawn on, and what a mark that carries meaning must reach, as WCAG 2.x counts contrast. */
 internal const val TintTextFloor = 4.5
@@ -170,6 +172,20 @@ private class Tint(look: TerminalPalette) {
     /** [base] with its own lightness and the look's hue and chroma. */
     private fun fill(base: Color) = filled(base.toArgb()).argb()
 
+    /**
+     * A white glass has no room in sRGB for any chroma at its own lightness, so its lightness is lowered only as far
+     * as it needs to hold the look's chroma and still sit above the surface it lies on.
+     */
+    private fun glassFill(glass: Color, surface: Color): Int {
+        val base = glass.toArgb().toOklch()
+        if (base.lightness < 0.999 || ground.chroma < WhiteGlassMinChroma) return fill(glass)
+        val surfaceLightness = surface.toArgb().toOklch().lightness
+        val floor = min(1.0, surfaceLightness + 2 * LightnessStep)
+        var at = base.lightness
+        while (at > floor && !ground.copy(lightness = at).fits(ground.chroma)) at = maxOf(floor, at - LightnessStep)
+        return ground.copy(lightness = at).argb()
+    }
+
     private fun filled(argb: Int) = ground.copy(lightness = argb.toOklch().lightness)
 
     /** The pane focus outline: the accent at [PaneFocusAlpha] over the backdrop, strengthened to read there. */
@@ -203,7 +219,7 @@ private class Tint(look: TerminalPalette) {
         val surface = fill(base.surface)
         val selected = fill(base.selected)
         val raised = if (base.raised == base.surface) surface else fill(base.raised)
-        val glass = fill(base.glass)
+        val glass = glassFill(base.glass, base.surface)
         val glassSelected = fill(base.glassSelected)
         val onGlassGrounds = if (glassText) listOf(glass, glassSelected) else emptyList()
         val behind = listOf(surface, selected, raised) + if (glassText) listOf(glass) else emptyList()

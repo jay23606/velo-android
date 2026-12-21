@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -29,6 +30,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.yhzion.velo.AppAppearance
+import io.github.yhzion.velo.AppColorScheme
 import io.github.yhzion.velo.PaneAddress
 import io.github.yhzion.velo.SeenReport
 import io.github.yhzion.velo.core.BlockInfo
@@ -38,8 +41,10 @@ import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.fidelity.Speech
+import io.github.yhzion.velo.terminalPresets
 import io.github.yhzion.velo.ui.theme.UiSize
 import io.github.yhzion.velo.ui.theme.VeloTheme
+import io.github.yhzion.velo.ui.theme.rootColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -454,5 +459,33 @@ class MinimizedPanesTest {
         compose.waitForIdle()
         assertTrue("scrolled to its end, the start with more before it fades", isBackdrop(17f))
         assertFalse("and the end is drawn as it is", isBackdrop(270f))
+    }
+
+    @Test
+    fun aTintedLightCapsulePaintsTheLooksGlassTint() {
+        val colors = AppAppearance(AppColorScheme.Light, isDark = false)
+            .rootColors(terminalPresets.single { it.id == "linen" }, tint = true)
+        val capsule = Capsule("block:main", "main", 0)
+        compose.setContent {
+            VeloTheme(UiSize.Medium, colors = colors) {
+                Box(Modifier.size(300.dp, 200.dp).background(colors.backdrop.surface)) {
+                    MinimizedPanes(
+                        capsules = listOf(capsule), enabled = true, onShow = {},
+                        corner = CapsuleCorner.TopLeft, onMoveTo = {}, haptics = false, insets = insets,
+                        modifier = Modifier.align(CapsuleCorner.TopLeft.alignment()),
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        val bounds = compose.onNodeWithTag("minimized-capsule-${capsule.block}").getBoundsInRoot()
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        val density = image.width / compose.onRoot().getBoundsInRoot().right.value
+        // A point in the capsule's top padding, above its tile and label, shows only the glass fill.
+        val x = ((bounds.left.value + bounds.right.value) / 2f * density).toInt()
+        val y = ((bounds.top.value + 8f) * density).toInt()
+        val painted = image.getPixel(x, y)
+        assertEquals("the capsule takes Linen's glass tint", colors.chrome.glass.toArgb(), painted)
+        assertTrue("the capsule is not the untinted white glass", painted != Color.White.toArgb())
     }
 }

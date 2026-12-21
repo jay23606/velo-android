@@ -170,14 +170,25 @@ class TintTest {
                 val from = group(base(look), name).role(fill).toArgb().toOklch()
                 val to = group(tinted, name).role(fill).toArgb().toOklch()
                 val what = "${look.name} $name.$fill"
-                assertEquals("$what keeps its lightness", from.lightness, to.lightness, 0.004)
+                // A white glass has no room for chroma at its lightness. It gives up only the lightness it must to
+                // take the look's hue and chroma, and stays above the surface it lies on; every other fill keeps its own.
+                val whiteGlass = fill == "glass" && from.lightness >= 0.999 && ground.chroma >= 0.001
+                if (whiteGlass) {
+                    assertTrue("$what takes the look's tint", to.lightness < from.lightness)
+                    val surface = group(base(look), name).surface.toArgb().toOklch()
+                    assertTrue("$what stays above its surface", to.lightness > surface.lightness)
+                } else {
+                    assertEquals("$what keeps its lightness", from.lightness, to.lightness, 0.004)
+                }
                 // A dark fill holds its chroma coarsely: one byte moves it by a few thousandths.
                 val chroma = maxOf(0.003, 0.1 * ground.chroma)
                 assertTrue("$what takes no more chroma than the look: ${to.chroma}", to.chroma <= ground.chroma + chroma)
                 // A white, black or very light fill may have no room for chroma: it takes what sRGB holds, and nothing else is asked of it.
-                if (ground.chroma > 0.01 && from.lightness in 0.02..0.99) {
+                if (ground.chroma > 0.01 && (from.lightness in 0.02..0.99 || whiteGlass)) {
                     assertEquals("$what hue", 0.0, hueGap(ground.hue, to.hue), maxOf(0.03, 0.005 / ground.chroma))
-                    if (from.lightness <= 0.9 || ground.chroma < 0.05) {
+                    if (whiteGlass) {
+                        assertTrue("$what carries the look's chroma: ${to.chroma}", to.chroma > 0.002)
+                    } else if (from.lightness <= 0.9 || ground.chroma < 0.05) {
                         assertEquals("$what keeps the look's chroma", ground.chroma, to.chroma, chroma)
                     } else assertTrue("$what keeps most of the look's chroma: ${to.chroma}", to.chroma > ground.chroma / 2)
                 }
@@ -350,6 +361,7 @@ class TintTest {
         assertEquals(0xFFECE4D6.toInt(), linen.backdrop.surface.toArgb())
         assertEquals(0xFFF3EBDD.toInt(), linen.sidebar.surface.toArgb())
         assertEquals(0xFFF9F1E3.toInt(), linen.chrome.surface.toArgb())
+        assertEquals(0xFFFFF7E9.toInt(), linen.chrome.glass.toArgb())
         assertEquals(0xFF392F28.toInt(), linen.chrome.text.toArgb())
         assertEquals(0xFF325B92.toInt(), linen.chrome.accent.toArgb())
         assertEquals(0xFF275086.toInt(), linen.sidebar.accent.toArgb())
@@ -361,6 +373,7 @@ class TintTest {
         assertEquals(0xFFDCEAF6.toInt(), harbor.chrome.text.toArgb())
         assertEquals(0xFF7DF4DA.toInt(), harbor.chrome.accent.toArgb())
         assertEquals(0xFFECECEC.toInt(), VeloPalettes.light.withTint(look("paper")).sidebar.surface.toArgb())
+        assertEquals(0xFFFFF2F6.toInt(), VeloPalettes.light.withTint(look("petal")).chrome.glass.toArgb())
     }
     @Test fun serverColorsLeavesThePaletteAsItIs() {
         assertSame(VeloPalettes.light, VeloPalettes.light.withTint(TerminalPalette.Remote))

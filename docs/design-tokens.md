@@ -159,7 +159,9 @@ Start and the drawn splash keep their branded Dark colours. In a tinted page a t
 The fills (`surface`, `selected`, `glass`, `glassSelected`, `raised`) and the hairline edges (`glassEdge`, `selectedEdge`)
 keep the lightness they have in the standard Light or Dark palette, so the steps between surfaces stay (the backdrop a
 step below the sidebar, both below the pane header), and take the hue and chroma of the look's Background, lowered only
-where sRGB has no room for them: a near-black backdrop stays black and a white glass stays white. The `divider` takes
+where sRGB has no room for them: a near-black backdrop stays black. A white glass has no room for chroma at its own
+lightness, so it lowers only as far as it must to take the look's hue and chroma while staying above the surface it lies
+on; an achromatic look leaves it white. The `divider` takes
 the look's hue and chroma at its standard lightness and is then moved in lightness until it reaches 1.2:1 against the
 surface, the selected row and the raised card. `sliderKnobEdge` keeps its lightness where a group names its own edge
 (Light); where a group leaves it to the knob (Dark), it follows `sliderKnob`.
@@ -200,11 +202,12 @@ and the enabled switch thumb readable against the accent. `TintTest` checks the 
 built-in looks and four saved ones, and that a light look keeps the surfaces light and a dark one keeps them dark.
 
 Under the built-in looks with the switch on, measured by `TintTest.theBuiltInLooksMeasureAsDocumented`: Linen gives Light
-a `backdrop` surface of `#ECE4D6`, a `sidebar` surface of `#F3EBDD` and a `chrome` surface of `#F9F1E3`, with the text
-`#392F28`, the chrome accent `#325B92` and the sidebar accent `#275086` (the look's ANSI Blue: its warm Cursor shares the warning orange's
-hue, #1188); Harbor gives Dark a `sidebar` surface of
-`#020D1B` and a `chrome` surface of `#05111F` with the text `#DCEAF6` and the accent `#7DF4DA`; Paper leaves the fills
-grey (`#ECECEC` for the `sidebar`) and every dark look leaves the backdrop black.
+a `backdrop` surface of `#ECE4D6`, a `sidebar` surface of `#F3EBDD`, a `chrome` surface of `#F9F1E3` and a `chrome` glass
+of `#FFF7E9`, with the text `#392F28`, the chrome accent `#325B92` and the sidebar accent `#275086` (the look's ANSI
+Blue: its warm Cursor shares the warning orange's hue, #1188); Harbor gives Dark a `sidebar` surface of
+`#020D1B` and a `chrome` surface of `#05111F` with the text `#DCEAF6` and the accent `#7DF4DA`; Petal gives the white
+glass `#FFF2F6`; Paper leaves the fills grey (`#ECECEC` for the `sidebar`) and the white glass white, and every dark look
+leaves the backdrop black.
 
 The switch between Light and Dark (#1116), chosen in Color scheme or followed in Auto, changes the app's surfaces, the
 panes' terminal colours and the marks over the panes together, in one crossfade of 200 ms, linear, which Android's
