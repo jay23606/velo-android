@@ -56,6 +56,12 @@ class RexAudioAutoWorkspaceTest {
 
     @After
     fun noStreamsRemain() {
+        // A worker of this test that has not entered its block yet would enter it in the next test's stand-ins.
+        val end = System.currentTimeMillis() + 15_000
+        while (!ShadowVeloCore.settled() && System.currentTimeMillis() < end) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
         ShadowVeloCore.commands.clear()
     }
 

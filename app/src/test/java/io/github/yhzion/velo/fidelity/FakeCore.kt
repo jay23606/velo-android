@@ -181,6 +181,9 @@ class ShadowVeloCore {
         /** Whether the run of [token] is held open, as it is once its worker has entered `runBlock`: a test ends it only then. */
         fun holds(token: Long): Boolean = rexHolds.containsKey(token)
 
+        /** Whether no rex worker is reserved or running: a test lets them finish before it resets the stand-ins. */
+        fun settled(): Boolean = rexReserved.isEmpty() && rexRunning.isEmpty()
+
         @JvmStatic
         @Implementation
         fun blockScope(core: Long, session: String, expected: Long): Long = when {
