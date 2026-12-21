@@ -207,7 +207,7 @@ class TintTest {
                     continue
                 }
                 val to = group(tinted, name).glass.toArgb().toOklch()
-                val surface = plain.surface.toArgb().toOklch()
+                val surface = group(tinted, name).surface.toArgb().toOklch()
                 assertTrue("$what takes the look's tint", to.lightness < from.lightness)
                 // The lift is WhiteGlassLift (0.010 in Tint.kt); byte rounding takes up to about 0.002 back.
                 assertTrue("$what stays above its surface: gap ${to.lightness - surface.lightness}", to.lightness - surface.lightness >= 0.008)
@@ -234,8 +234,8 @@ class TintTest {
         val scarlet = TerminalPalette("Scarlet", roles(foreground = 0xFFF1F1, background = 0xB00000, cursor = 0xFFD6D6))
         val chroma = scarlet[TerminalRole.Background].toOklch().chroma
         val plain = VeloPalettes.dark
-        // The premise: Dark's chrome glass has no room for the look's chroma at its own lightness.
-        assertFalse(plain.chrome.glass.toArgb().toOklch().fits(chroma))
+        // The premise: at the glass's lightness the look's red chroma has no room in sRGB.
+        assertFalse(scarlet[TerminalRole.Background].toOklch().copy(lightness = plain.chrome.glass.toArgb().toOklch().lightness).fits(chroma))
         val tinted = plain.withTint(scarlet)
         for (name in groups) {
             val from = group(plain, name).glass.toArgb().toOklch()

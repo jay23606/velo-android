@@ -160,8 +160,9 @@ The fills (`surface`, `selected`, `glass`, `glassSelected`, `raised`) and the ha
 keep the lightness they have in the standard Light or Dark palette, so the steps between surfaces stay (the backdrop a
 step below the sidebar, both below the pane header), and take the hue and chroma of the look's Background, lowered only
 where sRGB has no room for them: a near-black backdrop stays black. A white glass has no room for chroma at its own
-lightness, so it lowers only as far as it must to take the look's hue and as much chroma as sRGB holds there, keeping at
-least 0.010 in OKLCH lightness above the surface it lies on; an achromatic look leaves it white. The `divider` takes
+lightness, so it lowers only as far as it must to take the look's hue and as much chroma as sRGB holds there, keeping about
+0.010 in OKLCH lightness above the surface it lies on (byte rounding takes up to about 0.002 back); an achromatic look
+leaves it white. The `divider` takes
 the look's hue and chroma at its standard lightness and is then moved in lightness until it reaches 1.2:1 against the
 surface, the selected row and the raised card. `sliderKnobEdge` keeps its lightness where a group names its own edge
 (Light); where a group leaves it to the knob (Dark), it follows `sliderKnob`.
