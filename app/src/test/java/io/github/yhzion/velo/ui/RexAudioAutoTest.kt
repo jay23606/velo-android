@@ -755,6 +755,8 @@ class RexAudioAutoTest {
         pass(300)
         sync(canAsk = false)
         await("the microphone stream to open again with the same token") { runs.microphone.running && runs.microphone.token == token }
+        // The service reads a stream's allowance at its first step after the stream runs.
+        sync(canAsk = false)
 
         // The page's word went with the old stream: the new one, though it carries the same token, waits for an answer.
         assertFalse(runs.microphone.autoAllowed)

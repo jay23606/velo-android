@@ -13,6 +13,7 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -73,20 +74,26 @@ class RexAudioAutoPageTest {
         }
     }
 
-    /** Answers the page's request of Android's microphone permission as a test says, in place of Android's dialog. */
+    /**
+     * Answers the page's request of Android's microphone permission as a test says, in place of Android's dialog.
+     * The answer reaches the page's contract as a phone's does: `ComponentActivity.onRequestPermissionsResult` gives
+     * the registry `RESULT_OK` and the permission's state, on a refusal as on a grant.
+     */
     private class AndroidPermission(private val granted: () -> Boolean) : ActivityResultRegistryOwner {
         private val main = Handler(Looper.getMainLooper())
 
         override val activityResultRegistry: ActivityResultRegistry = object : ActivityResultRegistry() {
             override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                check(contract is ActivityResultContracts.RequestPermission && input == Manifest.permission.RECORD_AUDIO) {
+                    "The page asked for $input through $contract"
+                }
                 // Android answers a moment after it was asked, never inside the request itself.
-                // The answer reaches the page's contract as Android's would: a result code and the permission's state.
                 main.post {
                     val answer = Intent().putExtra(
                         "androidx.activity.result.contract.extra.PERMISSION_GRANT_RESULTS",
                         intArrayOf(if (granted()) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED),
                     )
-                    dispatchResult(requestCode, if (granted()) Activity.RESULT_OK else Activity.RESULT_CANCELED, answer)
+                    dispatchResult(requestCode, Activity.RESULT_OK, answer)
                 }
             }
         }
