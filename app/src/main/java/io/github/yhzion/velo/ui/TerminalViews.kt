@@ -717,7 +717,7 @@ class PaneSurfaceView(
             return true
         }
         if (fingerMode == FingerMode.Ignored && event.actionMasked != MotionEvent.ACTION_DOWN) return true
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) when (pointerButton(event)) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && !isTwoFingerSwipe(event)) when (pointerButton(event)) {
             PointerButton.Secondary -> return pointerMenu(event)
             // A press on a grip moves it, as a finger's does.
             PointerButton.Primary -> if (!selection.hits(event.x, event.y)) return pointerPress(event)
@@ -836,6 +836,17 @@ internal fun pointerButton(event: MotionEvent): PointerButton? {
         else -> null
     }
 }
+
+/**
+ * A trackpad's two-finger scroll (API 34 and later): the platform synthesizes a single-pointer
+ * DOWN/MOVE/UP classified as a two-finger swipe, with a mouse source and no button held. It scrolls
+ * like a finger's drag, so it must not take the mouse's selection path, where [pointerButton] would
+ * read its empty button state as a primary press. The classification is set before the DOWN, so a
+ * check here decides the whole gesture.
+ */
+internal fun isTwoFingerSwipe(event: MotionEvent): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+        event.getClassification() == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE
 
 /**
  * Counts a pointer's presses into clicks (#651): a press within [timeoutMs] of the one before and [slopPx] of its place is
