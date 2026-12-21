@@ -29840,3 +29840,69 @@ test "Rex Blocks: isolated audio sends 440 Hz and receives 660 Hz left and 880 H
     try testing.expect(try live.find(&desk, "com.superlogical.audio.speaker") == null);
     try testing.expect(try live.find(&desk, "com.superlogical.audio.microphone") == null);
 }
+
+/// Of the microphone blocks in `session`'s listing: how many there are, whether `left` is one of them, and who
+/// the listing names as its owner (no one, after its owner's link is cut).
+fn microphoneBlocks(desk: *Live, session: []const u8, left: []const u8) !struct { usize, bool, ?[]const u8 } {
+    const list = try desk.callOn(session, protocol.methods.listBlocks, protocol.sessionView(testing.allocator, session));
+    var found: struct { usize, bool, ?[]const u8 } = .{ 0, false, null };
+    for (model.items(model.get(list, "blocks"))) |item| {
+        if (!std.mem.eql(u8, field(item, "flavor"), "com.superlogical.audio.microphone")) continue;
+        found[0] += 1;
+        if (std.mem.eql(u8, field(item, "block_id"), left)) found = .{ found[0], true, model.str(model.get(item, "owner")) };
+    }
+    return found;
+}
+
+test "Rex Blocks: isolated audio starts again and closes the microphone block a cut stream left behind" {
+    const url = std.mem.span(std.c.getenv("VELO_BLOCKS_AUDIO_FIXTURE") orelse return error.SkipZigTest);
+    if (!std.mem.startsWith(u8, url, "http://127.0.0.1:")) return error.ExpectedIsolatedServer;
+    var desk: Live = undefined;
+    try desk.open(url);
+    defer desk.close();
+    const made = try desk.create();
+    defer desk.remove(made.session);
+    // What a stream leaves when its link is cut, as measured on this server: a block of the microphone flavor
+    // that stays in the listing after its owner is gone, naming no one as its owner.
+    var away: Live = undefined;
+    try away.open(url);
+    _ = try away.call(protocol.methods.attach, try protocol.sessionView(testing.allocator, made.session));
+    const left = behind: {
+        errdefer away.close();
+        const made_left = try away.callOn(made.session, protocol.methods.newBlock, try std.json.Stringify.valueAlloc(testing.allocator, .{
+            .session_id = made.session,
+            .flavor = "com.superlogical.audio.microphone",
+            .options = struct {}{},
+            .label = "Cut",
+        }, .{}));
+        const id = model.str(model.get(made_left, "block_id")) orelse return error.NoMicrophone;
+        break :behind try testing.allocator.dupe(u8, id);
+    };
+    away.close();
+    defer testing.allocator.free(left);
+    var listed = try microphoneBlocks(&desk, made.session, left);
+    for (0..200) |_| {
+        if (listed[1] and listed[2] == null) break;
+        try std.Io.sleep(testing.io, .fromMilliseconds(25), .awake);
+        listed = try microphoneBlocks(&desk, made.session, left);
+    }
+    try testing.expect(listed[1] and listed[2] == null);
+    var recorder: Recorder = .{};
+    defer recorder.deinit();
+    const core = try liveForwardCore(&recorder, url, made.session, made.block, null);
+    defer core.destroy();
+    pin(core);
+    try expectCoreOn(core, &desk, made.session);
+    try onScreen(core, true);
+    const live = LiveBlocks{ .core = core, .session = made.session, .scope = core.blockScope(made.session, 0) };
+    var mic: LiveBlocks.Worker = undefined;
+    try mic.start(live, "{\"action\":\"microphone\"}");
+    defer mic.stop();
+    // Not busy, and the listing names one microphone block: the stream's own, not the one left behind.
+    try mic.wait("\"ready\":true");
+    listed = try microphoneBlocks(&desk, made.session, left);
+    try testing.expect(!listed[1]);
+    try testing.expectEqual(@as(usize, 1), listed[0]);
+    mic.stop();
+    try testing.expectEqual(@as(?anyerror, error.Canceled), mic.failure);
+}
