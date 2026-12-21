@@ -2,6 +2,7 @@ package io.github.yhzion.velo.ui
 
 import android.app.Application
 import android.os.Looper
+import java.time.Duration
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.core.SessionInfo
@@ -64,7 +65,7 @@ class RexAudioAutoTest {
 
     private fun sync(active: Boolean = true, canAsk: Boolean = true, canRecord: Boolean = true) {
         runs.auto.sync(
-            makePanel = { panel }, session = "s", active = active, canAsk = canAsk,
+            makePanel = { panel }, session = "s", shown = true, active = active, canAsk = canAsk,
             question = question, ask = { question = it; it?.let(asked::add) }, remote = "Laptop",
             canRecord = canRecord, requestRecord = { recordRequests++ }, notice = { notices += it },
         )
@@ -163,15 +164,25 @@ class RexAudioAutoTest {
     }
 
     @Test
+    fun noMicrophoneAudioMovesBeforeThePersonAnswers() {
+        sync()
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        assertFalse(runs.microphone.sending)
+        assertTrue(ShadowVeloCore.rexPcm.isEmpty())
+        sync()
+        assertEquals(1, asked.size)
+    }
+
+    @Test
     fun decliningTheMicrophoneEndsItsStreamAndAsksNoMore() {
         sync()
         runs.microphone.status = RexStatus(ready = true, active = true)
         sync()
         dismiss(asked.single())
         assertNull(runs.auto.asked)
-        shadowOf(Looper.getMainLooper()).idle()
-        sync()
         awaitStopped(runs.microphone)
+        sync()
         assertFalse(runs.microphone.running)
         assertEquals(1, asked.size)
     }
@@ -185,8 +196,8 @@ class RexAudioAutoTest {
         assertEquals(1, recordRequests)
         runs.auto.onRecordPermission(false)
         assertEquals(listOf("Microphone access denied. Nothing was sent."), notices)
-        shadowOf(Looper.getMainLooper()).idle()
         awaitStopped(runs.microphone)
+        sync()
         assertFalse(runs.microphone.running)
         assertEquals(1, asked.size)
     }

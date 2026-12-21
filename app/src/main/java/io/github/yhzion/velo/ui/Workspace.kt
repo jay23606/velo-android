@@ -398,6 +398,7 @@ internal fun Workspace(
                         }.takeIf { it.usable() }
                     },
                     session = conn.steady.session,
+                    shown = workspaceLive && app.active === conn && app.removed == null,
                     active = workspaceLive && app.active === conn && app.removed == null && app.resumedActivities > 0 &&
                         (conn.steady.controlApiRevision ?: 0L) >= AUDIO_API_REVISION,
                     canAsk = callbackScreen && !blocksOpen && forwardPort == null && files.question == null && files.download?.shown != true,

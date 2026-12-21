@@ -129,6 +129,8 @@ internal class RexAudioAuto(
     private var speakerUnsupported = false
     private var micRetryAt = 0L
     private var speakerRetryAt = 0L
+    private var speakerBusy = 0
+    private var micBusy = 0
     private var lastMicFailure: String? = null
     private var lastSpeakerFailure: String? = null
     private var lastMicDevice: String? = null
@@ -152,8 +154,7 @@ internal class RexAudioAuto(
     /** A stream started from the audio page is the person's own: its choice replaces what was remembered. */
     fun manualStarted(capture: Boolean) {
         if (capture) {
-            micAllowed = true
-            micDenied = false
+                        micDenied = false
             micStopped = false
             pendingRecord = false
         } else speakerStopped = false
@@ -187,11 +188,11 @@ internal class RexAudioAuto(
 
     /**
      * One step, taken on the main thread while the workspace is composed: [makePanel] is the shown
-     * session's scope, [active] says its workspace is on screen, and [canAsk] that no dialog covers
+     * session's scope, [shown] says its workspace is the one drawn and [active] that Velo is resumed, and [canAsk] that no dialog covers
      * it. [question] is the link question on screen and [ask] shows or clears it.
      */
     fun sync(
-        makePanel: () -> RexPanel?, session: String?, active: Boolean, canAsk: Boolean,
+        makePanel: () -> RexPanel?, session: String?, shown: Boolean, active: Boolean, canAsk: Boolean,
         question: LinkQuestion?, ask: (LinkQuestion?) -> Unit, remote: String,
         canRecord: Boolean, requestRecord: () -> Unit, notice: (String) -> Unit,
     ) {
@@ -199,7 +200,13 @@ internal class RexAudioAuto(
         select(session)
         // The person answered, or another question took the screen: nothing waits here any more.
         if (asked != null && question !== asked) asked = null
-        if (session == null || !active) {
+        if (session == null || !shown) {
+            runs.microphone.stopIfAuto()
+            runs.speaker.stopIfAuto()
+            withdraw(question, ask)
+            return
+        }
+        if (!active) {
             withdraw(question, ask)
             return
         }
@@ -214,13 +221,18 @@ internal class RexAudioAuto(
         if (speaker.running && speaker.automatic && speaker.autoSession != session) speaker.stopInternal()
         lastSpeakerFailure = watch(speaker, lastSpeakerFailure) { code ->
             when (code) {
-                "Unsupported" -> speakerUnsupported = true
-                "Canceled", "TargetChanged", "NotConnected" -> speakerRetryAt = time + RaceRetry
-                "Busy" -> speakerRetryAt = time + BusyRetry
+                "Unsupported", "NoHelper", "NoDevice", "NoSource", "Starting" -> speakerUnsupported = true
+                "NotOwner" -> speakerStopped = true
+                "TargetChanged", "NotConnected" -> speakerRetryAt = time + RaceRetry
+                "Busy" -> {
+                    speakerBusy++
+                    if (speakerBusy >= 3) speakerStopped = true else speakerRetryAt = time + BusyRetry
+                }
                 else -> speakerRetryAt = time + ErrorRetry
             }
         }
         if (!speaker.running && !speakerStopped && !speakerUnsupported && time >= speakerRetryAt) {
+            speakerBusy = 0
             lastSpeakerFailure = null
             speaker.startAuto(panel, allowed = false)
         }
@@ -229,9 +241,13 @@ internal class RexAudioAuto(
         if (mic.running && mic.automatic && mic.autoSession != session) mic.stopInternal()
         lastMicFailure = watch(mic, lastMicFailure) { code ->
             when (code) {
-                "Unsupported" -> micUnsupported = true
-                "Canceled", "TargetChanged", "NotConnected" -> micRetryAt = time + RaceRetry
-                "Busy" -> micRetryAt = time + BusyRetry
+                "Unsupported", "NoHelper", "NoDevice", "NoSource", "Starting" -> micUnsupported = true
+                "NotOwner" -> micStopped = true
+                "TargetChanged", "NotConnected" -> micRetryAt = time + RaceRetry
+                "Busy" -> {
+                    micBusy++
+                    if (micBusy >= 3) micStopped = true else micRetryAt = time + BusyRetry
+                }
                 else -> micRetryAt = time + ErrorRetry
             }
         }
@@ -284,6 +300,7 @@ internal class RexAudioAuto(
             withdraw(question, ask)
         }
         if (!mic.running && !micStopped && !micDenied && !micUnsupported && time >= micRetryAt) {
+            micBusy = 0
             lastMicFailure = null
             mic.startAuto(panel, allowed = micAllowed)
         }
@@ -304,6 +321,8 @@ internal class RexAudioAuto(
         micStopped = false
         micRetryAt = 0
         speakerRetryAt = 0
+        speakerBusy = 0
+        micBusy = 0
         lastMicFailure = null
         lastSpeakerFailure = null
         lastMicDevice = null
@@ -391,7 +410,7 @@ internal class RexAudioRun internal constructor(
         token = panel.start(buildJsonObject { put("action", kind) }.toString(), null, -1, ::ended)
         if (token == 0L) {
             status = RexStatus()
-            failureCode = "TargetChanged"
+            failureCode = if (panel.usable()) "BadAnswer" else "TargetChanged"
             message = if (panel.usable()) rexFailure(null) else rexFailure("TargetChanged")
         } else main.postDelayed(tick, 60)
     }
@@ -551,8 +570,8 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, audio: RexAudioRun
                     asking = true
                     grant.launch(permission)
                 } else {
-                    audio.manualStarted(capture = true)
                     mic.start(panel)
+                    if (mic.running) audio.manualStarted(capture = true)
                 }
             },
             send = {
@@ -573,7 +592,7 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, audio: RexAudioRun
             send = {},
             stop = { audio.stopSpeakerByUser() },
         )
-        if (mic.automatic || speaker.automatic) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        if ((mic.running && mic.automatic) || (speaker.running && speaker.automatic)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             StateChip("Connected automatically", Status.Active)
         }
     }
