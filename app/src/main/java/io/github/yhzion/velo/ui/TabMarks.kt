@@ -1,6 +1,5 @@
 package io.github.yhzion.velo.ui
 
-import android.graphics.Paint
 import android.os.SystemClock
 import androidx.compose.foundation.AndroidExternalSurface
 import androidx.compose.foundation.Canvas
@@ -15,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -24,10 +24,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import io.github.yhzion.velo.DotsNative
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.drop
 
 /**
  * The offline mark drawn at the end of a disconnected tab's row or caption. A screen reader hears
@@ -91,8 +91,9 @@ internal fun dotPhase(uptimeMs: Long): Float = (uptimeMs % (3L * DotIntervalMs))
  * the accent, lit one after another. A screen reader hears [description] once for all three; null
  * is for a row whose second line says it.
  *
- * In the live caption [surfaceBackdrop] is the solid colour behind the mark. Only the dots' surface
- * needs a new buffer there; scrolling rows and overview cards keep drawing into their own canvas.
+ * In the live caption [surfaceBackdrop] is the solid colour behind the mark: the core draws the dots there on a
+ * surface of their own ([CaptionDotsSurface]), so only that surface takes a new buffer. Scrolling rows and
+ * overview cards draw into the window's canvas, by the same places and the same alpha curve.
  */
 @Composable
 internal fun WorkingDots(
@@ -113,47 +114,34 @@ internal fun WorkingDots(
         }
     }
     Canvas(mark) {
-        forEachWorkingDot(size.width, size.height, phase) { x, radius, alpha ->
-            drawCircle(accent.copy(alpha = alpha), radius, Offset(x, radius))
-        }
+        // Each dot as high as the mark, the first at its left edge and the last at its right: where the core
+        // puts them on the live caption's surface (`place` in native/src/sys/Dots.zig).
+        val radius = size.height / 2
+        val step = (size.width - size.height) / 2
+        repeat(3) { index -> drawCircle(accent.copy(alpha = workingDotAlpha(phase, index)), radius, Offset(radius + index * step, radius)) }
     }
 }
 
-/** A small opaque SurfaceView behind the window: menus and notices still draw over it. The
- * onSurface coroutine is cancelled when the surface is destroyed, including on backgrounding. */
+/**
+ * A small opaque SurfaceView behind the window, which the core draws on a thread of its own ([DotsNative]): menus and
+ * notices still draw over it. The drawing ends, and the core gives the surface up, when the onSurface coroutine is
+ * cancelled, as it is when the surface is destroyed, including on backgrounding.
+ */
 @Composable
 private fun CaptionDotsSurface(modifier: Modifier, accent: Color, backdrop: Color) {
     val ink by rememberUpdatedState(accent.toArgb())
     val background by rememberUpdatedState(backdrop.toArgb())
     AndroidExternalSurface(modifier) {
         onSurface { surface, _, _ ->
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            while (isActive) {
-                // A software canvas made SurfaceFlinger GPU-compose this layer on the Velvet.
-                val canvas = surface.lockHardwareCanvas()
-                try {
-                    drawCaptionDots(canvas, paint, ink, background, dotPhase(SystemClock.uptimeMillis()))
-                } finally {
-                    surface.unlockCanvasAndPost(canvas)
+            val handle = DotsNative.start(surface, DotStepMs, DotIntervalMs, ink, background)
+            if (handle == 0L) return@onSurface
+            try {
+                snapshotFlow { ink to background }.drop(1).collect { (accentArgb, backdropArgb) ->
+                    DotsNative.colours(handle, accentArgb, backdropArgb)
                 }
-                delay(DotStepMs.toLong())
+            } finally {
+                DotsNative.stop(handle)
             }
         }
     }
-}
-
-/** Paint the whole buffer, including the gaps: the window leaves a hole the size of the mark. */
-internal fun drawCaptionDots(canvas: android.graphics.Canvas, paint: Paint, accent: Int, backdrop: Int, phase: Float) {
-    canvas.drawColor(backdrop)
-    paint.color = accent
-    forEachWorkingDot(canvas.width.toFloat(), canvas.height.toFloat(), phase) { x, radius, alpha ->
-        paint.alpha = (255 * alpha).roundToInt()
-        canvas.drawCircle(x, radius, radius, paint)
-    }
-}
-
-private inline fun forEachWorkingDot(width: Float, height: Float, phase: Float, draw: (Float, Float, Float) -> Unit) {
-    val radius = height / 2
-    val step = (width - height) / 2
-    repeat(3) { index -> draw(radius + index * step, radius, workingDotAlpha(phase, index)) }
 }

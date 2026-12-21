@@ -7,6 +7,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Changed
 
 - In Tab Full Screen, the tab controls sit beside minimized windows at the top right and hide after a moment; tap a pane to show them. Minimized windows that do not fit scroll and fade at the edge.
+- The working dots in a tab's caption are drawn by the core instead of the app's drawing pipeline, so a working tab costs the phone about a third less processor time.
 
 ## 2.52.0 - 2026-12-20
 
