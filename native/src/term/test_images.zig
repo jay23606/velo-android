@@ -300,12 +300,13 @@ test "images: a tap hits the image on its cells, the one drawn last where two co
     try std.testing.expectEqual(@as(u32, 9), hit(p, 0, 4).?.id);
 }
 
-/// One picture as omp places the ones in its answers: transmitted whole, then placed on [rows] runs of
-/// 10 placeholder cells that ask for no placement number of their own, with a blank row after.
+/// One picture as omp places the ones in its answers (`xwt`/`Rwt`): transmitted whole, then placed on
+/// [rows] rows of 10 placeholder cells with the columns and rows named (`c=10,r=rows`) but no
+/// placement number of their own; the image id is the cells' color. A blank row follows.
 fn ompPicture(gpa: std.mem.Allocator, p: *Pane, id: u32, h: u32, rows: usize) !void {
     try transmit(gpa, p, id, 100, h);
     var keys: [96]u8 = undefined;
-    p.write(try std.fmt.bufPrint(&keys, "\x1b_Ga=p,U=1,i={d},q=2;\x1b\\\x1b[38;2;0;0;{d}m", .{ id, id }));
+    p.write(try std.fmt.bufPrint(&keys, "\x1b_Ga=p,U=1,q=2,i={d},c=10,r={d};\x1b\\\x1b[38;2;0;0;{d}m", .{ id, rows, id }));
     var buf: [4]u8 = undefined;
     for (0..rows) |r| {
         for (0..10) |col| for ([_]u21{ 0x10EEEE, diacritics[r], diacritics[col] }) |cp| {
