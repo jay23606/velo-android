@@ -293,7 +293,8 @@ class RexAudioAutoPageTest {
     fun startingTheMicrophoneByHandOnThePageStartsAStreamThatIsNotAutomatic() {
         runs = RexAudioRuns(conn, context, Phone())
         sync()
-        runs.stopAll()
+        // The person stopped both flavors before: the service leaves them alone until they start one by hand.
+        runs.stopAllByUser()
         awaitStopped(runs.microphone)
         awaitStopped(runs.speaker)
         showPage(AndroidPermission { true })
@@ -313,6 +314,15 @@ class RexAudioAutoPageTest {
 
         assertEquals(1, permission.asked)
         assertTrue(runs.microphone.running && !runs.microphone.automatic)
+
+        // The remote ends that stream. The start by hand replaced the stop, so the service serves the microphone again
+        // once the pause that a closed stream gets has passed.
+        ShadowVeloCore.endRexHolds()
+        awaitStopped(runs.microphone)
+        sync()
+        pass(5_100)
+        sync()
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
     }
 
     @Test

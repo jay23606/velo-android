@@ -871,7 +871,8 @@ class RexAudioAutoTest {
         // A microphone started by hand says nothing about the answer when it is stopped.
         runs.microphone.start(panel)
         runs.manualStarted(capture = true)
-        await("the microphone started by hand to open") { runs.microphone.running }
+        // The token says the start was not refused: a refused one is no start by hand.
+        assertTrue(runs.microphone.running)
         runs.stopMicrophoneByUser()
         awaitStopped(runs.microphone)
         assertTrue(conn.rexAudioMicAllowed())
@@ -1025,6 +1026,44 @@ class RexAudioAutoTest {
         sync()
         assertFalse(runs.microphone.running)
         assertEquals(1, notices.size)
+    }
+
+    @Test
+    fun onlyTheEndThatGivesADeviceToAnotherClientIsATakeover() {
+        val retry = RexAudioRetry()
+        assertTrue(retry.ended("NotOwner", 0L))
+
+        // A start that fails while another client holds the device ends with its own reason: it is no second takeover,
+        // and the device stays that client's.
+        assertFalse(retry.ended("BadAnswer", 150L))
+        assertFalse(retry.ended("TargetChanged", 300L))
+        assertFalse(retry.mayOpen(60_000L))
+    }
+
+    @Test
+    fun aTakeoverAfterThePersonsYesIsToldOfAgain() {
+        var openings = 0
+        ShadowVeloCore.rexHold = { _, request ->
+            request.contains("\"action\":\"speaker\"") || (request.contains("\"action\":\"microphone\"") && ++openings == 2)
+        }
+        ShadowVeloCore.rexReply = { _, request ->
+            if (request.contains("\"action\":\"microphone\"")) """{"code":"NotOwner"}""" else null
+        }
+
+        sync()
+        awaitStopped(runs.microphone)
+        sync()
+        assertEquals(1, notices.size)
+
+        // The person gives their answer again: the microphone is opened, and another client takes it over once more.
+        runs.allowAutoMicrophone()
+        sync()
+        await("the remote to hold the microphone's stream") { ShadowVeloCore.holds(runs.microphone.token) }
+        ShadowVeloCore.endRexHolds("""{"code":"NotOwner"}""")
+        awaitStopped(runs.microphone)
+        sync()
+        // The remote's answer ended the speaker's stream the same way; only the microphone's notices are counted.
+        assertEquals(listOf(notices.first(), notices.first()), notices.filter { it.contains("Rex Microphone") })
     }
 
     @Test
