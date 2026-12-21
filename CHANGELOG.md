@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Fixed
+
+- With Tint with theme on in Light, minimized windows' capsules and other glass controls take the active look's tint instead of staying white.
+
 ## 2.54.0 - 2026-12-21
 
 ### Fixed
