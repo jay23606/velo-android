@@ -866,6 +866,8 @@ class RemotesPageTest {
                 }
             }
         }
+        // The phone key's card appears only after the key list has been read on Dispatchers.IO (#1283).
+        waitMainUntil { compose.onAllNodesWithTag("ssh-public-key", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val key = compose.onNodeWithTag("ssh-public-key", useUnmergedTree = true).performScrollTo().captureToImage().toPixelMap().buffer
         val fill = key.toList().groupingBy { it }.eachCount().maxBy { it.value }.key
         assertEquals(VeloPalettes.dark.backdrop.surface.toArgb(), fill)
@@ -888,6 +890,8 @@ class RemotesPageTest {
             }
         }
         compose.waitForIdle()
+        // The phone key's card appears only after the key list has been read on Dispatchers.IO (#1283).
+        waitMainUntil { compose.onAllNodesWithTag("ssh-share-key", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         // Under the phone key's Copy and Share buttons the card's own spacing is not added for a note that says nothing.
         compose.onNodeWithTag("ssh-share-key", useUnmergedTree = true).performScrollTo()
         assertNear("phone key note", bounds("ssh-share-key").bottom, bounds("ssh-phone-key-copied").top)
