@@ -7,7 +7,7 @@ It connects directly to the Rex server, without a bridge process.
 
 | Layer | Language | Owns |
 |---|---|---|
-| `native/` → `libvelocore.so` | Zig 0.17.1 (+ C ABI of libghostty-vt 1.1.0, statically linked) | TLS (std.crypto.tls, Android system CAs), WebSocket client, Rex control/data protocol, session/window/layout/block state, events, reconnect/resume, terminal emulation, Kitty images, OpenGL ES 3 rendering, key encoding, selection/copy text, rail side rules, double-tap and shake judgement, motion sensor thread, sidebar remote-tap, reorder, and icon rules |
+| `native/` → `libvelocore.so` | Zig 0.17.1 (+ C ABI of libghostty-vt 1.1.0, statically linked) | TLS (std.crypto.tls, Android system CAs), WebSocket client, Rex control/data protocol, session/window/layout/block state, events, reconnect/resume, terminal emulation, Kitty images, OpenGL ES 3 rendering, key encoding, selection/copy text, rail side rules, double-tap and shake judgement, motion sensor thread, the live caption's working dots, sidebar remote-tap, reorder, and icon rules |
 | `app/` | Kotlin + Jetpack Compose | Activity, Compose screens (start screen, add by QR scan, sidebar, workspace rail, overview, menus, settings), SurfaceView hosting, forwarding touch/keyboard/IME events, persisting settings and the remotes saved on the phone (with each one's reconnect token and last session), one core per saved remote, the app's Tailscale node, glyph rasterization (Android fonts) on request |
 
 Kotlin renders the state the core publishes and sends user intents back. Business logic runs in the
@@ -42,6 +42,12 @@ server's answer, so that a move and a resize let go one after the other do not u
 answer: the server takes two that reach it together in either order. Rex protocol I/O, sensor polling, and
 parsing run on core-owned Zig threads; Android-specific services such as the app's release checker
 run separately in Kotlin.
+
+The live caption's working dots are drawn by the core too (`native/src/sys/Dots.zig`, behind
+`DotsNative`): on a surface Kotlin hands over, on a thread of its own with its own EGL context, so
+hwui, the main thread and RenderThread are not woken while a program works (#1253). Kotlin keeps
+the dots of the sidebar's rows and the overview's cards, which draw into the window
+(`ui/TabMarks.kt`).
 
 ## Connection (implemented in Zig)
 

@@ -9,6 +9,9 @@ const Contrast = @import("Contrast.zig");
 
 pub const is_android = builtin.abi.isAndroid();
 const Renderer = if (is_android) @import("Renderer.zig") else void;
+/// The EGL and GLES declarations (`gl.zig`), for what beside the panes draws with them (`sys/Dots.zig`): a module
+/// reaches a file once, so it takes them through here.
+pub const gl = if (is_android) @import("gl.zig") else void;
 
 pub const BoxDraw = @import("BoxDraw.zig");
 pub const Links = @import("Links.zig");
