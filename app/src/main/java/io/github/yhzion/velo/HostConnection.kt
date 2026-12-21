@@ -47,6 +47,7 @@ import io.github.yhzion.velo.ui.PromptLink
 import io.github.yhzion.velo.ui.ScriptPrompt
 import io.github.yhzion.velo.ui.ShellUploadOutcome
 import io.github.yhzion.velo.ui.TerminalLink
+import io.github.yhzion.velo.ui.TerminalImage
 import io.github.yhzion.velo.ui.ActionLink
 import io.github.yhzion.velo.ui.ActionOutcome
 import io.github.yhzion.velo.ui.ActionRequest
@@ -933,6 +934,17 @@ open class HostConnection(
     /** Underlines the link under ([x], [y]) until [unmarkLink]; false when there is none. */
     fun markLink(block: String, x: Float, y: Float): Boolean = !destroyed && VeloCore.paneMarkLink(core, block, x, y)
     fun unmarkLink(block: String) { if (!destroyed) VeloCore.paneUnmarkLink(core, block) }
+    /** The images the terminal of the pane [block] holds, in the viewer's order (`ui/TerminalImages.kt`, #1274); null with no such pane. */
+    fun imageList(block: String): String? = if (destroyed) null else VeloCore.paneImageList(core, block)
+    /** The image the pane's last frame drew over its pixel ([x], [y]), for the viewer to open; null when none did there. */
+    internal fun imageAt(block: String, x: Float, y: Float): TerminalImage? =
+        if (destroyed) null else TerminalImage.parse(VeloCore.paneImageAt(core, block, x, y))
+    /**
+     * One image of the pane [block] as the core makes it for the viewer ([VeloCore.paneImagePixels]), or null when the terminal's
+     * storage no longer holds it. Blocking, and a large copy: ask off the main thread.
+     */
+    fun imagePixels(block: String, id: Long, generation: Long, maxSide: Int): ByteArray? =
+        if (destroyed) null else VeloCore.paneImagePixels(core, block, id, generation, maxSide)
 
     /**
      * Starts the one download this remote runs at a time: its cancel generation, which the

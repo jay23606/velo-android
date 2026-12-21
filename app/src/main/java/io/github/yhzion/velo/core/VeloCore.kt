@@ -173,6 +173,23 @@ object VeloCore {
     @JvmStatic external fun paneLink(core: Long, block: String, x: Float, y: Float): String?
     @JvmStatic external fun paneMarkLink(core: Long, block: String, x: Float, y: Float): Boolean
     @JvmStatic external fun paneUnmarkLink(core: Long, block: String)
+    /**
+     * The images the terminal of the pane [block] holds, in the viewer's order, as
+     * `{"generation":n,"images":[{"id":…,"generation":…,"w":…,"h":…,"row":…}, …]}` (`native/src/term/Images.zig`, #1274): a
+     * placement at a cell by its row of the document, also once that scrolled into the history; one made of placeholder cells
+     * by where it last showed. The generation is the terminal's storage's: it changes whenever the images may have. Null
+     * with no such pane.
+     */
+    @JvmStatic external fun paneImageList(core: Long, block: String): String?
+    /** The image the pane [block]'s last frame drew over its pixel (x, y), as `{"id":…,"generation":…}`; null when none did there. */
+    @JvmStatic external fun paneImageAt(core: Long, block: String, x: Float, y: Float): String?
+    /**
+     * One image of the pane [block] for the viewer (`native/src/term/Images.zig`): its width and height as two little-endian u32,
+     * then its pixels as straight RGBA, each color beside its alpha, at most [maxSide] px on either side (0: as it is) and 32 MiB in
+     * all, the ratio kept. Null when the terminal's storage holds no image of that [id] and [generation]. Blocking, and a large copy: ask
+     * off the main thread.
+     */
+    @JvmStatic external fun paneImagePixels(core: Long, block: String, id: Long, generation: Long, maxSide: Int): ByteArray?
     @JvmStatic external fun paneSelectWord(core: Long, block: String, x: Float, y: Float)
     /** Blocking: moves one end of the selection to pane-local pixel (x, y); answers the range it left. */
     @JvmStatic external fun paneMoveSelectionHandle(core: Long, block: String, start: Boolean, x: Float, y: Float): IntArray?

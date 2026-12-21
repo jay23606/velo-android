@@ -83,6 +83,15 @@ Host probe: one-off Zig test built against the exact pinned libghostty-vt 1.1.0 
 | **D6** | Zoom and large images | Start at fit; zoom up to the 1:1 source-pixel upper bound (1 source pixel = 1 physical screen pixel; 0.381 dp/px at 420 dpi). If fit is already larger than 1:1, the zoom cap equals fit. Images over 4096px on either axis or ~32 MiB RGBA are downsampled for display. Pixel copy and downsampling happen off the UI/render thread. |
 | **D7** | Scope | Viewing only (zoom, pan, navigation, filmstrip). Save and share are explicitly deferred. |
 
+### Follow-up decisions (2026-12-22: picture storage and screen size)
+
+| Topic | Decision | Why |
+|---|---|---|
+| Picture storage limit | 64 MiB per pane, set when the terminal is created and on snapshot restores (`Pane.image_storage_limit`; `GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT`, `GHOSTTY_SNAPSHOT_DECODER_OPT_KITTY_IMAGE_STORAGE_LIMIT`). | The library default is 10 MB (10,000,000 bytes). omp sends pictures up to 1568 px on a side (6.6 MB decoded at 3:2) and keeps eight live (`tui.maxInlineImages`), so each new picture evicted earlier ones. 64 MiB holds all eight (52 MB at most, square), and bigger pictures from other programs (up to 64 MiB RGBA) now show at all. |
+| Screen thumbnail (shrink in memory) | Rejected. The terminal stores the pixels as sent; the viewer shows them, downsampled only to the D6 display caps. | Placements name their source rect in the sent picture's pixels: omp draws a picture as one-row strips (`x`, `y`, `w`, `h` of the sent PNG, `c=cols`, `r=1`) and the library clips the rect to the stored image's size (`zig-pkg/ghostty-*/src/terminal/kitty/graphics_storage.zig:2054-2064`); a 1568 px picture stored at 1280 px would show the wrong rows and lose the bottom. A placement without `c`/`r` would shrink too (`graphics_unicode.zig:288-291`). |
+| Original on disk | Not built. With the pixels stored as sent, the storage already holds the original for the viewer. | Follows from the rejected shrink. |
+| Width on screen | The cell block is the program's: omp reserves `min(terminal columns, tui.maxInlineImageColumns = 100)` columns and `min(tui.maxInlineImageRows = 20, 60% of terminal rows)` rows, at natural size when that fits. Velo draws only inside the block; wider would cover the rows below. | A tall pane reaches full width with omp's `tui.maxInlineImageRows: 0` (60% of the pane height). A short wide pane has too few rows for the picture's aspect ratio. No Velo-side change. |
+
 ## Design
 
 ### 1. Image model and list (native)
@@ -153,6 +162,7 @@ Viewer state:
 - Display caps: longest axis ≤ 4096px and RGBA bytes ≤ 32 MiB (`width × height × 4`), preserving aspect ratio; downscale to the largest size that satisfies both. Both are below the existing PNG decoder limits (10,000px axis, 64 MiB, `native/src/sys/png.zig:43–47`).
 - Only the currently displayed image's display bitmap is retained by the viewer (≤ 32 MiB); it is released when replaced or when the viewer closes. The native pixel copy buffer is transient per load.
 - Filmstrip thumbnails use a small bounded thumbnail cache per entry key (e.g. ≤ 256px longest axis), evicted with the entry; never full-size bitmaps.
+- Storage: 64 MiB of decoded pictures per pane (see Follow-up decisions); pixels are stored as sent, never shrunk at decode.
 
 ### 6. Non-invasive architecture
 

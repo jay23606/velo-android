@@ -33,6 +33,8 @@ import kotlin.math.roundToInt
  * click extends the selection, and a drag held past the top or the bottom scrolls into the history. A secondary click
  * opens the text tools at the pointer. None of it reaches the program; a plain click is a tap, as a finger's.
  * Its selection and adjustable grips belong to this view, never the pane menu.
+ * A tap on an image the program drew opens the viewer ([TerminalImageViewer]) over the pane, and a long press on one
+ * offers to view it; a link under the same cells wins.
  * Bound for its whole life to the core it was made for ([conn]): its blocks belong to that
  * core, so its surface teardown goes there even after another host is shown.
  * A [floating] pane's surface is stacked above the docked panes' surfaces. Surfaces of one window
@@ -196,6 +198,8 @@ class PaneSurfaceView(
     /** Opens a link that a tap or the text tools' Open link chose ([linkTap]); the workspace sets it. */
     /** A link tapped or chosen from the menu; the second argument runs when the link names no file. */
     internal var onLink: (LinkTap, () -> Unit) -> Unit = { _, _ -> }
+    /** An image the program drew, which a tap or the text tools' View image chose; the workspace opens the viewer for it (#1274). */
+    internal var onImage: ((TerminalImage) -> Unit)? = null
     var onPasteSelection: () -> Unit = {}
     var onTextFocus: () -> Unit = {}
     /** A finger went down on this pane. */
@@ -234,6 +238,8 @@ class PaneSurfaceView(
     private val fingerAlone = Runnable { useFinger() }
     /** What a tap does with the link the finger now down went down on; null off a link. */
     private var pressedLink: LinkTap? = null
+    /** The image the finger now down went down on, with the pane it was on, for the viewer to open; null off an image, and under a link. */
+    private var pressedImage: Pair<String, TerminalImage>? = null
     /** The pane underlines a link ([HostConnection.markLink]) until [unmarkLink] runs. */
     private var linkMarked = false
     /** Keeps the second tap of a double tap on a link from opening it again. */
@@ -469,20 +475,29 @@ class PaneSurfaceView(
         selection.close()
     }
 
-    /** A finger went down at ([x], [y]): a link there that a tap opens is underlined while it stays. */
+    /** A finger went down at ([x], [y]): a link there that a tap opens is underlined while it stays, and an image there is kept for its tap. */
     private fun pressLink(x: Float, y: Float) {
         removeCallbacks(unmarkLink)
         unmarkLink.run()
         val tap = conn.linkAt(block, x, y)?.let(::linkTap)
         pressedLink = tap
         if (tap != null) linkMarked = conn.markLink(block, x, y)
+        // A link wins where both are: its text can lie over the image's cells.
+        pressedImage = if (tap == null && onImage != null) conn.imageAt(block, x, y)?.let { block to it } else null
     }
 
-    /** The finger is no longer on its link. After a tap the line stays a moment so the link reads as the one opened. */
+    /** The finger is no longer on its link or its image. After a tap the line stays a moment so the link reads as the one opened. */
     private fun releaseLink(afterTap: Boolean = false) {
         pressedLink = null
+        pressedImage = null
         removeCallbacks(unmarkLink)
         if (afterTap && linkMarked) postDelayed(unmarkLink, LINK_MARK_MS) else unmarkLink.run()
+    }
+
+    /** The text tools' View image chose [image]: the tools go and the viewer opens for it ([onImage]). */
+    internal fun showImage(image: TerminalImage) {
+        selection.close()
+        onImage?.invoke(image)
     }
 
     /** Where the finger went down, for a tap the detector does not check ([tapped]). */
@@ -530,6 +545,15 @@ class PaneSurfaceView(
                 if (isAttachedToWindow && block == tapped && preview == wasPreview && SystemClock.uptimeMillis() - at < LATE_TAP_MS)
                     paneTap(x, y, at)
             }
+            return false
+        }
+        // A tap on an image opens the viewer, in a program that takes the mouse too: the program would get the click
+        // where nobody meant one. As for a link, the pane takes no focus and no keyboard for it.
+        pressedImage?.let { (pressedOn, image) ->
+            taps?.cancel()
+            releaseLink()
+            // Only while the tap still means what it did: on the pane it went down on, as shown.
+            if (isAttachedToWindow && block == pressedOn && !preview) onImage?.invoke(image)
             return false
         }
         paneTap(e.x, e.y, e.eventTime)
@@ -598,7 +622,9 @@ class PaneSurfaceView(
             useFinger()
             fingerMode = FingerMode.Word
             if (haptics) performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-            selection.open(e.x, e.y)
+            // A long press on an image offers to view it, not the word under it; anywhere else it selects that word.
+            val onAnImage = onImage != null && !selection.active && conn.imageAt(block, e.x, e.y) != null
+            if (onAnImage) selection.menu(e.x, e.y) else selection.open(e.x, e.y)
         }
     }
     /** Its touch slop is in px at the density it was made with: a new display size makes it again. */
