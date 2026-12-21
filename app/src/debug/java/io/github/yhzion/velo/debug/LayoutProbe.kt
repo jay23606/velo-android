@@ -44,20 +44,20 @@ object LayoutProbe {
     fun report(activity: Activity, id: String) {
         val config = activity.resources.configuration
         Log.i(TAG, "$id window ${config.screenWidthDp} ${config.screenHeightDp} ${activity.resources.displayMetrics.densityDpi}")
-        val own = findRoot(activity.window.decorView)
-        if (own != null) walk(own.semanticsOwner.unmergedRootSemanticsNode, id, dialog = false)
+        val own = activity.window.decorView
+        val display = activity.display
+        findRoot(own)?.let { walk(it.semanticsOwner.unmergedRootSemanticsNode, id, dialog = false) }
         // A dialog has a window of its own: where its controls are on the screen is where they are tapped.
-        WindowInspector.getGlobalWindowViews().mapNotNull(::findRoot).filter { it !== own }
-            .forEach { walk(it.semanticsOwner.unmergedRootSemanticsNode, id, dialog = true) }
+        WindowInspector.getGlobalWindowViews()
+            .filter { it !== own && it.isAttachedToWindow && it.isShown && it.windowVisibility == View.VISIBLE && it.display?.displayId == display.displayId }
+            .mapNotNull(::findRoot).forEach { walk(it.semanticsOwner.unmergedRootSemanticsNode, id, dialog = true) }
         Log.i(TAG, "$id end")
     }
 
     private fun walk(node: SemanticsNode, id: String, dialog: Boolean) {
         val c = node.config
         if (c.getOrNull(SemanticsActions.OnClick) != null) {
-            val name = c.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
-                ?: c.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
-                ?: node.children.firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text }
+            val name = firstName(node)
             val at = if (dialog) node.positionOnScreen else node.positionInWindow
             val whole = listOf(at.x, at.y, at.x + node.size.width, at.y + node.size.height).map { it.toInt() }
             // A dialog's clipped part is given in its own window, and moves to the screen by the window's place there.
@@ -71,6 +71,12 @@ object LayoutProbe {
 
     private fun findRoot(view: View): ViewRootForTest? =
         view as? ViewRootForTest ?: (view as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { findRoot(g.getChildAt(it)) } }
+
+    /** What a node says first, or what the first node under it says: a button's words, or its icon's name, sit under it. */
+    private fun firstName(node: SemanticsNode): String? =
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
+            ?: node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
+            ?: node.children.firstNotNullOfOrNull { firstName(it) }
 }
 
 /** Measures the activity in front on its own thread, after the frame being drawn. */
