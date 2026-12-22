@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -44,8 +45,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * What the Rex Audio page shows of an automatic microphone, and what its buttons do, with and without the person's
- * answer (#1276). Android's answer to the microphone permission comes from a stand-in in place of Android's dialog.
+ * What the Rex Audio page shows of an automatic microphone, and what its buttons do while the microphone waits, sends
+ * and stops (#1276). No answer is kept: the page sends by hand or ends the stream. Android's answer to the microphone
+ * permission comes from a stand-in in place of Android's dialog.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -198,59 +200,63 @@ class RexAudioAutoPageTest {
         showPage(AndroidPermission { true })
         compose.onNodeWithText("Send microphone").assertExists()
 
-        // The service lets the waiting stream send. Nothing else about the stream changes: the row follows that.
+        // The person's answer lets the waiting stream send. Nothing else about the stream changes: the row follows.
         runs.microphone.autoAllowed = true
         compose.waitForIdle()
 
         compose.onNodeWithText("Send microphone").assertDoesNotExist()
         compose.onNodeWithText("Stop microphone").assertExists()
-        compose.onNodeWithText("Sends when a program records · Waiting for a remote program").assertExists()
+        compose.onNodeWithText("Sending · Waiting for a remote program").assertExists()
     }
 
     @Test
-    fun aWaitingMicrophoneWithAnAnswerOffersToStopItAndSaysItSendsByItself() {
-        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
+    fun aWaitingMicrophoneWithThePersonsYesSendsWhileTheProgramRecords() {
         runs = RexAudioRuns(conn, context, Phone())
         sync()
         pass(150)
         showPage(AndroidPermission { true })
         compose.onNodeWithText("Send microphone").assertIsEnabled()
+        compose.onNodeWithText("Waiting for a remote program").assertExists()
 
-        // The person's answer arrives while the page is open: the row changes to what that answer means.
-        runs.allowAutoMicrophone()
+        // A program on the remote starts recording, and the person says yes through the workspace's question.
+        ShadowVeloCore.rexStatus = { token ->
+            if (token == runs.microphone.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
+        }
+        pass(150)
+        runs.auto.allowMicrophone()
         sync()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Stop microphone").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
-        compose.onNodeWithText("Sends when a program records · Waiting for a remote program").assertExists()
+        compose.onNodeWithText("Sending · A remote program is listening").assertExists()
         compose.onNodeWithText("Send microphone").assertDoesNotExist()
 
-        // Stopping it there takes the answer back, which is what the question promised.
+        // Stopping it there ends the stream, and the page offers to start one.
         compose.onNodeWithText("Stop microphone").performClick()
         awaitStopped(runs.microphone)
-        assertFalse(conn.rexAudioMicAllowed())
-    }
-
-    @Test
-    fun withNoStreamOpenAndAStandingAnswerTheRowOffersToTakeItBack() {
-        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
-        runs = RexAudioRuns(conn, context, Phone())
-        sync()
-        runs.allowAutoMicrophone()
-        sync()
-        runs.stopAll()
-        awaitStopped(runs.microphone)
-        showPage(AndroidPermission { true })
-
-        compose.onNodeWithText("The answer stands. After you switch session, the microphone sends when a program records.").assertExists()
-        compose.onNodeWithText("Stop microphone").assertIsEnabled()
-        compose.onNodeWithText("Start microphone").assertDoesNotExist()
-
-        compose.onNodeWithText("Stop microphone").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Start microphone").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
-        assertFalse(conn.rexAudioMicAllowed())
+    }
+
+    @Test
+    fun stoppingTheMicrophoneFromThePageEndsItAndOffersToStart() {
+        runs = RexAudioRuns(conn, context, Phone())
+        sync()
+        pass(150)
+        showPage(AndroidPermission { true })
+        runs.microphone.autoAllowed = true
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Stop microphone").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNodeWithText("Stop microphone").performClick()
+        awaitStopped(runs.microphone)
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Start microphone").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNodeWithText("Start microphone").assertIsEnabled()
+        compose.onNodeWithText("Stop microphone").assertDoesNotExist()
     }
 
     @Test
@@ -270,29 +276,21 @@ class RexAudioAutoPageTest {
         assertTrue(runs.microphone.autoForce && runs.microphone.autoAllowed)
         pass(150)
         assertEquals(1, phone.microphones)
-        // The word was for that one stream: nothing was kept for the remote.
-        assertFalse(conn.rexAudioMicAllowed())
     }
 
     @Test
-    fun withAReplacedScopeAStandingAnswerCanStillBeTakenBack() {
-        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
+    fun withAReplacedScopeThePageOffersNoStart() {
         runs = RexAudioRuns(conn, context, Phone())
-        sync()
-        runs.allowAutoMicrophone()
         sync()
         runs.stopAll()
         awaitStopped(runs.microphone)
         awaitStopped(runs.speaker)
 
-        // The page's scope is replaced on the remote: nothing there can run, but taking an answer back needs no scope.
+        // The page's scope is replaced on the remote: nothing there can run.
         ShadowVeloCore.rexScope = 20L
         showPage(AndroidPermission { true })
         compose.onNodeWithText(rexFailure("TargetChanged")).assertExists()
-
-        compose.onNodeWithText("Stop microphone").assertIsEnabled().performClick()
-        compose.waitForIdle()
-        assertFalse(conn.rexAudioMicAllowed())
+        compose.onNodeWithText("Start microphone").assertIsNotEnabled()
     }
 
     @Test
@@ -313,7 +311,6 @@ class RexAudioAutoPageTest {
         assertTrue(runs.microphone.autoForce && runs.microphone.autoAllowed)
         pass(150)
         assertEquals(1, phone.microphones)
-        assertFalse(conn.rexAudioMicAllowed())
     }
 
     @Test
@@ -354,30 +351,18 @@ class RexAudioAutoPageTest {
     }
 
     @Test
-    fun refusingAndroidsPermissionOnThePageTakesAStandingAnswerBack() {
-        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
+    fun refusingAndroidsPermissionOnThePageEndsTheMicrophoneAndSaysNothingWasSent() {
         runs = RexAudioRuns(conn, context, Phone())
         sync()
-        runs.allowAutoMicrophone()
-        sync()
-        runs.stopAll()
-        awaitStopped(runs.microphone)
-        awaitStopped(runs.speaker)
-        // The next day Android's permission is gone: the automatic microphone waits without the answer, and the page
-        // offers to send. That leads to Android's request, which Android refuses.
-        runs = RexAudioRuns(conn, context, Phone())
-        sync(canRecord = false)
         pass(150)
-        sync(canRecord = false)
-        assertTrue(conn.rexAudioMicAllowed())
         showPage(AndroidPermission { false })
 
         compose.onNodeWithText("Send microphone").performClick()
         compose.waitForIdle()
 
-        // The refusal is the person's latest word: the stream stops, and the stored answer goes with it.
+        // Android's refusal is the latest word: the stream stops and says nothing was sent.
         awaitStopped(runs.microphone)
-        assertFalse(conn.rexAudioMicAllowed())
         compose.onNodeWithText("Microphone access denied. Nothing was sent.").assertExists()
+        compose.onNodeWithText("Start microphone").assertExists()
     }
 }

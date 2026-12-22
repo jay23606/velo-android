@@ -382,8 +382,8 @@ internal fun Workspace(
     val urlLinked = conn.connected
     LaunchedEffect(urlLinked) { if (!urlLinked) urlOpens.linkLost(conn.urlOpenLink) }
     // Rex audio without Rex Blocks (#1276): while this workspace is on screen, the remote's Rex Microphone and
-    // Rex Speaker are served by this phone. The speaker plays when a program plays; the microphone asks once per
-    // remote before it sends, through the link question above and only while no dialog covers the workspace.
+    // Rex Speaker are served by this phone. Each program that plays or records is asked about at the moment it
+    // asks, through the link question above and only while no dialog covers the workspace. No answer is kept.
     val rexAudioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         rexAudio.auto.onRecordPermission(granted)
     }

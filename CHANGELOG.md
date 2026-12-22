@@ -4,6 +4,10 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+### Changed
+
+- A program on the remote asks before this phone plays its sound or sends the microphone; yes lasts only while that program plays or records, and the next program asks again.
+
 ## 2.55.0 - 2026-12-22
 
 ### Added
