@@ -4,6 +4,8 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.56.0 - 2026-12-22
+
 ### Changed
 
 - Velo no longer connects this phone's speaker and microphone to your remotes by itself. Turn either on in Settings › Remote Hosts › Permissions; both are off until you do.
