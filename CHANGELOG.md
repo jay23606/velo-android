@@ -4,6 +4,12 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
+## 2.56.1 - 2026-12-22
+
+### Removed
+
+- Internal cleanup: 18 declarations nothing reached and one unused test dependency were removed. Nothing changes in the app.
+
 ## 2.56.0 - 2026-12-22
 
 ### Changed
