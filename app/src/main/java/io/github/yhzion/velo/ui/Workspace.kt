@@ -323,7 +323,12 @@ internal fun Workspace(
     // The Rex audio streams outlive the Rex Blocks dialog that starts them: they belong to this remote's
     // workspace, so switching session or closing the dialog keeps a speaker playing while Velo stays on screen.
     val rexAudioContext = LocalContext.current.applicationContext
-    val rexAudio = remember(conn, rexAudioContext) { RexAudioRuns(conn, rexAudioContext) }
+    val rexAudio = remember(conn, rexAudioContext) {
+        RexAudioRuns(
+            conn, rexAudioContext,
+            speakerDeclined = app.settings.speakerDeclined, microphoneDeclined = app.settings.microphoneDeclined,
+        )
+    }
     val rexAudioOwner = LocalLifecycleOwner.current
     DisposableEffect(rexAudio, rexAudioOwner) {
         val observer = rexAudioLifetime(rexAudio::stopAll)

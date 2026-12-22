@@ -86,11 +86,16 @@ private fun sounds(bytes: ByteArray, count: Int): Boolean {
  * another dialog, until they stop it, the link ends or Velo leaves the screen. A microphone started there
  * stops with its page. Both run whatever the switches in Settings say: those are for the streams [auto] opens.
  * The workspace holds this beside its connection, so that no dialog owns a stream.
+ *
+ * [speakerDeclined] and [microphoneDeclined] are the ids of the sessions in which the person answered no. Settings
+ * holds them, because a no outlives the workspace and with it this object.
  */
 internal class RexAudioRuns(
     private val conn: HostConnection,
     context: Context,
     private val output: RexAudioOutputFactory = phoneOutput,
+    speakerDeclined: MutableSet<String> = mutableSetOf(),
+    microphoneDeclined: MutableSet<String> = mutableSetOf(),
 ) {
     val microphone = RexAudioRun(conn, context, capture = true, output = output)
     val speaker = RexAudioRun(conn, context, capture = false, output = output)
@@ -102,7 +107,7 @@ internal class RexAudioRuns(
      * What serves the remote's Rex Microphone and Rex Speaker without the person opening Rex Blocks (#1276), each only
      * while its switch in Settings is on (#1289).
      */
-    val auto = RexAudioAuto(this)
+    val auto = RexAudioAuto(this, speakerDeclined, microphoneDeclined)
 
     /** Ends both streams when Velo leaves its screen, its workspace or its link. */
     fun stopAll() {
@@ -299,15 +304,21 @@ internal class RexAudioRetry {
  * each flavor that is switched on for the shown session. The phone's microphone and speaker stay off until the
  * person accepts, at the moment a program on the remote asks for one: the speaker asks before the phone
  * plays sound, and the microphone asks before it sends what the phone hears. A yes lasts as long as that request:
- * a program that plays or records again is asked about again, and a stream that ends is opened again
- * by [RexAudioRetry]. "Send microphone" on the Rex Audio page is a word for one open stream.
+ * a program that plays or records again is asked about again, as is one whose sound comes back after a long silence,
+ * and a stream that ends is opened again by [RexAudioRetry]. "Send microphone" on the Rex Audio page is a word for one
+ * open stream.
  *
  * A no holds for the session it was given in. The stream ends with it, so that a remote whose default output is
  * Rex Speaker plays on its own device again and no program there records silence. In that session the device is
- * neither opened nor asked about again until the person starts it by hand or turns its switch off and on.
+ * neither opened nor asked about again until the person starts it by hand or turns its switch off and on. The
+ * sessions with a no are in [speakerDeclined] and [microphoneDeclined], which belong to Settings: a no outlasts a look
+ * at another session or remote and Velo's time off screen, and turning the switch off forgets it for every session,
+ * even while no workspace is on screen.
  */
 internal class RexAudioAuto(
     private val runs: RexAudioRuns,
+    private val speakerDeclined: MutableSet<String>,
+    private val microphoneDeclined: MutableSet<String>,
     private val now: () -> Long = SystemClock::uptimeMillis,
 ) {
     /** The microphone question this service put on screen, while it waits for the person. */
@@ -326,21 +337,12 @@ internal class RexAudioAuto(
     private var pageFor = 0L
 
     /**
-     * The sessions whose microphone question the person answered with no. It outlasts a look at another session and
-     * Velo's time off screen: only the person ends it, by starting the microphone or saying yes in that session, or
-     * for every session by turning the switch off.
-     */
-    private val micDeclined = mutableSetOf<String>()
-
-    /**
      * Android's microphone permission was refused: the stopped microphone is left alone until the person starts it
      * by hand, says yes or turns its switch off.
      */
     private var micDenied = false
     private var pendingRecord = false
 
-    /** The sessions whose speaker question the person answered with no, as [micDeclined]. */
-    private val speakerDeclined = mutableSetOf<String>()
     private val speakerRetry = RexAudioRetry()
     private val micRetry = RexAudioRetry()
     /** How many ends of each stream this service has read: each end is read once, whatever its reason and whatever started or ended before it. */
@@ -389,7 +391,12 @@ internal class RexAudioAuto(
 
     /** What kept the microphone closed in the shown session counts no more: a no, Android's refusal, or an earlier end. */
     private fun releaseMicrophone() {
-        session?.let { micDeclined -= it }
+        session?.let { microphoneDeclined -= it }
+        forgetMicrophoneEnds()
+    }
+
+    /** What kept the microphone closed other than a no counts no more: Android's refusal, or an earlier end. */
+    private fun forgetMicrophoneEnds() {
         micDenied = false
         pendingRecord = false
         micRetry.release()
@@ -466,17 +473,16 @@ internal class RexAudioAuto(
         // withdrawn makes room for the other device's.
         var onScreen = question
         // A switch that is off counts even while the workspace is not shown: the stream this service opened ends, its
-        // question leaves, and what happened before is forgotten. A stream the person started by hand goes on.
+        // question leaves, and what ended before is forgotten. Settings forgets each no itself as the switch goes off.
+        // A stream the person started by hand goes on.
         if (!speakerOn) {
             runs.speaker.stopIfAuto()
-            releaseSpeaker()
-            speakerDeclined.clear()
+            speakerRetry.release()
             onScreen = withdrawSpeaker(onScreen, ask)
         }
         if (!microphoneOn) {
             runs.microphone.stopIfAuto()
-            releaseMicrophone()
-            micDeclined.clear()
+            forgetMicrophoneEnds()
             onScreen = withdrawMic(onScreen, ask)
         }
         // The person answered, or another question took the screen: it waits here no more.
@@ -507,11 +513,14 @@ internal class RexAudioAuto(
         speakerEnds = readEnd(speaker, speakerEnds) { code ->
             if (speakerRetry.ended(code, time)) notice(heldByAnother("Rex Speaker", remote, code, serveSpeaker))
         }
+        // An end read with the switch off is told of and then forgotten too: the workspace's timer may rest after this
+        // step, and the next one may find the switch on.
+        if (!speakerOn) speakerRetry.release()
         if (!speaker.running && serveSpeaker && speakerRetry.mayOpen(time)) speaker.startAuto(panel)
         if (speaker.running && speaker.automatic) {
             // A program on the remote is playing sound: the person is asked before the phone plays it, for each program
             // until they say no. The stream keeps the yes only while that request goes on and ends it itself when the
-            // program stops.
+            // program stops or has been silent for long.
             speaker.refreshRequesting(time)
             if (!speaker.requesting) onScreen = withdrawSpeaker(onScreen, ask)
             else if (!speaker.autoAllowed && askedSpeaker == null && canAsk && onScreen == null) {
@@ -539,7 +548,7 @@ internal class RexAudioAuto(
         }
 
         val mic = runs.microphone
-        val serveMic = microphoneOn && shownSession !in micDeclined
+        val serveMic = microphoneOn && shownSession !in microphoneDeclined
         if (mic.running && mic.automatic && mic.autoSession != session) mic.stopInternal()
         // The stream the page spoke for ended: its word ended with it, whatever token the next one carries.
         if (!mic.running) pageFor = 0L
@@ -547,6 +556,8 @@ internal class RexAudioAuto(
         micEnds = readEnd(mic, micEnds) { code ->
             if (micRetry.ended(code, time)) notice(heldByAnother("Rex Microphone", remote, code, serveMic))
         }
+        // As the speaker's: an end read with the switch off does not keep the microphone closed once it is on.
+        if (!microphoneOn) micRetry.release()
         if (mic.running && mic.automatic) {
             // The stream keeps the yes only while the program records and ends it itself when the program stops; the
             // page's word holds for the stream it was said on.
@@ -582,7 +593,7 @@ internal class RexAudioAuto(
                         dismissed = {
                             if (asked === q) asked = null
                             pendingRecord = false
-                            micDeclined += shownSession
+                            microphoneDeclined += shownSession
                             mic.stopIfAuto()
                         },
                         open = {
@@ -691,8 +702,8 @@ internal class RexAudioRun internal constructor(
     /**
      * Whether a program on the remote asks for this phone's device now: records from the microphone, or plays sound for
      * the speaker. Only sound that arrived begins the speaker's request; silence in it does not end it while the
-     * remote says that the program plays. Kept current by the stream's own look, so the page and the service read a
-     * value Compose sees change.
+     * remote says that the program plays, unless it lasts for [LongPause]. Kept current by the stream's own look, so
+     * the page and the service read a value Compose sees change.
      */
     var requesting by mutableStateOf(false)
         private set
@@ -731,8 +742,9 @@ internal class RexAudioRun internal constructor(
     private val preRoll = ConcurrentLinkedQueue<ByteArray>()
 
     /**
-     * When sound last arrived for this stream: sound begins the automatic speaker's request, and the speaker stays
-     * open a moment after it, until the remote agrees.
+     * When sound last arrived for this stream: sound begins the automatic speaker's request, the speaker stays open a
+     * moment after it, until the remote agrees, and a long time without any ends the request. Zero while none arrived
+     * yet, and after the phone's device failed.
      */
     private val lastDataAt = AtomicLong()
 
@@ -827,6 +839,12 @@ internal class RexAudioRun internal constructor(
         return at != 0L && now - at < Quiet
     }
 
+    /** Whether the last sound of this stream is [LongPause] ago or longer. False while no last sound is known. */
+    private fun silentForLong(now: Long): Boolean {
+        val at = lastDataAt.get()
+        return at != 0L && now - at >= LongPause
+    }
+
     /**
      * Reads whether a program asks for this stream's device now. The stream's own look calls it on every tick and the
      * automatic service calls it on every step: the answer does not wait for the workspace to look, so a program that
@@ -834,7 +852,9 @@ internal class RexAudioRun internal constructor(
      *
      * The remote calls a program active while it holds the speaker open, though it plays only silence, as a muted
      * browser does. So the speaker's request begins with sound alone (#1289), and from then on goes on while the
-     * remote calls the program active: a pause in speech does not end the person's yes.
+     * remote calls the program active: a pause in speech does not end the person's yes. A pause of [LongPause] does,
+     * though the remote still calls a program active: the one that played may be gone while another holds the speaker
+     * open in silence, and the next sound may be a program the person was never asked about.
      */
     internal fun refreshRequesting(now: Long = SystemClock.uptimeMillis()) {
         if (!running) {
@@ -842,7 +862,7 @@ internal class RexAudioRun internal constructor(
             return
         }
         val asking = automatic && status.ready &&
-            (if (capture) status.active else heard(now) || requesting && status.active)
+            (if (capture) status.active else heard(now) || requesting && status.active && !silentForLong(now))
         requesting = asking
         // A device failure pauses the speaker's sound reads, so the grant waits while it is tried again.
         if (automatic && !asking && (!capture || !autoForce) && deviceFailure == null) autoAllowed = false
@@ -890,6 +910,8 @@ internal class RexAudioRun internal constructor(
     private fun deviceStopped(reason: String) {
         if (automatic) {
             closeDevice()
+            // No sound is read until the device is tried again, so the time since the last one says nothing of the program.
+            lastDataAt.set(0L)
             deviceFailure = reason
             deviceFailedAt = SystemClock.uptimeMillis()
         } else stopInternal(reason, failed = true)
@@ -902,7 +924,6 @@ internal class RexAudioRun internal constructor(
         sending = false
         held = false
         preRoll.clear()
-        lastDataAt.set(0L)
         if (drain && token != 0L) {
             for (i in 0 until 6) if (conn.rexPcm(token, look, false) <= 0) break
         }
@@ -941,6 +962,9 @@ internal class RexAudioRun internal constructor(
 
         /** How long the automatic speaker stays open after the last sound, waiting for the remote to say the program stopped. */
         const val Quiet = 500L
+
+        /** How long the automatic speaker's request outlasts the last sound while the remote says that a program plays. */
+        const val LongPause = 10_000L
 
         /** How long a failed device is not tried again while sound keeps arriving, so a device that fails does not fail again with each look. */
         const val FailureHold = 1_000L
@@ -1025,8 +1049,8 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, audio: RexAudioRun
         if (options.speaker) AudioControl(
             speaker, false, replaced, true,
             start = {
-                audio.manualStarted(capture = false)
                 speaker.start(panel)
+                if (speaker.running) audio.manualStarted(capture = false)
             },
             send = {},
             stop = { audio.stopSpeakerByUser() },

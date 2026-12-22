@@ -7,7 +7,7 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 ### Changed
 
 - Velo no longer connects this phone's speaker and microphone to your remotes by itself. Turn either on in Settings › Remote Hosts › Permissions; both are off until you do.
-- Cancel on Play sound? or Send microphone? holds for the session. Velo asks there again after you start that device yourself in Rex Audio, or turn its switch off and on.
+- Cancel on Play sound? or Send microphone? holds for that session, also after you look at another session or remote. To be asked there again, turn the device's switch off and on.
 
 ### Fixed
 

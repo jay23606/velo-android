@@ -4,11 +4,21 @@ import android.app.Application
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ApplicationProvider
@@ -21,6 +31,7 @@ import io.github.yhzion.velo.core.LayoutNode
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.core.WindowInfo
+import io.github.yhzion.velo.fakeEvenPaneRects
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
@@ -72,11 +83,13 @@ class RexAudioAutoWorkspaceTest {
 
     /**
      * Runs [test] with the workspace of a connected remote on screen, whose server has the control API [revision]. Both
-     * switches are on, or with [switchesOn] false the settings are untouched, as on a fresh install.
+     * switches are on, or with [switchesOn] false the settings are untouched, as on a fresh install. While [drawn] is
+     * false the workspace is out of the composition, as when MainActivity draws the Tailscale screen in its place.
      */
     private fun inWorkspace(
         revision: Long = 57,
         switchesOn: Boolean = true,
+        drawn: State<Boolean> = mutableStateOf(true),
         test: (AppController, HostConnection) -> Unit
     ) {
         val app = AppController(
@@ -107,20 +120,24 @@ class RexAudioAutoWorkspaceTest {
             app.resumedActivities = 1
             compose.setContent {
                 val ctx = LocalContext.current
+                // The activity owns these two: they outlast the workspace.
+                val input = remember { TerminalInputView(ctx) }
+                val launches = remember { PaneNotificationLaunches() }
                 CompositionLocalProvider(
                     LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
                     LocalRemoteTapRules provides FakeRemoteTapRules(),
+                    LocalPaneMoveRules provides fakeEvenPaneRects(),
                     LocalReorderRules provides FakeReorderRules(),
                     LocalKeyLayoutRules provides UneditedKeyLayoutRules(),
                 ) {
                     VeloTheme(UiSize.Medium) {
-                        Workspace(
+                        if (drawn.value) Workspace(
                             app,
                             conn,
-                            remember { TerminalInputView(ctx) },
+                            input,
                             FoldInfo(),
                             null,
-                            remember { PaneNotificationLaunches() },
+                            launches,
                             settingsOpen = false,
                             onSettings = {},
                             onTailscale = {})
@@ -160,8 +177,27 @@ class RexAudioAutoWorkspaceTest {
         condition()
     }
 
-    private fun shown(text: String) =
-        compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    private fun shown(node: SemanticsMatcher): Boolean =
+        compose.onAllNodes(node).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+
+    private fun shown(text: String): Boolean = shown(hasText(text))
+
+    /** Opens the Rex Audio page as a person does: the sidebar, the command palette, Rex Blocks…, then Rex Audio…. */
+    private fun openRexAudioPage() {
+        compose.onNodeWithTag("rail-sidebar").performClick()
+        waitFor { shown(hasTestTag("command-palette-button")) }
+        compose.onNodeWithTag("command-palette-button").performClick()
+        val search = hasSetTextAction() and hasContentDescription("Command Palette")
+        waitFor { shown(search) }
+        // The palette draws only the rows that fit: the typed words bring this one up.
+        compose.onNode(search).performTextInput("Rex Blocks")
+        waitFor { shown("Rex Blocks…") }
+        compose.onNodeWithText("Rex Blocks…").performClick()
+        // The page is listed once the remote has answered what it offers.
+        waitFor { shown("Rex Audio…") }
+        compose.onNodeWithText("Rex Audio…").performScrollTo().performClick()
+        waitFor { shown("Start speaker") }
+    }
 
     /** How many streams of [device], "speaker" or "microphone", this phone opened. */
     private fun starts(device: String) = ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"$device\"") }
@@ -198,6 +234,40 @@ class RexAudioAutoWorkspaceTest {
             compose.onNodeWithText("Play sound?").assertExists()
             compose.onNodeWithText("Play sound").assertExists()
             compose.onNodeWithText("Send microphone?").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aNoHoldsWhenTheWorkspaceIsBuiltAgain() {
+        holdStreams()
+        ShadowVeloCore.rexStatus = { """{"ready":true}""" }
+        soundFromRemote()
+        val drawn = mutableStateOf(true)
+        inWorkspace(drawn = drawn) { app, _ ->
+            waitFor { shown("Play sound?") && starts("microphone") == 1 }
+            compose.onNodeWithText("Cancel").performClick()
+            // The no ends the speaker's stream alone.
+            waitFor { ShadowVeloCore.rexRunning.size == 1 }
+            assertEquals(1, starts("speaker"))
+            assertEquals(1, starts("microphone"))
+
+            // The workspace leaves, and the microphone's stream ends with it.
+            drawn.value = false
+            waitFor { ShadowVeloCore.rexRunning.isEmpty() }
+
+            // The new workspace serves the microphone again. Sound still arrives, and the no still holds.
+            drawn.value = true
+            waitFor { starts("microphone") == 2 }
+            pass(2_000)
+            compose.waitForIdle()
+            assertEquals(1, starts("speaker"))
+            assertFalse(shown("Play sound?"))
+
+            // Only the no kept this workspace from asking: the switch turned off and on forgets it, and the question comes.
+            app.settings.saveOfferSpeaker(false)
+            app.settings.saveOfferSpeaker(true)
+            waitFor { shown("Play sound?") }
+            assertEquals(2, starts("speaker"))
         }
     }
 
@@ -247,6 +317,40 @@ class RexAudioAutoWorkspaceTest {
                 waitFor { !audioTimerWaits() }
                 assertEquals(before + 1, ShadowVeloCore.rexRuns.size)
             }
+        }
+    }
+
+    @Test
+    fun aSpeakerStartedByHandWakesTheRestingTimerThatTellsWhoTookItOver() {
+        holdStreams()
+        ShadowVeloCore.rexReply = { _, request -> if (request.contains("catalog")) """{"speaker":true}""" else null }
+        // The remote never says it is ready, so the stream opens no audio device of the phone.
+        ShadowVeloCore.rexStatus = { """{"ready":false}""" }
+        inWorkspace(switchesOn = false) { _, conn ->
+            openRexAudioPage()
+            pass(2_000)
+            // Both switches are off and no stream is open yet.
+            assertEquals(0, starts("speaker"))
+            assertFalse(audioTimerWaits())
+
+            compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+            waitFor { starts("speaker") == 1 }
+            compose.waitForIdle()
+            pass(2_000)
+            assertEquals(1, ShadowVeloCore.rexRunning.size)
+            assertTrue(audioTimerWaits())
+
+            // Another client takes the block, and the remote ends the stream.
+            val token = ShadowVeloCore.rexRuns.single { it.third.contains("\"action\":\"speaker\"") }.first
+            waitFor { ShadowVeloCore.holds(token) }
+            ShadowVeloCore.endRexHolds("""{"code":"NotOwner"}""")
+            waitFor { conn.error != null }
+            // With its switch off the speaker is not served again, so the notice does not say that it will be.
+            assertEquals("Another device took over Rex Speaker on one.", conn.error)
+            waitFor { !audioTimerWaits() }
+            pass(2_000)
+            assertFalse(audioTimerWaits())
+            assertEquals(1, starts("speaker"))
         }
     }
 
