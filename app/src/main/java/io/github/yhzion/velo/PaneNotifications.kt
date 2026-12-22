@@ -209,7 +209,8 @@ internal class PaneNotifications(private val context: Context, store: HostStore,
     /**
      * The notification of [target] again, after an answer from it: [body] says what happened
      * and [history] is the answer the user gave. Posting it closes the reply field. With
-     * [retry] (nothing was written) its buttons stay, so the answer can be given again; with
+     * [retry] (nothing was written) its buttons stay, so the answer can be given again, and it
+     * alerts (sound and vibration), since a failed answer must not pass unnoticed (#1301); with
      * [dismiss] (the answer is in) it leaves the shade, and the badge, after a few seconds.
      */
     fun replied(target: ReplyTarget, body: String, history: String?, retry: Boolean, dismiss: Boolean) {
@@ -218,22 +219,24 @@ internal class PaneNotifications(private val context: Context, store: HostStore,
         val shown = manager.activeNotifications.firstOrNull { it.tag == target.tag && it.id == target.id }
         if (shown != null && shown.notification.extras.getString(PROMPT) != target.prompt) return
         val program = target.agent?.trim()?.takeIf { it.isNotEmpty() }?.let { TabAgent.from(it)?.label ?: it }
-        val note = builder(PaneAlertKind.Blocked, target.tag, target.title, body, body, program)
+        val note = builder(PaneAlertKind.Blocked, target.tag, target.title, body, body, program, silent = !retry)
             .addExtras(Bundle().apply { putString(PROMPT, target.prompt) })
             // Shown under the text while the notification has its reply field (retry).
             .apply { history?.let { setRemoteInputHistory(arrayOf<CharSequence>(it)) } }
             .apply { if (retry) buttons(target, target.plan(rules)) }
             // Long enough to read what happened, short enough that the badge soon drops it.
             .apply { if (dismiss) setTimeoutAfter(REPLIED_DISMISS_MS) }
-            .setOnlyAlertOnce(true).build()
+            // A failed answer alerts on this update; the others do not repeat an alert already made.
+            .setOnlyAlertOnce(!retry).build()
         notify(target.tag, target.id, note)
     }
 
-    private fun builder(kind: PaneAlertKind, token: String, title: String, text: String, expanded: String, program: String?): NotificationCompat.Builder {
+    /** A pane notification; [silent] (the default) makes it make no sound or vibration, as a prompt or a report does. */
+    private fun builder(kind: PaneAlertKind, token: String, title: String, text: String, expanded: String, program: String?, silent: Boolean = true): NotificationCompat.Builder {
         val intent = Intent(context, MainActivity::class.java).setAction(OPEN)
             .setData(Uri.Builder().scheme("velo-pane").authority("open").appendPath(token).build())
         val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(context, kind.channel).setSilent(true)
+        return NotificationCompat.Builder(context, kind.channel).apply { if (silent) setSilent(true) }
             .setSmallIcon(when (kind) {
                 PaneAlertKind.Blocked -> R.drawable.ic_status_blocked
                 PaneAlertKind.Error -> R.drawable.ic_status_error
