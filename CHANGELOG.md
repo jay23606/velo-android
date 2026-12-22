@@ -4,24 +4,21 @@ What changes for Velo users in each release. The format follows [Keep a Changelo
 
 ## Unreleased
 
-### Changed
-
-- A program on the remote asks before this phone plays its sound or sends the microphone; yes lasts only while that program plays or records, and the next program asks again.
-
-### Fixed
-
-- The answer to a program on the remote ends when that program stops, even while Velo is paused, so the next program asks again before the phone plays sound or sends the microphone.
-
 ## 2.55.0 - 2026-12-22
 
 ### Added
 
-- Programs on the remote can use this phone as Rex Microphone and Rex Speaker without opening Rex Blocks. The speaker plays from its first sound. The microphone asks once, until you stop it by hand.
+- Programs on the remote can use this phone as Rex Microphone and Rex Speaker without opening Rex Blocks.
 - Tap an image a program drew (omp, Codex, Claude Code) to open a viewer: pinch or double-tap to zoom, drag to pan, swipe between the pane's images. A long press or right-click offers View image.
 
 ### Changed
 
+- A program on the remote asks before this phone plays its sound or sends the microphone; yes lasts only while that program plays or records, and the next program asks again.
 - A pane keeps a program's larger pictures in memory (64 MiB per pane, up from 10 MB), so each new picture no longer evicts the earlier ones.
+
+### Fixed
+
+- The answer to a program on the remote ends when that program stops, even while Velo is paused, so the next program asks again before the phone plays sound or sends the microphone.
 
 ## 2.54.0 - 2026-12-21
 
