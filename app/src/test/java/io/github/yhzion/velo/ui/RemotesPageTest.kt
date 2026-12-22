@@ -39,6 +39,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -364,19 +365,27 @@ class RemotesPageTest {
 
     @Test fun theGlobalClipboardPermissionIsItsOwnGroupAfterTheSavedRemotesWithinTheBudget() {
         show(remotes = emptyList())
-        // Under the saved remotes and their note, a standard heading over the one switch, then the note that points
-        // back to each remote's own Links and questions from Rex (#1150).
+        // Under the saved remotes and their note, a standard heading over the three switches (#1289), then the note that
+        // points back to each remote's own Links and questions from Rex (#1150).
         val note = compose.onNodeWithTag("remotes-saved-note").getUnclippedBoundsInRoot()
         val heading = compose.onNodeWithTag("remotes-control-header").assertTextEquals("Permissions").getUnclippedBoundsInRoot()
         val card = compose.onNodeWithTag("remotes-control-group").getUnclippedBoundsInRoot()
         assertTrue("$note above $heading", note.bottom <= heading.top)
         assertEquals(43f, heading.height.value, .5f)
         assertEquals(heading.bottom.value, card.top.value, .5f)
+        val switches = compose.onAllNodes(isToggleable() and hasAnyAncestor(hasTestTag("remotes-control-group")))
+            .fetchSemanticsNodes().sortedBy { it.positionInRoot.y }.map { it.config.getOrNull(SemanticsProperties.TestTag) }
+        assertEquals(listOf("remotes-program-copy-row", "remotes-program-sound-row", "remotes-program-microphone-row"), switches)
         compose.onNodeWithTag("remotes-program-copy-label", useUnmergedTree = true).assertTextEquals(REMOTE_PROGRAM_COPY)
+        compose.onNodeWithTag("remotes-program-sound-label", useUnmergedTree = true).assertTextEquals(REMOTE_PROGRAM_SOUND)
+        compose.onNodeWithTag("remotes-program-microphone-label", useUnmergedTree = true).assertTextEquals(REMOTE_PROGRAM_MICROPHONE)
         val copyNote = compose.onNodeWithTag("remotes-program-copy-note").assertTextEquals(REMOTE_PROGRAM_COPY_NOTE).getUnclippedBoundsInRoot()
+        assertTrue("$card above $copyNote", card.bottom <= copyNote.top)
         val page = compose.onNodeWithTag("remotes-content").getUnclippedBoundsInRoot()
         assertEquals(24f, (page.bottom - copyNote.bottom).value, .5f)
-        assertTrue("Remote Hosts at 393dp Medium: ${page.height}", page.height <= 720.dp)
+        // 720 while the card held the copy switch alone: the sound and microphone switches each add a title, a line that
+        // wraps and a divider (#1289).
+        assertTrue("Remote Hosts at 393dp Medium: ${page.height}", page.height <= 960.dp)
     }
 
     /** [content] at the smallest interface size, where a size that follows it falls under 48 dp unless it has a floor. */

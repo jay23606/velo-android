@@ -868,6 +868,14 @@ class SettingsSearchTest {
         assertEquals("remote-details-advanced", first("프록시", listOf(ssh)).route.setting)
     }
 
+    @Test fun theRemotesSpeakerAndMicrophoneAreFoundByTheirNamesAndTheAppsOwnSoundsStayFirst() {
+        for (query in listOf("rex speaker", "스피커")) assertEquals(query, settingRoute("remotes-program-sound"), first(query).route)
+        for (query in listOf("rex microphone", "마이크")) assertEquals(query, settingRoute("remotes-program-microphone"), first(query).route)
+        for (query in listOf("sound", "소리")) {
+            assertEquals(query, SettingsRoute(SettingsCategory.Keyboard, SettingsLevel.KeyFeel), first(query).route)
+        }
+    }
+
     @Test fun theEnglishAndKoreanSearchesOpenTheEditorsAndRowsNamedByRexLinks() {
         for (query in listOf("Font", "글꼴")) {
             assertEquals(query, SettingsRoute(SettingsLevel.Font.category, SettingsLevel.Font), first(query).route)

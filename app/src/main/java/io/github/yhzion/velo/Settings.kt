@@ -206,6 +206,39 @@ class Settings internal constructor(
     var programCopy by mutableStateOf(prefs.getBoolean("programCopy", false))
         private set
     fun saveProgramCopy(on: Boolean) { programCopy = on; prefs.edit().putBoolean("programCopy", on).apply() }
+    /**
+     * Programs on a remote may play sound on this phone: while Velo is on screen the phone is the remote's Rex
+     * Speaker, and Velo asks before it plays (Settings → Remote Hosts → Permissions, #1289). Off until the person
+     * turns it on. The phone alone decides it, so no core hears it.
+     */
+    var offerSpeaker by mutableStateOf(prefs.getBoolean("offerSpeaker", false))
+        private set
+    fun saveOfferSpeaker(on: Boolean) {
+        offerSpeaker = on
+        if (!on) speakerDeclined.clear()
+        prefs.edit().putBoolean("offerSpeaker", on).apply()
+    }
+    /**
+     * The ids of the sessions in which the person answered no to a program's sound. Velo does not ask there again until
+     * they start the speaker by hand in that session, or turn the switch off, which forgets every no. It is here so
+     * that a no outlives the workspace it was given in, and it is not saved: it holds while Velo runs. Rex never uses
+     * a session's id again, so the sessions of all remotes share one set.
+     */
+    internal val speakerDeclined: MutableSet<String> = mutableSetOf()
+    /**
+     * Programs on a remote may use this phone's microphone: while Velo is on screen the phone is the remote's Rex
+     * Microphone, and Velo asks before it sends what the microphone hears (Settings → Remote Hosts → Permissions,
+     * #1289). Off until the person turns it on. The phone alone decides it, so no core hears it.
+     */
+    var offerMicrophone by mutableStateOf(prefs.getBoolean("offerMicrophone", false))
+        private set
+    fun saveOfferMicrophone(on: Boolean) {
+        offerMicrophone = on
+        if (!on) microphoneDeclined.clear()
+        prefs.edit().putBoolean("offerMicrophone", on).apply()
+    }
+    /** The ids of the sessions in which the person answered no to sending the microphone, kept as [speakerDeclined]. */
+    internal val microphoneDeclined: MutableSet<String> = mutableSetOf()
     fun saveBackgroundAsked() { backgroundAsked = true; prefs.edit().putBoolean("backgroundAsked", true).apply() }
 
     fun saveActivitySounds(on: Boolean) { activitySounds = on; prefs.edit().putBoolean("activitySounds", on).apply() }

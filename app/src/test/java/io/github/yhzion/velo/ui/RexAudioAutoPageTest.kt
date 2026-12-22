@@ -21,15 +21,21 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import io.github.yhzion.velo.CoreEnv
+import io.github.yhzion.velo.GlyphRasterizer
 import io.github.yhzion.velo.HostConnection
+import io.github.yhzion.velo.HostStore
+import io.github.yhzion.velo.Settings
 import io.github.yhzion.velo.core.SessionInfo
 import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.HostActivityRule
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
 import io.github.yhzion.velo.fidelity.fakeConnection
+import io.github.yhzion.velo.fidelity.publish
 import io.github.yhzion.velo.ui.theme.VeloTheme
 import java.time.Duration
 import org.junit.After
@@ -46,8 +52,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * What the Rex Audio page shows of an automatic microphone, and what its buttons do while the microphone waits, sends
- * and stops (#1276). No answer is kept: the page sends by hand or ends the stream. Android's answer to the microphone
- * permission comes from a stand-in in place of Android's dialog.
+ * and stops (#1276): the page sends by hand or ends the stream. Android's answer to the microphone permission comes
+ * from a stand-in in place of Android's dialog. A speaker the person starts there is their own, and takes back the no
+ * they gave in the session.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -106,17 +113,33 @@ class RexAudioAutoPageTest {
         }
     }
 
+    /**
+     * A connection on a phone that has no thread left for the next Rex stream, once a test says so: that start fails at
+     * once, while its session, its link and its scope stay as good as they were.
+     */
+    private class ShortOfThreads(context: Context) : HostConnection(
+        "https://laptop.example.ts.net",
+        CoreEnv(
+            emptyArray(), 1f, context.resources.displayMetrics.density, GlyphRasterizer(context.assets),
+            Settings(context.getSharedPreferences("rex-audio-page", Context.MODE_PRIVATE)),
+            HostStore(context.getSharedPreferences("rex-audio-page", Context.MODE_PRIVATE)),
+        ),
+        initiallyParked = false, onConnectivityChanged = {},
+    ) {
+        var refuseNext = false
+
+        override fun startWorker(name: String, body: () -> Unit) {
+            if (refuseNext && name == "rex-block") {
+                refuseNext = false
+                throw OutOfMemoryError("no thread for $name")
+            }
+            super.startWorker(name, body)
+        }
+    }
+
     @Before
     fun start() {
-        conn = fakeConnection(
-            context,
-            UiState(
-                status = "connected",
-                sessions = listOf(SessionInfo("s", "Project")),
-                session = "s",
-                controlApiRevision = 57
-            ),
-        )
+        conn = fakeConnection(context, showing("s"))
         shadowOf(Looper.getMainLooper()).idle()
         // A stream of each flavor stays open until it is stopped, and no program records or plays.
         ShadowVeloCore.rexHold = { _, request ->
@@ -125,6 +148,14 @@ class RexAudioAutoPageTest {
         ShadowVeloCore.rexStatus = { """{"ready":true}""" }
         panel = RexPanel(conn, "s", "Laptop") { true }
     }
+
+    /** What the remote says while it shows [session]. */
+    private fun showing(session: String) = UiState(
+        status = "connected",
+        sessions = listOf(SessionInfo("s", "Project"), SessionInfo("t", "Other")),
+        session = session,
+        controlApiRevision = 57,
+    )
 
     @After
     fun stop() {
@@ -139,13 +170,51 @@ class RexAudioAutoPageTest {
         ShadowVeloCore.resetRex()
     }
 
-    /** One step of the automatic service, with the Rex Audio page covering the workspace. */
-    private fun sync(canRecord: Boolean = true) {
+    /** One step of the automatic service. The Rex Audio page covers the workspace, unless [canAsk] says that nothing does. */
+    private fun sync(
+        canRecord: Boolean = true, speakerOn: Boolean = true, microphoneOn: Boolean = true,
+        canAsk: Boolean = false, session: String = "s",
+    ) {
         runs.auto.sync(
-            makePanel = { panel }, session = "s", shown = true, active = true, canAsk = false,
+            makePanel = { if (session == "s") panel else RexPanel(conn, session, "Laptop") { true } },
+            session = session, shown = true, active = true, canAsk = canAsk,
+            speakerOn = speakerOn, microphoneOn = microphoneOn,
             question = question, ask = { question = it }, remote = "Laptop",
             canRecord = canRecord, requestRecord = {}, notice = {},
         )
+    }
+
+    /** The person opens [session], the streams of the session before it end, and the workspace looks again. */
+    private fun openAndServe(session: String) {
+        conn.publish(showing(session))
+        shadowOf(Looper.getMainLooper()).idle()
+        sync(session = session)
+        await("the streams of the session before to end") {
+            listOf(runs.speaker, runs.microphone).all { !it.running || it.autoSession == session }
+        }
+        sync(session = session)
+    }
+
+    /**
+     * A program on the remote plays sound from here on, and the person says no to the workspace's question about it:
+     * the automatic speaker ends, and the service opens none again in this session.
+     */
+    private fun declineSpeaker() {
+        ShadowVeloCore.rexStatus = { token ->
+            if (token == runs.speaker.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
+        }
+        ShadowVeloCore.rexPcmAnswer = { capture, data -> if (capture) 0 else { data.fill(7); 3840 } }
+        sync()
+        pass(150)
+        sync(canAsk = true)
+        val asked = checkNotNull(question) { "The person was not asked about the sound." }
+        assertEquals("Play sound?", asked.title)
+        // As the workspace's dialog does: the question leaves the screen, then its answer runs.
+        question = null
+        asked.dismissed()
+        awaitStopped(runs.speaker)
+        sync()
+        assertFalse(runs.speaker.running)
     }
 
     /** Waits, as the UI's next frames would, until the stream has ended. */
@@ -271,12 +340,23 @@ class RexAudioAutoPageTest {
         ShadowVeloCore.rexStatus = { token ->
             if (token == runs.speaker.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
         }
+        // The program holds the speaker open and plays only silence, as a muted browser does.
+        var sounding = false
+        ShadowVeloCore.rexPcmAnswer = { capture, data ->
+            if (capture) 0 else { data.fill(if (sounding) 7 else 0); 3840 }
+        }
         sync()
         pass(150)
         showPage(AndroidPermission { true })
         compose.waitForIdle()
+        assertTrue(runs.speaker.status.active)
+        compose.onNodeWithText("Listening · Waiting for remote audio").assertExists()
+        compose.onNodeWithText("A remote program is playing sound").assertDoesNotExist()
 
-        // The remote says a program is playing: the page says so before the person answered.
+        // Sound arrives: the page says that a program plays before the person answered.
+        sounding = true
+        pass(150)
+        compose.waitForIdle()
         compose.onNodeWithText("A remote program is playing sound").assertExists()
         compose.onNodeWithText("Playing remote audio").assertDoesNotExist()
 
@@ -286,6 +366,100 @@ class RexAudioAutoPageTest {
         compose.waitForIdle()
         compose.onNodeWithText("Playing remote audio").assertExists()
         compose.onNodeWithText("A remote program is playing sound").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSpeakerStartedByHandSaysItPlaysOnlyWhileAProgramPlays() {
+        runs = RexAudioRuns(conn, context, Phone())
+        var playing = true
+        ShadowVeloCore.rexStatus = { """{"ready":true,"active":$playing}""" }
+        showPage(AndroidPermission { true })
+        compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        pass(300)
+        compose.waitForIdle()
+        assertTrue(runs.speaker.running && !runs.speaker.automatic)
+        assertTrue(runs.speaker.status.ready && runs.speaker.status.active)
+        compose.onNodeWithText("Playing remote audio").assertExists()
+        compose.onNodeWithText("Listening · Waiting for remote audio").assertDoesNotExist()
+
+        // The program stops: the stream stays ready, and the row waits for the next one.
+        playing = false
+        pass(300)
+        compose.waitForIdle()
+        assertTrue(runs.speaker.running && !runs.speaker.automatic)
+        assertTrue(runs.speaker.status.ready && !runs.speaker.status.active)
+        compose.onNodeWithText("Listening · Waiting for remote audio").assertExists()
+        compose.onNodeWithText("Playing remote audio").assertDoesNotExist()
+    }
+
+    @Test
+    fun startingTheSpeakerByHandOnThePageTakesBackTheNoOfTheSession() {
+        runs = RexAudioRuns(conn, context, Phone())
+        declineSpeaker()
+        // The no holds for this session alone, and a look at another one does not take it back.
+        openAndServe("t")
+        assertTrue(runs.speaker.running && runs.speaker.automatic)
+        openAndServe("s")
+        assertFalse(runs.speaker.running)
+
+        // The person starts the speaker on the page: a stream of their own.
+        showPage(AndroidPermission { true })
+        compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertTrue(runs.speaker.running && !runs.speaker.automatic)
+
+        // They stop it there, and the service leaves the speaker alone while this session is shown.
+        compose.onNodeWithText("Stop speaker").performScrollTo().performClick()
+        awaitStopped(runs.speaker)
+        sync()
+        assertFalse(runs.speaker.running)
+
+        // Another session and this one again: the stop is over, and so is the no.
+        openAndServe("t")
+        openAndServe("s")
+        assertTrue(runs.speaker.running && runs.speaker.automatic)
+        assertEquals("s", runs.speaker.autoSession)
+    }
+
+    @Test
+    fun aSpeakerStartThatFailsOnThePageLeavesTheNoOfTheSession() {
+        // This test's phone can run out of threads, so its connection takes the place of the one every test gets.
+        conn.destroy()
+        val short = ShortOfThreads(context)
+        conn = short
+        conn.publish(showing("s"))
+        shadowOf(Looper.getMainLooper()).idle()
+        panel = RexPanel(conn, "s", "Laptop") { true }
+        runs = RexAudioRuns(conn, context, Phone())
+        declineSpeaker()
+
+        showPage(AndroidPermission { true })
+        val reserved = ShadowVeloCore.nextToken()
+        short.refuseNext = true
+        compose.onNodeWithText("Start speaker").performScrollTo().performClick()
+        compose.waitForIdle()
+        // The start came as far as its thread and failed there. The page's scope is good, and the page says no other.
+        assertFalse(short.refuseNext)
+        assertEquals(reserved + 1, ShadowVeloCore.nextToken())
+        assertFalse(runs.speaker.running)
+        assertFalse(runs.speaker.automatic)
+        assertTrue(panel.usable())
+        compose.onNodeWithText(rexFailure(null)).assertExists()
+        // The stand-in counts the reservation until a worker enters with it, and the end of the test waits for that.
+        ShadowVeloCore.runBlock(0L, reserved, "s", "{}", null, -1)
+        // The service reads the failure here, so that the pause it asks for ends with this session's turn.
+        sync()
+
+        // Nothing was started, so nothing took back the no: the speaker is served in the other session and not here.
+        openAndServe("t")
+        assertTrue(runs.speaker.running && runs.speaker.automatic)
+        openAndServe("s")
+        repeat(3) {
+            pass(150)
+            sync()
+        }
+        assertFalse(runs.speaker.running)
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
     }
 
     @Test

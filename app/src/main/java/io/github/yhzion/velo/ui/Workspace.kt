@@ -323,7 +323,12 @@ internal fun Workspace(
     // The Rex audio streams outlive the Rex Blocks dialog that starts them: they belong to this remote's
     // workspace, so switching session or closing the dialog keeps a speaker playing while Velo stays on screen.
     val rexAudioContext = LocalContext.current.applicationContext
-    val rexAudio = remember(conn, rexAudioContext) { RexAudioRuns(conn, rexAudioContext) }
+    val rexAudio = remember(conn, rexAudioContext) {
+        RexAudioRuns(
+            conn, rexAudioContext,
+            speakerDeclined = app.settings.speakerDeclined, microphoneDeclined = app.settings.microphoneDeclined,
+        )
+    }
     val rexAudioOwner = LocalLifecycleOwner.current
     DisposableEffect(rexAudio, rexAudioOwner) {
         val observer = rexAudioLifetime(rexAudio::stopAll)
@@ -381,13 +386,21 @@ internal fun Workspace(
     // The remote went away under a request's question: the server answered for it, and nothing can be forwarded.
     val urlLinked = conn.connected
     LaunchedEffect(urlLinked) { if (!urlLinked) urlOpens.linkLost(conn.urlOpenLink) }
-    // Rex audio without Rex Blocks (#1276): while this workspace is on screen, the remote's Rex Microphone and
-    // Rex Speaker are served by this phone. Each program that plays or records is asked about at the moment it
-    // asks, through the link question above and only while no dialog covers the workspace. No answer is kept.
+    // Rex audio without Rex Blocks (#1276): while this workspace is on screen, this phone serves the remote's Rex
+    // Microphone and Rex Speaker, each only with its own switch on (#1289). A program that plays or records is asked
+    // about at the moment it asks, through the link question above and only while no dialog covers the workspace. A
+    // yes ends when that program stops; a no holds for the session.
     val rexAudioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         rexAudio.auto.onRecordPermission(granted)
     }
     val rexAudioHandler = remember(rexAudio) { Handler(Looper.getMainLooper()) }
+    // Whether there is anything to serve: a switch is on, or a stream is open, such as one started by hand on the Rex
+    // Audio page. The timer rests and wakes by [rexAudioServing], the value last composed: read live, it could turn
+    // false and true again between two frames, and the timer would rest with no change left to wake it.
+    val rexAudioWanted by remember(app, rexAudio) {
+        derivedStateOf { app.settings.offerSpeaker || app.settings.offerMicrophone || rexAudio.running }
+    }
+    val rexAudioServing by rememberUpdatedState(rexAudioWanted)
     val rexAudioTick = remember(rexAudio, rexAudioHandler) {
         object : Runnable {
             override fun run() {
@@ -404,6 +417,8 @@ internal fun Workspace(
                     active = workspaceLive && app.active === conn && app.removed == null && app.resumedActivities > 0 &&
                         (conn.steady.controlApiRevision ?: 0L) >= AUDIO_API_REVISION,
                     canAsk = callbackScreen && !blocksOpen && forwardPort == null && files.question == null && files.download?.shown != true,
+                    speakerOn = app.settings.offerSpeaker,
+                    microphoneOn = app.settings.offerMicrophone,
                     question = linkQuestion,
                     ask = { linkQuestion = it },
                     remote = app.activeRemote?.label?.ifEmpty { null } ?: "the remote",
@@ -411,17 +426,22 @@ internal fun Workspace(
                     requestRecord = { rexAudioPermission.launch(android.Manifest.permission.RECORD_AUDIO) },
                     notice = { conn.error = it },
                 )
-                // Off screen the service rests. Velo leaving the screen ended the streams, and its return starts this again.
-                if (app.resumedActivities > 0) rexAudioHandler.postDelayed(this, 150)
+                // The timer rests off screen: Velo leaving the screen ended the streams, and its return starts this
+                // again. It rests with nothing to serve too, as with both switches off. A run is always waiting while a
+                // stream is open, so the run that rests has read the end of the last stream in the step above.
+                if (app.resumedActivities > 0 && rexAudioServing) rexAudioHandler.postDelayed(this, 150)
             }
         }
     }
-    // The service rests while Velo is off screen and starts again whenever the activity resumes: its streams ended
-    // with ON_STOP, so without that start the remote's devices would stay unserved until the workspace was left.
+    // The timer starts again whenever the activity resumes: the streams ended with ON_STOP, so without that start the
+    // remote's devices would stay unserved until the workspace was left.
     fun startRexAudioTick() {
         rexAudioHandler.removeCallbacks(rexAudioTick)
         rexAudioHandler.post(rexAudioTick)
     }
+    // A switch turned on, or a stream started by hand, wakes the resting timer. It is no key of the effect below: adding
+    // that observer again replays ON_RESUME, which would swallow the notice that another client took a stream.
+    LaunchedEffect(rexAudioTick, rexAudioWanted) { if (rexAudioWanted) startRexAudioTick() }
     DisposableEffect(rexAudioTick, rexAudioOwner, state.session) {
         val resume = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {

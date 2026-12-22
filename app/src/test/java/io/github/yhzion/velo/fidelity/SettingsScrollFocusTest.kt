@@ -351,13 +351,14 @@ class SettingsScrollFocusTest(private val width: ScanWidth) {
             if (width == ScanWidth.Phone) {
                 println("$tag at 393dp Medium: ${page.height}")
                 // 960 until Tint with theme added its row to the Appearance card (#1115): a 64 dp switch row and a divider.
-                val limit = if (topPage) 1030.dp else 720.dp
+                // Remote Hosts had 720 until its Permissions card got two more switches, each with a paragraph (#1289).
+                val limit = if (topPage) 1030.dp else if (tag == "remotes-content") 960.dp else 720.dp
                 assertTrue("$tag: ${page.height}", page.height <= limit)
             } else {
                 val viewport = bounds("settings-detail").height
                 val content = page.bottom - bounds("settings-page-title").top
-                // The same row raised the top page's share of the viewport from 1.4 (#1115).
-                val budget = if (topPage) viewport * 1.5f else viewport * 1.1f
+                // The same row raised the top page's share of the viewport from 1.4 (#1115), and the two switches Remote Hosts' from 1.1 (#1289).
+                val budget = if (topPage) viewport * 1.5f else if (tag == "remotes-content") viewport * 1.3f else viewport * 1.1f
                 assertTrue("$tag with scrolling title: $content in $viewport", content <= budget)
             }
         }

@@ -327,6 +327,10 @@ internal val SettingsCatalog: List<SettingEntry> = listOf(
     // Settings M1 had it under Terminal (#1081): the old place still finds it (#1150).
     SettingEntry(REMOTE_PROGRAM_COPY, "프로그램의 클립보드 복사 허용", Remotes, tag = "remotes-program-copy", subtitle = REMOTE_PROGRAM_COPY_LINE,
         sectionWords = "권한, Terminal, 터미널", words = "clipboard, copy, osc 52, remote control, 클립보드, 복사", notes = listOf(REMOTE_PROGRAM_COPY_NOTE), section = "Permissions"),
+    SettingEntry(REMOTE_PROGRAM_SOUND, "프로그램의 소리 재생 허용", Remotes, tag = "remotes-program-sound", subtitle = REMOTE_PROGRAM_SOUND_LINE,
+        sectionWords = "권한", words = "speaker, audio, rex speaker, rex audio, play sound, 스피커, 소리, 오디오", section = "Permissions"),
+    SettingEntry(REMOTE_PROGRAM_MICROPHONE, "프로그램의 마이크 사용 허용", Remotes, tag = "remotes-program-microphone", subtitle = REMOTE_PROGRAM_MICROPHONE_LINE,
+        sectionWords = "권한", words = "mic, record, voice, dictation, rex microphone, rex audio, 마이크, 녹음, 음성", section = "Permissions"),
 
     SettingEntry("Keep screen on while using Velo", "화면 켜짐 유지", About, tag = "workspace-keep-screen-on",
         formerCategory = WorkspaceWords, sectionWords = "phone, 이 기기", words = "screen on, sleep, timeout, display, 화면, 절전", section = "This device"),
