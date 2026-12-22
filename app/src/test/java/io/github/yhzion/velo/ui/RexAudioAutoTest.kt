@@ -12,6 +12,7 @@ import io.github.yhzion.velo.core.UiState
 import io.github.yhzion.velo.fidelity.CorePackage
 import io.github.yhzion.velo.fidelity.ShadowVeloCore
 import io.github.yhzion.velo.fidelity.fakeConnection
+import io.github.yhzion.velo.fidelity.publish
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -23,10 +24,11 @@ import org.robolectric.annotation.Config
 
 /**
  * What serves the remote's Rex Microphone and Rex Speaker without Rex Blocks (#1276): the shown session's streams
- * are opened by the workspace, each program that plays sound or records is asked about at the moment it asks through
- * the workspace's question, and no answer is kept; the phone's devices open only after the person's yes. A stream
- * that ended is opened again by its rule, and the service rests while Velo is off screen. The phone's devices are
- * stand-ins that record what was asked of them.
+ * are opened by the workspace, each while its switch in Settings is on (#1289). Each program that plays sound or
+ * records is asked about at the moment it asks through the workspace's question: a yes lasts while it goes on, and a
+ * no holds for the session. The phone's devices open only after the person's yes. A stream that ended is opened again
+ * by its rule, and the service rests while Velo is off screen. The phone's devices are stand-ins that record what was
+ * asked of them.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
@@ -84,15 +86,7 @@ class RexAudioAutoTest {
 
     @Before
     fun start() {
-        conn = fakeConnection(
-            context,
-            UiState(
-                status = "connected",
-                sessions = listOf(SessionInfo("s", "Project")),
-                session = "s",
-                controlApiRevision = 57
-            ),
-        )
+        conn = fakeConnection(context, showing("s"))
         shadowOf(Looper.getMainLooper()).idle()
         // A stream of each flavor stays open until it is stopped, as a Rex audio block does.
         ShadowVeloCore.rexHold = { _, request ->
@@ -102,6 +96,14 @@ class RexAudioAutoTest {
         runs = RexAudioRuns(conn, context, phone)
         panel = RexPanel(conn, "s", "Laptop") { true }
     }
+
+    /** What the remote says while it shows [session]. */
+    private fun showing(session: String) = UiState(
+        status = "connected",
+        sessions = listOf(SessionInfo("s", "Project"), SessionInfo("t", "Other")),
+        session = session,
+        controlApiRevision = 57,
+    )
 
     @After
     fun stop() {
@@ -114,14 +116,22 @@ class RexAudioAutoTest {
 
     private fun sync(
         shown: Boolean = true, active: Boolean = true, canAsk: Boolean = true, canRecord: Boolean = true,
-        session: String = "s",
+        session: String = "s", speakerOn: Boolean = true, microphoneOn: Boolean = true,
     ) {
         runs.auto.sync(
             makePanel = { if (session == "s") panel else RexPanel(conn, session, "Laptop") { true } },
             session = session, shown = shown, active = active, canAsk = canAsk,
+            speakerOn = speakerOn, microphoneOn = microphoneOn,
             question = question, ask = { question = it; it?.let(asked::add) }, remote = "Laptop",
             canRecord = canRecord, requestRecord = { recordRequests++ }, notice = { notices += it },
         )
+    }
+
+    /** The person opens [session] on the remote, and the workspace looks at it. */
+    private fun open(session: String) {
+        conn.publish(showing(session))
+        shadowOf(Looper.getMainLooper()).idle()
+        sync(session = session)
     }
 
     /**
@@ -161,6 +171,33 @@ class RexAudioAutoTest {
         ShadowVeloCore.rexStatus = { token ->
             if (token == runs.microphone.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
         }
+    }
+
+    /** What the remote says of a stream: a program holds the speaker open, whatever it plays, and nothing records. */
+    private fun speakerIsHeldOpen() {
+        ShadowVeloCore.rexStatus = { token ->
+            if (token == runs.speaker.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
+        }
+    }
+
+    /** One program on the remote plays sound and another records, for as long as a stream is open to hear of it. */
+    private fun programsPlayAndRecord() {
+        ShadowVeloCore.rexStatus = { """{"ready":true,"active":true}""" }
+        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(3); 3840 }
+    }
+
+    /** The person says no to the speaker's question and to the microphone's, which is asked next, and both streams end. */
+    private fun declineBoth() {
+        sync()
+        pass(150)
+        sync()
+        assertEquals("Play sound?", question?.title)
+        dismiss(checkNotNull(question))
+        sync()
+        assertEquals("Send microphone?", question?.title)
+        dismiss(checkNotNull(question))
+        awaitStopped(runs.speaker)
+        awaitStopped(runs.microphone)
     }
 
     /**
@@ -280,7 +317,7 @@ class RexAudioAutoTest {
         assertEquals(listOf(1), phone.microphones.map { it.closed })
         assertTrue(runs.microphone.running)
 
-        // It records again: no answer is kept, so the person is asked about the new program.
+        // It records again: the yes ended with the program it was given to, so the person is asked about the new one.
         runs.microphone.status = RexStatus(ready = true, active = true)
         sync()
         assertEquals(2, asked.size)
@@ -322,20 +359,42 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun aMicrophoneDeclineHoldsForTheProgramThatWasDeclinedOnly() {
+    fun aNoToTheMicrophoneEndsItsStreamAndHoldsForTheSession() {
+        microphoneListens()
         sync()
-        runs.microphone.status = RexStatus(ready = true, active = true)
+        pass(150)
         sync()
         dismiss(asked.single())
+        assertNull(runs.auto.asked)
+        // The stream ends, so that no program there records silence. The speaker was not asked about and goes on.
+        awaitStopped(runs.microphone)
+        repeat(3) {
+            pass(150)
+            sync()
+        }
+        assertFalse(runs.microphone.running)
         assertEquals(1, asked.size)
+        assertTrue(runs.speaker.running && runs.speaker.automatic)
 
-        // The program stops recording and starts again with no workspace step: the earlier no does not hold for it.
-        runs.microphone.status = RexStatus(ready = true, active = false)
-        pass(300)
-        runs.microphone.status = RexStatus(ready = true, active = true)
-        pass(300)
-        sync()
+        // The other session had no answer: its microphone is opened, and the program there is asked about.
+        open("t")
+        pass(150)
+        sync(session = "t")
+        assertEquals("t", runs.microphone.autoSession)
         assertEquals(2, asked.size)
+
+        // The first session is shown again, and Velo comes back to its screen there: the no still holds.
+        open("s")
+        assertNull(question)
+        awaitStopped(runs.microphone)
+        runs.auto.resumed()
+        repeat(3) {
+            pass(150)
+            sync()
+        }
+        assertFalse(runs.microphone.running)
+        assertEquals(2, asked.size)
+        assertTrue(phone.microphones.isEmpty())
     }
 
     @Test
@@ -351,29 +410,6 @@ class RexAudioAutoTest {
         pass(300)
         assertFalse(runs.microphone.sending)
         assertTrue(phone.microphones.isEmpty())
-    }
-
-    @Test
-    fun decliningTheMicrophoneKeepsItSilentAndAsksAgainForTheNextProgram() {
-        sync()
-        runs.microphone.status = RexStatus(ready = true, active = true)
-        sync()
-        dismiss(asked.single())
-        assertNull(runs.auto.asked)
-        // The stream waits; the phone sends nothing, and the same program is not asked about again.
-        sync()
-        assertTrue(runs.microphone.running && runs.microphone.automatic)
-        assertFalse(runs.microphone.autoAllowed)
-        assertEquals(1, asked.size)
-        pass(300)
-        assertTrue(phone.microphones.isEmpty())
-
-        // The program stops recording and starts again: the person is asked about the new one.
-        runs.microphone.status = RexStatus(ready = true, active = false)
-        sync()
-        runs.microphone.status = RexStatus(ready = true, active = true)
-        sync()
-        assertEquals(2, asked.size)
     }
 
     @Test
@@ -635,25 +671,241 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun aSpeakerDeclineHoldsForTheProgramThatWasDeclinedOnly() {
+    fun aNoToTheSpeakerEndsItsStreamAndHoldsForTheSession() {
         ShadowVeloCore.rexStatus = { """{"ready":true}""" }
-        var arriving = true
-        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(if (arriving) 3 else 0); 3840 }
+        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(3); 3840 }
         sync()
         pass(150)
         sync()
         dismiss(asked.single())
+        assertNull(runs.auto.askedSpeaker)
+        // The stream ends, so that the remote plays on its own device again. The microphone goes on waiting.
+        awaitStopped(runs.speaker)
+        repeat(3) {
+            pass(150)
+            sync()
+        }
+        assertFalse(runs.speaker.running)
         assertEquals(1, asked.size)
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
 
-        // The sound stops and comes back with no workspace step: the earlier no does not hold for the new program.
-        arriving = false
-        pass(800)
-        arriving = true
-        pass(300)
-        assertTrue(runs.speaker.requesting)
-        sync()
+        // The other session had no answer: its speaker is opened, and the sound there is asked about.
+        open("t")
+        pass(150)
+        sync(session = "t")
+        assertEquals("t", runs.speaker.autoSession)
+        assertEquals(2, asked.size)
+
+        // The first session is shown again, and Velo comes back to its screen there: the no still holds.
+        open("s")
+        assertNull(question)
+        awaitStopped(runs.speaker)
+        runs.auto.resumed()
+        repeat(3) {
+            pass(150)
+            sync()
+        }
+        assertFalse(runs.speaker.running)
         assertEquals(2, asked.size)
         assertTrue(phone.speakers.isEmpty())
+    }
+
+    @Test
+    fun startingADeviceByHandEndsTheNoOfThatSession() {
+        programsPlayAndRecord()
+        declineBoth()
+
+        // The person starts both from the audio page and stops them there.
+        runs.manualStarted(capture = false)
+        runs.speaker.start(panel)
+        runs.microphone.start(panel)
+        runs.manualStarted(capture = true)
+        runs.stopAllByUser()
+        awaitStopped(runs.speaker)
+        awaitStopped(runs.microphone)
+
+        // Their stop holds until another session was shown. After that both are served and asked about again.
+        sync(session = "t")
+        sync()
+        assertTrue(runs.speaker.running && runs.speaker.automatic)
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
+        pass(150)
+        sync()
+        assertEquals("Play sound?", question?.title)
+        confirm(checkNotNull(question))
+        sync()
+        assertEquals("Send microphone?", question?.title)
+    }
+
+    @Test
+    fun turningTheSwitchesOffAndOnForgetsEachNo() {
+        programsPlayAndRecord()
+        declineBoth()
+        pass(150)
+        sync()
+        assertFalse(runs.running)
+
+        // The switches count while the workspace is not shown too, as while Settings covers it.
+        sync(shown = false, speakerOn = false, microphoneOn = false)
+        sync()
+        assertTrue(runs.speaker.running && runs.speaker.automatic)
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
+        pass(150)
+        sync()
+        assertEquals("Play sound?", question?.title)
+        confirm(checkNotNull(question))
+        sync()
+        assertEquals("Send microphone?", question?.title)
+    }
+
+    @Test
+    fun aProgramThatPlaysOnlySilenceIsNotAskedAboutUntilItSounds() {
+        // A muted browser holds the speaker open: the remote calls it active, and what arrives is silence.
+        speakerIsHeldOpen()
+        var sounding = false
+        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(if (sounding) 5 else 0); 3840 }
+        sync()
+        repeat(5) {
+            pass(150)
+            sync()
+        }
+        assertTrue(runs.speaker.status.active)
+        assertFalse(runs.speaker.requesting)
+        assertTrue(asked.isEmpty())
+        assertTrue(phone.speakers.isEmpty())
+        // Nothing is played, so the palette has nothing to stop.
+        assertEquals(emptyList<String>(), rexAudioCommands(runs, true).map { it.title })
+
+        // Its first sound is asked about.
+        sounding = true
+        pass(150)
+        sync()
+        assertEquals("Play sound?", asked.single().title)
+        assertTrue(phone.speakers.isEmpty())
+        assertEquals(listOf("Stop Rex Speaker"), rexAudioCommands(runs, true).map { it.title })
+    }
+
+    @Test
+    fun aSilentPauseDoesNotEndTheSpeakerGrantWhileTheProgramGoesOn() {
+        speakerIsHeldOpen()
+        var sounding = true
+        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(if (sounding) 5 else 0); 3840 }
+        sync()
+        pass(150)
+        sync()
+        confirm(asked.single())
+        pass(150)
+        val speaker = phone.speakers.single()
+
+        // The sound kept before the speaker opened is played, then the speech pauses for a second: only silence arrives.
+        val bytes = ByteArray(3840)
+        sounding = false
+        repeat(SpeakerLookReads) { assertEquals(3840, speaker.pull(bytes)) }
+        repeat(5) {
+            assertEquals(3840, speaker.pull(bytes))
+            assertTrue(bytes.all { it == 0.toByte() })
+            pass(200)
+            sync()
+        }
+        assertEquals(0, speaker.closed)
+        assertTrue(runs.speaker.autoAllowed && runs.speaker.sending)
+
+        // The speech goes on and is played on the same yes.
+        sounding = true
+        assertEquals(3840, speaker.pull(bytes))
+        assertTrue(bytes.all { it == 5.toByte() })
+        sync()
+        assertEquals(1, asked.size)
+
+        // The program lets go of the speaker: the yes ends with it.
+        sounding = false
+        ShadowVeloCore.rexStatus = { """{"ready":true}""" }
+        pass(800)
+        assertEquals(1, speaker.closed)
+        assertFalse(runs.speaker.autoAllowed)
+    }
+
+    @Test
+    fun withBothSwitchesOffNothingIsOpenedOrAsked() {
+        programsPlayAndRecord()
+        repeat(5) {
+            sync(speakerOn = false, microphoneOn = false)
+            assertFalse(runs.running)
+            pass(150)
+        }
+        assertTrue(ShadowVeloCore.rexRuns.isEmpty())
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test
+    fun eachSwitchOpensItsOwnDeviceOnly() {
+        sync(microphoneOn = false)
+        assertTrue(runs.speaker.running && runs.speaker.automatic)
+        assertFalse(runs.microphone.running)
+
+        // The other way around: the speaker's stream ends and stays closed, and the microphone's opens.
+        sync(speakerOn = false)
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
+        awaitStopped(runs.speaker)
+        sync(speakerOn = false)
+        assertFalse(runs.speaker.running)
+    }
+
+    @Test
+    fun turningASwitchOffEndsItsStreamAndTakesItsQuestionBack() {
+        programsPlayAndRecord()
+        sync()
+        pass(150)
+        sync()
+        assertEquals("Play sound?", question?.title)
+
+        // The speaker's question makes room for the microphone's, which waited behind it.
+        sync(speakerOn = false)
+        assertNull(runs.auto.askedSpeaker)
+        assertEquals("Send microphone?", question?.title)
+        awaitStopped(runs.speaker)
+        assertTrue(runs.microphone.running)
+
+        sync(speakerOn = false, microphoneOn = false)
+        assertNull(runs.auto.asked)
+        assertNull(question)
+        awaitStopped(runs.microphone)
+        assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun aStreamStartedByHandGoesOnWithItsSwitchOff() {
+        ShadowVeloCore.rexStatus = { """{"ready":true}""" }
+        sync(speakerOn = false, microphoneOn = false)
+        runs.manualStarted(capture = false)
+        runs.speaker.start(panel)
+        runs.microphone.start(panel)
+        runs.manualStarted(capture = true)
+        repeat(3) {
+            pass(150)
+            sync(speakerOn = false, microphoneOn = false)
+        }
+        assertTrue(runs.speaker.running && !runs.speaker.automatic)
+        assertTrue(runs.microphone.running && !runs.microphone.automatic)
+        assertEquals(listOf(0), phone.speakers.map { it.closed })
+        assertEquals(listOf(0), phone.microphones.map { it.closed })
+
+        // Another client takes both over: each end is told once, and nothing says that Velo takes a device back.
+        await("the remote to hold both streams") {
+            ShadowVeloCore.holds(runs.speaker.token) && ShadowVeloCore.holds(runs.microphone.token)
+        }
+        ShadowVeloCore.endRexHolds("""{"code":"NotOwner"}""")
+        awaitStopped(runs.speaker)
+        awaitStopped(runs.microphone)
+        repeat(3) {
+            sync(speakerOn = false, microphoneOn = false)
+            pass(150)
+        }
+        assertEquals(
+            listOf("Another device took over Rex Speaker on Laptop.", "Another device took over Rex Microphone on Laptop."),
+            notices,
+        )
+        assertFalse(runs.running)
     }
 
     @Test

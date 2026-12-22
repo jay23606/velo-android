@@ -14,6 +14,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ApplicationProvider
 import io.github.yhzion.velo.AppController
 import io.github.yhzion.velo.FakeKeySoundCore
+import io.github.yhzion.velo.HostConnection
 import io.github.yhzion.velo.PaneNotificationLaunches
 import io.github.yhzion.velo.core.BlockInfo
 import io.github.yhzion.velo.core.LayoutNode
@@ -30,6 +31,7 @@ import java.time.Duration
 import org.junit.Before
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,7 +42,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The workspace itself opens Rex audio for the shown session and asks for this phone's microphone there (#1276). */
+/**
+ * The workspace itself opens Rex audio for the shown session and asks for this phone's microphone there (#1276), for a
+ * person who turned the switches on (#1289).
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w393dp-h894dp-420dpi", shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
@@ -65,11 +70,17 @@ class RexAudioAutoWorkspaceTest {
         ShadowVeloCore.commands.clear()
     }
 
-    @Test
-    fun aProgramRecordingOnTheRemoteAsksForThisPhonesMicrophoneInTheWorkspace() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
+    /**
+     * Runs [test] with the workspace of a connected remote on screen, whose server has the control API [revision]. Both
+     * switches are on, or with [switchesOn] false the settings are untouched, as on a fresh install.
+     */
+    private fun inWorkspace(
+        revision: Long = 57,
+        switchesOn: Boolean = true,
+        test: (AppController, HostConnection) -> Unit
+    ) {
         val app = AppController(
-            context,
+            ApplicationProvider.getApplicationContext<Application>(),
             FakeRailRules(),
             FakeRailTapJudges()::make,
             FakeRailShake(),
@@ -77,6 +88,10 @@ class RexAudioAutoWorkspaceTest {
             FakeGlobalTabRules()
         )
         try {
+            if (switchesOn) {
+                app.settings.saveOfferSpeaker(true)
+                app.settings.saveOfferMicrophone(true)
+            }
             app.addRemote("one", "https://one.example.ts.net")
             val remote = app.rows.single()
             val conn = checkNotNull(app.connectionOf(remote))
@@ -86,17 +101,10 @@ class RexAudioAutoWorkspaceTest {
                     status = "connected", server = "one", session = "s", window = "w", focused = "b",
                     sessions = listOf(SessionInfo("s", "build")),
                     windows = listOf(WindowInfo("w", layout = LayoutNode(block = "b"))),
-                    blocks = mapOf("b" to BlockInfo(program = "zsh")), controlApiRevision = 57,
+                    blocks = mapOf("b" to BlockInfo(program = "zsh")), controlApiRevision = revision,
                 )
             )
             app.resumedActivities = 1
-            ShadowVeloCore.rexHold = { _, request ->
-                request.contains("\"action\":\"speaker\"") || request.contains("\"action\":\"microphone\"")
-            }
-            ShadowVeloCore.rexStatus = { token ->
-                val microphone = ShadowVeloCore.rexRuns.any { it.first == token && it.third.contains("microphone") }
-                if (microphone) """{"ready":true,"active":true}""" else """{"ready":true}"""
-            }
             compose.setContent {
                 val ctx = LocalContext.current
                 CompositionLocalProvider(
@@ -119,209 +127,147 @@ class RexAudioAutoWorkspaceTest {
                     }
                 }
             }
-            compose.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                compose.onAllNodesWithText("Send microphone?").fetchSemanticsNodes(atLeastOneRootRequired = false)
-                    .isNotEmpty()
-            }
-            compose.onNodeWithText("Send microphone?").assertExists()
-            compose.onNodeWithText("Send microphone").assertExists()
+            test(app, conn)
         } finally {
             app.destroy()
+        }
+    }
+
+    /** The remote keeps each audio stream open until this phone ends it. */
+    private fun holdStreams() {
+        ShadowVeloCore.rexHold = { _, request ->
+            request.contains("\"action\":\"speaker\"") || request.contains("\"action\":\"microphone\"")
+        }
+    }
+
+    /** A program on the remote records from Rex Microphone, and none plays. */
+    private fun recordOnRemote() {
+        ShadowVeloCore.rexStatus = { token ->
+            val microphone = ShadowVeloCore.rexRuns.any { it.first == token && it.third.contains("microphone") }
+            if (microphone) """{"ready":true,"active":true}""" else """{"ready":true}"""
+        }
+    }
+
+    /** Sound arrives from the remote. */
+    private fun soundFromRemote() {
+        ShadowVeloCore.rexPcmAnswer = { capture, data -> if (capture) 0 else { data.fill(7); 3840 } }
+    }
+
+    private fun pass(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+
+    private fun waitFor(condition: () -> Boolean) = compose.waitUntil(10_000) {
+        pass(200)
+        condition()
+    }
+
+    private fun shown(text: String) =
+        compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+
+    /** How many streams of [device], "speaker" or "microphone", this phone opened. */
+    private fun starts(device: String) = ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"$device\"") }
+
+    /** When the main thread is woken next: zero with no timer left. */
+    private fun nextWake(): Duration = shadowOf(Looper.getMainLooper()).nextScheduledTaskTime
+
+    /** Whether the audio service's own timer waits to run. Velo has other timers while it is on screen, such as the key sounds'. */
+    private fun audioTimerWaits(): Boolean {
+        var waits = false
+        Looper.getMainLooper().dump({ line -> if ("rexAudioTick" in line) waits = true }, "")
+        return waits
+    }
+
+    @Test
+    fun aProgramRecordingOnTheRemoteAsksForThisPhonesMicrophoneInTheWorkspace() {
+        holdStreams()
+        recordOnRemote()
+        inWorkspace { _, _ ->
+            waitFor { shown("Send microphone?") }
+            compose.onNodeWithText("Send microphone?").assertExists()
+            compose.onNodeWithText("Send microphone").assertExists()
         }
     }
 
     @Test
     fun aProgramPlayingOnTheRemoteAsksForThisPhonesSpeakerInTheWorkspace() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val app = AppController(
-            context,
-            FakeRailRules(),
-            FakeRailTapJudges()::make,
-            FakeRailShake(),
-            FakeKeySoundCore(),
-            FakeGlobalTabRules()
-        )
-        try {
-            app.addRemote("one", "https://one.example.ts.net")
-            val remote = app.rows.single()
-            val conn = checkNotNull(app.connectionOf(remote))
-            app.activate(remote.url)
-            conn.publish(
-                UiState(
-                    status = "connected", server = "one", session = "s", window = "w", focused = "b",
-                    sessions = listOf(SessionInfo("s", "build")),
-                    windows = listOf(WindowInfo("w", layout = LayoutNode(block = "b"))),
-                    blocks = mapOf("b" to BlockInfo(program = "zsh")), controlApiRevision = 57,
-                )
-            )
-            app.resumedActivities = 1
-            ShadowVeloCore.rexHold = { _, request ->
-                request.contains("\"action\":\"speaker\"") || request.contains("\"action\":\"microphone\"")
-            }
-            // The remote says no program plays: sound arriving is what tells this phone a program is playing.
-            ShadowVeloCore.rexStatus = { """{"ready":true}""" }
-            ShadowVeloCore.rexPcmAnswer = { capture, data -> if (capture) 0 else { data.fill(7); 3840 } }
-            compose.setContent {
-                val ctx = LocalContext.current
-                CompositionLocalProvider(
-                    LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
-                    LocalRemoteTapRules provides FakeRemoteTapRules(),
-                    LocalReorderRules provides FakeReorderRules(),
-                    LocalKeyLayoutRules provides UneditedKeyLayoutRules(),
-                ) {
-                    VeloTheme(UiSize.Medium) {
-                        Workspace(
-                            app,
-                            conn,
-                            remember { TerminalInputView(ctx) },
-                            FoldInfo(),
-                            null,
-                            remember { PaneNotificationLaunches() },
-                            settingsOpen = false,
-                            onSettings = {},
-                            onTailscale = {})
-                    }
-                }
-            }
-            compose.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                compose.onAllNodesWithText("Play sound?").fetchSemanticsNodes(atLeastOneRootRequired = false)
-                    .isNotEmpty()
-            }
+        holdStreams()
+        // The remote says no program plays: sound arriving is what tells this phone a program is playing.
+        ShadowVeloCore.rexStatus = { """{"ready":true}""" }
+        soundFromRemote()
+        inWorkspace { _, _ ->
+            waitFor { shown("Play sound?") }
             compose.onNodeWithText("Play sound?").assertExists()
             compose.onNodeWithText("Play sound").assertExists()
             compose.onNodeWithText("Send microphone?").assertDoesNotExist()
-        } finally {
-            app.destroy()
+        }
+    }
+
+    @Test
+    fun aFreshInstallServesNoAudioAndAsksNothing() {
+        holdStreams()
+        // Programs on the remote record and play sound at once.
+        ShadowVeloCore.rexStatus = { """{"ready":true,"active":true}""" }
+        soundFromRemote()
+        inWorkspace(switchesOn = false) { _, _ ->
+            compose.waitForIdle()
+            pass(2_000)
+            // With nothing to serve, the service's timer does not wake the main thread.
+            assertFalse(audioTimerWaits())
+            assertEquals(0, ShadowVeloCore.rexRuns.size)
+            assertFalse(shown("Play sound?"))
+            assertFalse(shown("Send microphone?"))
+        }
+    }
+
+    @Test
+    fun aSwitchOpensTheStreamOfItsOwnDeviceOnScreenAndEndsItWhenTurnedOff() {
+        holdStreams()
+        ShadowVeloCore.rexStatus = { """{"ready":true}""" }
+        inWorkspace(switchesOn = false) { app, _ ->
+            compose.waitForIdle()
+            pass(2_000)
+            assertEquals(0, ShadowVeloCore.rexRuns.size)
+            val switches = listOf<Pair<String, (Boolean) -> Unit>>(
+                "speaker" to { on -> app.settings.saveOfferSpeaker(on) },
+                "microphone" to { on -> app.settings.saveOfferMicrophone(on) },
+            )
+            for ((device, turn) in switches) {
+                val before = ShadowVeloCore.rexRuns.size
+                turn(true)
+                compose.waitForIdle()
+                waitFor { starts(device) == 1 }
+                pass(2_000)
+                // The other device's switch is off: this stream is the only one opened.
+                assertEquals(before + 1, ShadowVeloCore.rexRuns.size)
+                assertEquals(1, ShadowVeloCore.rexRunning.size)
+                assertTrue(audioTimerWaits())
+
+                turn(false)
+                waitFor { ShadowVeloCore.rexRunning.isEmpty() }
+                // Once the stream's end is read, the timer rests again and opens no other.
+                waitFor { !audioTimerWaits() }
+                assertEquals(before + 1, ShadowVeloCore.rexRuns.size)
+            }
         }
     }
 
     @Test
     fun anOlderServerGetsNoAutomaticAudioStreams() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val app = AppController(
-            context,
-            FakeRailRules(),
-            FakeRailTapJudges()::make,
-            FakeRailShake(),
-            FakeKeySoundCore(),
-            FakeGlobalTabRules()
-        )
-        try {
-            app.addRemote("one", "https://one.example.ts.net")
-            val remote = app.rows.single()
-            val conn = checkNotNull(app.connectionOf(remote))
-            app.activate(remote.url)
-            conn.publish(
-                UiState(
-                    status = "connected", server = "one", session = "s", window = "w", focused = "b",
-                    sessions = listOf(SessionInfo("s", "build")),
-                    windows = listOf(WindowInfo("w", layout = LayoutNode(block = "b"))),
-                    blocks = mapOf("b" to BlockInfo(program = "zsh")), controlApiRevision = 39,
-                )
-            )
-            app.resumedActivities = 1
-            ShadowVeloCore.rexHold = { _, request ->
-                request.contains("\"action\":\"speaker\"") || request.contains("\"action\":\"microphone\"")
-            }
-            compose.setContent {
-                val ctx = LocalContext.current
-                CompositionLocalProvider(
-                    LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
-                    LocalRemoteTapRules provides FakeRemoteTapRules(),
-                    LocalReorderRules provides FakeReorderRules(),
-                    LocalKeyLayoutRules provides UneditedKeyLayoutRules(),
-                ) {
-                    VeloTheme(UiSize.Medium) {
-                        Workspace(
-                            app,
-                            conn,
-                            remember { TerminalInputView(ctx) },
-                            FoldInfo(),
-                            null,
-                            remember { PaneNotificationLaunches() },
-                            settingsOpen = false,
-                            onSettings = {},
-                            onTailscale = {})
-                    }
-                }
-            }
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        holdStreams()
+        inWorkspace(revision = 39) { _, _ ->
+            pass(600)
             compose.waitForIdle()
-            assertTrue(
-                ShadowVeloCore.rexRuns.none {
-                    it.third.contains("\"action\":\"speaker\"") || it.third.contains("\"action\":\"microphone\"")
-                }
-            )
-            assertTrue(
-                compose.onAllNodesWithText("Send microphone?").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
-            )
-        } finally {
-            app.destroy()
+            assertEquals(0, starts("speaker"))
+            assertEquals(0, starts("microphone"))
+            assertFalse(shown("Send microphone?"))
         }
     }
 
     @Test
     fun theServiceRestartsWhenVeloComesBackToItsScreen() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val app = AppController(
-            context,
-            FakeRailRules(),
-            FakeRailTapJudges()::make,
-            FakeRailShake(),
-            FakeKeySoundCore(),
-            FakeGlobalTabRules()
-        )
-        try {
-            app.addRemote("one", "https://one.example.ts.net")
-            val remote = app.rows.single()
-            val conn = checkNotNull(app.connectionOf(remote))
-            app.activate(remote.url)
-            conn.publish(
-                UiState(
-                    status = "connected", server = "one", session = "s", window = "w", focused = "b",
-                    sessions = listOf(SessionInfo("s", "build")),
-                    windows = listOf(WindowInfo("w", layout = LayoutNode(block = "b"))),
-                    blocks = mapOf("b" to BlockInfo(program = "zsh")), controlApiRevision = 57,
-                )
-            )
-            app.resumedActivities = 1
-            ShadowVeloCore.rexHold = { _, request ->
-                request.contains("\"action\":\"speaker\"") || request.contains("\"action\":\"microphone\"")
-            }
-            ShadowVeloCore.rexStatus = { token ->
-                val microphone = ShadowVeloCore.rexRuns.any { it.first == token && it.third.contains("microphone") }
-                if (microphone) """{"ready":true,"active":true}""" else """{"ready":true}"""
-            }
-            compose.setContent {
-                val ctx = LocalContext.current
-                CompositionLocalProvider(
-                    LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
-                    LocalRemoteTapRules provides FakeRemoteTapRules(),
-                    LocalReorderRules provides FakeReorderRules(),
-                    LocalKeyLayoutRules provides UneditedKeyLayoutRules(),
-                ) {
-                    VeloTheme(UiSize.Medium) {
-                        Workspace(
-                            app,
-                            conn,
-                            remember { TerminalInputView(ctx) },
-                            FoldInfo(),
-                            null,
-                            remember { PaneNotificationLaunches() },
-                            settingsOpen = false,
-                            onSettings = {},
-                            onTailscale = {})
-                    }
-                }
-            }
-            fun questionShown() =
-                compose.onAllNodesWithText("Send microphone?").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
-            compose.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                questionShown()
-            }
+        holdStreams()
+        recordOnRemote()
+        inWorkspace { app, _ ->
+            waitFor { shown("Send microphone?") }
             val streams = ShadowVeloCore.rexRuns.size
             assertEquals(2, streams)
 
@@ -329,106 +275,45 @@ class RexAudioAutoWorkspaceTest {
             app.resumedActivities = 0
             val lifecycle = compose.activity.lifecycle as LifecycleRegistry
             lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-            compose.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                ShadowVeloCore.rexRunning.isEmpty()
-            }
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            waitFor { ShadowVeloCore.rexRunning.isEmpty() }
+            pass(2_000)
             assertEquals(streams, ShadowVeloCore.rexRuns.size)
             // The service's own timer rests as well: nothing of it is left waiting to wake the main thread.
-            assertEquals(Duration.ZERO, shadowOf(Looper.getMainLooper()).nextScheduledTaskTime)
+            assertEquals(Duration.ZERO, nextWake())
 
             // Velo comes back: the streams open again, and the question with them.
             app.resumedActivities = 1
             lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-            compose.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                questionShown()
-            }
+            waitFor { shown("Send microphone?") }
             assertEquals(streams + 2, ShadowVeloCore.rexRuns.size)
-        } finally {
-            app.destroy()
         }
     }
 
     @Test
     fun aDeviceAnotherClientHeldIsAskedForAgainWhenVeloComesBack() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val app = AppController(
-            context,
-            FakeRailRules(),
-            FakeRailTapJudges()::make,
-            FakeRailShake(),
-            FakeKeySoundCore(),
-            FakeGlobalTabRules()
-        )
-        try {
-            app.addRemote("one", "https://one.example.ts.net")
-            val remote = app.rows.single()
-            val conn = checkNotNull(app.connectionOf(remote))
-            app.activate(remote.url)
-            conn.publish(
-                UiState(
-                    status = "connected", server = "one", session = "s", window = "w", focused = "b",
-                    sessions = listOf(SessionInfo("s", "build")),
-                    windows = listOf(WindowInfo("w", layout = LayoutNode(block = "b"))),
-                    blocks = mapOf("b" to BlockInfo(program = "zsh")), controlApiRevision = 57,
-                )
-            )
-            app.resumedActivities = 1
-            // The remote ends the speaker stream at once: another client holds that block.
-            ShadowVeloCore.rexHold = { _, request -> request.contains("\"action\":\"microphone\"") }
-            ShadowVeloCore.rexReply = { _, request ->
-                if (request.contains("\"action\":\"speaker\"")) """{"code":"NotOwner"}""" else null
-            }
-            compose.setContent {
-                val ctx = LocalContext.current
-                CompositionLocalProvider(
-                    LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
-                    LocalRemoteTapRules provides FakeRemoteTapRules(),
-                    LocalReorderRules provides FakeReorderRules(),
-                    LocalKeyLayoutRules provides UneditedKeyLayoutRules(),
-                ) {
-                    VeloTheme(UiSize.Medium) {
-                        Workspace(
-                            app,
-                            conn,
-                            remember { TerminalInputView(ctx) },
-                            FoldInfo(),
-                            null,
-                            remember { PaneNotificationLaunches() },
-                            settingsOpen = false,
-                            onSettings = {},
-                            onTailscale = {})
-                    }
-                }
-            }
-            fun speakerStarts() = ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"speaker\"") }
-            compose.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                speakerStarts() == 1
-            }
+        // The remote ends the speaker stream at once: another client holds that block.
+        ShadowVeloCore.rexHold = { _, request -> request.contains("\"action\":\"microphone\"") }
+        ShadowVeloCore.rexReply = { _, request ->
+            if (request.contains("\"action\":\"speaker\"")) """{"code":"NotOwner"}""" else null
+        }
+        inWorkspace { app, conn ->
+            waitFor { starts("speaker") == 1 }
             // In the same session the block is not taken back, however long passes.
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-            assertEquals(1, speakerStarts())
+            pass(2_000)
+            assertEquals(1, starts("speaker"))
 
             // Velo leaves the screen and comes back: the speaker is asked for again.
             val lifecycle = compose.activity.lifecycle as LifecycleRegistry
             app.resumedActivities = 0
             lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            pass(1_000)
             // Away or not, the block is not taken back in this session, and the person was told who holds it.
-            assertEquals(1, speakerStarts())
+            assertEquals(1, starts("speaker"))
             assertEquals("Another device took over Rex Speaker on one. Velo serves it again when you come back or switch session.", conn.error)
             app.resumedActivities = 1
             lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-            compose.waitUntil(10_000) {
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                speakerStarts() == 2
-            }
-            assertEquals(2, speakerStarts())
-        } finally {
-            app.destroy()
+            waitFor { starts("speaker") == 2 }
+            assertEquals(2, starts("speaker"))
         }
     }
 }

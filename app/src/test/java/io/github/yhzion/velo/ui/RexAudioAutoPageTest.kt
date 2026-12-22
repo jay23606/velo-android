@@ -46,8 +46,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * What the Rex Audio page shows of an automatic microphone, and what its buttons do while the microphone waits, sends
- * and stops (#1276). No answer is kept: the page sends by hand or ends the stream. Android's answer to the microphone
- * permission comes from a stand-in in place of Android's dialog.
+ * and stops (#1276): the page sends by hand or ends the stream. Android's answer to the microphone permission comes
+ * from a stand-in in place of Android's dialog.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -140,9 +140,10 @@ class RexAudioAutoPageTest {
     }
 
     /** One step of the automatic service, with the Rex Audio page covering the workspace. */
-    private fun sync(canRecord: Boolean = true) {
+    private fun sync(canRecord: Boolean = true, speakerOn: Boolean = true, microphoneOn: Boolean = true) {
         runs.auto.sync(
             makePanel = { panel }, session = "s", shown = true, active = true, canAsk = false,
+            speakerOn = speakerOn, microphoneOn = microphoneOn,
             question = question, ask = { question = it }, remote = "Laptop",
             canRecord = canRecord, requestRecord = {}, notice = {},
         )
@@ -271,12 +272,23 @@ class RexAudioAutoPageTest {
         ShadowVeloCore.rexStatus = { token ->
             if (token == runs.speaker.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
         }
+        // The program holds the speaker open and plays only silence, as a muted browser does.
+        var sounding = false
+        ShadowVeloCore.rexPcmAnswer = { capture, data ->
+            if (capture) 0 else { data.fill(if (sounding) 7 else 0); 3840 }
+        }
         sync()
         pass(150)
         showPage(AndroidPermission { true })
         compose.waitForIdle()
+        assertTrue(runs.speaker.status.active)
+        compose.onNodeWithText("Listening · Waiting for remote audio").assertExists()
+        compose.onNodeWithText("A remote program is playing sound").assertDoesNotExist()
 
-        // The remote says a program is playing: the page says so before the person answered.
+        // Sound arrives: the page says that a program plays before the person answered.
+        sounding = true
+        pass(150)
+        compose.waitForIdle()
         compose.onNodeWithText("A remote program is playing sound").assertExists()
         compose.onNodeWithText("Playing remote audio").assertDoesNotExist()
 

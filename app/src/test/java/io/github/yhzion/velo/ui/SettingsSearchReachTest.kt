@@ -205,6 +205,8 @@ class SettingsSearchReachTest {
         KeyPageAction.Replace.label to route(Remotes, SshKey, "ssh-replace-key"),
         AddRemoteCommand to route(Remotes, setting = "remotes-add-remote-row"),
         REMOTE_PROGRAM_COPY to route(Remotes, setting = "remotes-program-copy"),
+        REMOTE_PROGRAM_SOUND to route(Remotes, setting = "remotes-program-sound"),
+        REMOTE_PROGRAM_MICROPHONE to route(Remotes, setting = "remotes-program-microphone"),
         REMOTE_OPEN_LINKS to route(Remotes, RemoteDetails, "remote-details-open-links"),
         TAB_STARTS_TITLE to route(Remotes, RemoteDetails, "remote-details-tab-starts"),
         "Proxy" to route(Remotes, RemoteDetails, "remote-details-advanced"),
@@ -263,9 +265,9 @@ class SettingsSearchReachTest {
             shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
         }
         val expected = expected()
-        assertEquals(98, expected.size)
+        assertEquals(100, expected.size)
         assertEquals(listOf("Customize tabs", "Customize panes"), SettingsNavigationEntries.map { it.title })
-        assertEquals(listOf(16, 14, 21, 20, 18, 9), SettingsCategory.entries.map { category ->
+        assertEquals(listOf(16, 14, 21, 20, 20, 9), SettingsCategory.entries.map { category ->
             SettingsCatalog.count { it.category == category }
         })
         assertEquals(SettingsCatalog.map { it.title }.sorted(), expected.map { it.first }.sorted())

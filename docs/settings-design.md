@@ -341,9 +341,15 @@ Tap a saved row or choose **Details** (**SSH details** for an SSH remote). The p
 
 ### Permissions
 
-**Programs may copy to this phone** is off by default. This switch applies to all connections and allows writes to the phone clipboard only. On, a program that copies in the pane on screen and focused, such as tmux or Neovim with OSC 52, puts the text on the phone's clipboard (`clipboard_written`, rules in `native/src/rex/PaneEvents.zig`). A copy in another pane, tab, session or remote changes nothing, not even a large copy of the focused pane that is still being read, and a large copy is written only when it was read to its end. Velo writes nothing while it is not in front, such as under another app or a system dialog. Android 13 and later show their own notice of the copy.
+**Programs may copy to this phone** is off by default. It applies to all connections and allows writes to the phone clipboard only. On, a program that copies in the pane on screen and focused, such as tmux or Neovim with OSC 52, puts the text on the phone's clipboard (`clipboard_written`, rules in `native/src/rex/PaneEvents.zig`). A copy in another pane, tab, session or remote changes nothing, not even a large copy of the focused pane that is still being read, and a large copy is written only when it was read to its end. Velo writes nothing while it is not in front, such as under another app or a system dialog. Android 13 and later show their own notice of the copy.
 
-The group comes after **Saved**. Each saved remote has its own **Links and questions from Rex** switch in its Details › Automation. Velo 2.47 to 2.49 showed this group under Terminal (#1081); search still finds it by that place.
+**Programs may play sound on this phone** is off by default. It applies to all connections and is kept on this phone only. On, Velo holds one Rex Speaker stream open for the shown session while the workspace is on screen. On Linux, Rex Speaker is the remote's default output during that time, so a program there reaches this phone unless it picks another device. Velo asks **Play sound?** about each program, and only once sound arrives: a program that opens the speaker and plays silence is not asked about. A yes lasts while that program plays. **Cancel** holds for the session until the person starts the speaker by hand or turns the switch off and on.
+
+**Programs may use this phone's microphone** is off by default. It applies to all connections and is kept on this phone only. On, Velo holds one Rex Microphone stream open for the shown session while the workspace is on screen, and sends nothing on it until the person agrees. Velo asks **Send microphone?** about each program that records. A yes lasts while that program records. **Cancel** holds for the session until the person starts the microphone by hand or turns the switch off and on.
+
+While the speaker's or the microphone's switch is off, Velo opens no stream of that kind by itself and asks nothing about it. **Rex Blocks › Rex Audio** starts a stream by hand whatever the switches say (#1276, #1289).
+
+These switches come after **Saved**. Each saved remote has its own **Links and questions from Rex** switch in its Details › Automation. Velo 2.47 to 2.49 showed the clipboard switch under Terminal (#1081); search still finds that switch by that place.
 
 ## General
 
@@ -415,7 +421,7 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 | Pane alert state | `paneSubscriptions`, `activityRoutes` |
 | Remote Hosts › This device › Tailscale | `tailnet`, `tailnetSendLogs`, `tailnetName`, `deviceIcon`, `tailnetRan`, `tailnetControlUrl`, `tailnetControlLocked` (initially inherited from `tailnetRan`), `tailnetMagicDnsSuffix`, `tailnetJoined` |
 | Remote Hosts › Saved | `remotes`, `active`, `openLinks:<id>`, `tabStarts:<id>`, `sshRoute:<login>` |
-| Remote Hosts › Permissions | `programCopy` |
+| Remote Hosts › Permissions | `programCopy`, `offerSpeaker`, `offerMicrophone` |
 | Connection and activity state | `pairingRemoteId`, `token:<host>`, `session:<host>`, `activityRead:<host>`, `manualUnread:<host>`, `mutedTabs:<host>` |
 | Debug only | `debugFencePrefix` |
 
@@ -431,12 +437,12 @@ These are Android `SharedPreferences` names, not search tags or core setting nam
 
 ## Settings migration table (#1068)
 
-The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 84 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
+The first column records the former paths at `91ef9b10`, checked again at `0ae1b91f`. The second column gives the current locations. [SettingsCatalog](../app/src/main/java/io/github/yhzion/velo/ui/SettingsSearch.kt) and [SettingsSearchReachTest.expected](../app/src/test/java/io/github/yhzion/velo/ui/SettingsSearchReachTest.kt) agree on 86 direct entries and 14 generated alerts. Four program kinds contribute three entries each. Terminal notifications uses its notification switch as the title result, so it contributes two.
 
 - **Baseline (93)** includes Appearance 19, Workspace 8, Keyboard 20, Notifications 20, Remotes 18 and About 8.
-- **Current catalog (98)** includes Interface 16, Terminal 14, Keyboard 21, Notifications 20, Remote Hosts 18 and General 9.
+- **Current catalog (100)** includes Interface 16, Terminal 14, Keyboard 21, Notifications 20, Remote Hosts 20 and General 9.
 - **Additions since baseline.** No catalog entries were added through `0ae1b91f`. Color scheme adds one Interface entry. Tint with theme adds one Interface entry (#1115). The overview's Show New Tab card and Show New Session chip add two Interface entries (#1126). Terminal palette adds one Terminal entry. Highlight color and Custom color have been retired. The sign-in callback wording and temporary sign-in forward label changed within existing remote controls. `SettingsNavigationEntries` adds two separate results, Customize tabs and Customize panes. Both open the page at its top. Neither adds a preference.
-  Tab Full Screen adds one Interface entry and one Keyboard entry (#1203).
+  Tab Full Screen adds one Interface entry and one Keyboard entry (#1203). The switches for a program's sound and for the microphone add two Remote Hosts entries (#1289).
 
 Each line in the third column pairs a search title with its normal jump tag or a page top. Several titles share a destination. Paths include section headings. Only the [subpages](#page-routes-and-actions-outside-the-catalog) add a Back step. The [preference keys](#preference-keys) stay in their existing stores, with `velo` as the default. Terminal choices apply across this phone's connections.
 
@@ -483,6 +489,7 @@ Each line in the third column pairs a search title with its normal jump tag or a
 | Remotes › Saved | Remote Hosts › Saved | Proxy → `remote-details-advanced`<br>Add jump host → `remote-details-advanced`<br>Jump hosts → `remote-details-advanced` | Per SSH login, `sshRoute:<login>` | #1087 |
 | Remotes › Saved | Remote Hosts › Saved | Host key → `remote-details-host-key` | Per SSH host and port, `velo-ssh` key `ssh:hostkey:<hostPort>` | #1087 |
 | Remotes › Remote control | Remote Hosts › Permissions | Programs may copy to this phone → `remotes-program-copy` | All remotes, `programCopy` (off by default, writes only) | #1081, #1150 |
+| New | Remote Hosts › Permissions | Programs may play sound on this phone → `remotes-program-sound`<br>Programs may use this phone's microphone → `remotes-program-microphone` | All remotes, `offerSpeaker`, `offerMicrophone` (both off by default, phone only) | #1289 |
 | About | General › App version › Updates | Updates → `Updates` top<br>Check for updates automatically → `updates-auto-check`<br>Notify me about updates → `updates-notify`<br>Channel → `updates-channel` | Phone, `app_updates` keys `automatic`, `enabled`, `channel` and release state | #1086 |
 | About | General › About | Open source licenses → `Licenses` top<br>Source code on GitHub → `about-source`<br>Copy version info → `about-copy-version`<br>Copy debug info → `about-copy-debug` | Bundled notices, browser and redacted reports, no preference | #1086 |
 
@@ -514,7 +521,7 @@ Each line in the third column pairs a search title with its normal jump tag or a
 - **Toolbar.** Rail position and Switch action appear directly under Toolbar. Customize tabs contains the two icon menus, Row/Grid overview and last-tab policy. Undo Close also covers panes, so it belongs directly on Interface. General › This device holds the screen-on switch.
 - **Panes.** Customize panes holds only split balancing and the four minimized-window corners. Pane style changes Comfortable/Compact spacing. The theme supplies the input outline. Mac Pane material and Reflect highlighted edges have no Velo entry. Customize tabs and Customize panes are peer pages under Interface.
 - **Keyboard.** All 20 entries remain in their Android groups. The key bar and macros stay together, and Key sounds stays under Key feel & sounds. Mac Shortcuts and Developer contribute no entries.
-- **Permissions.** Remote Hosts › Permissions, after Saved, contains the global program-to-phone clipboard write switch and its explanation. The switch grants no clipboard read access. Links and questions from Rex stays per remote. M1 placed it under Terminal (#1081); #1150 returned it so that Terminal keeps the shared group spacing within its page budget.
+- **Permissions.** Remote Hosts › Permissions, after Saved, contains the global switches for what programs may do with this phone, each with its explanation: write to its clipboard, play sound on it and use its microphone (#1289). The clipboard switch grants no clipboard read access. Links and questions from Rex stays per remote. M1 placed the clipboard switch under Terminal (#1081); #1150 returned it so that Terminal keeps the shared group spacing within its page budget.
 
 | Conditional search title | When the normal row is unavailable |
 | --- | --- |

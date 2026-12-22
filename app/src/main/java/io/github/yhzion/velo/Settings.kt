@@ -206,6 +206,22 @@ class Settings internal constructor(
     var programCopy by mutableStateOf(prefs.getBoolean("programCopy", false))
         private set
     fun saveProgramCopy(on: Boolean) { programCopy = on; prefs.edit().putBoolean("programCopy", on).apply() }
+    /**
+     * Programs on a remote may play sound on this phone: while Velo is on screen the phone is the remote's Rex
+     * Speaker, and Velo asks before it plays (Settings → Remote Hosts → Permissions, #1289). Off until the person
+     * turns it on. The phone alone decides it, so no core hears it.
+     */
+    var offerSpeaker by mutableStateOf(prefs.getBoolean("offerSpeaker", false))
+        private set
+    fun saveOfferSpeaker(on: Boolean) { offerSpeaker = on; prefs.edit().putBoolean("offerSpeaker", on).apply() }
+    /**
+     * Programs on a remote may use this phone's microphone: while Velo is on screen the phone is the remote's Rex
+     * Microphone, and Velo asks before it sends what the microphone hears (Settings → Remote Hosts → Permissions,
+     * #1289). Off until the person turns it on. The phone alone decides it, so no core hears it.
+     */
+    var offerMicrophone by mutableStateOf(prefs.getBoolean("offerMicrophone", false))
+        private set
+    fun saveOfferMicrophone(on: Boolean) { offerMicrophone = on; prefs.edit().putBoolean("offerMicrophone", on).apply() }
     fun saveBackgroundAsked() { backgroundAsked = true; prefs.edit().putBoolean("backgroundAsked", true).apply() }
 
     fun saveActivitySounds(on: Boolean) { activitySounds = on; prefs.edit().putBoolean("activitySounds", on).apply() }

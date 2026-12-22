@@ -116,6 +116,8 @@ class SettingsLargeTypeTest {
         assertComplete("saved-remote-address-studio-mac")
         assertComplete("saved-remote-address-build-server")
         assertComplete("remotes-program-copy-caption")
+        assertComplete("remotes-program-sound-caption")
+        assertComplete("remotes-program-microphone-caption")
         assertComplete("remotes-program-copy-note")
     }
 

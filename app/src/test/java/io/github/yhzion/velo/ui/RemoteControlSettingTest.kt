@@ -51,9 +51,10 @@ import org.robolectric.annotation.GraphicsMode
  * person turns it on in the remote's details, kept on this phone by the remote's id, and this remote's core alone
  * hears each change (`setting{remoteControl}`). The toggle happens in the details of a remote that is not the one
  * drawn, and a connection that starts later hears the saved value of its own remote alone, on or off: another saved
- * remote whose switch is off hears nothing of it, not even when this remote's is turned on. The Programs may copy
- * switch of the same Settings card (#650) is tested beside it:
- * [programsMayCopyIsOffUntilThePersonTurnsItOnAndEveryCoreHearsIt].
+ * remote whose switch is off hears nothing of it, not even when this remote's is turned on. The three switches for
+ * every remote on the Settings page are tested beside it: Programs may copy (#650), which every core hears
+ * ([programsMayCopyIsOffUntilThePersonTurnsItOnAndEveryCoreHearsIt]), and sound and the microphone (#1289), which
+ * stay on this phone ([soundAndTheMicrophoneAreOffUntilThePersonTurnsEachOnAndNoCoreHearsIt]).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -186,25 +187,7 @@ class RemoteControlSettingTest {
             Settings(context.getSharedPreferences("fidelity-settings", Context.MODE_PRIVATE)).saveProgramCopy(true)
         }
         val pushed = mutableListOf<Pair<String, Any>>()
-        lateinit var fake: FakeSettingsHost
-        compose.setContent {
-            val context = LocalContext.current
-            val host = remember {
-                fake = FakeSettingsHost(context)
-                object : SettingsHost by fake {
-                    override fun pushSetting(key: String, value: Any) { pushed += key to value }
-                }
-            }
-            val layer = remember { OverlayLayer() }
-            CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
-                VeloTheme(UiSize.Medium) {
-                    OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
-                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Remotes))
-                    }
-                }
-            }
-        }
-        compose.waitForIdle()
+        val fake = showRemoteHosts(pushed)
         assertTrue(pushed.isEmpty())
         compose.onNodeWithTag("remotes-program-copy-note").performScrollTo().assertTextEquals(REMOTE_PROGRAM_COPY_NOTE)
         assertEquals(savedOn, fake.settings.programCopy)
@@ -233,6 +216,65 @@ class RemoteControlSettingTest {
         assertFalse(fake.settings.programCopy)
         assertFalse(Settings(fake.context.getSharedPreferences("fidelity-settings", android.content.Context.MODE_PRIVATE)).programCopy)
         assertEquals(listOf<Pair<String, Any>>("programCopy" to true, "programCopy" to false), pushed)
+    }
+
+    @Test fun soundAndTheMicrophoneAreOffUntilThePersonTurnsEachOnAndNoCoreHearsIt() {
+        val pushed = mutableListOf<Pair<String, Any>>()
+        val fake = showRemoteHosts(pushed)
+        val sound = "remotes-program-sound"
+        val microphone = "remotes-program-microphone"
+        compose.onNodeWithTag("$sound-caption", useUnmergedTree = true).assertTextEquals(REMOTE_PROGRAM_SOUND_LINE)
+        compose.onNodeWithTag("$microphone-caption", useUnmergedTree = true).assertTextEquals(REMOTE_PROGRAM_MICROPHONE_LINE)
+
+        // The rows, the settings the app reads and what the next start reads back all say the same.
+        fun assertSaved(step: String, speakerOn: Boolean, microphoneOn: Boolean) {
+            for ((tag, on) in listOf(sound to speakerOn, microphone to microphoneOn)) {
+                val row = compose.onNodeWithTag("$tag-row")
+                if (on) row.assertIsOn() else row.assertIsOff()
+            }
+            val restarted = Settings(fake.context.getSharedPreferences("fidelity-settings", Context.MODE_PRIVATE))
+            for (settings in listOf(fake.settings, restarted)) {
+                assertEquals(step, speakerOn to microphoneOn, settings.offerSpeaker to settings.offerMicrophone)
+            }
+        }
+        fun tap(tag: String) {
+            compose.onNodeWithTag("$tag-row").performScrollTo().performClick()
+            compose.waitForIdle()
+        }
+        assertSaved("a fresh install", speakerOn = false, microphoneOn = false)
+        tap(sound)
+        assertSaved("sound on", speakerOn = true, microphoneOn = false)
+        tap(microphone)
+        assertSaved("both on", speakerOn = true, microphoneOn = true)
+        tap(sound)
+        assertSaved("sound off again", speakerOn = false, microphoneOn = true)
+        tap(microphone)
+        assertSaved("both off again", speakerOn = false, microphoneOn = false)
+        assertTrue("$pushed", pushed.isEmpty())
+    }
+
+    /** Settings open at Remote Hosts, over the fake host it returns; what the page sends every core is added to [pushed]. */
+    private fun showRemoteHosts(pushed: MutableList<Pair<String, Any>>): FakeSettingsHost {
+        lateinit var fake: FakeSettingsHost
+        compose.setContent {
+            val context = LocalContext.current
+            val host = remember {
+                fake = FakeSettingsHost(context)
+                object : SettingsHost by fake {
+                    override fun pushSetting(key: String, value: Any) { pushed += key to value }
+                }
+            }
+            val layer = remember { OverlayLayer() }
+            CompositionLocalProvider(LocalRemoteIconRules provides FakeRemoteIconRules.Plain) {
+                VeloTheme(UiSize.Medium) {
+                    OverlayLayerBox(layer, Modifier.fillMaxSize().background(Color.Black)) {
+                        SettingsPanel(host, onClose = {}, start = SettingsRoute(SettingsCategory.Remotes))
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        return fake
     }
 
     /**
