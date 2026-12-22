@@ -744,7 +744,7 @@ internal class RexAudioRun internal constructor(
     /**
      * When sound last arrived for this stream: sound begins the automatic speaker's request, the speaker stays open a
      * moment after it, until the remote agrees, and a long time without any ends the request. Zero while none arrived
-     * yet, and after the phone's device failed.
+     * yet.
      */
     private val lastDataAt = AtomicLong()
 
@@ -864,8 +864,9 @@ internal class RexAudioRun internal constructor(
         val asking = automatic && status.ready &&
             (if (capture) status.active else heard(now) || requesting && status.active && !silentForLong(now))
         requesting = asking
-        // A device failure pauses the speaker's sound reads, so the grant waits while it is tried again.
-        if (automatic && !asking && (!capture || !autoForce) && deviceFailure == null) autoAllowed = false
+        // A device failure pauses the speaker's sound reads, so the grant waits while it is tried again, but no longer
+        // than for any other silence: by then the sound may be another program's.
+        if (automatic && !asking && (!capture || !autoForce) && (deviceFailure == null || silentForLong(now))) autoAllowed = false
     }
 
     /**
@@ -910,8 +911,6 @@ internal class RexAudioRun internal constructor(
     private fun deviceStopped(reason: String) {
         if (automatic) {
             closeDevice()
-            // No sound is read until the device is tried again, so the time since the last one says nothing of the program.
-            lastDataAt.set(0L)
             deviceFailure = reason
             deviceFailedAt = SystemClock.uptimeMillis()
         } else stopInternal(reason, failed = true)

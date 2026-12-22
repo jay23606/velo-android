@@ -1197,6 +1197,37 @@ class RexAudioAutoTest {
     }
 
     @Test
+    fun aSpeakerThatFailedForLongAsksAgainBeforeItPlays() {
+        // A program holds the remote's speaker open all the while, so the failed device is not tried again.
+        var active = true
+        ShadowVeloCore.rexStatus = { """{"ready":true,"active":$active}""" }
+        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(3); 3840 }
+        sync()
+        pass(150)
+        sync()
+        confirm(asked.single())
+        pass(150)
+        phone.speakers.single().fail("Another app is using audio.")
+        shadowOf(Looper.getMainLooper()).idle()
+        pass(5_000)
+        assertEquals("Another app is using audio.", runs.speaker.deviceFailure)
+        assertTrue(runs.speaker.autoAllowed)
+
+        // Ten seconds after the last sound the yes is over, though the failure still stands.
+        pass(6_000)
+        assertEquals("Another app is using audio.", runs.speaker.deviceFailure)
+        assertFalse(runs.speaker.autoAllowed)
+
+        // The remote's speaker is let go, and the sound that comes then is asked about before the phone plays it.
+        active = false
+        pass(300)
+        assertNull(runs.speaker.deviceFailure)
+        assertEquals(1, phone.speakers.size)
+        sync()
+        assertEquals(2, asked.size)
+    }
+
+    @Test
     fun aNewRunAsksAgainAndThePhonesPermissionIsNeeded() {
         microphoneListens()
         sync()

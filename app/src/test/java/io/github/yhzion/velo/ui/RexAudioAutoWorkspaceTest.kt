@@ -202,13 +202,10 @@ class RexAudioAutoWorkspaceTest {
     /** How many streams of [device], "speaker" or "microphone", this phone opened. */
     private fun starts(device: String) = ShadowVeloCore.rexRuns.count { it.third.contains("\"action\":\"$device\"") }
 
-    /** When the main thread is woken next: zero with no timer left. */
-    private fun nextWake(): Duration = shadowOf(Looper.getMainLooper()).nextScheduledTaskTime
-
-    /** Whether the audio service's own timer waits to run. Velo has other timers while it is on screen, such as the key sounds'. */
+    /** Whether a timer of the audio service or of one of its streams waits to run. Velo has other timers too, such as the key sounds'. */
     private fun audioTimerWaits(): Boolean {
         var waits = false
-        Looper.getMainLooper().dump({ line -> if ("rexAudioTick" in line) waits = true }, "")
+        Looper.getMainLooper().dump({ line -> if ("rexAudioTick" in line || "RexAudioRun" in line) waits = true }, "")
         return waits
     }
 
@@ -383,7 +380,7 @@ class RexAudioAutoWorkspaceTest {
             pass(2_000)
             assertEquals(streams, ShadowVeloCore.rexRuns.size)
             // The service's own timer rests as well: nothing of it is left waiting to wake the main thread.
-            assertEquals(Duration.ZERO, nextWake())
+            assertFalse(audioTimerWaits())
 
             // Velo comes back: the streams open again, and the question with them.
             app.resumedActivities = 1
