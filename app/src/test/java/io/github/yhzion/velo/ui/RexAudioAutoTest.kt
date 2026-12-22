@@ -292,6 +292,53 @@ class RexAudioAutoTest {
     }
 
     @Test
+    fun theMicrophoneGrantEndsWhenTheProgramStopsEvenBeforeTheWorkspaceLooks() {
+        sync()
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        sync()
+        confirm(asked.single())
+        pass(300)
+        assertEquals(listOf(1), phone.microphones.map { it.started })
+        assertTrue(runs.microphone.autoAllowed)
+
+        // The program stops recording: the stream's own look ends the grant, with no workspace step in between.
+        runs.microphone.status = RexStatus(ready = true, active = false)
+        pass(400)
+        assertFalse(runs.microphone.requesting)
+        assertFalse(runs.microphone.autoAllowed)
+        assertFalse(runs.microphone.sending)
+        assertEquals(listOf(1), phone.microphones.map { it.closed })
+
+        // It records again with no workspace step: the phone stays closed and nothing is asked yet.
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        pass(400)
+        assertTrue(runs.microphone.requesting)
+        assertFalse(runs.microphone.autoAllowed)
+        assertEquals(1, phone.microphones.size)
+
+        // The workspace looks: the person is asked about the new program.
+        sync()
+        assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun aMicrophoneDeclineHoldsForTheProgramThatWasDeclinedOnly() {
+        sync()
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        sync()
+        dismiss(asked.single())
+        assertEquals(1, asked.size)
+
+        // The program stops recording and starts again with no workspace step: the earlier no does not hold for it.
+        runs.microphone.status = RexStatus(ready = true, active = false)
+        pass(300)
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        pass(300)
+        sync()
+        assertEquals(2, asked.size)
+    }
+
+    @Test
     fun noMicrophoneAudioMovesBeforeThePersonAnswers() {
         microphoneListens()
         sync()
@@ -554,6 +601,59 @@ class RexAudioAutoTest {
         pass(150)
         assertEquals(2, phone.speakers.size)
         assertEquals(1, phone.speakers.last().started)
+    }
+
+    @Test
+    fun theSpeakerGrantEndsWhenTheProgramStopsEvenBeforeTheWorkspaceLooks() {
+        ShadowVeloCore.rexStatus = { """{"ready":true}""" }
+        var arriving = true
+        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(if (arriving) 3 else 0); 3840 }
+        sync()
+        pass(150)
+        sync()
+        confirm(asked.single())
+        pass(200)
+        val speaker = phone.speakers.single()
+
+        // The program stops playing: with no workspace step the stream ends its grant and closes the speaker.
+        arriving = false
+        pass(800)
+        assertEquals(1, speaker.closed)
+        assertFalse(runs.speaker.autoAllowed)
+        assertFalse(runs.speaker.requesting)
+
+        // Sound comes back with no workspace step: the phone stays silent and nothing is asked yet.
+        arriving = true
+        pass(300)
+        assertTrue(runs.speaker.requesting)
+        assertFalse(runs.speaker.autoAllowed)
+        assertEquals(1, phone.speakers.size)
+
+        // The workspace looks: the person is asked about the new sound.
+        sync()
+        assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun aSpeakerDeclineHoldsForTheProgramThatWasDeclinedOnly() {
+        ShadowVeloCore.rexStatus = { """{"ready":true}""" }
+        var arriving = true
+        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(if (arriving) 3 else 0); 3840 }
+        sync()
+        pass(150)
+        sync()
+        dismiss(asked.single())
+        assertEquals(1, asked.size)
+
+        // The sound stops and comes back with no workspace step: the earlier no does not hold for the new program.
+        arriving = false
+        pass(800)
+        arriving = true
+        pass(300)
+        assertTrue(runs.speaker.requesting)
+        sync()
+        assertEquals(2, asked.size)
+        assertTrue(phone.speakers.isEmpty())
     }
 
     @Test

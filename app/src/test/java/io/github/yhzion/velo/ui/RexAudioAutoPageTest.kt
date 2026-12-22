@@ -193,20 +193,23 @@ class RexAudioAutoPageTest {
     }
 
     @Test
-    fun theRowFollowsTheAllowanceOfAWaitingMicrophone() {
+    fun theRowFollowsTheAllowanceWhileAProgramRecords() {
         runs = RexAudioRuns(conn, context, Phone())
+        ShadowVeloCore.rexStatus = { token ->
+            if (token == runs.microphone.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
+        }
         sync()
         pass(150)
         showPage(AndroidPermission { true })
         compose.onNodeWithText("Send microphone").assertExists()
 
-        // The person's answer lets the waiting stream send. Nothing else about the stream changes: the row follows.
+        // The person's answer lets the stream send while the program records. Nothing else changes: the row follows.
         runs.microphone.autoAllowed = true
         compose.waitForIdle()
 
         compose.onNodeWithText("Send microphone").assertDoesNotExist()
         compose.onNodeWithText("Stop microphone").assertExists()
-        compose.onNodeWithText("Sending · Waiting for a remote program").assertExists()
+        compose.onNodeWithText("Sending · A remote program is listening").assertExists()
     }
 
     @Test
@@ -242,10 +245,13 @@ class RexAudioAutoPageTest {
     @Test
     fun stoppingTheMicrophoneFromThePageEndsItAndOffersToStart() {
         runs = RexAudioRuns(conn, context, Phone())
+        ShadowVeloCore.rexStatus = { token ->
+            if (token == runs.microphone.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
+        }
         sync()
         pass(150)
         showPage(AndroidPermission { true })
-        runs.microphone.autoAllowed = true
+        runs.auto.allowMicrophone()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Stop microphone").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
@@ -257,6 +263,29 @@ class RexAudioAutoPageTest {
         }
         compose.onNodeWithText("Start microphone").assertIsEnabled()
         compose.onNodeWithText("Stop microphone").assertDoesNotExist()
+    }
+
+    @Test
+    fun theSpeakerRowSaysWhenAProgramPlaysAndWhetherThePersonAllowedIt() {
+        runs = RexAudioRuns(conn, context, Phone())
+        ShadowVeloCore.rexStatus = { token ->
+            if (token == runs.speaker.token) """{"ready":true,"active":true}""" else """{"ready":true}"""
+        }
+        sync()
+        pass(150)
+        showPage(AndroidPermission { true })
+        compose.waitForIdle()
+
+        // The remote says a program is playing: the page says so before the person answered.
+        compose.onNodeWithText("A remote program is playing sound").assertExists()
+        compose.onNodeWithText("Playing remote audio").assertDoesNotExist()
+
+        // The person allows it: the row follows the stream the service allowed.
+        runs.speaker.autoAllowed = true
+        pass(150)
+        compose.waitForIdle()
+        compose.onNodeWithText("Playing remote audio").assertExists()
+        compose.onNodeWithText("A remote program is playing sound").assertDoesNotExist()
     }
 
     @Test
