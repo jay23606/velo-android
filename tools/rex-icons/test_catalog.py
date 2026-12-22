@@ -23,7 +23,7 @@ from catalog import (
     normalize,
     receipt,
 )
-from codegen import kotlin, zig
+from codegen import kotlin, literal, optical_fit, shape, zig
 from credits import credits, verify_credits
 from extract.snapshot import read_json
 from generate import build, validate_sources
@@ -200,17 +200,40 @@ class TestPlacement(unittest.TestCase):
         )
 
     def test_full_painted_area_without_padding(self):
-        def ok(k, size, density, role="primary"):
+        def ok(k, size, density):
             return fits(k, self.shapes[k], size, density)
 
-        for role in ("primary", "monoOnDark", "monoOnLight"):
-            self.assertFalse(ok("nix", 15, 2.625, role))
-            self.assertTrue(ok("nix", 15, 2.75, role))
+        self.assertFalse(ok("nix", 15, 2.625))
+        self.assertTrue(ok("nix", 15, 2.75))
         self.assertFalse(ok("tailscale", 15, 3.5))
         self.assertTrue(ok("tailscale", 15, 4))
         self.assertFalse(ok("opencode", 15, 4))
         self.assertTrue(ok("opencode", 20, 1))
         self.assertFalse(ok("snowflake", 20, 1))
+
+    def test_generator_refuses_declarations_removed_from_the_app(self):
+        with self.assertRaisesRegex(ValueError, "TileOrientation.Vertical"):
+            literal("orientation", "vertical")
+        with self.assertRaisesRegex(ValueError, "TileSwap.Motion"):
+            literal("swapAnimation", "motion")
+        self.assertEqual("TileOrientation.Horizontal", literal("orientation", "horizontal"))
+        self.assertEqual("TileSwap.Fade", literal("swapAnimation", "fade"))
+        with self.assertRaisesRegex(ValueError, "Velo and SimpleIcons"):
+            shape("sample", dict(review="verified", source="simple-icons:sample"), {"primary": "ic_sample"})
+        with self.assertRaisesRegex(ValueError, "Velo and SimpleIcons"):
+            shape("sample", dict(review="verified", source="velo:ic_mark_amp"), {})
+        self.assertEqual(
+            "ProgramIconShape.Drawn(R.drawable.ic_drawn_sample)",
+            shape("sample", dict(review="verified", source="drawn:ic_drawn_sample"), {}),
+        )
+        with self.assertRaisesRegex(ValueError, "CardEllipse"):
+            optical_fit(
+                "sample",
+                dict(review="verified", fit=dict(
+                    sizes=[14, 20],
+                    card=dict(stops=[[0, "#ffffff"], [1, "#000000"]], ellipse=[0.5, 0.5, 1, 1]),
+                )),
+            )
 
     def test_credits_come_from_the_matching_record(self):
         row = self.shapes["git"]

@@ -4,14 +4,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-/** CSS angles and ellipse radii of the individually fitted cards on the design sheets. */
+/** CSS angles of the individually fitted cards on the design sheets. */
 internal fun IconPlate.brush(size: Size): Brush {
     val gradient = paint ?: return SolidColor(background)
     val stops = gradient.stops.map { it.location.toFloat() to iconColor(it.colorHex, it.isDisplayP3) }
