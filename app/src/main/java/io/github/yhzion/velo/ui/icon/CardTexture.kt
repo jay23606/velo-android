@@ -1,7 +1,10 @@
 package io.github.yhzion.velo.ui.icon
 
 import android.graphics.BlurMaskFilter
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.util.LruCache
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -13,6 +16,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
@@ -197,6 +201,16 @@ private fun DrawScope.highlight(c: TabTileConfiguration, radius: Float, unit: Fl
         if (size.width > 2 * x) drawRect(fade, Offset(x, dy), Size(size.width - 2 * x, min(band, h - i)),
             alpha = (1 - (i + center * band) / h).coerceAtLeast(0f), blendMode = c.highlightBlendMode.blend())
     }
+}
+
+/** The design sheets' individually fitted radial cards, kept here for the fidelity painter. */
+private fun ellipseGradient(center: Offset, rx: Float, ry: Float, stops: Array<Pair<Float, Color>>): Brush {
+    val x = center.x
+    val y = center.y
+    val shader = RadialGradient(x, y, rx, IntArray(stops.size) { stops[it].second.toArgb() },
+        FloatArray(stops.size) { stops[it].first }, Shader.TileMode.CLAMP)
+    shader.setLocalMatrix(Matrix().apply { setScale(1f, ry / rx, x, y) })
+    return ShaderBrush(shader)
 }
 
 /** Two smoothstep ramps meet at 58% with no white or black contribution. */

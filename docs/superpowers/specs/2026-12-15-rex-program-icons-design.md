@@ -338,10 +338,10 @@ for each optional, and the schema's field names. Convert to drawing units and `C
 | --- | --- | --- |
 | `BlockIconDefinition` | `ProgramIconDefinition.kt` | All 13 fields plus `shape: ProgramIconShape` joined by ID. Keep unavailable definitions, including the shell kinds. |
 | `BlockIconGradient`, `BlockIconGradientStop`, `BlockIconMeshPoint` | `IconGradient`, `IconGradientStop`, `IconMeshPoint` and `IconGradientStyle` in `IconGradient.kt` | Preserve coordinates, stop order, flags, opacity where supplied and the primary stop. |
-| Shape map | `ProgramIconShape.kt` | `SimpleIcons` and `Upstream` carry a primary drawable ID, treatment, optional fixed colour, size limits and optional official variant IDs. `Velo` and `Drawn` use local drawables. `Placeholder` carries a monogram. |
+| Shape map | `ProgramIconShape.kt` | `Upstream` carries a primary drawable ID, treatment, optional fixed colour, size limits and optional official variant IDs. `Drawn` uses local drawables. `Placeholder` carries a monogram. |
 | `BlockGroupIconConfiguration` | `TabTileConfiguration.kt` | All 66 fields, nested appearance and reorder types, plus presentation settings and place-specific overrides. Apply the selected appearance over the common defaults, then the local overrides. |
 | Catalog lookup | `ProgramIconCatalog.kt` | Index definitions by `glyphID`, and index the separate asset-only entries without manufacturing a Rex definition. Lookups are independent of process detection. |
-| Resolved `BlockIconInfo` | `ProgramIconInfo.kt` | Instance ID, z-order, glyph ID, label, shape, placeholder flag, foreground and background, gradients, glyph backing, fill opacity, monochrome state, badge and progress. Use Velo resources in place of image overrides. The generated catalog is immutable for the lifetime of the app. |
+| Resolved `BlockIconInfo` | `ProgramIconInfo.kt` | Instance ID, glyph ID, label, shape, placeholder flag, foreground and background, gradients, glyph backing, fill opacity, monochrome state, badge and progress. Use Velo resources in place of image overrides. The generated catalog is immutable for the lifetime of the app. |
 
 A known kind awaiting a shape shows the first letter or digit in its title, uppercased with
 `Locale.ROOT`, on its own styled card. Fall back to the ID if needed. When Velo cannot identify

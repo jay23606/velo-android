@@ -2,8 +2,8 @@ package io.github.yhzion.velo.ui.icon
 
 import io.github.yhzion.velo.ui.theme.SurfaceColors
 
-enum class TileOrientation { Horizontal, Vertical }
-enum class TileSwap { Motion, Fade }
+enum class TileOrientation { Horizontal }
+enum class TileSwap { Fade }
 enum class TileAttention { None, Bounce, Ripple }
 enum class TileAttentionScope { Single, All }
 enum class TileGradientStyle { Linear, Radial }
@@ -27,7 +27,7 @@ enum class ShellIconTheme(val saved: String, val label: String) {
     }
 }
 
-enum class TabTilePlace { Sidebar, Activity, Overview, Caption, Wheel, Stash, Minimized, Gallery }
+enum class TabTilePlace { Sidebar, Activity, Overview, Caption, Wheel, Minimized, Gallery }
 
 data class TileReorderAnimation(
     val isEnabled: Boolean = true,

@@ -28,8 +28,7 @@ internal data class IconFit(
     }.toFloat()
 }
 
-internal data class CardPaint(val stops: List<IconGradientStop>, val angleDegrees: Double = 0.0, val ellipse: CardEllipse? = null)
-internal data class CardEllipse(val x: Double, val y: Double, val radiusX: Double, val radiusY: Double)
+internal data class CardPaint(val stops: List<IconGradientStop>, val angleDegrees: Double = 0.0)
 
 internal data class CardGeometry(
     val width: Float, val height: Float, val roundedRadius: Float, val radius: Float, val slot: Float,
@@ -117,7 +116,7 @@ internal fun ProgramIconInfo.plate(
     val ink = if (config.shellIconTheme == ShellIconTheme.Accent) theme.accent else theme.text
     // Fixed editions keep their tested local surface and all publisher colours. The rim
     // can follow the preference without entering the original artwork's drawing area.
-    return if (shape is ProgramIconShape.Drawn || shape is ProgramIconShape.Velo) {
+    return if (shape is ProgramIconShape.Drawn) {
         IconPlate(theme.surface, ink, null, false, fillOpacity = opacity, plainFill = true)
     } else plate.copy(rim = ink)
 }
@@ -191,10 +190,8 @@ internal fun ProgramIconInfo.place(
     fun local(id: Int) = mark(id, 1.0, plate.ink, true)
     val art = when (val source = shape) {
         is ProgramIconShape.Drawn -> return local(source.drawable)
-        is ProgramIconShape.Velo -> return local(source.drawable)
         is ProgramIconShape.Placeholder -> return letter(source.monogram)
         is ProgramIconShape.Upstream -> source.artwork
-        is ProgramIconShape.SimpleIcons -> source.artwork
     }
     if (dp * density < (fit?.detailPx ?: 0)) return letter()
     fun candidate(): Int? {

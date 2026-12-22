@@ -908,13 +908,12 @@ type sshConn struct {
 	done    chan struct{} // closed when the connection has ended
 	tg      *target       // whose lock guards riders
 	riders  int           // the logins under way and the connections that reach their own target through this one, a jump host of theirs (#887)
-	rides   []*sshConn    // the connections it rides on, each held by one of its riders while this one lives
 }
 
 // newSSHConn is the connection and what watches it: done is closed once it has ended, and the connections it rode on
 // are let go then (Pool.letGo).
 func (p *Pool) newSSHConn(client *ssh.Client, loginID int64, rides []*sshConn) *sshConn {
-	c := &sshConn{client: client, loginID: loginID, done: make(chan struct{}), rides: rides}
+	c := &sshConn{client: client, loginID: loginID, done: make(chan struct{})}
 	go func() {
 		client.Wait()
 		close(c.done)

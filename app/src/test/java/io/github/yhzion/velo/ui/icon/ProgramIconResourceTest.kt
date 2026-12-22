@@ -49,7 +49,6 @@ class ProgramIconResourceTest {
         for (key in catalog.glyphIDs) {
             when (val shape = catalog.resolve(key).shape) {
                 is ProgramIconShape.Drawn -> cases[shape.drawable] = 1.0
-                is ProgramIconShape.Velo -> cases[shape.drawable] = 1.0
                 else -> Unit
             }
         }

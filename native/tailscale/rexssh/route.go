@@ -191,9 +191,10 @@ func (p *Pool) under(ctx context.Context, tg *target, how approach, stream net.C
 // connection to keep.
 //
 // Who holds what. A rider is counted on a connection, never on a target: each hop's connection is ridden by the
-// chain while it goes through it, and by the next hop's connection or the target's after (sshConn.rides). When the
-// last rider of a connection lets go, it closes, unless it is its target's own connection (target.conn) and the
-// target is reached for its own sake (target.own); that one goes with the target when nothing keeps it (Pool.settle).
+// chain while it goes through it, and by the next hop's connection or the target's after (each connection holds
+// the hops it rode on until it ends: newSSHConn). When the last rider of a connection lets go, it closes, unless
+// it is its target's own connection (target.conn) and the target is reached for its own sake (target.own); that
+// one goes with the target when nothing keeps it (Pool.settle).
 // So the hops a chain went through are nobody's once what rode on them ended, unless another target rides on them
 // too, or the hop is a remote of its own. Of two logins to one hop, the hop's own remote's and a chain's, each
 // connection is held by what rides on it alone (Pool.runLogin).

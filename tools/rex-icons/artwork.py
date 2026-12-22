@@ -252,7 +252,7 @@ def check_bounds(key, role, root):
     left, top, right, bottom = im.getbbox()
     measured = (right - left, bottom - top)
     need(
-        all(abs(w - 2048 * v) <= 2.1 for w, v in zip(measured, visible(key, role))),
+        all(abs(w - 2048 * v) <= 2.1 for w, v in zip(measured, visible(key))),
         f"unreviewed painted bounds for {key}/{role}: {measured}",
     )
 

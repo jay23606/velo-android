@@ -67,12 +67,12 @@ def reviewed(key, row):
         need(key in BOUNDS and key in REVIEWED, f"measure the painted bounds for {key}")
 
 
-def visible(key, role):
+def visible(key):
     return BOUNDS.get(key, (1.0, 1.0))
 
 
-def fits(key, row, role, side, density):
-    width, height = (v * side for v in visible(key, role))
+def fits(key, row, side, density):
+    width, height = (v * side for v in visible(key))
     return all(
         actual >= row.get(limit, 0)
         for limit, actual in zip(LIMITS, (width, height, width * density, height * density))
@@ -103,6 +103,6 @@ def candidates(key, row, *, mono, dark, chromatic):
 def choose(key, row, *, mono, dark, chromatic, side, density, passes):
     """A missing or failed candidate means a monogram. Never relax a measured minimum."""
     for role in candidates(key, row, mono=mono, dark=dark, chromatic=chromatic):
-        if fits(key, row, role, side, density) and passes(role):
+        if fits(key, row, side, density) and passes(role):
             return role
     return None

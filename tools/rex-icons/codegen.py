@@ -56,6 +56,10 @@ ENUMS = {
     "innerBorderWidthMode": "TileBorderWidthMode",
     "treatment": "IconTreatment",
 }
+REMOVED_ENUMS = {
+    ("orientation", "vertical"): "TileOrientation.Vertical",
+    ("swapAnimation", "motion"): "TileSwap.Motion",
+}
 STRUCTS = {
     "backgroundGradient": "IconGradient",
     "foregroundGradient": "IconGradient",
@@ -99,6 +103,8 @@ def literal(key, value):
         )
     if key in STRUCTS:
         return constructor(STRUCTS[key], value)
+    if (key, value) in REMOVED_ENUMS:
+        need(False, f"{REMOVED_ENUMS[(key, value)]} was removed from the app: {key}={value!r}")
     cls = "IconBlendMode" if key.endswith("BlendMode") else ENUMS[key]
     return cls + "." + value[0].upper() + value[1:]
 
@@ -114,9 +120,10 @@ def shape(glyph, row, names):
         # A definition defaults to the title-based iconMonogram. Block has no definition.
         return 'ProgramIconShape.Placeholder("B")' if glyph == "placeholder" else None
     kind, name = row["source"].split(":", 1)
-    if kind in ("drawn", "velo"):
-        return f"ProgramIconShape.{kind.title()}(R.drawable.{name})"
-    typ = {"upstream": "Upstream", "simple-icons": "SimpleIcons"}[kind]
+    need(kind in ("drawn", "upstream"), f"ProgramIconShape has no shape for {kind!r} sources ({glyph}): Velo and SimpleIcons were removed")
+    if kind == "drawn":
+        return f"ProgramIconShape.Drawn(R.drawable.{name})"
+    typ = "Upstream"
     attrs = {k: row[k] for k in ("treatment", *LIMITS) if k in row}
     need("primary" in names, f"missing primary for {glyph}")
     art = constructor("ProgramIconArtwork", attrs, {k: f"R.drawable.{v}" for k, v in names.items()})
@@ -129,7 +136,7 @@ def geometry(art):
     for key, editions in art.items():
         for role, row in editions.items():
             width, height = row["size"]
-            x, y = visible(key, role)
+            x, y = visible(key)
             value = (float(width / height), x, y, row["neutral"])
             need(data.setdefault(row["drawable"], value) == value, f"ambiguous metrics for {key}")
     entries = "".join(
@@ -177,11 +184,8 @@ def optical_fit(key, row):
             f"IconGradientStop(0x{rgb[1:].upper()}, false, {float(pos)})"
             for pos, rgb in stops
         )
-        if "ellipse" in card:
-            ellipse = ", ".join(str(float(v)) for v in card["ellipse"])
-            shape = f"ellipse = CardEllipse({ellipse})"
-        else:
-            shape = f"angleDegrees = {float(card['angle'])}"
+        need("ellipse" not in card, f"CardEllipse was removed; the card of {key} needs an angle")
+        shape = f"angleDegrees = {float(card['angle'])}"
         args.append(f"card = CardPaint(listOf({colors}), {shape})")
     return "IconFit(" + ", ".join(args) + ")"
 

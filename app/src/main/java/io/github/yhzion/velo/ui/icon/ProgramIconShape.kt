@@ -27,9 +27,7 @@ data class ProgramIconArtwork(
 }
 
 sealed interface ProgramIconShape {
-    data class SimpleIcons(val artwork: ProgramIconArtwork) : ProgramIconShape
     data class Upstream(val artwork: ProgramIconArtwork) : ProgramIconShape
-    data class Velo(@DrawableRes val drawable: Int) : ProgramIconShape
     data class Drawn(@DrawableRes val drawable: Int) : ProgramIconShape
     data class Placeholder(val monogram: String) : ProgramIconShape
 }
