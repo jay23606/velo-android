@@ -94,14 +94,8 @@ internal class RexAudioRuns(
     val microphone = RexAudioRun(conn, context, capture = true, output = output)
     val speaker = RexAudioRun(conn, context, capture = false, output = output)
 
-    /**
-     * What serves the remote's Rex Microphone and Rex Speaker without the person opening Rex Blocks (#1276). The
-     * microphone's answer is kept with the saved remote, as its switch for links from Rex is (#557).
-     */
-    val auto = RexAudioAuto(this, remembered = { conn.rexAudioMicAllowed() }, remember = conn::saveRexAudioMicAllowed)
-
-    /** Whether the person's answer about the microphone stands for this remote. */
-    val answered get() = auto.answered
+    /** What serves the remote's Rex Microphone and Rex Speaker without the person opening Rex Blocks (#1276). */
+    val auto = RexAudioAuto(this)
 
     /** Ends both streams when Velo leaves its screen, its workspace or its link. */
     fun stopAll() {
@@ -109,25 +103,17 @@ internal class RexAudioRuns(
         speaker.stopInternal()
     }
 
-    /**
-     * Ends both streams on the person's word: each says "Stopped." unless the remote names another reason. An
-     * automatic microphone takes its answer with it, as its own Stop does, and so does a stop while no microphone
-     * stream is open; one started by hand from the page says nothing about that answer.
-     */
+    /** Ends both streams on the person's word: each says "Stopped." unless the remote names another reason. */
     fun stopAllByUser() {
-        auto.stoppedByUser(capture = true, forget = microphone.automatic || !microphone.running)
+        auto.stoppedByUser(capture = true)
         auto.stoppedByUser(capture = false)
         microphone.stopInternal()
         speaker.stopInternal()
     }
 
-    /**
-     * The person stopped the microphone. One the automatic service opened takes their answer with it, so the next
-     * program that records is asked again, and so does this stop while no microphone stream is open. One they
-     * started by hand from the page says nothing about that answer.
-     */
+    /** The person stopped the microphone: the automatic service leaves it alone until they look at another session. */
     internal fun stopMicrophoneByUser() {
-        auto.stoppedByUser(capture = true, forget = microphone.automatic || !microphone.running)
+        auto.stoppedByUser(capture = true)
         microphone.stopInternal()
     }
 
@@ -138,20 +124,17 @@ internal class RexAudioRuns(
 
     /**
      * The audio page is left. Its microphone by hand ends, and so does the sending the page asked of an automatic
-     * one; the person's answer for this remote stands, and with one standing the automatic microphone serves again.
+     * one.
      */
     internal fun pageLeft() {
         auto.pageLeft()
         if (microphone.running && (!microphone.automatic || microphone.autoForce)) microphone.stopInternal()
     }
 
-    /** The person answered the microphone's question with yes. */
-    internal fun allowAutoMicrophone() = auto.allowMicrophone()
-
     /** The person tapped "Send microphone" on the audio page. */
     internal fun sendMicrophoneFromPage() = auto.sendFromPage()
 
-    /** The audio page started a stream by hand: that choice replaces what the automatic service remembers. */
+    /** The audio page started a stream by hand: what stopped that flavor before is theirs to start at once. */
     internal fun manualStarted(capture: Boolean) = auto.manualStarted(capture)
 }
 
@@ -159,9 +142,9 @@ internal class RexAudioRuns(
 internal fun rexAudioLifetime(stop: () -> Unit) =
     LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) stop() }
 
-/** The command palette's rows for streams that work outside their page, for the microphone while the person's answer stands, and none while none does. */
+/** The command palette's rows for streams that work outside their page, and none while none does. */
 internal fun rexAudioCommands(runs: RexAudioRuns, enabled: Boolean): List<PaletteCommand> = listOfNotNull(
-    runs.microphone.takeIf { it.sending || it.autoForce || (!it.automatic && it.running) || runs.auto.answered }?.let {
+    runs.microphone.takeIf { it.sending || it.autoForce || (!it.automatic && it.running) }?.let {
         PaletteCommand("Stop Rex Microphone", enabled) { runs.stopMicrophoneByUser() }
     },
     runs.speaker.takeIf { it.running && (!it.automatic || it.sending || it.status.active) }?.let {
@@ -300,26 +283,23 @@ internal class RexAudioRetry {
  * Serves the remote's Rex Microphone and Rex Speaker without the person opening Rex Blocks (#1276).
  *
  * The remote's devices exist only while a stream of this phone is open, so this keeps one stream of
- * each flavor for the shown session. The phone's audio stays off until the remote says a program
- * uses a device: the speaker then plays at once, and the microphone asks before it sends what the
- * phone hears. The answer to that question is kept for the remote until the person stops an open
- * microphone by hand. "Send microphone" on the Rex Audio page is a word for one open stream and is
- * not kept. A stream that ends is opened again by [RexAudioRetry].
+ * each flavor for the shown session. The phone's microphone and speaker stay off until the person
+ * accepts, at the moment a program on the remote asks for one: the speaker asks before the phone
+ * plays sound, and the microphone asks before it sends what the phone hears. No answer is kept: a
+ * program that plays or records again is asked about again, and a stream that ends is opened again
+ * by [RexAudioRetry]. "Send microphone" on the Rex Audio page is a word for one open stream.
  */
 internal class RexAudioAuto(
     private val runs: RexAudioRuns,
-    private val remembered: () -> Boolean = { false },
-    private val remember: (Boolean) -> Unit = {},
     private val now: () -> Long = SystemClock::uptimeMillis,
 ) {
     /** The microphone question this service put on screen, while it waits for the person. */
     var asked: LinkQuestion? = null
         private set
 
-    /** Whether the person's answer for this remote stands: while no stream is open, the page offers to take it back. */
-    val answered: Boolean get() = micAllowed
-
-    private var micAllowed by mutableStateOf(remembered())
+    /** The speaker question this service put on screen, while it waits for the person. */
+    var askedSpeaker: LinkQuestion? = null
+        private set
 
     /**
      * The token of the stream the Rex Audio page said "Send microphone" for. It is cleared when that stream ends and
@@ -328,8 +308,17 @@ internal class RexAudioAuto(
      */
     private var pageFor = 0L
 
+    /** The person's yes to the request a program makes now: the microphone sends while that program records. */
+    private var micGranted = false
+    /** The person said no to the request a program makes now: it is not asked again until the program stops recording. */
+    private var micDeclined = false
+    /** Android's microphone permission was refused: the stopped microphone is left alone for this session. */
     private var micDenied = false
     private var pendingRecord = false
+    /** The person's yes to the sound a program plays now: the speaker plays while that program plays. */
+    private var speakerGranted = false
+    /** The person said no to the sound a program plays now: it is not asked again until the program stops playing. */
+    private var speakerDeclined = false
     private val speakerRetry = RexAudioRetry()
     private val micRetry = RexAudioRetry()
     /** How many ends of each stream this service has read: each end is read once, whatever its reason and whatever started or ended before it. */
@@ -342,20 +331,25 @@ internal class RexAudioAuto(
 
     /**
      * The person stopped a stream by hand: the service leaves that flavor alone until they look at another session
-     * or start it themselves. With [forget], the microphone's answer goes with it.
+     * or start it themselves.
      */
-    fun stoppedByUser(capture: Boolean, forget: Boolean = false) {
+    fun stoppedByUser(capture: Boolean) {
         if (capture) {
             micRetry.hold()
             pageFor = 0L
             pendingRecord = false
-            if (forget) takeBack()
-        } else speakerRetry.hold()
+            micGranted = false
+            micDeclined = false
+        } else {
+            speakerRetry.hold()
+            speakerGranted = false
+            speakerDeclined = false
+        }
     }
 
     /**
-     * A stream started from the audio page is the person's own: its choice replaces what was remembered, and the
-     * end of that stream is news.
+     * A stream started from the audio page is the person's own: the end of that stream is news, and what stopped it
+     * before is theirs to start at once.
      */
     fun manualStarted(capture: Boolean) {
         if (capture) {
@@ -367,19 +361,27 @@ internal class RexAudioAuto(
         }
     }
 
-    /** The person answered the microphone's question with yes: from now on, until they stop the microphone by hand. */
+    /** The person answered the microphone's question with yes: the phone sends while this program records. */
     fun allowMicrophone() {
-        micAllowed = true
-        remember(true)
+        micGranted = true
+        micDeclined = false
         micDenied = false
         micRetry.release()
         pendingRecord = false
         runs.microphone.autoAllowed = true
     }
 
+    /** The person answered the speaker's question with yes: the phone plays while this program plays. */
+    fun allowSpeaker() {
+        speakerGranted = true
+        speakerDeclined = false
+        speakerRetry.release()
+        runs.speaker.autoAllowed = true
+    }
+
     /**
      * The person tapped "Send microphone" on the audio page: the stream that is open sends at once. That word is
-     * for that stream alone and is not kept: only the question's answer is.
+     * for that stream alone.
      */
     fun sendFromPage() {
         pageFor = runs.microphone.token
@@ -397,8 +399,7 @@ internal class RexAudioAuto(
             allowMicrophone()
             return
         }
-        // The person's latest word is no: an older yes is not kept to send on later.
-        takeBack()
+        micGranted = false
         micDenied = true
         micRetry.hold()
         val said = "Microphone access denied. Nothing was sent."
@@ -407,21 +408,11 @@ internal class RexAudioAuto(
         notify?.invoke(said)
     }
 
-    /** A stored yes goes, so that nothing sends on a word the person has taken back since. */
-    private fun takeBack() {
-        micAllowed = false
-        remember(false)
-    }
-
-    /**
-     * The Rex Audio page is left: a microphone the page sent by hand ends too. With no answer standing, the
-     * automatic microphone stays stopped for this session, as after any hand start; with one standing it serves
-     * again, since that answer says it may.
-     */
+    /** The Rex Audio page is left: a microphone the page sent by hand ends too. */
     fun pageLeft() {
         pageFor = 0L
         val mic = runs.microphone
-        if (mic.running && (!mic.automatic || mic.autoForce) && !micAllowed) stoppedByUser(capture = true)
+        if (mic.running && (!mic.automatic || mic.autoForce)) stoppedByUser(capture = true)
     }
 
     /**
@@ -448,8 +439,9 @@ internal class RexAudioAuto(
     ) {
         notify = notice
         select(session)
-        // The person answered, or another question took the screen: nothing waits here any more.
+        // The person answered, or another question took the screen: it waits here no more.
         if (asked != null && question !== asked) asked = null
+        if (askedSpeaker != null && question !== askedSpeaker) askedSpeaker = null
         if (session == null || !shown) {
             runs.microphone.stopIfAuto()
             runs.speaker.stopIfAuto()
@@ -466,9 +458,8 @@ internal class RexAudioAuto(
             return
         }
         val time = now()
-        // An answer this phone cannot honor is no answer. Android's microphone permission may have been given for
-        // one time only or taken away since, and the question is where its request comes from: so it is asked again.
-        val micAnswered = micAllowed && canRecord
+        // The question on screen, and the one this step puts there: only one question is asked at a time.
+        var onScreen = question
 
         val speaker = runs.speaker
         if (speaker.running && speaker.automatic && speaker.autoSession != session) speaker.stopInternal()
@@ -476,7 +467,44 @@ internal class RexAudioAuto(
         speakerEnds = readEnd(speaker, speakerEnds) { code ->
             if (speakerRetry.ended(code, time)) notice(heldByAnother("Rex Speaker", remote, code))
         }
-        if (!speaker.running && speakerRetry.mayOpen(time)) speaker.startAuto(panel, allowed = false)
+        if (!speaker.running && speakerRetry.mayOpen(time)) speaker.startAuto(panel)
+        if (speaker.running && speaker.automatic) {
+            // A program on the remote is playing sound: the person is asked before the phone plays it, every time.
+            val playing = speaker.requesting
+            if (!playing) {
+                val was = askedSpeaker
+                withdrawSpeaker(question, ask)
+                if (was != null && question === was) onScreen = null
+                speakerGranted = false
+                speakerDeclined = false
+            }
+            speaker.autoAllowed = speakerGranted
+            if (playing && !speakerGranted && !speakerDeclined && askedSpeaker == null && canAsk && onScreen == null) {
+                lateinit var q: LinkQuestion
+                q = LinkQuestion(
+                    "Play sound?",
+                    "A program on $remote is playing sound.\n\nPlay it on this phone's speaker?",
+                    confirm = "Play sound",
+                    dismissed = {
+                        if (askedSpeaker === q) askedSpeaker = null
+                        speakerDeclined = true
+                        speakerGranted = false
+                        speaker.autoAllowed = false
+                    },
+                    open = {
+                        if (askedSpeaker === q) askedSpeaker = null
+                        allowSpeaker()
+                    },
+                )
+                askedSpeaker = q
+                onScreen = q
+                ask(q)
+            }
+        } else {
+            withdrawSpeaker(question, ask)
+            speakerGranted = false
+            speakerDeclined = false
+        }
 
         val mic = runs.microphone
         if (mic.running && mic.automatic && mic.autoSession != session) mic.stopInternal()
@@ -487,7 +515,16 @@ internal class RexAudioAuto(
             if (micRetry.ended(code, time)) notice(heldByAnother("Rex Microphone", remote, code))
         }
         if (mic.running && mic.automatic) {
-            val allowed = micAnswered || mic.token == pageFor
+            val recording = mic.requesting
+            if (!recording) {
+                // The program that recorded stopped: the next one is asked about again.
+                micGranted = false
+                micDeclined = false
+                pendingRecord = false
+            }
+            // An answer this phone cannot honor is no answer: Android's microphone permission may have been given for
+            // one time only or taken away since, and the question is where its request comes from: so it is asked again.
+            val allowed = (micGranted && canRecord) || mic.token == pageFor
             mic.autoAllowed = allowed
             val failed = mic.deviceFailure
             if (failed != null) {
@@ -498,27 +535,22 @@ internal class RexAudioAuto(
                     micRetry.hold()
                     mic.stopInternal(failed)
                     notice(failed)
-                    // Android's microphone permission is gone, as when it was given for one time only or taken away:
-                    // the person's latest word about the microphone is no, so a stored yes goes with it.
-                    if (!canRecord) takeBack()
+                    if (!canRecord) micGranted = false
                 }
             } else if (mic.status.ready && mic.status.active) {
-                if (allowed) {
-                    if (asked != null) withdraw(question, ask)
-                } else if (!micDenied && !pendingRecord && asked == null && canAsk && question == null) {
+                if (allowed) withdrawMic(question, ask)
+                else if (!micDenied && !micDeclined && !pendingRecord && asked == null && canAsk && onScreen == null) {
                     lateinit var q: LinkQuestion
                     q = LinkQuestion(
                         "Send microphone?",
-                        "A program on $remote is recording from Rex Microphone.\n\n" +
-                                "Send this phone's microphone to $remote while it records? You will not be asked again until you stop the microphone by hand.",
+                        "A program on $remote is recording from Rex Microphone.\n\nSend this phone's microphone to $remote while it records?",
                         confirm = "Send microphone",
                         dismissed = {
                             if (asked === q) asked = null
                             pendingRecord = false
-                            // The person's latest word is no: an older yes is not kept to send on later.
-                            takeBack()
-                            micDenied = true
-                            mic.stopInternal()
+                            micGranted = false
+                            micDeclined = true
+                            mic.autoAllowed = false
                         },
                         open = {
                             if (asked === q) asked = null
@@ -530,17 +562,18 @@ internal class RexAudioAuto(
                         },
                     )
                     asked = q
+                    onScreen = q
                     ask(q)
                 }
             } else {
                 lastMicDevice = null
-                withdraw(question, ask)
+                withdrawMic(question, ask)
             }
         } else {
             lastMicDevice = null
-            withdraw(question, ask)
+            withdrawMic(question, ask)
         }
-        if (!mic.running && !micDenied && micRetry.mayOpen(time)) mic.startAuto(panel, allowed = micAnswered)
+        if (!mic.running && !micDenied && micRetry.mayOpen(time)) mic.startAuto(panel)
     }
 
     /** Reads what ended a stream, once per end: the caller sets its next try from it. Returns how many ends were read. */
@@ -564,17 +597,32 @@ internal class RexAudioAuto(
         micRetry.sessionChanged()
         lastMicDevice = null
         pendingRecord = false
+        micGranted = false
+        micDeclined = false
+        speakerGranted = false
+        speakerDeclined = false
         runs.microphone.stopIfAuto()
         runs.speaker.stopIfAuto()
     }
 
-    private fun withdraw(question: LinkQuestion?, ask: (LinkQuestion?) -> Unit) {
+    private fun withdrawMic(question: LinkQuestion?, ask: (LinkQuestion?) -> Unit) {
         val q = asked ?: return
         asked = null
         if (question === q) ask(null)
     }
-}
 
+    private fun withdrawSpeaker(question: LinkQuestion?, ask: (LinkQuestion?) -> Unit) {
+        val q = askedSpeaker ?: return
+        askedSpeaker = null
+        if (question === q) ask(null)
+    }
+
+    /** Clears every question this service put on screen. */
+    private fun withdraw(question: LinkQuestion?, ask: (LinkQuestion?) -> Unit) {
+        withdrawMic(question, ask)
+        withdrawSpeaker(question, ask)
+    }
+}
 /**
  * One audio stream of [RexAudioRuns]: its token, what the remote last said of it, and the phone's
  * audio device while the remote says it is ready. It follows its run to the end, wherever the person
@@ -603,6 +651,14 @@ internal class RexAudioRun internal constructor(
     /** Whether the automatic microphone may send, and whether the page asked it to send before a program records. The page reads the first. */
     var autoAllowed by mutableStateOf(false)
     var autoForce by mutableStateOf(false)
+
+    /**
+     * Whether a program on the remote asks for this phone's device now: records from the microphone, or plays sound for
+     * the speaker (says it plays, or sound that arrived a moment ago).
+     */
+    val requesting: Boolean
+        get() = running && automatic && status.ready &&
+            (if (capture) status.active else status.active || lastDataAt.get() != 0L && SystemClock.uptimeMillis() - lastDataAt.get() < Quiet)
 
     /** The phone's audio device is open: the microphone sends or the speaker plays. */
     var sending by mutableStateOf(false)
@@ -646,7 +702,7 @@ internal class RexAudioRun internal constructor(
     /** Starts the stream on the session [panel] was opened on; only a live scope of that session's dialog may start one. */
     fun start(panel: RexPanel) = start(panel, automatic = false, allowed = false)
 
-    internal fun startAuto(panel: RexPanel, allowed: Boolean) = start(panel, automatic = true, allowed = allowed)
+    internal fun startAuto(panel: RexPanel) = start(panel, automatic = true, allowed = false)
 
     private fun start(panel: RexPanel, automatic: Boolean, allowed: Boolean) {
         if (running) return
@@ -710,13 +766,13 @@ internal class RexAudioRun internal constructor(
             !status.ready -> false
             !automatic -> true
             capture -> autoAllowed && (autoForce || status.active)
-            else -> sounding
+            else -> autoAllowed && sounding
         }
         if (want && device == null && deviceFailure == null && token == id) openDevice(id)
         else if (!want && device != null) {
             // What arrived for a program that stopped is not kept for the next one.
             closeDevice(drain = automatic && !capture)
-        }
+        } else if (!sounding && device == null) preRoll.clear()
         // A stream without its device is looked at often, so the remote's first sound is kept whole and a program
         // that starts recording is caught before it has long been listening to nothing.
         if (token == id) main.postDelayed(tick, if (!status.ready || (automatic && device == null)) QuickLook else Look)
@@ -731,8 +787,10 @@ internal class RexAudioRun internal constructor(
             val count = conn.rexPcm(token, look, capture = false)
             if (count <= 0) return
             if (sounds(look, count)) {
-                preRoll.add(look.copyOf(count))
                 lastDataAt.set(now)
+                // Sound is kept only for a speaker that may open at once: while the person is asked, what arrives is
+                // let go, so a late yes plays no old sound.
+                if (autoAllowed) preRoll.add(look.copyOf(count))
             }
         }
     }
@@ -874,7 +932,7 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, audio: RexAudioRun
             }
         )
         if (options.microphone) AudioControl(
-            mic, true, replaced, !asking, answerStands = audio.answered,
+            mic, true, replaced, !asking,
             start = {
                 if (!context.canRecord()) {
                     asking = true
@@ -910,49 +968,41 @@ internal fun AudioPanel(panel: RexPanel, options: RexCatalog, audio: RexAudioRun
 
 @Composable
 private fun AudioControl(
-    action: RexAudioRun, capture: Boolean, replaced: Boolean, canStart: Boolean, answerStands: Boolean = false,
+    action: RexAudioRun, capture: Boolean, replaced: Boolean, canStart: Boolean,
     start: () -> Unit, send: () -> Unit, stop: () -> Unit,
 ) {
     val name = if (capture) "microphone" else "speaker"
     val state = action.status
-    // An automatic microphone waits for the remote without sending. The page can send by hand, or stop it.
-    val awaiting = capture && action.running && action.automatic && state.ready && !action.sending && !action.autoForce
-    // One with the person's answer sends by itself when a program records: the page offers to stop that, not to send.
-    val answered = awaiting && action.autoAllowed
-    // With no stream open and the person's answer standing, the row offers to take that answer back.
-    val standing = capture && !action.running && answerStands
+    // An automatic microphone waits for the person's answer without sending. The page can send by hand, or stop it.
+    val awaiting = capture && action.running && action.automatic && state.ready && !action.sending && !action.autoForce && !action.autoAllowed
     // A stream whose scope was replaced has nothing more to say: the dialog's first note says it.
-    val note = if (standing) "The answer stands. After you switch session, the microphone sends when a program records."
-    else action.deviceFailure?.takeIf { !replaced } ?: action.message?.takeIf { !replaced } ?: when {
+    val note = action.deviceFailure?.takeIf { !replaced } ?: action.message?.takeIf { !replaced } ?: when {
         !action.running -> if (capture) "Phone microphone → Rex Microphone" else "Rex Speaker → phone audio output"
         !state.ready -> "Connecting to Rex $name…"
         action.held -> "Paused while another app plays sound"
-        answered -> "Sends when a program records · Waiting for a remote program"
         awaiting -> if (state.active) "A remote program is listening" else "Waiting for a remote program"
         capture -> if (state.active) "Sending · A remote program is listening" else "Sending · Waiting for a remote program"
+        action.requesting -> "A remote program is playing sound"
         else -> if (state.active) "Playing remote audio" else "Listening · Waiting for remote audio"
     }
     BlockNote(note)
     VeloButton(
         when {
-            awaiting && !answered -> "Send microphone"
+            awaiting -> "Send microphone"
             action.running -> "Stop $name"
-            standing -> "Stop microphone"
             else -> "Start $name"
         },
         {
             when {
-                awaiting && !answered -> send()
+                awaiting -> send()
                 action.running -> stop()
-                standing -> stop()
                 else -> start()
             }
         },
         Modifier.fillMaxWidth(),
-        // Stop stays on for a stream the watch has not cut yet, and for an answer that stands with no stream at all;
-        // Start needs the scope.
-        enabled = action.running || standing || (canStart && !replaced),
-        kind = if ((action.running || standing) && !(awaiting && !answered)) ButtonKind.Destructive else ButtonKind.Secondary
+        // Stop stays on for a stream the watch has not cut yet; Start needs the scope.
+        enabled = action.running || (canStart && !replaced),
+        kind = if (action.running && !awaiting) ButtonKind.Destructive else ButtonKind.Secondary
     )
 }
 

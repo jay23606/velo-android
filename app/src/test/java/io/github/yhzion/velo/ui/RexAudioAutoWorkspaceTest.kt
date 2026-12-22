@@ -132,6 +132,72 @@ class RexAudioAutoWorkspaceTest {
     }
 
     @Test
+    fun aProgramPlayingOnTheRemoteAsksForThisPhonesSpeakerInTheWorkspace() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val app = AppController(
+            context,
+            FakeRailRules(),
+            FakeRailTapJudges()::make,
+            FakeRailShake(),
+            FakeKeySoundCore(),
+            FakeGlobalTabRules()
+        )
+        try {
+            app.addRemote("one", "https://one.example.ts.net")
+            val remote = app.rows.single()
+            val conn = checkNotNull(app.connectionOf(remote))
+            app.activate(remote.url)
+            conn.publish(
+                UiState(
+                    status = "connected", server = "one", session = "s", window = "w", focused = "b",
+                    sessions = listOf(SessionInfo("s", "build")),
+                    windows = listOf(WindowInfo("w", layout = LayoutNode(block = "b"))),
+                    blocks = mapOf("b" to BlockInfo(program = "zsh")), controlApiRevision = 57,
+                )
+            )
+            app.resumedActivities = 1
+            ShadowVeloCore.rexHold = { _, request ->
+                request.contains("\"action\":\"speaker\"") || request.contains("\"action\":\"microphone\"")
+            }
+            // The remote says no program plays: sound arriving is what tells this phone a program is playing.
+            ShadowVeloCore.rexStatus = { """{"ready":true}""" }
+            ShadowVeloCore.rexPcmAnswer = { capture, data -> if (capture) 0 else { data.fill(7); 3840 } }
+            compose.setContent {
+                val ctx = LocalContext.current
+                CompositionLocalProvider(
+                    LocalRemoteIconRules provides FakeRemoteIconRules.Plain,
+                    LocalRemoteTapRules provides FakeRemoteTapRules(),
+                    LocalReorderRules provides FakeReorderRules(),
+                    LocalKeyLayoutRules provides UneditedKeyLayoutRules(),
+                ) {
+                    VeloTheme(UiSize.Medium) {
+                        Workspace(
+                            app,
+                            conn,
+                            remember { TerminalInputView(ctx) },
+                            FoldInfo(),
+                            null,
+                            remember { PaneNotificationLaunches() },
+                            settingsOpen = false,
+                            onSettings = {},
+                            onTailscale = {})
+                    }
+                }
+            }
+            compose.waitUntil(10_000) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+                compose.onAllNodesWithText("Play sound?").fetchSemanticsNodes(atLeastOneRootRequired = false)
+                    .isNotEmpty()
+            }
+            compose.onNodeWithText("Play sound?").assertExists()
+            compose.onNodeWithText("Play sound").assertExists()
+            compose.onNodeWithText("Send microphone?").assertDoesNotExist()
+        } finally {
+            app.destroy()
+        }
+    }
+
+    @Test
     fun anOlderServerGetsNoAutomaticAudioStreams() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val app = AppController(

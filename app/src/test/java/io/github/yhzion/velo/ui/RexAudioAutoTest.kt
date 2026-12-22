@@ -23,10 +23,10 @@ import org.robolectric.annotation.Config
 
 /**
  * What serves the remote's Rex Microphone and Rex Speaker without Rex Blocks (#1276): the shown session's streams
- * are opened by the workspace, the microphone asks once while a program records and the workspace can show a
- * question, the person's answer is kept for the remote and taken back by a stop by hand, the speaker opens on the
- * first sound, a stream that ended is opened again by its rule, and the service rests while Velo is off screen.
- * The phone's devices are stand-ins that record what was asked of them.
+ * are opened by the workspace, each program that plays sound or records is asked about at the moment it asks through
+ * the workspace's question, and no answer is kept; the phone's devices open only after the person's yes. A stream
+ * that ended is opened again by its rule, and the service rests while Velo is off screen. The phone's devices are
+ * stand-ins that record what was asked of them.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], shadows = [ShadowVeloCore::class], instrumentedPackages = [CorePackage])
@@ -191,18 +191,6 @@ class RexAudioAutoTest {
         sync()
     }
 
-    /** The remote is saved, and the person answered its question with yes. The microphone stream is open and waits. */
-    private fun answeredOnce() {
-        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
-        sync()
-        runs.microphone.status = RexStatus(ready = true, active = true)
-        sync()
-        confirm(asked.single())
-        runs.microphone.status = RexStatus(ready = true, active = false)
-        sync()
-        assertTrue(conn.rexAudioMicAllowed())
-    }
-
     /** The workspace's clock moves [millis] forward, running what falls due as it goes. */
     private fun pass(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
@@ -272,7 +260,7 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun oneAnswerLetsTheMicrophoneSendWithoutAskingAgain() {
+    fun eachProgramThatRecordsIsAskedAgain() {
         sync()
         runs.microphone.status = RexStatus(ready = true, active = true)
         sync()
@@ -283,13 +271,24 @@ class RexAudioAutoTest {
         pass(150)
         assertEquals(listOf(1), phone.microphones.map { it.started })
         assertTrue(runs.microphone.sending)
-        // The program stops and starts again: the choice stands.
+        assertEquals(0, recordRequests)
+        // The program stops recording: the phone stops sending, and the microphone waits for the next program.
         runs.microphone.status = RexStatus(ready = true, active = false)
         sync()
+        pass(150)
+        assertFalse(runs.microphone.sending)
+        assertEquals(listOf(1), phone.microphones.map { it.closed })
+        assertTrue(runs.microphone.running)
+
+        // It records again: no answer is kept, so the person is asked about the new program.
         runs.microphone.status = RexStatus(ready = true, active = true)
         sync()
-        assertEquals(1, asked.size)
-        assertEquals(0, recordRequests)
+        assertEquals(2, asked.size)
+        pass(150)
+        assertEquals(1, phone.microphones.size)
+        confirm(asked.last())
+        pass(150)
+        assertEquals(listOf(1, 1), phone.microphones.map { it.started })
     }
 
     @Test
@@ -308,16 +307,26 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun decliningTheMicrophoneEndsItsStreamAndAsksNoMore() {
+    fun decliningTheMicrophoneKeepsItSilentAndAsksAgainForTheNextProgram() {
         sync()
         runs.microphone.status = RexStatus(ready = true, active = true)
         sync()
         dismiss(asked.single())
         assertNull(runs.auto.asked)
-        awaitStopped(runs.microphone)
+        // The stream waits; the phone sends nothing, and the same program is not asked about again.
         sync()
-        assertFalse(runs.microphone.running)
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
+        assertFalse(runs.microphone.autoAllowed)
         assertEquals(1, asked.size)
+        pass(300)
+        assertTrue(phone.microphones.isEmpty())
+
+        // The program stops recording and starts again: the person is asked about the new one.
+        runs.microphone.status = RexStatus(ready = true, active = false)
+        sync()
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        sync()
+        assertEquals(2, asked.size)
     }
 
     @Test
@@ -410,7 +419,6 @@ class RexAudioAutoTest {
         assertTrue(runs.microphone.running && !runs.microphone.automatic)
         runs.pageLeft()
         awaitStopped(runs.microphone)
-        assertFalse(conn.rexAudioMicAllowed())
 
         // Another session: the automatic microphone opens, and a program recording is asked, not served.
         sync(session = "t")
@@ -424,26 +432,40 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun theSpeakerOpensOnTheFirstSoundBeforeTheRemoteSaysAProgramPlays() {
+    fun soundFromTheRemoteAsksBeforeThePhonePlaysIt() {
         ShadowVeloCore.rexStatus = { """{"ready":true}""" }
-        // One packet of sound arrives while the remote still says that no program plays.
-        var packets = 1
-        ShadowVeloCore.rexPcmAnswer = { capture, data -> if (!capture && packets-- > 0) { data.fill(7); 3840 } else 0 }
+        // Sound arrives while the remote still says that no program plays.
+        ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(7); 3840 }
         sync()
         pass(150)
+        sync()
+        // Sound that is not silence is a program's: the person is asked before the phone plays it.
+        val q = asked.single()
+        assertEquals("Play sound?", q.title)
+        assertEquals("Play sound", q.confirm)
+        assertTrue(q.text.contains("Laptop"))
+        assertTrue(phone.speakers.isEmpty())
+        assertFalse(runs.speaker.sending)
 
+        // While the question is on screen nothing is played, and what arrives is let go.
+        pass(300)
+        assertTrue(phone.speakers.isEmpty())
+        assertFalse(runs.speaker.sending)
+
+        // The person says yes: the sound that comes next opens the speaker and is what it plays.
+        confirm(q)
+        pass(150)
         val speaker = phone.speakers.single()
         assertEquals(1, speaker.started)
         assertTrue(runs.speaker.sending)
-        assertFalse(runs.speaker.status.active)
-        // What arrived before the speaker opened is the first thing it plays.
         val bytes = ByteArray(3840)
         assertEquals(3840, speaker.pull(bytes))
         assertTrue(bytes.all { it == 7.toByte() })
-        assertEquals(0, speaker.pull(bytes))
+        // The same program keeps playing: it is not asked about again.
+        sync()
+        assertEquals(1, asked.size)
         // The microphone is not asked for, and nothing is captured.
         assertTrue(phone.microphones.isEmpty())
-        assertTrue(asked.isEmpty())
     }
 
     @Test
@@ -461,9 +483,17 @@ class RexAudioAutoTest {
         pass(1_000)
         assertTrue(phone.speakers.isEmpty())
         assertFalse(runs.speaker.sending)
+        // Silence is no program: nobody is asked.
+        sync()
+        assertTrue(asked.isEmpty())
 
-        // The first packet of sound opens it, and that packet is the first it plays.
+        // The first packet of sound asks the person, and a yes opens the speaker on the sound that follows.
         sounding = true
+        pass(150)
+        sync()
+        assertEquals(1, asked.size)
+        assertTrue(phone.speakers.isEmpty())
+        confirm(asked.single())
         pass(150)
         val speaker = phone.speakers.single()
         assertEquals(1, speaker.started)
@@ -482,6 +512,9 @@ class RexAudioAutoTest {
             3840
         }
         sync()
+        pass(150)
+        sync()
+        confirm(asked.single())
         pass(150)
         val speaker = phone.speakers.single()
 
@@ -511,8 +544,13 @@ class RexAudioAutoTest {
         assertFalse(runs.speaker.sending)
         assertTrue(runs.speaker.running)
 
-        // The next sound opens it again.
+        // The workspace looking while nothing plays ends that program's word: the next sound is asked about again.
+        sync()
         arriving = true
+        pass(150)
+        sync()
+        assertEquals(2, asked.size)
+        confirm(asked.last())
         pass(150)
         assertEquals(2, phone.speakers.size)
         assertEquals(1, phone.speakers.last().started)
@@ -523,6 +561,9 @@ class RexAudioAutoTest {
         ShadowVeloCore.rexStatus = { """{"ready":true}""" }
         ShadowVeloCore.rexPcmAnswer = endless { data -> data.fill(3); 3840 }
         sync()
+        pass(150)
+        sync()
+        confirm(asked.single())
         pass(150)
         val speaker = phone.speakers.single()
 
@@ -543,131 +584,34 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun theAnswerIsKeptWithTheSavedRemoteAndTakenBackByAStopByHand() {
-        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
+    fun aNewRunAsksAgainAndThePhonesPermissionIsNeeded() {
         microphoneListens()
         sync()
         pass(150)
         sync()
-        assertEquals(1, asked.size)
         confirm(asked.single())
-        assertTrue(conn.rexAudioMicAllowed())
-        pass(150)
-        assertEquals(listOf(1), phone.microphones.map { it.started })
-
-        // The workspace is left and opened again: the microphone serves without a question.
         runs.stopAll()
         awaitStopped(runs.microphone)
         awaitStopped(runs.speaker)
+
+        // The workspace is opened again over the same remote: a program recording is asked about again.
         phone.opened.clear()
         runs = RexAudioRuns(conn, context, phone)
-        sync()
-        assertEquals(1, asked.size)
+        sync(canRecord = false)
         pass(150)
-        assertEquals(listOf(1), phone.microphones.map { it.started })
-
-        // The person stops the microphone by hand: the answer goes with it, from this service and from what is kept.
-        runs.stopMicrophoneByUser()
-        awaitStopped(runs.microphone)
-        assertFalse(conn.rexAudioMicAllowed())
-
-        // Another session and back: a program records, and the question comes again.
-        sync(session = "t")
-        sync()
-        repeat(5) {
-            pass(150)
-            sync()
-        }
+        sync(canRecord = false)
         assertEquals(2, asked.size)
-    }
-
-    @Test
-    fun aKeptAnswerNeedsThePhonesPermissionEachTime() {
-        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
-        microphoneListens()
-        sync()
-        pass(150)
-        sync()
-        confirm(asked.single())
-        runs.stopAll()
-        awaitStopped(runs.microphone)
-        awaitStopped(runs.speaker)
-
-        // The next day, with Android's permission still there: the kept answer is read, and nothing is asked.
-        phone.opened.clear()
-        runs = RexAudioRuns(conn, context, phone)
-        sync()
-        pass(150)
-        sync()
-        assertEquals(1, asked.size)
-        assertEquals(listOf(1), phone.microphones.map { it.started })
-
-        // Then Android's permission is gone, as it is when it was given for one time only: the question comes again, and
-        // with it Android's request. Nothing is captured before both say yes.
-        runs.stopAll()
-        awaitStopped(runs.microphone)
-        awaitStopped(runs.speaker)
-        phone.opened.clear()
-        runs = RexAudioRuns(conn, context, phone)
-        sync(canRecord = false)
-        assertEquals(1, asked.size)
-        pass(150)
-        sync(canRecord = false)
         assertTrue(phone.microphones.isEmpty())
 
-        assertEquals(2, asked.size)
+        // Android's permission is gone, as when it was given for one time only: the answer leads to Android's
+        // request, and nothing is captured before Android says yes.
         confirm(asked.last())
         assertEquals(1, recordRequests)
+        pass(150)
         assertTrue(phone.microphones.isEmpty())
         runs.auto.onRecordPermission(true)
         pass(150)
         assertEquals(listOf(1), phone.microphones.map { it.started })
-    }
-
-    /** The remote is saved, its question answered with yes, and by the next day Android's microphone permission is gone. */
-    private fun keptAnswerWithoutPermission() {
-        assertNotNull(conn.store.saveRemote("Laptop", conn.url))
-        microphoneListens()
-        sync()
-        pass(150)
-        sync()
-        confirm(asked.single())
-        assertTrue(conn.rexAudioMicAllowed())
-        runs.stopAll()
-        awaitStopped(runs.microphone)
-        awaitStopped(runs.speaker)
-        runs = RexAudioRuns(conn, context, phone)
-        sync(canRecord = false)
-        pass(150)
-        sync(canRecord = false)
-        // The question comes again, and with it Android's request.
-        assertEquals(2, asked.size)
-    }
-
-    @Test
-    fun decliningTheQuestionAgainTakesBackTheKeptAnswer() {
-        keptAnswerWithoutPermission()
-
-        dismiss(asked.last())
-
-        // The person's latest word is no: the stored yes goes, so nothing sends on it once the permission is back.
-        assertFalse(conn.rexAudioMicAllowed())
-        awaitStopped(runs.microphone)
-        assertTrue(phone.microphones.isEmpty())
-    }
-
-    @Test
-    fun refusingAndroidsPermissionAgainTakesBackTheKeptAnswer() {
-        keptAnswerWithoutPermission()
-        confirm(asked.last())
-        assertEquals(1, recordRequests)
-
-        runs.auto.onRecordPermission(false)
-
-        assertFalse(conn.rexAudioMicAllowed())
-        assertEquals(1, recordRequests)
-        awaitStopped(runs.microphone)
-        assertTrue(phone.microphones.isEmpty())
     }
 
     @Test
@@ -684,8 +628,6 @@ class RexAudioAutoTest {
         assertTrue(runs.microphone.autoAllowed && runs.microphone.autoForce)
         pass(150)
         assertEquals(listOf(1), phone.microphones.map { it.started })
-        // Nothing was kept for this remote.
-        assertFalse(conn.rexAudioMicAllowed())
 
         // The page is left: the sending ends, and the next program that records is asked.
         runs.pageLeft()
@@ -765,53 +707,60 @@ class RexAudioAutoTest {
     }
 
     @Test
-    fun leavingTheAudioPageEndsTheSendingAndKeepsTheAnswer() {
-        answeredOnce()
+    fun leavingTheAudioPageKeepsAMicrophoneThePersonAllowed() {
+        sync()
         runs.microphone.status = RexStatus(ready = true, active = true)
         sync()
-        runs.sendMicrophoneFromPage()
+        confirm(asked.single())
+        pass(150)
+        assertTrue(runs.microphone.sending)
 
-        // The page is left while the microphone sends at the page's word: the sending ends, and the answer stands.
+        // The audio page is opened and left: a microphone the person allowed is not the page's to stop.
         runs.pageLeft()
-        awaitStopped(runs.microphone)
-        assertFalse(runs.microphone.running)
-        assertTrue(conn.rexAudioMicAllowed())
-        assertEquals(1, asked.size)
+        assertTrue(runs.microphone.running && runs.microphone.automatic)
+        assertTrue(runs.microphone.sending)
 
-        // Another session and back: the microphone is served again, and nothing is asked.
-        sync(session = "t")
+        // The program stops recording: the phone stops sending, and the next program is asked about again.
+        runs.microphone.status = RexStatus(ready = true, active = false)
         sync()
-        repeat(5) {
-            pass(150)
-            sync()
-        }
-        assertTrue(runs.microphone.running && runs.microphone.automatic && runs.microphone.autoSession == "s")
-        assertTrue(runs.microphone.autoAllowed)
-        assertEquals(1, asked.size)
+        pass(150)
+        assertFalse(runs.microphone.sending)
+        runs.microphone.status = RexStatus(ready = true, active = true)
+        sync()
+        assertEquals(2, asked.size)
     }
 
     @Test
-    fun stopAllTakesTheAnswerBackWhileTheMicrophoneWaits() {
-        answeredOnce()
-        assertTrue(runs.microphone.running && runs.microphone.automatic)
-        assertFalse(runs.microphone.sending)
-        // While the answer stands, the palette offers to stop the waiting microphone, which takes the answer back.
+    fun stopAllByUserStopsTheMicrophoneAndTheNextProgramIsAskedAgain() {
+        microphoneListens()
+        sync()
+        pass(150)
+        sync()
+        confirm(asked.single())
+        pass(150)
+        assertTrue(runs.microphone.sending)
+        // While the phone sends, the palette offers to stop the microphone.
         assertEquals(listOf("Stop Rex Microphone"), rexAudioCommands(runs, true).map { it.title })
 
-        // Stop all stops the automatic microphone, and with it the answer: left standing, it would have no way back
-        // until another session was shown.
         runs.stopAllByUser()
         awaitStopped(runs.microphone)
         awaitStopped(runs.speaker)
-        assertFalse(conn.rexAudioMicAllowed())
         assertEquals(emptyList<String>(), rexAudioCommands(runs, true).map { it.title })
+
+        // Another session and back: the streams open again, and a program recording is asked about again.
+        sync(session = "t")
+        sync()
+        pass(150)
+        sync()
+        assertEquals(2, asked.size)
     }
 
     @Test
-    fun losingThePhonesPermissionTakesBackTheAnswer() {
-        answeredOnce()
+    fun losingThePhonesPermissionStopsTheSending() {
+        sync()
         runs.microphone.status = RexStatus(ready = true, active = true)
         sync()
+        confirm(asked.single())
         pass(150)
         assertTrue(runs.microphone.sending)
 
@@ -820,94 +769,9 @@ class RexAudioAutoTest {
         shadowOf(Looper.getMainLooper()).idle()
         sync(canRecord = false)
 
-        assertFalse(conn.rexAudioMicAllowed())
         awaitStopped(runs.microphone)
         assertEquals(listOf(1), phone.microphones.map { it.closed })
-    }
-
-    @Test
-    fun leavingThePageAfterAPageForcedSendLetsAStandingAnswerServeAgain() {
-        answeredOnce()
-        runs.microphone.status = RexStatus(ready = true, active = true)
-        sync()
-        runs.sendMicrophoneFromPage()
-        runs.pageLeft()
-        awaitStopped(runs.microphone)
-
-        // No session changes: the answer says the microphone may send when a program records, so it is served again.
-        repeat(5) {
-            pass(150)
-            sync()
-        }
-        assertTrue(runs.microphone.running && runs.microphone.automatic)
-        assertTrue(runs.microphone.autoAllowed)
-        assertEquals(1, asked.size)
-    }
-
-    @Test
-    fun stoppingTheMicrophoneBeforeAnyStreamOpenedTakesAStandingAnswerBack() {
-        answeredOnce()
-        runs.stopAll()
-        awaitStopped(runs.microphone)
-        awaitStopped(runs.speaker)
-
-        // The workspace is opened again over the same remote: no microphone stream was opened in it yet, and the
-        // answer stands. The palette offers to stop it, and that takes the answer back.
-        runs = RexAudioRuns(conn, context, phone)
-        assertTrue(runs.answered)
-        assertEquals(listOf("Stop Rex Microphone"), rexAudioCommands(runs, true).map { it.title })
-        runs.stopMicrophoneByUser()
-
-        assertFalse(conn.rexAudioMicAllowed())
-        assertEquals(emptyList<String>(), rexAudioCommands(runs, true).map { it.title })
-    }
-
-    @Test
-    fun stopAllTakesAStandingAnswerBackAfterAMicrophoneStartedByHand() {
-        answeredOnce()
-        runs.stopAll()
-        awaitStopped(runs.microphone)
-        awaitStopped(runs.speaker)
-        // A microphone started by hand says nothing about the answer when it is stopped.
-        runs.microphone.start(panel)
-        runs.manualStarted(capture = true)
-        // The token says the start was not refused: a refused one is no start by hand.
-        assertTrue(runs.microphone.running)
-        runs.stopMicrophoneByUser()
-        awaitStopped(runs.microphone)
-        assertTrue(conn.rexAudioMicAllowed())
-
-        runs.stopAllByUser()
-
-        assertFalse(conn.rexAudioMicAllowed())
-    }
-
-    @Test
-    fun stopAllTakesTheAnswerBackWhileTheMicrophoneSends() {
-        answeredOnce()
-        runs.microphone.status = RexStatus(ready = true, active = true)
-        sync()
-        pass(150)
-        assertTrue(runs.microphone.sending)
-
-        runs.stopAllByUser()
-        awaitStopped(runs.microphone)
-        assertFalse(conn.rexAudioMicAllowed())
-    }
-
-    @Test
-    fun stoppingAMicrophoneStartedByHandKeepsTheAnswer() {
-        answeredOnce()
-        runs.stopAll()
-        awaitStopped(runs.microphone)
-        // The person starts the microphone by hand from the page, to send before a program records.
-        runs.microphone.start(panel)
-        runs.manualStarted(capture = true)
-        assertTrue(runs.microphone.running && !runs.microphone.automatic)
-
-        runs.stopMicrophoneByUser()
-        awaitStopped(runs.microphone)
-        assertTrue(conn.rexAudioMicAllowed())
+        assertEquals(listOf("Microphone access was revoked."), notices)
     }
 
     @Test
@@ -1058,7 +922,7 @@ class RexAudioAutoTest {
         assertEquals(1, notices.size)
 
         // The person gives their answer again: the microphone is opened, and another client takes it over once more.
-        runs.allowAutoMicrophone()
+        runs.auto.allowMicrophone()
         sync()
         await("the remote to hold the microphone's stream") { ShadowVeloCore.holds(runs.microphone.token) }
         ShadowVeloCore.endRexHolds("""{"code":"NotOwner"}""")
