@@ -214,7 +214,7 @@ class TestAuditedFiles(unittest.TestCase):
     def test_netlify_has_seven_paths_in_each_static_state(self):
         row = self.shapes["netlify"]
         for role, ink in (("primary", b"#FF014847"), ("onDark", b"#FFFFFFFF")):
-            files, meta = compile_role(
+            files, _ = compile_role(
                 self.cache, "probe", "netlify", row, role, self.data("netlify", role)
             )
             xml = files[("drawable", "xml")]

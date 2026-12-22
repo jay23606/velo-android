@@ -156,12 +156,6 @@ internal class RexAction(private val panel: RexPanel) {
     var message by mutableStateOf<String?>(null)
     private var stopping = false
     private var disposed = false
-    private var stopDevice: (() -> Unit)? = null
-
-    fun device(close: (() -> Unit)?) {
-        stopDevice = close
-    }
-
     fun start(
         action: String, archive: ByteArray? = null, fd: Int = -1, args: JsonObjectBuilder.() -> Unit = {},
         finished: (String?) -> Unit = {},
@@ -171,7 +165,6 @@ internal class RexAction(private val panel: RexPanel) {
         status = RexStatus()
         stopping = false
         fun ended(answer: String?) {
-            stopDevice?.invoke()
             token = 0
             status = RexStatus()
             // A reply that reaches a panel whose scope went while its request ran — or whose workspace is
@@ -215,7 +208,6 @@ internal class RexAction(private val panel: RexPanel) {
         status = RexStatus()
         message = reason
         panel.conn.stopRexBlock(token)
-        stopDevice?.invoke()
     }
 
     fun dispose() {

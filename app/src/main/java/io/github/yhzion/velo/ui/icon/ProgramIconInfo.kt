@@ -11,7 +11,6 @@ data class ProgramIconInfo(
     val background: Color,
     val foreground: Color,
     val instanceID: String = glyphID,
-    val zOrder: Int = 0,
     val isPlaceholder: Boolean = false,
     val backgroundGradient: IconGradient? = null,
     val foregroundGradient: IconGradient? = null,

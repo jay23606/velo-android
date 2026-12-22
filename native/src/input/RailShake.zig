@@ -164,13 +164,6 @@ pub const GravityFilter = struct {
         self.gravity[2] = alpha * self.gravity[2] + take * az;
         return .{ ax - self.gravity[0], ay - self.gravity[1], az - self.gravity[2] };
     }
-
-    /// Clears the gravity estimate so the next sample seeds it again.
-    pub fn reset(self: *GravityFilter) void {
-        self.initialized = false;
-        self.gravity = .{ 0, 0, 0 };
-        self.last_t_ns = 0;
-    }
 };
 
 /// Rotates a device-frame sensor pair `(x, y)` into screen-aligned axes `{ screen_x, screen_y }`

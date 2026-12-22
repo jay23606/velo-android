@@ -392,8 +392,6 @@ fn daysFromCivil(year: i128, month: i128, day: i128) i128 {
 
 const testing = std.testing;
 
-const claude: ?[]const u8 = "claude";
-const codex: ?[]const u8 = "codex";
 const at = "2026-11-21T09:00:00Z";
 const choices_ab = [_][]const u8{ "A", "B" };
 

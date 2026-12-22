@@ -1,6 +1,5 @@
 """Bounded interpreter for the Swift value initializers described in EXTRACTION.md."""
 
-from collections import Counter
 import math
 import struct
 import subprocess
@@ -67,7 +66,6 @@ class Machine:
         )
         self.base = image.imagebase
         self.functions = [self.base + x for x in image.function_starts.functions]
-        self.calls = Counter()
         self.heap = {}
         self.next = self.heap_start
         self.once = None
@@ -263,7 +261,6 @@ class Machine:
         ):
             self.stubs[address] = "@" + self.selector(address)
         name = self.stubs.get(address)
-        self.calls[name] += 1
         x, y, z = (self.reg(UC_ARM64_REG_X0 + i) for i in range(3))
         if name in (
             "_swift_release",

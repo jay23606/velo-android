@@ -511,20 +511,6 @@ private class IndexingScope(private val scope: LazyListScope, private val keys: 
         next += count
         scope.items(count, key, contentType, itemContent)
     }
-
-    @Suppress("OVERRIDE_DEPRECATION")
-    @Deprecated("The list's own deprecation", level = DeprecationLevel.WARNING)
-    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
-        if (key != null) keys[key] = next
-        next++
-        scope.stickyHeader(key, contentType) { content() }
-    }
-
-    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.(Int) -> Unit) {
-        if (key != null) keys[key] = next
-        next++
-        scope.stickyHeader(key, contentType, content)
-    }
 }
 
 /**

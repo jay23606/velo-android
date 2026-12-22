@@ -129,7 +129,7 @@ def geometry(art):
     for key, editions in art.items():
         for role, row in editions.items():
             width, height = row["size"]
-            x, y = visible(key, role)
+            x, y = visible(key)
             value = (float(width / height), x, y, row["neutral"])
             need(data.setdefault(row["drawable"], value) == value, f"ambiguous metrics for {key}")
     entries = "".join(

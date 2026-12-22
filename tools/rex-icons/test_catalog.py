@@ -201,7 +201,7 @@ class TestPlacement(unittest.TestCase):
 
     def test_full_painted_area_without_padding(self):
         def ok(k, size, density, role="primary"):
-            return fits(k, self.shapes[k], role, size, density)
+            return fits(k, self.shapes[k], size, density)
 
         for role in ("primary", "monoOnDark", "monoOnLight"):
             self.assertFalse(ok("nix", 15, 2.625, role))
